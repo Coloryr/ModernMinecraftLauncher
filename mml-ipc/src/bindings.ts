@@ -4,7 +4,7 @@
 // 传输层不在这里绑定：createCommands 接收调用方传入的 invoke。
 
 import type { Invoke } from "./invoke";
-import type { AccountStoreDto, AccountStoreViewDto, ArchiveProbeDto, AutoSaveTargetDto, BgInfoDto, BlockGroupsDto, BlockItemDto, BlockStatusDto, BuildInfoDto, BytesSliceDto, ChunkFindDto, CloudConfigDto, CloudStatusDto, CollectDataDto, ColorMcInfoDto, ColorMcReportDto, ConfigHunkDto, ConfigNbtDto, ConfigTextDto, CrashAnalysisDto, CustomCssItemDto, CustomHomeInfoDto, CustomJsonItemDto, CustomUiInfoDto, CustomUiPageDto, DataPackItemDto, DebugLaunchDto, DebuggerInfoDto, DepProblemDto, DirEntry, DownloadStatusDto, DropPathDto, ExeInfoDto, ExportConfigDto, ExportEntryDto, ExportInfoDto, FileItemDto, FileListDto, FolderInstanceDto, GamepadConfigDto, GamepadDto, GamepadProfileDto, GamepadStateDto, GroupDto, GuiConfigDto, IconSourceDto, InstanceArgsDto, InstanceInfoDto, InstanceLangDto, InstancePatch, JavaDownloadItemDto, JavaDownloadOptionsDto, JavaInfoDto, JavaInstallTaskDto, JavaTypes, LaunchCommandDto, LaunchPrecheckDto, LaunchSettingDto, LinkResourcePageDto, LinkResourceQueryDto, LinkResourceTidyResultDto, LoadState, LobbyViewDto, LocalFileEntryDto, LogLine, LogSettingDto, MappingLobbyDto, McaChunkDto, MinecraftImportDto, MinecraftInfoDto, ModAutoMarkDto, ModDepTreeDto, ModExportDto, ModGroupDto, ModItemDto, ModPackStatusDto, ModPackUpdateDto, ModRenameDto, ModUpdateApplyDto, ModUpdateCheckDto, ModUpdateProjectDto, MotdDto, NbtEditDto, NetworkSettingDto, NewsItem, PackItemDto, ProjectDetailDto, ProjectDto, ProjectItemDto, ResourceDependencyDto, ResourceDropDto, ResourceMapResultDto, ResourceSaveDto, ResourceStatusDto, ResourceViewDto, RunArgSettingDto, SaveBackupDto, SaveEditDto, SaveItemDto, SchematicDetailDto, SchematicItemDto, ScreenshotItemDto, ServerInstanceConfigDiffDto, ServerInstanceIdDto, ServerInstanceMetaDto, ServerInstanceOptionsDto, ServerInstanceResultDto, ServerInstanceSnapshotDto, ServerItemDto, ServerPackProbeDto, SettingsDefaultsDto, ShaderItemDto, StartArgDto, StateEvent, StatsDataDto, StatsPlaytimeDto, SystemMemoryDto, TexturesDto, UpgradeStatusDto, VersionInfoDto, WindowSettingDto, WindowSizeDto } from "./types";
+import type { AccountStoreDto, AccountStoreViewDto, ArchiveProbeDto, AutoSaveTargetDto, BgInfoDto, BlockGroupsDto, BlockItemDto, BlockStatusDto, BuildInfoDto, BytesSliceDto, ChunkFindDto, CloudConfigDto, CloudStatusDto, CollectDataDto, ColorMcInfoDto, ColorMcReportDto, ConfigHunkDto, ConfigNbtDto, ConfigTextDto, CrashAnalysisDto, CustomCssItemDto, CustomHomeInfoDto, CustomJsonItemDto, CustomUiInfoDto, CustomUiPageDto, DataPackItemDto, DebugLaunchDto, DebuggerInfoDto, DepProblemDto, DirEntry, DownloadStatusDto, DropPathDto, ExeInfoDto, ExportConfigDto, ExportEntryDto, ExportInfoDto, FileItemDto, FileListDto, FolderInstanceDto, GamepadConfigDto, GamepadDto, GamepadProfileDto, GamepadStateDto, GroupDto, GuiConfigDto, IconSourceDto, InstanceArgsDto, InstanceInfoDto, InstanceLangDto, InstancePatch, JavaDownloadItemDto, JavaDownloadOptionsDto, JavaInfoDto, JavaInstallTaskDto, JavaTypes, LaunchCommandDto, LaunchPrecheckDto, LaunchSettingDto, LinkResourcePageDto, LinkResourceQueryDto, LinkResourceTidyResultDto, LoadState, LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpKeysDto, LobbyFrpNodeDto, LobbyTunnelDto, LobbyViewDto, LocalFileEntryDto, LogLine, LogSettingDto, McaChunkDto, MinecraftImportDto, MinecraftInfoDto, ModAutoMarkDto, ModDepTreeDto, ModExportDto, ModGroupDto, ModItemDto, ModPackStatusDto, ModPackUpdateDto, ModRenameDto, ModUpdateApplyDto, ModUpdateCheckDto, ModUpdateProjectDto, MotdDto, NbtEditDto, NetworkSettingDto, NewsItem, PackItemDto, ProjectDetailDto, ProjectDto, ProjectItemDto, ResourceDependencyDto, ResourceDropDto, ResourceMapResultDto, ResourceSaveDto, ResourceStatusDto, ResourceViewDto, RunArgSettingDto, SaveBackupDto, SaveEditDto, SaveItemDto, SchematicDetailDto, SchematicItemDto, ScreenshotItemDto, ServerInstanceConfigDiffDto, ServerInstanceIdDto, ServerInstanceMetaDto, ServerInstanceOptionsDto, ServerInstanceResultDto, ServerInstanceSnapshotDto, ServerItemDto, ServerPackProbeDto, SettingsDefaultsDto, ShaderItemDto, StartArgDto, StateEvent, StatsDataDto, StatsPlaytimeDto, SystemMemoryDto, TexturesDto, UpgradeStatusDto, VersionInfoDto, WindowSettingDto, WindowSizeDto } from "./types";
 
 export * from "./types";
 
@@ -219,9 +219,20 @@ export function createCommands(invoke: Invoke) {
     },
     lobby: {
       close: () => invoke<void>("lobby_close"),
+      frpAccount: (credential: string) => invoke<LobbyFrpAccountDto>("lobby_frp_account", { credential }),
+      frpCreate: (credential: string, tunnel: LobbyFrpCreateDto) => invoke<LobbyTunnelDto[]>("lobby_frp_create", { credential, tunnel }),
+      frpDownload: (kind: string) => invoke<LobbyViewDto>("lobby_frp_download", { kind }),
+      frpKeys: () => invoke<LobbyFrpKeysDto>("lobby_frp_keys"),
+      frpKeysSave: (natfrp: string, openfrp: string) => invoke<void>("lobby_frp_keys_save", { natfrp, openfrp }),
+      frpMap: (kind: string, credential: string, tunnel: string) => invoke<LobbyViewDto>("lobby_frp_map", { kind, credential, tunnel }),
+      frpNodes: (credential: string) => invoke<LobbyFrpNodeDto[]>("lobby_frp_nodes", { credential }),
+      frpPing: (hosts: string[]) => invoke<number[]>("lobby_frp_ping", { hosts }),
+      frpStart: (kind: string, config: string) => invoke<LobbyViewDto>("lobby_frp_start", { kind, config }),
+      frpStop: () => invoke<LobbyViewDto>("lobby_frp_stop"),
+      frpTunnels: (kind: string, credential: string) => invoke<LobbyTunnelDto[]>("lobby_frp_tunnels", { kind, credential }),
+      install: () => invoke<LobbyViewDto>("lobby_install"),
       launchGame: (uuid: string) => invoke<void>("lobby_launch_game", { uuid }),
-      mappingAction: (action: string, room: string) => invoke<void>("lobby_mapping_action", { action, room }),
-      mappingList: () => invoke<MappingLobbyDto>("lobby_mapping_list"),
+      localScan: (enable: boolean) => invoke<void>("lobby_local_scan", { enable }),
       prepare: () => invoke<LobbyViewDto>("lobby_prepare"),
       roomAction: (action: string, room: string, nodes: string[]) => invoke<void>("lobby_room_action", { action, room, nodes }),
       start: () => invoke<LobbyViewDto>("lobby_start"),

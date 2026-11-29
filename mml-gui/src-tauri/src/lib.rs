@@ -271,14 +271,17 @@ pub fn run() {
         // 还有实例在跑时，关掉所有窗口只是退回后台：托盘可见，后台还要继续给游戏计时。
         // 没有实例在跑就照常退出 —— 那时既没有托盘，也没有要留在后台干的事。
         // code 为 Some 的是 app.exit() 发起的真退出，不拦。
-        if let tauri::RunEvent::ExitRequested { api, code, .. } = event
-            && code.is_none()
-        {
-            if windows::settings::resource_link::running() {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+            // 还有事在后台跑（搬资源、运行中的实例）就留在托盘；code 有值是 app.exit() 的真退出
+            if code.is_none()
+                && (windows::settings::resource_link::running() || tray::has_running_instance())
+            {
                 api.prevent_exit();
-            } else if tray::has_running_instance() {
-                api.prevent_exit();
-            } else if mml_core::get_state() {
+                return;
+            }
+            // 房间里的联机会话在关窗时留到了后台，退出前统一收掉
+            windows::lobby::shutdown();
+            if code.is_none() && mml_core::get_state() {
                 // 兜底：关窗时实例恰好在退出，那条路径可能没来得及停核心
                 mml_core::stop();
                 mml_game::game_count::stop();

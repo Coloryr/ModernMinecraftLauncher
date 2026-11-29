@@ -23,7 +23,7 @@ withDefaults(
   }>(),
   {
     size: 14,
-    weight: 2,
+    weight: 1.5,
     add: false,
   },
 );

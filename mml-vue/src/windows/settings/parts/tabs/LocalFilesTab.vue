@@ -199,7 +199,7 @@ async function onConfirmClear() {
                 v-tip="isExpanded(e.id) ? t('winSettings.localFileChildrenCollapse') : t('winSettings.localFileChildrenExpand')"
                 :aria-label="isExpanded(e.id) ? t('winSettings.localFileChildrenCollapse') : t('winSettings.localFileChildrenExpand')"
                 @click.stop="toggle(e.id)">
-                <GlyphIcon name="chevron-down" :size="14" :weight="2.4" />
+                <GlyphIcon name="chevron-down" :size="14" />
               </button>
               <span class="local-file-name text-title font-semibold">{{ t(`winSettings.localFile.${e.id}`) }}</span>
             </span>
@@ -236,12 +236,12 @@ async function onConfirmClear() {
                 <div class="flex items-center gap-1 shrink-0" @click.stop>
                   <button class="local-file-icon-btn" v-tip="t('winSettings.localFileOpenFolder')"
                     :aria-label="t('winSettings.localFileOpenFolder')" @click="openChild(e.id, child)">
-                    <GlyphIcon name="folder" :size="14" :weight="1.8" />
+                    <GlyphIcon name="folder" :size="14" />
                   </button>
                   <button class="local-file-icon-btn danger" v-tip="t('winSettings.localFileChildDelete')"
                     :aria-label="t('winSettings.localFileChildDelete')"
                     @click="pendingChild = { entry: e.id, child }">
-                    <GlyphIcon name="trash" :size="14" :weight="1.8" />
+                    <GlyphIcon name="trash" :size="14" />
                   </button>
                 </div>
               </div>

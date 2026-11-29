@@ -41,6 +41,50 @@ pub struct LobbyStateDto {
     pub profiles: Vec<LobbyProfileDto>,
 }
 
+/// frpc 进程与下载状态
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyFrpDto {
+    /// frpc 是否在跑
+    pub running: bool,
+    /// 启动来源：natfrp / openfrp / custom；没在跑时为空串
+    pub kind: String,
+    /// 识别到的外网地址；还没识别到时为空串
+    pub address: String,
+    /// 最近的日志行，最新的在末尾
+    pub log: Vec<String>,
+    /// 正在下载 frpc
+    pub downloading: bool,
+    /// frpc 下载进度，单位百分比
+    pub download_percent: u32,
+}
+
+/// 本地保存的 FRP 凭据
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyFrpKeysDto {
+    /// NATFRP 访问密钥
+    pub natfrp: String,
+    /// OpenFRP 登录凭据
+    pub openfrp: String,
+}
+
+/// 一条 FRP 隧道
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyTunnelDto {
+    /// 隧道 id，映射时原样传回后端
+    pub id: String,
+    /// 隧道名称
+    pub name: String,
+    /// 隧道协议，如 tcp / http
+    pub kind: String,
+    /// 外网连接地址，形如 域名:端口
+    pub remote: String,
+    /// 本地地址，形如 127.0.0.1:25565；平台没给时为空串
+    pub local: String,
+}
+
 /// 大厅页面的完整视图，即 prepare / status / start 三个命令的返回值
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,6 +97,8 @@ pub struct LobbyViewDto {
     pub version: String,
     /// 陶瓦重建时递增，用于丢弃旧会话的迟到响应。
     pub session_generation: u32,
+    /// 陶瓦已下载并通过摘要校验
+    pub installed: bool,
     /// 陶瓦已就绪，即工作进程在跑且读到了版本
     pub ready: bool,
     /// 正在下载或校验陶瓦程序
@@ -61,28 +107,80 @@ pub struct LobbyViewDto {
     pub download_percent: u32,
     /// 公共节点列表，创建 / 加入房间时勾选
     pub nodes: Vec<String>,
+    /// 本机实时检测到的局域网游戏
+    pub local_games: Vec<LobbyLocalGameDto>,
+    /// 本机局域网实时扫描是否开着
+    pub local_scanning: bool,
     /// 房间状态快照
     pub state: LobbyStateDto,
+    /// frpc 进程与下载状态
+    pub frp: LobbyFrpDto,
 }
 
-/// 映射大厅里的一个房间
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// 本机 Minecraft 对局域网开放时广播出来的游戏
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MappingRoomDto {
-    /// 房间标识
-    pub id: String,
-    /// 房间名
+pub struct LobbyLocalGameDto {
+    /// 局域网广播里的 MOTD，已去掉颜色控制符
+    pub motd: String,
+    /// 游戏对局域网开放的端口
+    pub port: u16,
+    /// 本机直连地址，形如 `127.0.0.1:12345`
+    pub address: String,
+}
+
+/// NATFRP 节点，创建隧道时选一个
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyFrpNodeDto {
+    /// 节点 id，创建隧道时作为 node 传回
+    pub id: i32,
+    /// 节点名称
     pub name: String,
-    /// 在线人数
-    pub players: u32,
+    /// 节点地址，形如 xxx.natfrp.io
+    pub host: String,
+    /// VIP 等级，0 为普通节点，1 及以上是 VIP 节点
+    pub vip: i32,
+    /// 节点说明，界面上跟在名称后面显示
+    pub description: String,
+    /// 现在能不能建隧道；节点满载时平台会关掉
+    pub creatable: bool,
+    /// 是否允许穿透公开游戏服务器，只有「多线」节点是
+    pub public_game: bool,
+    /// 是否允许 HTTP / HTTPS 隧道
+    pub http: bool,
 }
 
-/// 映射大厅列表
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// NATFRP 账户信息，用来判断能建哪些节点
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MappingLobbyDto {
-    /// 后端服务是否已接入；尚未接入时为 false，前端显示对应提示
-    pub available: bool,
-    /// 可加入的房间；不可用或没有房间时为空数组
-    pub rooms: Vec<MappingRoomDto>,
+pub struct LobbyFrpAccountDto {
+    /// 用户名
+    pub name: String,
+    /// 用户组名称
+    pub group: String,
+    /// 用户组等级，VIP 节点按它判断能不能用
+    pub level: i32,
+    /// 隧道数上限
+    pub max_tunnels: i32,
+}
+
+/// 创建隧道时提交的参数
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyFrpCreateDto {
+    /// 隧道名
+    pub name: String,
+    /// 隧道协议：tcp / udp / http / https / etcp / eudp
+    pub kind: String,
+    /// 节点 id
+    pub node: i32,
+    /// 本地地址，留空按 127.0.0.1 处理
+    pub local_ip: String,
+    /// 本地端口，1 到 65535
+    pub local_port: i32,
+    /// 绑定域名，HTTP / HTTPS 必填
+    pub remote: String,
+    /// 备注，可为空
+    pub note: String,
 }

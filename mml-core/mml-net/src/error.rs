@@ -32,7 +32,7 @@ pub(super) fn map_err(error: reqwest::Error) -> ErrorType {
     let err = ErrorType::HttpError(HttpErrorData {
         error: err_text(&error),
         url: match error.url() {
-            Some(url) => url.to_string(),
+            Some(url) => redact_url(url.as_str()),
             None => Default::default(),
         },
         status: None,
@@ -43,10 +43,38 @@ pub(super) fn map_err(error: reqwest::Error) -> ErrorType {
 
 /// 响应状态异常转 HttpError
 pub(crate) fn http_error(error: String, url: String, status: Option<u16>) -> ErrorType {
-    ErrorType::HttpError(HttpErrorData { error, url, status })
+    ErrorType::HttpError(HttpErrorData {
+        error,
+        url: redact_url(&url),
+        status,
+    })
+}
+
+/// 把 URL 里的访问密钥打码
+///
+/// SakuraFrp 这类平台的密钥走 `token=` 查询参数，而 URL 会原样进错误文案与 `logs.log`；
+/// 打码之后用户把日志贴出去排查，不会连自己的密钥一起发出去。
+///
+/// - `url`: 原始请求地址
+///
+/// # 返回值
+///
+/// 带 `token=***` 的地址；没有该参数时原样返回
+fn redact_url(url: &str) -> String {
+    let Some(start) = url.find("token=").map(|pos| pos + "token=".len()) else {
+        return url.to_string();
+    };
+    let end = url[start..]
+        .find('&')
+        .map_or(url.len(), |offset| start + offset);
+    format!("{}***{}", &url[..start], &url[end..])
 }
 
 /// 出错原因转 SerializerError
 pub(crate) fn serializer_err(err: impl std::fmt::Display) -> ErrorType {
     ErrorType::SerializerError(ErrorData::from_error(err))
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/error_tests.rs"]
+mod tests;

@@ -15,6 +15,7 @@ import { computed, onMounted, onUnmounted } from "vue";
 import { t } from "../lib/i18n";
 import { isRunning, overallPercent, useModpackStatus } from "../lib/modpackTasks";
 import { openModpackPopup } from "../windows/windowManager";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -91,13 +92,7 @@ function onClick() {
   <button v-if="tasks.length" class="mp-indicator" :class="iconState" :disabled="!popup" v-tip="tipText"
     :aria-label="tipText" @click="onClick">
     <span class="mp-ind-icon">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8" />
-        <path d="m3 8 2.5-4h13L21 8" />
-        <path d="M12 3v5" />
-        <path d="M9.5 11.5h5" />
-      </svg>
+            <GlyphIcon name="box" :size="17" />
     </span>
     <!-- 进度：细条贴在图标下沿，进行中才显示（结束后它是满格，没信息量） -->
     <span v-if="running.length" class="mp-ind-track">

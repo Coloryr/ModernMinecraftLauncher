@@ -48,7 +48,7 @@ export { default as WinExportPartsInfoExportButton } from "../windows/export/par
 export { default as HelpWindow } from "../windows/help/HelpWindow.vue";
 export { default as JavaDownloadWindow } from "../windows/java_download/JavaDownloadWindow.vue";
 export { default as LobbyWindow } from "../windows/lobby/LobbyWindow.vue";
-export { default as WinLobbyMappingLobby } from "../windows/lobby/MappingLobby.vue";
+export { default as WinLobbyLocalGameItem } from "../windows/lobby/LocalGameItem.vue";
 export { default as LogWindow } from "../windows/log/LogWindow.vue";
 export { default as WinMainColorMcMigrateSection } from "../windows/main/ColorMcMigrateSection.vue";
 export { default as WinMainDebuggerLaunchModal } from "../windows/main/DebuggerLaunchModal.vue";
@@ -108,7 +108,6 @@ export { default as WinSettingsPartsGamepadKeyPicker } from "../windows/settings
 export { default as WinSettingsPartsGamepadTestPanel } from "../windows/settings/parts/GamepadTestPanel.vue";
 export { default as WinSettingsPartsSaveStateText } from "../windows/settings/parts/SaveStateText.vue";
 export { default as WinSettingsPartsSettingsGroup } from "../windows/settings/parts/SettingsGroup.vue";
-export { default as WinSettingsPartsSettingsRail } from "../windows/settings/parts/SettingsRail.vue";
 export { default as WinSettingsPartsSettingsSearch } from "../windows/settings/parts/SettingsSearch.vue";
 export { default as WinSettingsPartsTabsClientTab } from "../windows/settings/parts/tabs/ClientTab.vue";
 export { default as WinSettingsPartsTabsExperimentalTab } from "../windows/settings/parts/tabs/ExperimentalTab.vue";

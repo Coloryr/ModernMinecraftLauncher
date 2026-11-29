@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
     <button v-for="opt in items" :key="opt.value" class="seg-btn"
       :class="{ active: modelValue === opt.value, 'icon-only': props.iconOnly }" :disabled="props.disabled"
       :aria-label="opt.label" v-tip="opt.label" @click="emit('update:modelValue', opt.value)">
-      <GlyphIcon v-if="opt.glyph" class="seg-icon" :name="opt.glyph ?? 'globe'" :size="14" :weight="2" />
+      <GlyphIcon v-if="opt.glyph" class="seg-icon" :name="opt.glyph ?? 'globe'" :size="14" />
       <span v-if="!props.iconOnly">{{ opt.label }}</span>
     </button>
   </div>

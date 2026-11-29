@@ -102,12 +102,12 @@ async function removeGroup() {
         <!-- 这两枚只放图标：文字走 tooltip 与读屏名，输入框才有地方 -->
         <button class="ui-btn-icon" :disabled="scanning || scanningDir" v-tip="t('args.browse')"
           :aria-label="t('args.browse')" @click="browseJava">
-          <GlyphIcon name="folder" :size="15" :weight="1.8" />
+          <GlyphIcon name="folder" :size="15" />
         </button>
         <button class="ui-btn-icon is-accent"
           :disabled="addingJava || scanning || scanningDir || !newJavaName.trim() || !newJavaPath.trim()"
           v-tip="t('winSettings.javaAdd')" :aria-label="t('winSettings.javaAdd')" @click="addJava">
-          <GlyphIcon name="plus" :size="15" :weight="2" />
+          <GlyphIcon name="plus" :size="15" />
         </button>
       </div>
       <div class="set-save-row java-add-actions">
@@ -152,7 +152,7 @@ async function removeGroup() {
             <span class="java-type-name">{{ g.vendor }}</span>
             <span class="java-count">{{ g.items.length }}</span>
             <GlyphIcon class="collapse-chevron" :class="{ flip: vendorOpen(g.vendor) }" name="chevron-down"
-              :size="11" :weight="2.4" />
+              :size="11" />
           </button>
           <CollapsePanel :open="vendorOpen(g.vendor)">
             <div class="java-grid">

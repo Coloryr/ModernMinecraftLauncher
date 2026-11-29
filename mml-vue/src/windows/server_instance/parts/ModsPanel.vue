@@ -68,7 +68,7 @@ const viewOptions = computed(() => [
     <button class="ui-btn-icon" :disabled="busy || loading"
       v-tip="t('serverInstance.refresh')" :aria-label="t('serverInstance.refresh')"
       @click="refreshMods">
-      <GlyphIcon name="refresh" :size="14" :weight="2" />
+      <GlyphIcon name="refresh" :size="14" />
     </button>
   </div>
   <div v-if="modChanges" class="si-changes">

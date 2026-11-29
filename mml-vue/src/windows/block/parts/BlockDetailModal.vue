@@ -14,6 +14,7 @@ import AsyncImage from "../../../components/ui/AsyncImage.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
 import type { BlockItemDto } from "../../../lib/bindings";
 import type { BlockGroup } from "../composables/useBlockGroups";
+import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 
 const props = defineProps<{
   /** 要展示的方块条目 */
@@ -164,11 +165,7 @@ async function copyId() {
               <code class="detail-code"><HighlightText :text="block.id" :query="keyword" /></code>
               <BaseButton class="detail-copy" size="sm" variant="ghost" v-tip="t('blocks.copyId')"
                 @click="copyId">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="9" width="12" height="12" rx="2" />
-                  <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
-                </svg>
+                                <GlyphIcon name="copy" :size="14" />
               </BaseButton>
             </div>
           </div>

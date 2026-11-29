@@ -698,7 +698,7 @@ onBeforeUnmount(() => {
             {{ t("winSkin.skinSlim") }}
           </BaseButton>
           <BaseButton variant="ghost" size="sm" :disabled="uploading" @click="uploadFile = ''">
-            <GlyphIcon name="close" :size="14" :weight="2.2" />
+            <GlyphIcon name="close" :size="14" />
           </BaseButton>
         </div>
         <div class="tex-list flex flex-col gap-1.5">

@@ -707,7 +707,7 @@ useWindowRefresh(() => {
         </select>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="loading || busy || !instanceUuid"
           v-tip="t('config.refresh')" :aria-label="t('config.refresh')" @click="loadFiles()">
-          <GlyphIcon name="refresh" :size="15" :weight="1.8" />
+          <GlyphIcon name="refresh" :size="15" />
         </BaseButton>
         <span class="head-status shrink-0 text-dim text-meta whitespace-nowrap"
           :class="{ 'is-dirty': canSave && unsaved }" role="status">
@@ -722,7 +722,7 @@ useWindowRefresh(() => {
           :disabled="loading || busy || !unsaved" @click="save"
           v-tip="t(saving || nbtSaving ? 'config.saving' : 'config.save')"
           :aria-label="t(saving || nbtSaving ? 'config.saving' : 'config.save')">
-          <GlyphIcon name="save" :size="16" :weight="1.8" />
+          <GlyphIcon name="save" :size="16" />
         </BaseButton>
       </div>
     </template>
@@ -736,7 +736,7 @@ useWindowRefresh(() => {
             width="100%" />
           <BaseButton v-if="source" size="sm" variant="ghost" block :disabled="loading || busy || !mcaFiles.length"
             @click="findOpen = true">
-            <GlyphIcon name="search" :size="16" :weight="1.8" />
+            <GlyphIcon name="search" :size="16" />
             {{ t("config.mcaFindTitle") }}
           </BaseButton>
         </div>
@@ -750,7 +750,7 @@ useWindowRefresh(() => {
               :style="{ paddingLeft: `${8 + pin.row.depth * 14}px` }" :aria-expanded="pin.row.expanded"
               @click="toggleExpand(pin.row.key)">
               <GlyphIcon class="cfg-chevron" :class="{ 'is-expanded': pin.row.expanded }" name="chevron-down"
-                :size="14" :weight="2.4" />
+                :size="14" />
               <span class="cfg-dir-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
                 :title="pin.row.key">
                 <HighlightText :text="pin.row.name" :query="query" />
@@ -768,7 +768,7 @@ useWindowRefresh(() => {
                 :aria-expanded="row.expanded" @click="toggleExpand(row.key)"
                 @contextmenu.prevent="openRowMenu($event, row.key)">
                 <GlyphIcon class="cfg-chevron" :class="{ 'is-expanded': row.expanded }" name="chevron-down" :size="14"
-                  :weight="2.4" />
+                  />
                 <span class="cfg-dir-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" :title="row.key">
                   <HighlightText :text="row.name" :query="query" />
                 </span>

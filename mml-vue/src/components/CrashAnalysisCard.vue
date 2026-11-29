@@ -73,7 +73,7 @@ function keyedLines(lines: string[]) {
 
 <template>
   <section class="analysis-card" :class="'is-' + tone">
-    <GlyphIcon class="analysis-icon" name="alert" :size="15" :weight="2" />
+    <GlyphIcon class="analysis-icon" name="alert" :size="15" />
     <div class="analysis-body">
       <div class="analysis-head">
         <span class="analysis-title">{{ presentation?.title ?? t("analysis.noFinding") }}</span>

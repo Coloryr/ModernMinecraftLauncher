@@ -512,7 +512,7 @@ function onPlatformChange(value: string) {
         </select>
         <button class="ui-btn-icon" :disabled="verLoading || loadersLoading || lvLoading"
           v-tip="t('add.versionRefresh')" :aria-label="t('add.versionRefresh')" @click="onRefreshVersions">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
       <!-- 清单没拉到时只剩当前版本一项，说一声，否则看着像下拉坏了 -->
@@ -528,7 +528,7 @@ function onPlatformChange(value: string) {
         </select>
         <button class="ui-btn-icon" :disabled="loadersLoading || !instance.version" v-tip="t('add.loaderRefresh')"
           :aria-label="t('add.loaderRefresh')" @click="onRefreshLoaders">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
       <span class="meta-label small">{{ instance.loader === "custom" ? t("add.loaderPath") : t("meta.loaderVersion")
@@ -550,7 +550,7 @@ function onPlatformChange(value: string) {
         <button class="ui-btn-icon"
           :disabled="lvLoading || !instance.version || instance.loader === 'normal' || loadersLoading"
           v-tip="t('add.loaderVerRefresh')" :aria-label="t('add.loaderVerRefresh')" @click="onRefreshLoaderVersions">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
 
@@ -616,7 +616,7 @@ function onPlatformChange(value: string) {
           v-tip="packBusy ? t('detail.modpackChecking') : t('detail.serverPackCheck')"
           :aria-label="packBusy ? t('detail.modpackChecking') : t('detail.serverPackCheck')" @click="checkModpack()">
           <span v-if="packBusy" class="pack-spin" />
-          <GlyphIcon v-else name="update" :size="14" :weight="2" />
+          <GlyphIcon v-else name="update" :size="14" />
         </button>
       </div>
       <!-- ID 平台：项目 / 文件 ID 与"检查整合包更新"同一行。
@@ -633,7 +633,7 @@ function onPlatformChange(value: string) {
           :aria-label="packBusy ? t('detail.modpackChecking') : !canCheckModpack ? t('detail.modpackNeedIds') : t('detail.modpackCheck')"
           @click="checkModpack()">
           <span v-if="packBusy" class="pack-spin" />
-          <GlyphIcon v-else name="update" :size="14" :weight="2" />
+          <GlyphIcon v-else name="update" :size="14" />
         </button>
       </div>
       <!-- 整合包更新的确认窗：查到新版本才开 -->

@@ -627,7 +627,7 @@ defineExpose({ scrollToInstance });
     <!-- 搜索框与收起按钮同一行：侧栏顶部只占一行，下面整段留给列表 -->
     <div class="sidebar-head flex items-center gap-2 pb-2.5 pl-[var(--side-pad-x)] pr-[var(--side-pad-x)] pt-3">
       <div class="search-box">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
           stroke-linecap="round">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
@@ -636,7 +636,7 @@ defineExpose({ scrollToInstance });
           @input="onSearchInput" />
         <button v-if="searchText" class="input-clear" :aria-label="t('common.clearSearch')"
           @click="emit('update:searchText', '')">
-          <GlyphIcon name="close" :size="12" :weight="2.4" />
+          <GlyphIcon name="close" :size="12" />
         </button>
       </div>
 
@@ -666,7 +666,7 @@ defineExpose({ scrollToInstance });
                 @pointerdown="onDragPointerDown($event, { kind: 'group', groupId: row.group.id, groupName: row.group.name })">
                 <button class="group-title" v-tip="t('group.collapse')" @click="onGroupTitleClick(row.group.id)">
                   <svg class="group-chevron" :class="{ collapsed: isCollapsed(row.group.id) }" viewBox="0 0 24 24"
-                    width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                    width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                   <span>
@@ -730,7 +730,7 @@ defineExpose({ scrollToInstance });
                     }" @pointerdown="onGridPointerDown($event, cell.inst)"
                     @click="onInstClick(cell.inst, $event)" @contextmenu.prevent="onInstContext($event, cell.inst)">
                     <span v-if="multiSelect" class="row-check" :class="{ on: selectedIds.has(cell.inst.uuid) }">
-                      <GlyphIcon name="check" :size="12" :weight="2.6" />
+                      <GlyphIcon name="check" :size="12" />
                     </span>
                     <InstanceIcon :name="cell.inst.name" :uuid="cell.inst.uuid" :loader="cell.inst.loader"
                       :size="38" />
@@ -754,7 +754,7 @@ defineExpose({ scrollToInstance });
               }" @pointerdown="onDragPointerDown($event, { kind: 'instance', instance: row.inst })"
                 @click="onInstClick(row.inst, $event)" @keydown.enter.prevent="onInstClick(row.inst)" @keydown.space.prevent="onInstClick(row.inst)" @contextmenu.prevent="onInstContext($event, row.inst)">
                 <span v-if="multiSelect" class="row-check" :class="{ on: selectedIds.has(row.inst.uuid) }">
-                  <GlyphIcon name="check" :size="12" :weight="2.6" />
+                  <GlyphIcon name="check" :size="12" />
                 </span>
                 <InstanceIcon :name="row.inst.name" :uuid="row.inst.uuid" :loader="row.inst.loader" :size="38" />
                 <span v-if="row.inst.loader !== 'normal'" class="loader-text" :class="`loader-${row.inst.loader}`">{{
@@ -784,7 +784,7 @@ defineExpose({ scrollToInstance });
         @pointerdown="onDragPointerDown($event, { kind: 'group', groupId: stickyGroup.id, groupName: stickyGroup.name })">
         <button class="group-title" v-tip="t('group.collapse')" @click="onGroupTitleClick(stickyGroup.id)">
           <svg class="group-chevron" :class="{ collapsed: isCollapsed(stickyGroup.id) }" viewBox="0 0 24 24" width="13"
-            height="13" fill="none" stroke="currentColor" stroke-width="2">
+            height="13" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="m6 9 6 6 6-6" />
           </svg>
           <span>

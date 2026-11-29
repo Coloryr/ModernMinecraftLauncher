@@ -49,7 +49,7 @@ function glyphOf(icon: string): GlyphName {
     <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" class="tab-btn"
       :class="{ active: modelValue === tab.id }" :aria-selected="modelValue === tab.id" :disabled="disabled"
       @click="emit('update:modelValue', tab.id)">
-      <GlyphIcon :name="glyphOf(tab.icon)" :size="17" :weight="1.8" />
+      <GlyphIcon :name="glyphOf(tab.icon)" :size="17" />
       <span class="tab-label">{{ t(tab.labelKey) }}</span>
       <span v-if="tab.suffix" class="tab-suffix">{{ tab.suffix }}</span>
     </button>

@@ -39,6 +39,7 @@ import { AccountOAuth, AccountOAuthState } from "../../lib/listens";
 import { commands } from "../../lib/bindings";
 import type { AccountOAuthDto, AccountOAuthStateDto } from "../../lib/bindings";
 import { loadGuiConfig, type LoginLockItem } from "../../lib/guiConfig";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import { bumpImageVersion, hasNoSkin, resetImageState } from "../../lib/accountImages";
 // 皮肤预览子页面按需加载：它静态引入 skinview3d，含 three.js 整块 ~560 kB。
 // 账户窗口打开时绝大多数操作是看列表 / 切账户，不该为此先付掉这个体积。
@@ -794,7 +795,7 @@ function tokenLabel(acc: AccountStoreDto): string {
           @update:model-value="view = $event as ViewMode" />
         <BaseButton size="sm" variant="primary" class="icon-btn-head" v-tip="t('account.addTitle')"
           :aria-label="t('account.addTitle')" @click="openAdd">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -866,21 +867,13 @@ function tokenLabel(acc: AccountStoreDto): string {
       <label class="field-label">{{ t("account.oauthCode") }}</label>
       <div class="oauth-code copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-center text-display font-extrabold tracking-[4px] text-accent transition-[border-color] duration-150 hover:border-accent [font-family:Cascadia_Code,Consolas,monospace]" v-tip="t('account.copy')" @click="copyOauthValue(oauthCode)">
         {{ oauthCode }}
-        <svg class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="12" height="12" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
+                <GlyphIcon name="copy" :size="14" class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" />
       </div>
 
       <label class="field-label">{{ t("account.oauthUrl") }}</label>
       <div class="oauth-url copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-title text-accent break-all transition-[border-color] duration-150 hover:border-accent" v-tip="t('account.copy')" @click="copyOauthValue(oauthUrl)">
         <span class="oauth-url-text text-left">{{ oauthUrl }}</span>
-        <svg class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="12" height="12" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
+                <GlyphIcon name="copy" :size="14" class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" />
       </div>
 
       <p class="hint mt-2.5 text-[12px] text-dim">{{ t("account.oauthHint") }}</p>

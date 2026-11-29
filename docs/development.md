@@ -22,7 +22,7 @@
 | `mml-ipc/` | npm 契约包：按来源拆分的跨 IPC 类型、命令包装、事件订阅函数与自定义主页 `window.mml` 契约，`mml-vue` 与 `custom/` 下的示例共用 |
 | `custom/` | 五个自定义界面示例：`custom-main-demo/`（自定义主页面 · 组件）、`custom-main-html-demo/`（自定义主页面 · HTML）、`custom-ui-demo/`（整页主题 · 组件）、`custom-ui-html-demo/`（整页主题 · HTML）、`custom-ui-css-demo/`（自定义 CSS）；各自构建出可直接导入启动器的 zip，用法见 [custom/README.md](../custom/README.md) |
 | `build/` | 版本文件、版本同步 / 打包辅助脚本，以及初始化 / 开发 / 构建脚本 |
-| `design/` | 程序图标的 SVG 源文件；改完用 `tauri icon` 重新生成各平台图标 |
+| `design/` | 程序图标的 SVG 源文件；改完用 `tauri icon` 重新生成各平台图标。[icons.html](design/icons.html) 是全项目 SVG 图标的总览页：图标表、组件内联手写的、独立文件与动态图形合成一张表，由 `npm run gen:icons` 生成 |
 
 各子项目的内部目录（`mml-core` 的各个 crate、`mml-gui` / `mml-vue` / `mml-ipc` 的子目录等）
 见根 README 的[项目结构](../README.md#项目结构)。各子项目另有 README：[mml-gui](../mml-gui/README.md)、

@@ -199,7 +199,7 @@ onUnmounted(() => {
     <!-- 添加资源：原先在标题栏那颗加号，挪到分类栏**底部**（mt-auto 把它推到栏底），
          与另两个分类栏的「添加分组」同一档外观 -->
     <button type="button" class="add-row-btn cat-add mt-auto" :disabled="!canAdd" @click="emit('add')">
-      <GlyphIcon name="plus" :size="14" :weight="2.2" />
+      <GlyphIcon name="plus" :size="14" />
       <span>{{ t("winTitle.addResource") }}</span>
     </button>
 

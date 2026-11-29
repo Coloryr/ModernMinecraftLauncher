@@ -4,6 +4,7 @@
 // 内容由后端按实例整份读出来，这里只管问落点与提示结果。
 import { ref } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
+import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import { commands } from "../../../lib/bindings";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
@@ -43,11 +44,7 @@ async function saveInfo() {
 <template>
   <BaseButton size="sm" :disabled="disabled || busy"
     :aria-label="busy ? t('winExport.generatingInfo') : t('winExport.generateInfo')" @click="saveInfo">
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"
-      stroke-linecap="round" stroke-linejoin="round">
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5M9 13h6M9 17h6" />
-    </svg>
+    <GlyphIcon name="export-list" :size="15" />
     {{ busy ? t("winExport.generatingInfo") : t("winExport.generateInfo") }}
   </BaseButton>
 </template>

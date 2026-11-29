@@ -296,18 +296,18 @@ function onCellKey(e: KeyboardEvent, i: number) {
           @keydown="onCellKey($event, startIndex + k)" @contextmenu.prevent="onCellMenu($event, b)">
           <!-- 多选模式：每格左上角一枚方形勾选圈，与资源收藏卡片的勾选框同一套 -->
           <span v-if="selectMode" class="cell-check" :class="{ on: isSelected?.(b.id) }">
-            <GlyphIcon v-if="isSelected?.(b.id)" name="check" :size="11" :weight="3" />
+            <GlyphIcon v-if="isSelected?.(b.id)" name="check" :size="11" />
           </span>
           <!-- 收藏：未收藏只在悬停 / 键盘聚焦时露出星框，收藏后常显实心星；多选时让位给勾选圈 -->
           <span v-if="!selectMode && toggleFavorite" class="block-fav" :class="{ 'is-on': isFavorite?.(b.id) }"
             v-tip="isFavorite?.(b.id) ? t('blocks.unfavorite') : t('blocks.favorite')"
             @click.stop="toggleFavorite?.(b.id)">
-            <GlyphIcon name="star" :size="13" :weight="2" />
+            <GlyphIcon name="star" :size="13" />
           </span>
           <!-- 玩家皮肤：悬停角标删除；多选时同样让位 -->
           <span v-if="!selectMode && isRemovableSkin(b)" class="block-del" v-tip="t('blocks.skinRemove')"
             @click.stop="emit('remove-skin', b)">
-            <GlyphIcon name="close" :size="11" :weight="2.6" />
+            <GlyphIcon name="close" :size="11" />
           </span>
           <AsyncImage class="block-img" :src="b.image" :alt="b.name" />
           <span class="block-name">

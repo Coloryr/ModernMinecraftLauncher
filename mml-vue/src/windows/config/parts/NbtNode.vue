@@ -279,7 +279,7 @@ const kindClass = computed(() => {
       <!-- 键列：箭头 + 键名 + 类型。缩进给在这一列里，竖线才能在各级之间对齐 -->
       <div class="nbt-key" :style="{ paddingLeft: `${indent}px` }">
         <span class="nbt-caret" :class="{ open: showChildren }">
-          <GlyphIcon v-if="isBranch" name="chevron-down" :size="12" :weight="2.4" />
+          <GlyphIcon v-if="isBranch" name="chevron-down" :size="12" />
         </span>
         <input v-if="renaming" ref="nameInputEl" v-model="draftName" class="nbt-input" spellcheck="false" @click.stop
           @dblclick.stop @keydown.enter.prevent="commitRename" @keydown.esc="cancelRename" @blur="commitRename" />
@@ -300,11 +300,11 @@ const kindClass = computed(() => {
         <span class="nbt-acts">
           <button v-if="canAdd" class="nbt-act" v-tip="t('config.nbtAddChild')" :aria-label="t('config.nbtAddChild')"
             @click.stop="startAdd">
-            <GlyphIcon name="plus" :size="12" :weight="2.2" />
+            <GlyphIcon name="plus" :size="12" />
           </button>
           <button v-if="removeSelf" class="nbt-act" v-tip="t('config.nbtRemove')" :aria-label="t('config.nbtRemove')"
             @click.stop="removeSelf">
-            <GlyphIcon name="close" :size="12" :weight="2.2" />
+            <GlyphIcon name="close" :size="12" />
           </button>
         </span>
       </div>
@@ -323,11 +323,11 @@ const kindClass = computed(() => {
           :placeholder="t('config.nbtNewValue')" @keydown.enter.prevent="confirmAdd" @keydown.esc="cancelAdd" />
         <button class="nbt-act ok" v-tip="t('config.nbtAddConfirm')" :aria-label="t('config.nbtAddConfirm')"
           @click="confirmAdd">
-          <GlyphIcon name="check" :size="12" :weight="2.4" />
+          <GlyphIcon name="check" :size="12" />
         </button>
         <button class="nbt-act" v-tip="t('config.nbtAddCancel')" :aria-label="t('config.nbtAddCancel')"
           @click="cancelAdd">
-          <GlyphIcon name="close" :size="12" :weight="2.2" />
+          <GlyphIcon name="close" :size="12" />
         </button>
       </div>
 

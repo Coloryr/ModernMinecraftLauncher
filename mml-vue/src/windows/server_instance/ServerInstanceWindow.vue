@@ -44,7 +44,7 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *"
       <div class="si-head-actions">
         <BaseButton variant="ghost" size="sm" class="icon-btn-head" :disabled="loading"
           v-tip="t('serverInstance.guide')" :aria-label="t('serverInstance.guide')" @click="openGuide">
-          <GlyphIcon name="document" :size="15" :weight="1.8" />
+          <GlyphIcon name="document" :size="15" />
         </BaseButton>
         <InstanceSelect class="head-select" :instances="instances" :model-value="currentUuid"
           :placeholder="t('winExport.instance')" :disabled="busy || loading" :menu-min-width="260"
@@ -59,7 +59,7 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *"
         <button v-for="item in sections" :key="item.id" class="si-rail-item" :class="{ active: section === item.id }"
           :disabled="loading || (busy && item.id === 'start')" @click="section = item.id">
           <span class="si-rail-icon">
-            <GlyphIcon :name="item.icon" :size="16" :weight="1.8" />
+            <GlyphIcon :name="item.icon" :size="16" />
           </span>
           <span class="si-rail-text">
             <span class="si-rail-title">{{ t(item.labelKey) }}</span>

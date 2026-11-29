@@ -243,7 +243,7 @@ async function copyQq() {
       <div v-for="(item, i) in faqs" :key="item.q" class="faq-item overflow-hidden rounded-panel border border-border bg-card">
         <button class="faq-q flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-5 py-3.5 text-left text-title font-semibold text-fg [font-family:inherit] hover:bg-hover" @click="toggle(i)">
           <span>{{ item.q }}</span>
-          <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+          <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
             :style="{ transform: openIndex === i ? 'rotate(180deg)' : 'none' }">
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -267,7 +267,7 @@ async function copyQq() {
     <div class="lic-block mt-[22px] overflow-hidden rounded-panel border border-border bg-card">
       <button class="faq-q flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-5 py-3.5 text-left text-title font-semibold text-fg [font-family:inherit] hover:bg-hover" @click="licenseOpen = !licenseOpen">
         <span>{{ t("winHelp.license") }}</span>
-        <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+        <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
           :style="{ transform: licenseOpen ? 'rotate(180deg)' : 'none' }">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -306,7 +306,7 @@ async function copyQq() {
     <div class="lic-block mt-[22px] overflow-hidden rounded-panel border border-border bg-card">
       <button class="faq-q flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-5 py-3.5 text-left text-title font-semibold text-fg [font-family:inherit] hover:bg-hover" @click="servicesOpen = !servicesOpen">
         <span>{{ t("winHelp.services") }}</span>
-        <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+        <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
           :style="{ transform: servicesOpen ? 'rotate(180deg)' : 'none' }">
           <path d="m6 9 6 6 6-6" />
         </svg>

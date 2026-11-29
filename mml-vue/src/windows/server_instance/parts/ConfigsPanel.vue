@@ -174,7 +174,7 @@ function sizeText(size: number): string {
     <button class="ui-btn-icon" :disabled="busy || loading"
       v-tip="t('serverInstance.refresh')" :aria-label="t('serverInstance.refresh')"
       @click="refreshConfigs">
-      <GlyphIcon name="refresh" :size="14" :weight="2" />
+      <GlyphIcon name="refresh" :size="14" />
     </button>
   </div>
 
@@ -229,7 +229,7 @@ function sizeText(size: number): string {
           <div class="si-config-name">
             <button type="button" class="si-config-caret" @click="filesOpen = !filesOpen">
               <GlyphIcon class="si-caret-icon" :class="{ collapsed: !filesOpen }"
-                name="chevron-down" :size="13" :weight="2.4" />
+                name="chevron-down" :size="13" />
             </button>
             <span class="si-config-group-label" @click="filesOpen = !filesOpen">
               {{ t("serverInstance.configExisting") }}
@@ -259,7 +259,7 @@ function sizeText(size: number): string {
             </span>
             <span class="si-caret" :class="{ open: isConfigOpen(row.path) }"
               @click="row.dir && !configDeleteLocked(row.path) && toggleConfigExpand(row.path)">
-              <GlyphIcon v-if="row.dir && !configDeleteLocked(row.path)" name="chevron-down" :size="12" :weight="2.4" />
+              <GlyphIcon v-if="row.dir && !configDeleteLocked(row.path)" name="chevron-down" :size="12" />
             </span>
             <span class="si-name" :class="{ dir: row.dir }" :title="row.path"
               @click="row.dir
@@ -331,7 +331,7 @@ function sizeText(size: number): string {
           <div class="si-config-name">
             <button type="button" class="si-config-caret" @click="customOpen = !customOpen">
               <GlyphIcon class="si-caret-icon" :class="{ collapsed: !customOpen }"
-                name="chevron-down" :size="13" :weight="2.4" />
+                name="chevron-down" :size="13" />
             </button>
             <span class="si-config-group-label" @click="customOpen = !customOpen">
               {{ t("serverInstance.customTitle") }}
@@ -386,7 +386,7 @@ function sizeText(size: number): string {
           <div class="si-config-delete-cell si-custom-remove">
             <button class="ui-btn ui-btn-icon" :disabled="busy"
               :title="t('serverInstance.customRemove')" @click="removeCustomEntry(index)">
-              <GlyphIcon name="close" :size="12" :weight="2.2" />
+              <GlyphIcon name="close" :size="12" />
             </button>
           </div>
         </div>

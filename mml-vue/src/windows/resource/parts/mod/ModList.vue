@@ -315,7 +315,7 @@ const visible = computed(() => rows.value.slice(start.value, end.value));
           <button v-if="row.expandable" class="mod-tree-caret" :class="{ collapsed: !row.open }"
             :aria-expanded="row.open" v-tip="row.open ? t('resource.modCollapse') : t('resource.modExpand')"
             @click.stop="toggleExpand(row.key)" @pointerdown.stop>
-            <GlyphIcon name="chevron-down" :size="13" :weight="2.4" />
+            <GlyphIcon name="chevron-down" :size="13" />
           </button>
           <!-- 占位：没有下级的行也留出箭头的宽度，图标与名字才能对齐成一列 -->
           <span v-else class="mod-tree-caret-placeholder" />
@@ -393,7 +393,7 @@ const visible = computed(() => rows.value.slice(start.value, end.value));
         <span class="row-select-gap" />
         <button class="mod-tree-caret" :class="{ collapsed: !row.open }" :aria-expanded="row.open"
           @click.stop="togglePatches(row.parent)">
-          <GlyphIcon name="chevron-down" :size="12" :weight="2.4" />
+          <GlyphIcon name="chevron-down" :size="12" />
         </button>
         <span class="mod-patch-list-label">{{ t("resource.modPatchList") }}</span>
         <span class="mod-patch-list-count">{{ row.count }}</span>

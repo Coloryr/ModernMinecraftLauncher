@@ -91,7 +91,7 @@ function onKey(e: KeyboardEvent) {
           </span>
           <span class="set-search-path text-[11px] text-dim">
             {{ h.tabLabel }}
-            <GlyphIcon name="chevron-right" :size="10" :weight="2.6" />
+            <GlyphIcon name="chevron-right" :size="10" />
             <HighlightText :text="h.groupLabel" :query="query" />
           </span>
         </button>

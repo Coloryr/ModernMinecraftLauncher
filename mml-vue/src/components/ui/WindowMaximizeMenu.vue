@@ -72,14 +72,14 @@ onBeforeUnmount(() => {
         <button class="wc-menu-item" :class="{ 'is-active': fullscreen }" role="menuitem"
           @click="emit('toggleFullscreen')">
           <svg class="wc-menu-check" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor"
-            stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="m2.5 6.2 2.4 2.4 4.6-5.2" />
           </svg>
           {{ t("titlebar.fullscreen") }}
         </button>
         <button class="wc-menu-item" role="menuitem" @click="emit('fillScreen')">
           <svg class="wc-menu-check" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor"
-            stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="m2.5 6.2 2.4 2.4 4.6-5.2" />
           </svg>
           {{ t("titlebar.fillScreen") }}

@@ -11,6 +11,7 @@
 import { computed, ref, watch } from "vue";
 import { t } from "../lib/i18n";
 import { faviconOf, motdSegStyle } from "../lib/motd";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 import type { MotdDto } from "../lib/bindings";
 
 const props = withDefaults(
@@ -79,10 +80,7 @@ const iconUrl = computed(() => (iconFailed.value ? "" : faviconOf(props.motd)));
 <template>
   <div class="motd-card" :class="{ compact }">
     <button v-if="refreshable" class="motd-refresh" v-tip="t('server.refresh')" @click="$emit('refresh')">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round" :class="{ spin: loading }">
-        <path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" />
-      </svg>
+            <GlyphIcon name="refresh" :size="13" :class="{ spin: loading }" />
     </button>
 
     <!-- 图标只认服务器查询带回来的 favicon；没有 / 加载失败就什么都不画。

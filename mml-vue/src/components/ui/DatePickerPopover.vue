@@ -6,6 +6,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { formatDate, monthCells, parseDate, shiftMonth } from "../../lib/dateGrid";
+import GlyphIcon from "./GlyphIcon.vue";
 
 const props = defineProps<{
   /** 当前日期，YYYY-MM-DD；空串表示未选 */
@@ -198,17 +199,11 @@ watch(() => props.modelValue, syncView);
   <div ref="popEl" class="dp-pop" :style="popStyle">
     <div class="dp-head">
       <button type="button" class="dp-nav" :aria-label="t('date.prevMonth')" @click="shift(-1)">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round">
-          <path d="m15 18-6-6 6-6" />
-        </svg>
+        <GlyphIcon name="chevron-left" :size="14" />
       </button>
       <span class="dp-title">{{ title }}</span>
       <button type="button" class="dp-nav" :aria-label="t('date.nextMonth')" @click="shift(1)">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"
-          stroke-linecap="round">
-          <path d="m9 18 6-6-6-6" />
-        </svg>
+        <GlyphIcon name="chevron-right" :size="14" />
       </button>
     </div>
 

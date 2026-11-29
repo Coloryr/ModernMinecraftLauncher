@@ -203,8 +203,22 @@ pub(crate) fn app_has_window(label: &str) -> bool {
 /// 大厅模型要从表里取出来显式 `close`：丢弃 `Arc` 只是不引用它，取消令牌与后台任务
 /// 都还活着。
 ///
+/// 联机进行中的大厅是唯一例外：模型留在表里，房间与账户锁留到退出房间或退出应用，
+/// 重新打开大厅时按同一个 uuid 接回。判断在拿到 `Arc` 之后做，别持着模型表的锁去查会话。
+///
 /// - `uuid`: 窗口 uuid
 pub(crate) fn remove_window_model(uuid: &Uuid) {
+    let model = WINDOW_MODELS.read().unwrap().get(uuid).cloned();
+    let keep = model
+        .and_then(|model| {
+            model
+                .downcast::<crate::windows::lobby::model::LobbyModel>()
+                .ok()
+        })
+        .is_some_and(|model| model.in_room());
+    if keep {
+        return;
+    }
     let model = WINDOW_MODELS.write().unwrap().remove(uuid);
     if let Some(model) = model.and_then(|m| {
         m.downcast::<crate::windows::lobby::model::LobbyModel>()

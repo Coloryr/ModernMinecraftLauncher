@@ -231,7 +231,7 @@ watch(lockServerError, async (msg) => {
           spellcheck="false" autocomplete="off" :placeholder="lockServerPlaceholder" @input="lockServerError = ''"
           @blur="checkLockServerUuid" />
         <BaseButton size="sm" variant="accent" class="lock-add-btn" @click="addLock">
-          <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("winSettings.loginLockAdd") }}
+          <GlyphIcon name="plus" :size="13" /> {{ t("winSettings.loginLockAdd") }}
         </BaseButton>
       </div>
       <p v-if="lockServerError" class="lock-server-hint">{{ lockServerError }}</p>
@@ -306,7 +306,7 @@ watch(lockServerError, async (msg) => {
     <div class="program-icon-row">
       <div class="program-icon-preview">
         <img v-if="programIcon" :src="programIcon" alt="" />
-        <GlyphIcon v-else name="image" :size="22" :weight="1.6" />
+        <GlyphIcon v-else name="image" :size="22" />
       </div>
       <BaseButton size="sm" @click="pickProgramIcon">{{ t("winSettings.programIconPick") }}</BaseButton>
       <BaseButton v-if="programIcon" size="sm" variant="danger" @click="clearProgramIcon">

@@ -173,6 +173,29 @@ impl Client {
         abortable(handle_response(resp)).await
     }
 
+    /// 发送 POST 请求，表单请求体，返回状态码与响应文本
+    ///
+    /// 平台把失败原因写在响应体里时用这个方法：既要看到状态码，也要拿到原始文本，
+    /// 例如 SakuraFrp 失败会给 500 加 `{"code":401,"msg":"访问密钥无效"}`。
+    ///
+    /// - `url`: 请求地址
+    /// - `params`: 表单字段列表，见 [`FormField`]
+    ///
+    /// # 返回值
+    ///
+    /// 状态码与响应体文本
+    pub async fn post_form_get_status_text(
+        &self,
+        url: &str,
+        params: &[FormField<'_>],
+    ) -> CoreResult<(u16, String)> {
+        let req = self.inner.post(url).form(params);
+        let resp = abortable(async move { req.send().await.map_err(map_err) }).await?;
+        let status = resp.status().as_u16();
+        let text = abortable(async move { resp.text().await.map_err(map_err) }).await?;
+        Ok((status, text))
+    }
+
     /// 发送 POST 请求，表单请求体，返回原始响应
     ///
     /// 用于需要对非 2xx 响应自行解析 body 的场景，如 OAuth 设备码轮询中

@@ -169,7 +169,7 @@ function pageFileCount(id: string): number {
         :style="{ background: a.color }" :aria-label="t(`winSettings.accent.${a.id}`)"
         v-tip="t(`winSettings.accent.${a.id}`)" @click="setAccent(a.id)">
         <svg v-if="accent === a.id" viewBox="0 0 24 24" width="16" height="16" fill="none" :stroke="a.check"
-          stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="m5 13 4 4L19 7" />
         </svg>
       </button>
@@ -179,7 +179,7 @@ function pageFileCount(id: string): number {
         :class="{ active: accent === 'custom' }"
         v-tip="t('winSettings.accent.custom')">
         <svg v-if="accent === 'custom'" viewBox="0 0 24 24" width="16" height="16" fill="none"
-          class="accent-icon accent-check" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+          class="accent-icon accent-check" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="m5 13 4 4L19 7" />
         </svg>
         <input class="absolute inset-0 opacity-0 cursor-pointer" type="color" :value="customAccent"
@@ -293,12 +293,12 @@ function pageFileCount(id: string): number {
         <!-- 上移 / 下移：排在第一个 / 最后一个时对应的按钮禁用 -->
         <button class="ui-btn-icon" :disabled="index === 0" v-tip="t('winSettings.customCssMoveUp')"
           :aria-label="t('winSettings.customCssMoveUp')" @click="moveCustomCss(item.id, -1)">
-          <GlyphIcon name="arrow-up" :size="14" :weight="2" />
+          <GlyphIcon name="arrow-up" :size="14" />
         </button>
         <button class="ui-btn-icon" :disabled="index === client.customCss.length - 1"
           v-tip="t('winSettings.customCssMoveDown')" :aria-label="t('winSettings.customCssMoveDown')"
           @click="moveCustomCss(item.id, 1)">
-          <GlyphIcon name="arrow-down" :size="14" :weight="2" />
+          <GlyphIcon name="arrow-down" :size="14" />
         </button>
         <BaseButton size="sm" variant="danger" @click="removeCustomCss(item.id)">
           {{ t("winSettings.customCssRemove") }}

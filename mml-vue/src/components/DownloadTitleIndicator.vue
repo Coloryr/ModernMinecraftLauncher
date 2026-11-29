@@ -15,6 +15,7 @@ import { computed } from "vue";
 import { t } from "../lib/i18n";
 import { useDownloadProgress } from "../composables/useDownloadProgress";
 import { openWindow } from "../windows/windowManager";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 import type { DownloadTaskDto } from "../lib/bindings";
 
 const { tasks, percent } = useDownloadProgress();
@@ -71,12 +72,7 @@ const iconState = computed(() => {
   <button v-if="count > 0" class="dl-indicator" :class="iconState" v-tip="tipText" :aria-label="t('features.download')"
     @click="openWindow('download')">
     <span class="dl-ind-icon">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3v12" />
-        <path d="m7 12 5 5 5-5" />
-        <path d="M4 21h16" />
-      </svg>
+            <GlyphIcon name="download" :size="17" />
     </span>
     <!-- 进度：细条贴在图标下沿。还有没下完的就显示（结束是满格，没信息量） -->
     <span v-if="showBar" class="dl-ind-track">

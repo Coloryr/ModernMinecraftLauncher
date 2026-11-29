@@ -1,12 +1,18 @@
-//! 正版账户验证、映射大厅预留接口及陶瓦联机操作。
+//! 正版账户验证、陶瓦联机操作与本机局域网检测。
 
+mod frp;
 mod install;
+mod keys;
+mod local;
 pub(crate) mod model;
 mod room;
 mod runtime;
 
 use crate::{
-    dtos::{LobbyViewDto, MappingLobbyDto},
+    dtos::{
+        LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpKeysDto, LobbyFrpNodeDto, LobbyTunnelDto,
+        LobbyViewDto,
+    },
     err_keys,
 };
 use model::LobbyModel;
@@ -31,8 +37,12 @@ pub async fn lobby_prepare(app: AppHandle) -> Result<LobbyViewDto, String> {
     if model.cancel.is_cancelled() {
         return Err(err_keys::LOBBY_CLOSED.into());
     }
-    let view = model.view.lock().unwrap().clone();
+    let mut view = model.view.lock().unwrap().clone();
     if !view.account_uuid.is_empty() {
+        view.installed = install::installed();
+        view.local_games = model.local_games();
+        view.local_scanning = model.local_scanning();
+        view.frp = frp::dto(&model);
         return Ok(view);
     }
     let lease = mml_auth::auths::lock_current().ok_or(err_keys::LOBBY_ACCOUNT)?;
@@ -60,10 +70,16 @@ pub async fn lobby_prepare(app: AppHandle) -> Result<LobbyViewDto, String> {
         return Err(err_keys::LOBBY_ACCOUNT.into());
     }
     account.save();
+    // 账户验证成功后才开实时扫描，验证失败 / 关窗不会留下监听线程
+    let _ = model.set_local_scan(true);
     let mut view = model.view.lock().unwrap();
     view.account = account.user_name;
     view.account_uuid = key.uuid;
     view.state.state = "stopped".into();
+    view.installed = install::installed();
+    view.local_games = model.local_games();
+    view.local_scanning = model.local_scanning();
+    view.frp = frp::dto(&model);
     Ok(view.clone())
 }
 
@@ -86,8 +102,12 @@ pub async fn lobby_status() -> Result<LobbyViewDto, String> {
         let mut view = model.view.lock().unwrap();
         model::accept_state(current.as_ref(), &session, &mut view, state);
     }
-    let view = model.view.lock().unwrap().clone();
-    Ok(view)
+    let mut view = model.view.lock().unwrap();
+    view.installed = install::installed();
+    view.local_games = model.local_games();
+    view.local_scanning = model.local_scanning();
+    view.frp = frp::dto(&model);
+    Ok(view.clone())
 }
 
 /// 下载并启动陶瓦，取版本与公共节点
@@ -128,6 +148,207 @@ pub async fn lobby_start() -> Result<LobbyViewDto, String> {
         nodes = runtime::nodes() => nodes,
     };
     model.view.lock().unwrap().nodes = nodes;
+    lobby_status().await
+}
+
+/// 下载并校验陶瓦，先不启动
+///
+/// # 返回值
+///
+/// 安装完成后的视图；平台不支持、下载或校验失败返回错误
+#[gui_macros::command]
+pub async fn lobby_install() -> Result<LobbyViewDto, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    runtime::install(&model).await?;
+    lobby_status().await
+}
+
+/// 开 / 关本机局域网实时扫描
+///
+/// - `enable`: true 打开监听，false 停止；已检测到的列表保留到超时
+///
+/// # 返回值
+///
+/// 切换成功返回 `Ok(())`；窗口已关闭或监听启动失败返回错误
+#[gui_macros::command]
+pub fn lobby_local_scan(enable: bool) -> Result<(), String> {
+    let model = model::get()?;
+    model.check()?;
+    model.set_local_scan(enable)
+}
+
+/// 下载 frpc（NATFRP / OpenFRP / 自定义），已就位就跳过
+///
+/// - `kind`: 启动来源
+///
+/// # 返回值
+///
+/// 下载完成后的视图；平台不支持、下载、校验或解包失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_download(kind: String) -> Result<LobbyViewDto, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::ensure(&model, &kind).await?;
+    lobby_status().await
+}
+
+/// 获取某个平台的隧道列表
+///
+/// - `kind`: natfrp / openfrp
+/// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
+///
+/// # 返回值
+///
+/// 该账户下的隧道；凭据为空或接口失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_tunnels(
+    kind: String,
+    credential: String,
+) -> Result<Vec<LobbyTunnelDto>, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::tunnels(&kind, &credential).await
+}
+
+/// 映射一条隧道：自动下载 frpc 并启动
+///
+/// - `kind`: natfrp / openfrp
+/// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
+/// - `tunnel`: 隧道 id
+///
+/// # 返回值
+///
+/// 启动后的视图；已有进程、凭据或 id 非法、平台拒绝时返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_map(
+    kind: String,
+    credential: String,
+    tunnel: String,
+) -> Result<LobbyViewDto, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::map(&model, &kind, &credential, &tunnel).await?;
+    lobby_status().await
+}
+
+/// 获取 NATFRP 节点列表
+///
+/// - `credential`: NATFRP 访问密钥
+///
+/// # 返回值
+///
+/// 节点列表；凭据为空或接口失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_nodes(credential: String) -> Result<Vec<LobbyFrpNodeDto>, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::nodes(&credential).await
+}
+
+/// 获取 NATFRP 账户信息
+///
+/// - `credential`: NATFRP 访问密钥
+///
+/// # 返回值
+///
+/// 用户名、用户组等级与隧道数上限；凭据为空或接口失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_account(credential: String) -> Result<LobbyFrpAccountDto, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::account(&credential).await
+}
+
+/// 检测 NATFRP 节点延迟
+///
+/// - `hosts`: 节点地址列表，顺序与返回值一一对应
+///
+/// # 返回值
+///
+/// 每个地址的延迟，单位毫秒；0 表示超时或连不上
+#[gui_macros::command]
+pub async fn lobby_frp_ping(hosts: Vec<String>) -> Vec<u32> {
+    frp::ping(&hosts).await
+}
+
+/// 创建一条 NATFRP 隧道
+///
+/// - `credential`: NATFRP 访问密钥
+/// - `tunnel`: 隧道参数
+///
+/// # 返回值
+///
+/// 创建后重新拉到的隧道列表；凭据为空、参数不合法或平台拒绝时返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_create(
+    credential: String,
+    tunnel: LobbyFrpCreateDto,
+) -> Result<Vec<LobbyTunnelDto>, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::create(&credential, &tunnel).await
+}
+
+/// 读取本地保存的 FRP 凭据
+///
+/// # 返回值
+///
+/// NATFRP 访问密钥与 OpenFRP 登录凭据；还没保存过时都是空串
+#[gui_macros::command]
+pub fn lobby_frp_keys() -> LobbyFrpKeysDto {
+    keys::get()
+}
+
+/// 保存 FRP 凭据到本地，与账户数据库同目录
+///
+/// - `natfrp`: NATFRP 访问密钥
+/// - `openfrp`: OpenFRP 登录凭据
+///
+/// # 返回值
+///
+/// 保存成功返回 `Ok(())`；写盘失败返回错误
+#[gui_macros::command]
+pub fn lobby_frp_keys_save(natfrp: String, openfrp: String) -> Result<(), String> {
+    keys::set(natfrp, openfrp)
+}
+
+/// 启动 frpc
+///
+/// 自定义来源用配置文本拉起；NATFRP / OpenFRP 走隧道映射。
+///
+/// - `kind`: 启动来源
+/// - `config`: 自定义来源的 frpc 配置文本
+///
+/// # 返回值
+///
+/// 启动后的视图；已有进程、配置为空、来源未接入或启动失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_start(kind: String, config: String) -> Result<LobbyViewDto, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::start(&model, &kind, &config).await?;
+    lobby_status().await
+}
+
+/// 停止 frpc
+///
+/// # 返回值
+///
+/// 停止后的视图
+#[gui_macros::command]
+pub async fn lobby_frp_stop() -> Result<LobbyViewDto, String> {
+    let model = model::get()?;
+    model.check()?;
+    frp::stop(&model);
     lobby_status().await
 }
 
@@ -228,42 +449,28 @@ pub async fn lobby_launch_game(app: AppHandle, uuid: String) -> Result<(), Strin
 }
 
 /// 释放大厅会话，单窗口页面离开时调用
+///
+/// 联机进行中不释放，页面切回时接回同一个会话。
 #[gui_macros::command]
 pub fn lobby_close() {
     let _ = crate::windows::lifecycle::drop_model_for_kind("lobby");
 }
 
-/// 映射大厅预留查询接口，后端服务尚未接入
+/// 关闭真实窗口前的收尾：联机进行中只收起界面
 ///
-/// # 返回值
-///
-/// 不可用状态与空房间列表
-#[gui_macros::command]
-pub fn lobby_mapping_list() -> Result<MappingLobbyDto, String> {
-    model::get()?.check()?;
-    Ok(MappingLobbyDto {
-        available: false,
-        rooms: Vec::new(),
-    })
-}
-
-/// 映射大厅预留操作接口
-///
-/// - `action`: 创建或加入操作
-/// - `room`: 房间标识
-///
-/// # 返回值
-///
-/// 恒为 `err.lobbyMapping`，后端尚未接入
-#[gui_macros::command]
-pub fn lobby_mapping_action(action: String, room: String) -> Result<(), String> {
-    model::get()?.check()?;
-    let _ = (action, room);
-    Err(err_keys::LOBBY_MAPPING.into())
-}
-
-/// 关闭真实窗口前先取消任务并释放账户
+/// 房间已就绪时模型留在窗口模型表里，陶瓦会话与账户锁一起留到退出房间或退出应用；
+/// 否则照常取消任务、释放账户。
 pub(crate) fn cancel() {
+    if let Ok(model) = model::get() {
+        if model.in_room() {
+            return;
+        }
+        model.close();
+    }
+}
+
+/// 应用退出前收掉大厅：后台保留的会话也在这里结束
+pub(crate) fn shutdown() {
     if let Ok(model) = model::get() {
         model.close();
     }

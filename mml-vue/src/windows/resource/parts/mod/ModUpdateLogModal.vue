@@ -258,7 +258,7 @@ function shortSha1(value: string): string {
       <p v-if="onlyProjectId" class="log-only m-0 mb-2 flex items-center gap-1.5 rounded-ctl border border-accent-border bg-accent-soft px-2 py-[5px] text-body text-accent">
         <span>{{ t("resource.updateLogOnly", { name: onlyName }) }}</span>
         <button class="log-only-x inline-flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-[4px] border-0 bg-transparent p-0 text-[inherit] hover:bg-hover" :aria-label="t('resource.cancel')" @click="onlyProjectId = ''">
-          <GlyphIcon name="close" :size="12" :weight="2.4" />
+          <GlyphIcon name="close" :size="12" />
         </button>
       </p>
 

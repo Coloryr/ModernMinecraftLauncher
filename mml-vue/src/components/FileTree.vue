@@ -2,6 +2,7 @@
 // 文件树（递归组件）：目录可展开 / 收起，节点带勾选框
 // checked 保存叶子文件的 key 集合；目录勾选态由后代文件推导：全选 / 半选 / 未选
 import { collectFileKeys, type FileNode } from "../lib/fileTree";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 import FileTree from "./FileTree.vue";
 
 defineProps<{
@@ -48,7 +49,7 @@ function onChevronClick(node: FileNode) {
         <!-- 展开 / 收起 -->
         <span v-if="node.isDir" class="ftree-chevron" :class="{ open: expanded.has(node.key) }"
           @click="onChevronClick(node)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -64,15 +65,8 @@ function onChevronClick(node: FileNode) {
             " />
 
         <!-- 图标 -->
-        <svg v-if="node.isDir" viewBox="0 0 24 24" width="14" height="14" fill="none" class="ftree-ico tree-folder-icon"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-        </svg>
-        <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" class="ftree-ico">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" />
-          <path d="M14 2v6h6" />
-        </svg>
+                <GlyphIcon name="folder" :size="14" class="ftree-ico tree-folder-icon" />
+                <GlyphIcon name="document" :size="14" class="ftree-ico" />
 
         <span class="ftree-name">{{ node.name }}</span>
       </div>

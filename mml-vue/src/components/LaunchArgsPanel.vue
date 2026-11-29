@@ -385,7 +385,7 @@ const gcOptions = computed(() => [
       <button class="advanced-toggle" @click="advancedOpen = !advancedOpen">
         <span>{{ t("args.advanced") }}</span>
         <svg class="args-chevron" :class="{ flip: advancedOpen }" viewBox="0 0 24 24" width="13" height="13" fill="none"
-          stroke="currentColor" stroke-width="2">
+          stroke="currentColor" stroke-width="1.5">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
@@ -441,7 +441,7 @@ const gcOptions = computed(() => [
             </button>
           </div>
           <button class="line-add" @click="addLine('jvmArgs')">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
 
           <!-- 附加游戏参数 -->
@@ -456,7 +456,7 @@ const gcOptions = computed(() => [
             </button>
           </div>
           <button class="line-add" @click="addLine('gameArgs')">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
 
           <!-- 附加 classpath -->
@@ -471,7 +471,7 @@ const gcOptions = computed(() => [
             </button>
           </div>
           <button class="line-add" @click="addLine('classPath')">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
 
           <!-- 附加环境变量（键值对） -->
@@ -488,7 +488,7 @@ const gcOptions = computed(() => [
             </button>
           </div>
           <button class="line-add" @click="addEnv">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
         </div>
       </CollapsePanel>

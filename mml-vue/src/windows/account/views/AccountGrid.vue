@@ -19,6 +19,7 @@ import AccountActions from "../../../components/AccountActions.vue";
 import AccountTypeBadge from "../../../components/AccountTypeBadge.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
 import AccountEmpty from "../AccountEmpty.vue";
+import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import type { AccountStoreDto } from "../../../lib/bindings";
 
 const props = defineProps<{
@@ -142,11 +143,7 @@ function hidePreview() {
         </div>
         <!-- 头像由皮肤渲染而来：皮肤都没有时不再显示"无头像"，只留皮肤/披风占位 -->
         <div v-else-if="!imageFailed(acc, 'skin')" class="img-ph img-avatar-ph flex h-14 w-14 select-none flex-col items-center justify-center gap-[5px] border border-dashed border-border text-[10px] text-dim">
-          <svg class="opacity-[0.55]" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"
-            stroke-linecap="round">
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
-          </svg>
+                    <GlyphIcon name="user" :size="20" class="opacity-[0.55]" />
           <span>{{ t("account.noAvatar") }}</span>
         </div>
         <div v-if="!imageFailed(acc, 'skin')" class="img-box img-skin-box relative h-24 w-12 shrink-0">
@@ -160,11 +157,7 @@ function hidePreview() {
           <div v-if="imageLoading(acc, 'skin')" class="img-spin absolute inset-0 flex items-center justify-center" />
         </div>
         <div v-else class="img-ph img-skin-ph flex h-24 w-12 select-none flex-col items-center justify-center gap-[5px] rounded-[5px] border border-dashed border-border text-[10px] text-dim">
-          <svg class="opacity-[0.55]" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"
-            stroke-linecap="round">
-            <circle cx="12" cy="5" r="2.4" />
-            <path d="M9.5 9h5l1.5 6h-2l-.8 7h-2.4l-.8-7h-2z" />
-          </svg>
+                    <GlyphIcon name="user" :size="20" class="opacity-[0.55]" />
           <span>{{ t("account.noSkin") }}</span>
         </div>
         <div v-if="!imageFailed(acc, 'cape')" class="img-box img-cape-box relative h-24 w-12 shrink-0">
@@ -176,7 +169,7 @@ function hidePreview() {
           <div v-if="imageLoading(acc, 'cape')" class="img-spin absolute inset-0 flex items-center justify-center" />
         </div>
         <div v-else class="img-ph img-cape-ph flex h-24 w-12 select-none flex-col items-center justify-center gap-[5px] rounded-[5px] border border-dashed border-border text-[10px] text-dim">
-          <svg class="opacity-[0.55]" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"
+          <svg class="opacity-[0.55]" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 3h8l1 3-1 3v12l-4-2.5L8 21V9L7 6z" />
           </svg>

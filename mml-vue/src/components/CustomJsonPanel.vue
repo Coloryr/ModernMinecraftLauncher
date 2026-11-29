@@ -159,7 +159,7 @@ async function create() {
 
     <!-- 最后一行：新建一份自定义 JSON -->
     <BaseButton class="json-add" variant="ghost" @click="openCreate">
-      <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("customJson.add") }}
+      <GlyphIcon name="plus" :size="13" /> {{ t("customJson.add") }}
     </BaseButton>
 
     <!-- 编辑弹窗：原文是 JSON，等宽字、竖排换行都保留 -->

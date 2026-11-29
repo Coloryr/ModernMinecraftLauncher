@@ -108,7 +108,7 @@ function clearImage() {
         <div class="mode-grid grid grid-cols-2 gap-2.5">
           <button v-for="m in MODES" :key="m.value" type="button" class="mode-card"
             :class="{ active: viewMode === m.value }" @click="pickMode(m.value)">
-            <GlyphIcon :name="m.icon" :size="18" :weight="1.8" />
+            <GlyphIcon :name="m.icon" :size="18" />
             <span class="mode-name">{{ t(m.label) }}</span>
             <span class="mode-desc">{{ t(m.desc) }}</span>
           </button>

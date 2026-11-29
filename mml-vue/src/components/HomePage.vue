@@ -4,7 +4,6 @@
 import { computed } from "vue";
 import { t } from "../lib/i18n";
 import { buildChannelClass, buildNoticeKey, isSourceBuild, isTestBuild } from "../lib/buildInfo";
-import { showToast } from "../lib/toast";
 import { openWindow } from "../windows/windowManager";
 import type { InstanceInfoDto, NewsItem } from "../lib/bindings";
 import NewsPanel from "./NewsPanel.vue";
@@ -101,9 +100,9 @@ const emit = defineEmits<{
   (e: "open", url: string): void;
 }>();
 
-/** 联机大厅暂未开放：功能入口还在，点了只提示「制作中」 */
+/** 联机大厅：账户验证与会话准备由 windowManager 统一处理 */
 function onLobby() {
-  showToast(t("actions.comingSoon", { name: t("home.lobby") }));
+  void openWindow("lobby");
 }
 
 </script>
@@ -113,7 +112,7 @@ function onLobby() {
     <!-- 测试版 / 预发布版提示：压在主页最上方，打开启动器第一眼就能看到 -->
     <div v-if="isTestBuild" class="build-notice" :class="buildChannelClass">
       <svg class="build-notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round">
+        stroke-width="1.5" stroke-linecap="round">
         <path d="M12 8v5M12 16.5h.01" />
         <path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
       </svg>
@@ -131,15 +130,10 @@ function onLobby() {
     <!-- 无实例：空实例引导块 -->
     <div v-if="empty" class="empty-block">
       <div class="empty-block-icon">
-        <!-- 图标跟随所在色块的文字色，.empty-block-icon 已把 color 定为白色 -->
-        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3z" />
-          <path d="M4.5 7.5 12 12l7.5-4.5" />
-          <path d="M12 12v9" />
-        </svg>
+        <!-- 图标跟随所在色块的文字色，.empty-block-icon 已把 color 定为白色；立方体用图标表那版 -->
+        <GlyphIcon name="cube" :size="44" />
         <span class="empty-block-badge">
-          <GlyphIcon name="plus" :size="16" :weight="2.6" />
+          <GlyphIcon name="plus" :size="16" />
         </span>
       </div>
       <h2 class="empty-block-title">{{ t("empty.title") }}</h2>
@@ -149,7 +143,7 @@ function onLobby() {
           {{ t("empty.addAccount") }}
         </button>
         <button class="empty-block-btn primary" @click="emit('add-instance')">
-          <GlyphIcon name="plus" :size="14" :weight="2.2" /> {{ t("empty.addInstance") }}
+          <GlyphIcon name="plus" :size="14" /> {{ t("empty.addInstance") }}
         </button>
       </div>
     </div>
@@ -182,17 +176,16 @@ function onLobby() {
         <button type="button" class="last-drop" :disabled="!canLaunchMenu" v-tip="t('launchMenu.more')"
           :aria-label="t('launchMenu.more')" :aria-expanded="launchMenuOpen"
           @click="emit('launch-menu', $event)">
-          <GlyphIcon name="chevron-down" :size="14" :weight="2.2" />
+          <GlyphIcon name="chevron-down" :size="14" />
         </button>
       </div>
     </div>
 
     <div class="entry-cards">
-      <!-- 联机大厅：入口保留，点了只提示「制作中」 -->
-      <!-- 联机大厅：还没上线，只在源码启动（测试版）时露出来 -->
+      <!-- 联机大厅：只在源码启动（测试版）时露出来 -->
       <button v-if="isSourceBuild" class="entry-card lobby" @click="onLobby">
         <span class="entry-icon">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
             <circle cx="9" cy="7" r="4" />
@@ -209,13 +202,7 @@ function onLobby() {
       <!-- 方块列表：独立窗口 -->
       <button class="entry-card lottery" @click="openWindow('block')">
         <span class="entry-icon">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3z" />
-            <path d="M4.5 7.5 12 12l7.5-4.5" />
-            <path d="M12 12v9" />
-            <path d="M19.5 11v6L12 21" />
-          </svg>
+          <GlyphIcon name="cube" :size="26" />
         </span>
         <span class="entry-text">
           <span class="entry-title">{{ t("home.blocks") }}</span>

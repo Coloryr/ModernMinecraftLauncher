@@ -431,7 +431,7 @@ watch(source, loadSource);
             spellcheck="false" :disabled="searching" @keydown.enter="submitSearch" />
           <button v-if="filter" class="input-clear search-clear" :aria-label="t('common.clearSearch')"
             @mousedown.prevent @click="clearSearch">
-            <GlyphIcon name="close" :size="12" :weight="2.4" />
+            <GlyphIcon name="close" :size="12" />
           </button>
         </div>
         <button class="search-btn" :disabled="searching" @click="submitSearch">

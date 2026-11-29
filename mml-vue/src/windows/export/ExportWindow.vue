@@ -1117,7 +1117,7 @@ onBeforeUnmount(() => {
                     :placeholder="t('winExport.searchMods')" />
                   <button v-if="modKeyword" class="input-clear search-clear"
                     :aria-label="t('common.clearSearch')" @mousedown.prevent @click="modKeyword = ''">
-                    <GlyphIcon name="close" :size="12" :weight="2.4" />
+                    <GlyphIcon name="close" :size="12" />
                   </button>
                 </div>
                 <BaseButton size="sm" @click="pickAllMods(true)">{{ t("winExport.selectAll") }}</BaseButton>
@@ -1189,7 +1189,7 @@ onBeforeUnmount(() => {
       <BaseButton size="sm" variant="primary" class="export-submit" :disabled="busy || loadingInfo || !info || !filePicksReady"
         :aria-busy="loadingFilePicks"
         @click="startExport()">
-        <GlyphIcon :name="loadingFilePicks ? 'refresh' : 'export'" :class="{ 'animate-spin': loadingFilePicks }" :size="15" :weight="1.8" />
+        <GlyphIcon :name="loadingFilePicks ? 'refresh' : 'export'" :class="{ 'animate-spin': loadingFilePicks }" :size="15" />
         {{ loadingFilePicks ? t("winExport.loadingFileSelection") : running ? t("winExport.exporting") : t("winExport.exportBtn") }}
       </BaseButton>
     </div>

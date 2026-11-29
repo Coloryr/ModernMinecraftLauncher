@@ -14,6 +14,7 @@ import { computed, onMounted, onUnmounted } from "vue";
 import { t } from "../lib/i18n";
 import { resourceOverallPercent } from "../lib/progress";
 import { useResourceStatus } from "../lib/resourceTasks";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 import { openResourcePopup } from "../windows/windowManager";
 import type { ResourceTaskDto } from "../lib/bindings";
 
@@ -79,12 +80,7 @@ const iconState = computed(() => {
   <button v-if="tasks.length" class="rs-indicator" :class="iconState" v-tip="tipText"
     :aria-label="t('addResource.bar.title')" @click="openResourcePopup()">
     <span class="rs-ind-icon">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"
-        stroke-linecap="round" stroke-linejoin="round">
-        <!-- 墨迹范围与另外两个指示器一致（y 3–21、居中）：原来那版画到 y 18，看着偏高 -->
-        <path d="m12 3 9 6-9 6-9-6 9-6Z" />
-        <path d="m3 15 9 6 9-6" />
-      </svg>
+      <GlyphIcon name="cube" :size="17" />
     </span>
     <!-- 进度：细条贴在图标下沿。进行中才显示（结束是满格，没信息量） -->
     <span v-if="running.length" class="rs-ind-track">

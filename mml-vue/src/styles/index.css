@@ -11,6 +11,7 @@
 @import "./scrollbar.css";
 @import "./tip.css";
 @import "./monaco-find.css";
+@import "./parts/page.css";
 @import "./parts/ctxmenu.css";
 @import "./parts/pack-card.css";
 @import "./parts/project-search.css";

@@ -756,42 +756,30 @@ onBeforeUnmount(() => {
         <DownloadTitleIndicator />
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('logWindow.refreshList')"
           :aria-label="t('logWindow.refreshList')" @click="refreshList">
-          <GlyphIcon name="refresh" :size="15" :weight="1.8" />
+          <GlyphIcon name="refresh" :size="15" />
         </BaseButton>
         <BaseButton v-if="!liveSource" size="sm" variant="ghost" class="icon-btn-head" :disabled="analyzing"
           v-tip="analyzing ? t('logWindow.analyzing') : t('logWindow.analyze')"
           :aria-label="analyzing ? t('logWindow.analyzing') : t('logWindow.analyze')" @click="analyzeManually">
-          <GlyphIcon name="alert" :size="15" :weight="1.8" />
+          <GlyphIcon name="alert" :size="15" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head"
           v-tip="t('logWindow.openDir')" :aria-label="t('logWindow.openDir')" @click="openLogDir">
-          <GlyphIcon name="folder" :size="15" :weight="1.8" />
+          <GlyphIcon name="folder" :size="15" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('logWindow.search')"
           :aria-label="t('logWindow.search')" @click="onSearch">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"
-            stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4.5 4.5" />
-          </svg>
+                    <GlyphIcon name="search" :size="15" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="uploading"
           v-tip="uploading ? t('logWindow.uploading') : t('logWindow.upload')"
           :aria-label="uploading ? t('logWindow.uploading') : t('logWindow.upload')" @click="uploadAsk = true">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4" />
-            <path d="m7 9 5-5 5 5" />
-            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-          </svg>
+          <GlyphIcon name="export" :size="15" />
         </BaseButton>
         <!-- 测试启动 / 停止：也是图标按钮，但它会改变实例状态，所以给一档有色变体与三个幽灵按钮区分 -->
         <BaseButton v-if="running" size="sm" variant="danger" class="icon-btn-head" v-tip="t('logWindow.stop')"
           :aria-label="t('logWindow.stop')" @click="stopAsk = true">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"
-            stroke-linecap="round" stroke-linejoin="round">
-            <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
-          </svg>
+          <GlyphIcon name="stop" :size="15" />
         </BaseButton>
         <!-- 启动中不锁按钮：检查资源 / 下载阶段再点一次就是取消启动 -->
         <BaseButton v-else size="sm" :variant="launching ? 'primary' : 'accent'" class="icon-btn-head"
@@ -861,7 +849,7 @@ onBeforeUnmount(() => {
       <div class="modal-actions">
         <BaseButton :disabled="uploading" @click="uploadAsk = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="uploading" @click="doUpload">
-          <GlyphIcon v-if="uploading" class="upload-spin" name="refresh" :size="15" :weight="2" />
+          <GlyphIcon v-if="uploading" class="upload-spin" name="refresh" :size="15" />
           {{ t(uploading ? "logWindow.uploading" : "logWindow.upload") }}
         </BaseButton>
       </div>
@@ -873,7 +861,7 @@ onBeforeUnmount(() => {
       <div class="modal-actions">
         <BaseButton :disabled="uploading" @click="crashAsk = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="uploading" @click="doUpload">
-          <GlyphIcon v-if="uploading" class="upload-spin" name="refresh" :size="15" :weight="2" />
+          <GlyphIcon v-if="uploading" class="upload-spin" name="refresh" :size="15" />
           {{ t(uploading ? "logWindow.uploading" : "logWindow.upload") }}
         </BaseButton>
       </div>

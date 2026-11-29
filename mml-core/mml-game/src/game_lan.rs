@@ -1,6 +1,7 @@
 //! 局域网游戏相关，基于组播发现
 
 use std::{
+    io::ErrorKind,
     mem::MaybeUninit,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4, SocketAddrV6},
     sync::{
@@ -8,6 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
+    time::Duration,
 };
 
 use mml_base::events::EventArgHandler;
@@ -113,6 +115,10 @@ impl GameLan {
         socket_v4
             .bind(&SockAddr::from(bind_addr_v4))
             .map_err(socket_err)?;
+        // 有读超时，stop 后阻塞的接收线程才能在下一次超时时看到标志退出
+        socket_v4
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .map_err(socket_err)?;
         let addr_v4 = IPV4.parse::<Ipv4Addr>().map_err(socket_err)?;
 
         let mut socket_v6 = None;
@@ -127,6 +133,9 @@ impl GameLan {
             let bind_addr_v6 = SocketAddrV6::new(Ipv6Addr::UNSPECIFIED, PORT, 0, 0);
             sock_v6
                 .bind(&SockAddr::from(bind_addr_v6))
+                .map_err(socket_err)?;
+            sock_v6
+                .set_read_timeout(Some(Duration::from_millis(200)))
                 .map_err(socket_err)?;
 
             socket_v6 = Some(sock_v6);
@@ -346,6 +355,11 @@ impl GameLan {
                                 }
                             }
                         }
+                        Err(err)
+                            if matches!(
+                                err.kind(),
+                                ErrorKind::WouldBlock | ErrorKind::TimedOut
+                            ) => {}
                         Err(err) => {
                             mml_log::error_type(socket_err(err));
                         }
@@ -385,6 +399,11 @@ impl GameLan {
                                     }
                                 }
                             }
+                            Err(err)
+                                if matches!(
+                                    err.kind(),
+                                    ErrorKind::WouldBlock | ErrorKind::TimedOut
+                                ) => {}
                             Err(err) => {
                                 mml_log::error_type(socket_err(err));
                             }

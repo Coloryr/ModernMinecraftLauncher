@@ -56,6 +56,19 @@ impl WorkerLease {
     }
 }
 
+/// 只下载并校验陶瓦，不启动工作进程
+///
+/// - `model`: 大厅模型，下载进度写进它的视图
+///
+/// # 返回值
+///
+/// 下载并校验成功返回 `Ok(())`；平台不支持、下载或解包失败返回错误
+pub(super) async fn install(model: &Arc<LobbyModel>) -> Result<(), String> {
+    let worker = WorkerLease::acquire(WORKER.clone(), &model.cancel).await?;
+    super::install::executable(model, worker).await?;
+    Ok(())
+}
+
 /// 大厅持有的陶瓦 HTTP 会话及退出责任。
 pub(super) struct Session {
     /// 不经过代理的本机 HTTP 客户端。

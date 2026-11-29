@@ -239,7 +239,7 @@ onUnmounted(() => {
          同一处、同一套外观） -->
     <div v-if="newLabel" class="cat-new-slot">
       <button type="button" class="add-row-btn" @click="emit('new-group')">
-        <GlyphIcon name="plus" :size="14" :weight="2.2" />
+        <GlyphIcon name="plus" :size="14" />
         <span class="cat-name">{{ newLabel }}</span>
       </button>
     </div>

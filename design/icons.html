@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="Dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M²L 图标总览</title>
+<style>/* ============================================================
+   M²L 全局主题样式（暗色 / 亮色两套，通过 <html data-theme> 切换）
+   ============================================================ */
+
+/* ---------- 与主题无关的语义常量 ----------
+ * 品牌色、日志终端色、下载状态色这类跨主题不变的值集中在这里；
+ * 亮色主题需要另一套取值的（账号类型、日志文字）在下面的 Light 块里覆盖。 */
+:root {
+  /* 强调色 / 深色块上的文字与描边 */
+  --on-accent: #ffffff;
+  --on-accent-soft: rgb(255 255 255 / 35%);
+  --on-accent-border: rgb(255 255 255 / 25%);
+  --on-accent-text: rgb(255 255 255 / 85%);
+  --on-accent-line: rgba(255, 255, 255, 0.14);
+  --on-accent-strong: rgb(255 255 255 / 90%);
+  --on-accent-sheen: rgba(255, 255, 255, 0.22);
+
+  /* 遮罩与阴影 */
+  --overlay-strong: rgb(0 0 0 / 85%);
+  --overlay-soft: rgba(0, 0, 0, 0.45);
+  --overlay-faint: rgba(0, 0, 0, 0.15);
+  --shadow-pop: rgb(0 0 0 / 28%);
+  --shadow-avatar: rgba(0, 0, 0, 0.22);
+  --shadow-text: rgba(0, 0, 0, 0.6);
+
+  /* 窗口控制按钮 */
+  --window-close: #e81123;
+  --mac-red: #ff5f57;
+  --mac-yellow: #febc2e;
+  --mac-green: #28c840;
+
+  /* 账号类型：品牌色固定，亮色主题在 Light 块里换深色版 */
+  --auth-microsoft: #8fb0ff;
+  --auth-microsoft-bg: rgba(63, 140, 255, 0.16);
+  --auth-littleskin: #c084fc;
+  --auth-littleskin-bg: rgba(168, 85, 247, 0.16);
+  --auth-nide8: #22d3ee;
+  --auth-nide8-bg: rgba(6, 182, 212, 0.16);
+  --auth-authlib-bg: rgba(245, 158, 11, 0.16);
+  --auth-avatar: #8fd0ff;
+
+  /* 日志控制台（终端配色，亮暗主题一致） */
+  --log-text: #c8d0da;
+  --log-error: #ff7b72;
+  --log-warn: #e3b341;
+  --log-dim: #4d5560;
+  --log-error-bg: rgb(248 81 73 / 0.12);
+  --log-warn-bg: rgb(210 153 34 / 0.12);
+  --log-info-bg: rgb(110 118 129 / 0.1);
+  --log-debug-bg: rgb(207 34 46 / 0.1);
+  --log-trace-bg: rgb(154 103 0 / 0.12);
+  --log-other-bg: rgb(110 119 129 / 0.12);
+
+  /* 下载状态（任务行 / 线程行共用） */
+  --dl-running: #6aa8ff;
+  --dl-running-bg: rgba(63, 140, 255, 0.16);
+  --dl-getinfo: #4fd1e0;
+  --dl-getinfo-bg: rgba(6, 182, 212, 0.16);
+  --dl-init: #b98cff;
+  --dl-init-bg: rgba(168, 85, 247, 0.16);
+  --dl-action: #ffab5c;
+  --dl-action-bg: rgba(255, 150, 56, 0.16);
+  --dl-failed: #ff8080;
+  --dl-failed-bg: rgba(255, 90, 90, 0.16);
+  --dl-done: #5ecf99;
+  --dl-done-bg: rgba(76, 175, 125, 0.16);
+  --dl-paused-bg: rgba(245, 185, 68, 0.16);
+
+  /* 启动画面 */
+  --splash-a: #4f8cff;
+  --splash-b: #7c5cff;
+  --splash-glow: rgba(79, 140, 255, 0.35);
+  --splash-error: #ff6363;
+  --splash-error-bg: rgba(255, 99, 99, 0.14);
+
+  /* 黄色强调的浅底（主页提示块） */
+  --star-soft: rgba(245, 185, 68, 0.12);
+  --star-soft-strong: rgba(245, 185, 68, 0.14);
+
+  /* 主窗口条纹高光 */
+  --shine: rgba(255, 255, 255, 0.32);
+
+  /* 设置页「自定义强调色」色块的彩虹环（亮暗主题一致） */
+  --swatch-1: #ff6b6b;
+  --swatch-2: #ffb15c;
+  --swatch-3: #f5d76e;
+  --swatch-4: #5ecf99;
+  --swatch-5: #4fa8ff;
+  --swatch-6: #7c5cff;
+  --swatch-7: #e05cff;
+}
+
+
+
+:root,
+[data-theme="Dark"] {
+  color-scheme: dark;
+
+  /* 背景 */
+  --bg: #14161a;
+  --bg-side: #1a1d23;
+  --bg-card: #22262e;
+  --bg-hover: #2a2f38;
+  --bg-raised: #3a4150;
+  --bg-console: #0d0f12;
+  --border: #2e333d;
+
+  /* 文字 */
+  --text: #e8eaed;
+  --text-dim: #9aa3af;
+
+  /* 下拉框箭头：各处下拉共用的那一枚 data-URI 图标
+     内联 SVG 图片里没法用 currentColor —— 背景图是独立文档，拿不到引用元素的 color，
+     所以只能按主题各嵌一份；颜色取本主题的 --text-dim，与其它图标一样跟着主题走。
+     改色时两套主题一起改（亮色那份在下面的 [data-theme="Light"] 里） */
+  --select-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* 日期框的日历图标：同 --select-arrow 的做法，独立背景图拿不到 currentColor，
+     按主题各嵌一份；改色时两套主题一起改 */
+  --date-icon: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4M3 11h18'/%3E%3C/svg%3E");
+
+  /* 强调色 */
+  --accent: #4f8cff;
+  --accent-hover: #3d7af5;
+  --accent-grad: linear-gradient(120deg, #3f8cff, #5f6cff);
+  --accent-soft: rgba(79, 140, 255, 0.14);
+  --accent-border: rgba(79, 140, 255, 0.4);
+
+  /* 状态色 */
+  --green: #3ecf8e;
+  --red: #ff5f56;
+  --yellow: #f5b944;
+  /* 改写目标标签：mixin 用紫色，与强调色、状态色、加载器色都分得开；ASM 走 --yellow */
+  --mixin: #a78bfa;
+  /* 加载器标签的实心底色：主窗口实例列表与资源窗口的模组行共用。
+     色相彼此拉开，一眼能分（蓝 / 黄 / 紫 / 青 / 橙 / 玫红） */
+  --loader-forge: #1d4ed8;
+  --loader-fabric: #a16207;
+  --loader-quilt: #7c3aed;
+  --loader-neoforge: #0d9488;
+  --loader-cleanroom: #c2410c;
+  --loader-liteloader: #be185d;
+
+  /* 收藏星标：收藏是跨主题的通用标记，固定黄色，两套主题取同一个值 */
+  --star: #f6b500;
+
+  /* 终端色：启动前 / 后命令输出里的 ANSI 16 色，日志窗口按这几个值还原。
+     亮色那份在 [data-theme="Light"] 里，改色时两套一起改 */
+  --ansi-black: #4b5563;
+  --ansi-red: #f87171;
+  --ansi-green: #4ade80;
+  --ansi-yellow: #facc15;
+  --ansi-blue: #60a5fa;
+  --ansi-magenta: #c084fc;
+  --ansi-cyan: #22d3ee;
+  --ansi-white: #e8eaed;
+  --ansi-bright-black: #6b7280;
+  --ansi-bright-red: #ff5f56;
+  --ansi-bright-green: #3ecf8e;
+  --ansi-bright-yellow: #f5b944;
+  --ansi-bright-blue: #4f8cff;
+  --ansi-bright-magenta: #e879f9;
+  --ansi-bright-cyan: #67e8f9;
+  --ansi-bright-white: #ffffff;
+
+  /* 阴影 */
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+
+  /* 弹窗遮罩 */
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  /* 悬浮层底色：弹窗 / 浮动面板 / 下拉浮层 / 右键菜单 / 轻提示共用。浮层压在内容上、
+     弹窗里正文密集，所以取不透明色，透出下层会糊成一片。
+     亮色那份在下面的 [data-theme="Light"] 里 */
+  --bg-modal: rgba(34, 38, 46, 1);
+
+  /* 抬升色调的悬浮层（资源窗口右键菜单）：色值与 --bg-raised 同源，同样不透明 */
+  --bg-modal-raised: rgba(58, 65, 80, 1);
+
+  /* 自绘标题栏高度：主窗口顶栏 MainTopbar 的 .topbar 与子窗口框架 WindowFrame 的
+     .frame-head）共用这一个值，两边必须一致——单窗口模式下切换页面时窗口根组件会换掉，
+     值不一样标题栏就会跳高。弹窗 / 覆盖层想避开标题栏时也用这个值 */
+  --titlebar-h: 52px;
+
+  /* 插件接管标题栏时左侧要让出的宽度：主窗口顶栏、加载期顶栏、子窗口框架三处共用。
+     插件只把红黄绿的清空量给到按钮右缘 + 8px，这里再补 8px 让内容离按钮远一点；
+     Windows 不发布这个变量，走 76px 兜底。全屏时清空量为 0，退回 18px 常规内边距 */
+  --titlebar-left-clearance: max(18px, calc(var(--tauri-plugin-decoration-left-clearance, 76px) + 8px));
+
+  /* 左侧分类栏宽度：资源管理的 .cat-nav 与方块列表的 .cat-rail 共用这一个值。
+     两个窗口经常并排看，两边宽度必须一致 */
+  --rail-w: 168px;
+}
+
+[data-theme="Light"] {
+  color-scheme: light;
+
+  --bg: #eef1f5;
+  --bg-side: #f7f8fa;
+  --bg-card: #ffffff;
+  --bg-hover: #e9ecf1;
+  --bg-raised: #ffffff;
+  --bg-console: #10151d;
+  --border: #d8dce3;
+
+  --text: #1d2229;
+  --text-dim: #6a7480;
+
+  /* 下拉框箭头：同暗色那份，只换成本主题的 --text-dim */
+  --select-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a7480' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* 日期框的日历图标：口径同暗色那份，只换成本主题的 --text-dim */
+  --date-icon: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a7480' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M8 3v4M16 3v4M3 11h18'/%3E%3C/svg%3E");
+
+  --accent: #2f6fe4;
+  --accent-hover: #275fc4;
+  --accent-grad: linear-gradient(120deg, #2f6fe4, #5b5cf0);
+  --accent-soft: rgba(47, 111, 228, 0.12);
+  --accent-border: rgba(47, 111, 228, 0.4);
+
+  --green: #16a34a;
+  --red: #dc2626;
+  --yellow: #d97706;
+  /* 改写目标标签口径同暗色那份 */
+  --mixin: #7c3aed;
+  /* 加载器标签口径同暗色那份：实心底色 + 白字，两套主题取同一组值 */
+  --loader-forge: #1d4ed8;
+  --loader-fabric: #a16207;
+  --loader-quilt: #7c3aed;
+  --loader-neoforge: #0d9488;
+  --loader-cleanroom: #c2410c;
+  --loader-liteloader: #be185d;
+
+  /* 收藏星标：口径同暗色那份 */
+  --star: #f6b500;
+
+  /* 账号类型：亮底上换成深色版，暗色那套见文件头的 :root */
+  --auth-microsoft: #2563eb;
+  --auth-littleskin: #9333ea;
+  --auth-nide8: #0e7490;
+
+  /* NBT 类型徽章：口径同暗色那份 */
+  --nbt-num: #2f6fe4;
+  --nbt-str: #16a34a;
+  --nbt-compound: #7c3aed;
+  --nbt-list: #0e7490;
+
+  /* 终端色：口径同暗色那份，亮底上整体加深一档 */
+  --ansi-black: #374151;
+  --ansi-red: #b91c1c;
+  --ansi-green: #15803d;
+  --ansi-yellow: #a16207;
+  --ansi-blue: #1d4ed8;
+  --ansi-magenta: #7e22ce;
+  --ansi-cyan: #0e7490;
+  --ansi-white: #1f2937;
+  --ansi-bright-black: #6b7280;
+  --ansi-bright-red: #dc2626;
+  --ansi-bright-green: #16a34a;
+  --ansi-bright-yellow: #d97706;
+  --ansi-bright-blue: #2563eb;
+  --ansi-bright-magenta: #9333ea;
+  --ansi-bright-cyan: #0891b2;
+  --ansi-bright-white: #111827;
+
+  --shadow-md: 0 4px 14px rgba(30, 40, 60, 0.12);
+  --shadow-lg: 0 16px 44px rgba(30, 40, 60, 0.2);
+
+  --overlay: rgba(20, 28, 40, 0.35);
+
+  /* 悬浮层底色：口径同暗色那份 */
+  --bg-modal: rgba(255, 255, 255, 1);
+
+  /* 抬升色调的悬浮层：亮色的 --bg-raised 本来就是白色，与 --bg-modal 同值 */
+  --bg-modal-raised: rgba(255, 255, 255, 1);
+}
+
+/* ============================================================
+   强调色预设：通过 <html data-accent> 切换
+   （默认 blue 已在上面主题块中定义，无需重复）
+   ============================================================ */
+
+/* 紫 */
+[data-theme="Dark"][data-accent="purple"] {
+  --accent: #a78bfa;
+  --accent-hover: #9267f5;
+  --accent-grad: linear-gradient(120deg, #8b5cf6, #d946ef);
+  --accent-soft: rgba(167, 139, 250, 0.16);
+  --accent-border: rgba(167, 139, 250, 0.42);
+}
+
+[data-theme="Light"][data-accent="purple"] {
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-grad: linear-gradient(120deg, #7c3aed, #c026d3);
+  --accent-soft: rgba(124, 58, 237, 0.12);
+  --accent-border: rgba(124, 58, 237, 0.42);
+}
+
+/* 青 */
+[data-theme="Dark"][data-accent="cyan"] {
+  --accent: #22d3ee;
+  --accent-hover: #0ec3e8;
+  --accent-grad: linear-gradient(120deg, #06b6d4, #3ecf8e);
+  --accent-soft: rgba(34, 211, 238, 0.15);
+  --accent-border: rgba(34, 211, 238, 0.4);
+}
+
+[data-theme="Light"][data-accent="cyan"] {
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --accent-grad: linear-gradient(120deg, #0891b2, #0ea5a4);
+  --accent-soft: rgba(8, 145, 178, 0.12);
+  --accent-border: rgba(8, 145, 178, 0.42);
+}
+
+/* 绿 */
+[data-theme="Dark"][data-accent="green"] {
+  --accent: #34d399;
+  --accent-hover: #22c98a;
+  --accent-grad: linear-gradient(120deg, #10b981, #34d399);
+  --accent-soft: rgba(52, 211, 153, 0.15);
+  --accent-border: rgba(52, 211, 153, 0.4);
+}
+
+[data-theme="Light"][data-accent="green"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-grad: linear-gradient(120deg, #059669, #10b981);
+  --accent-soft: rgba(5, 150, 105, 0.12);
+  --accent-border: rgba(5, 150, 105, 0.42);
+}
+
+/* 橙 */
+[data-theme="Dark"][data-accent="orange"] {
+  --accent: #fb923c;
+  --accent-hover: #f97316;
+  --accent-grad: linear-gradient(120deg, #f97316, #fbbf24);
+  --accent-soft: rgba(251, 146, 60, 0.16);
+  --accent-border: rgba(251, 146, 60, 0.42);
+}
+
+[data-theme="Light"][data-accent="orange"] {
+  --accent: #ea580c;
+  --accent-hover: #c2410c;
+  --accent-grad: linear-gradient(120deg, #ea580c, #d97706);
+  --accent-soft: rgba(234, 88, 12, 0.12);
+  --accent-border: rgba(234, 88, 12, 0.42);
+}
+
+/* 粉 */
+[data-theme="Dark"][data-accent="pink"] {
+  --accent: #f472b6;
+  --accent-hover: #ec5fa8;
+  --accent-grad: linear-gradient(120deg, #ec4899, #f472b6);
+  --accent-soft: rgba(244, 114, 182, 0.16);
+  --accent-border: rgba(244, 114, 182, 0.4);
+}
+
+[data-theme="Light"][data-accent="pink"] {
+  --accent: #db2777;
+  --accent-hover: #be185d;
+  --accent-grad: linear-gradient(120deg, #db2777, #ec4899);
+  --accent-soft: rgba(219, 39, 119, 0.12);
+  --accent-border: rgba(219, 39, 119, 0.42);
+}
+
+/* 红 */
+[data-theme="Dark"][data-accent="red"] {
+  --accent: #f87171;
+  --accent-hover: #ef4f4f;
+  --accent-grad: linear-gradient(120deg, #ef4444, #fb923c);
+  --accent-soft: rgba(248, 113, 113, 0.16);
+  --accent-border: rgba(248, 113, 113, 0.4);
+}
+
+[data-theme="Light"][data-accent="red"] {
+  --accent: #dc2626;
+  --accent-hover: #b91c1c;
+  --accent-grad: linear-gradient(120deg, #dc2626, #f97316);
+  --accent-soft: rgba(220, 38, 38, 0.12);
+  --accent-border: rgba(220, 38, 38, 0.42);
+}
+
+/* 靛 */
+[data-theme="Dark"][data-accent="indigo"] {
+  --accent: #818cf8;
+  --accent-hover: #6d7cf6;
+  --accent-grad: linear-gradient(120deg, #6366f1, #818cf8);
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.4);
+}
+
+[data-theme="Light"][data-accent="indigo"] {
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-grad: linear-gradient(120deg, #4f46e5, #6366f1);
+  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent-border: rgba(79, 70, 229, 0.42);
+}
+
+/* 天蓝 */
+[data-theme="Dark"][data-accent="sky"] {
+  --accent: #38bdf8;
+  --accent-hover: #22a9f2;
+  --accent-grad: linear-gradient(120deg, #0ea5e9, #38bdf8);
+  --accent-soft: rgba(56, 189, 248, 0.15);
+  --accent-border: rgba(56, 189, 248, 0.4);
+}
+
+[data-theme="Light"][data-accent="sky"] {
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-grad: linear-gradient(120deg, #0284c7, #0ea5e9);
+  --accent-soft: rgba(2, 132, 199, 0.12);
+  --accent-border: rgba(2, 132, 199, 0.42);
+}
+
+/* 青绿（teal） */
+[data-theme="Dark"][data-accent="teal"] {
+  --accent: #2dd4bf;
+  --accent-hover: #1fc4ae;
+  --accent-grad: linear-gradient(120deg, #14b8a6, #2dd4bf);
+  --accent-soft: rgba(45, 212, 191, 0.15);
+  --accent-border: rgba(45, 212, 191, 0.4);
+}
+
+[data-theme="Light"][data-accent="teal"] {
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-grad: linear-gradient(120deg, #0d9488, #14b8a6);
+  --accent-soft: rgba(13, 148, 136, 0.12);
+  --accent-border: rgba(13, 148, 136, 0.42);
+}
+
+/* 柠檬 */
+[data-theme="Dark"][data-accent="lime"] {
+  --accent: #a3e635;
+  --accent-hover: #94d52a;
+  --accent-grad: linear-gradient(120deg, #84cc16, #a3e635);
+  --accent-soft: rgba(163, 230, 53, 0.16);
+  --accent-border: rgba(163, 230, 53, 0.4);
+}
+
+[data-theme="Light"][data-accent="lime"] {
+  --accent: #65a30d;
+  --accent-hover: #4d7c0f;
+  --accent-grad: linear-gradient(120deg, #65a30d, #84cc16);
+  --accent-soft: rgba(101, 163, 13, 0.14);
+  --accent-border: rgba(101, 163, 13, 0.42);
+}
+
+/* 黄 */
+[data-theme="Dark"][data-accent="yellow"] {
+  --accent: #facc15;
+  --accent-hover: #f0c108;
+  --accent-grad: linear-gradient(120deg, #f59e0b, #facc15);
+  --accent-soft: rgba(250, 204, 21, 0.16);
+  --accent-border: rgba(250, 204, 21, 0.4);
+}
+
+[data-theme="Light"][data-accent="yellow"] {
+  --accent: #ca8a04;
+  --accent-hover: #a16207;
+  --accent-grad: linear-gradient(120deg, #ca8a04, #eab308);
+  --accent-soft: rgba(202, 138, 4, 0.14);
+  --accent-border: rgba(202, 138, 4, 0.42);
+}
+
+/* 品红 */
+[data-theme="Dark"][data-accent="fuchsia"] {
+  --accent: #e879f9;
+  --accent-hover: #e05df5;
+  --accent-grad: linear-gradient(120deg, #d946ef, #e879f9);
+  --accent-soft: rgba(232, 121, 249, 0.16);
+  --accent-border: rgba(232, 121, 249, 0.4);
+}
+
+[data-theme="Light"][data-accent="fuchsia"] {
+  --accent: #c026d3;
+  --accent-hover: #a21caf;
+  --accent-grad: linear-gradient(120deg, #c026d3, #d946ef);
+  --accent-soft: rgba(192, 38, 211, 0.12);
+  --accent-border: rgba(192, 38, 211, 0.42);
+}
+
+/* ============================================================
+   背景图模式（<html class="has-bg">，lib/appearance.ts 维护）：
+   主要表面转半透明，透出 App.vue 的 .app-bg 背景层。
+   颜色即上面主题块中的原值加 alpha，主题换色时这里要同步。
+   ============================================================ */
+
+html.has-bg {
+  --bg: rgba(20, 22, 26, 0.62);
+  --bg-side: rgba(26, 29, 35, 0.62);
+  --bg-card: rgba(34, 38, 46, 0.62);
+  --bg-hover: rgba(42, 47, 56, 0.62);
+  --bg-raised: rgba(58, 65, 80, 0.62);
+  --border: rgba(46, 51, 61, 0.72);
+  /* 下拉框等浮层需要不透明底（半透明会透出下层文字） */
+  --bg-solid: #22262e;
+}
+
+html.has-bg[data-theme="Light"] {
+  --bg: rgba(238, 241, 245, 0.66);
+  --bg-side: rgba(247, 248, 250, 0.66);
+  --bg-card: rgba(255, 255, 255, 0.66);
+  --bg-hover: rgba(233, 236, 241, 0.66);
+  --bg-raised: rgba(255, 255, 255, 0.8);
+  --border: rgba(216, 220, 227, 0.78);
+  --bg-solid: #ffffff;
+}
+
+/* 标题栏随背景图转半透明：比普通表面略实，保证拖动区与按钮可读。
+   .frame-head 是子窗口的 WindowFrame 标题栏，.topbar 是主窗口顶栏（兼作标题栏） */
+html.has-bg .frame-head,
+html.has-bg .topbar {
+  background: rgba(26, 29, 35, 0.8);
+}
+
+html.has-bg[data-theme="Light"] .frame-head,
+html.has-bg[data-theme="Light"] .topbar {
+  background: rgba(247, 248, 250, 0.6);
+}
+
+/* 子窗口根（WindowFrame）不再整窗压一层 --bg 底色：与主窗口一致，
+   表面直接半透明叠在背景图上（多层叠加会比主窗口明显更暗） */
+html.has-bg .window-frame {
+  background: transparent;
+}
+
+/* 设置窗口内容区原本靠整窗 --bg 垫底，去掉后文字直接压在背景图上；
+   给它补回单层 --bg（小字密集的表单区，直接透图可读性差） */
+html.has-bg .tab-content {
+  background: var(--bg);
+}
+
+/* 透明高斯模糊（设置 → 界面 → 背景图里的开关，html.bg-frosted 由 lib/appearance.ts 维护）：
+   叠在背景图上的成块表面改用「半透明底 + 背景模糊」，文字不再被图上的细节干扰。
+
+   **新界面加卡片 / 面板 / 按钮时，把类名补进下面两张表**：漏了的那一块就是「半透明但没模糊」，
+   同屏摆着其它同类一眼就能看出来对不上。分两张表的口径：
+   - 这张：**平时就有底色**的表面，模糊常驻；
+   - 下面第二张：**平时透明、悬停才出底**的按钮，模糊只跟着悬停态走 —— 常驻会在透明区域
+     糊出一块方斑。
+   弹窗内部的卡片不用加，弹窗底色不透明，模糊看不出来。
+   数量不必太担心：列表都由虚拟列表撑着，同时参与合成的只有视口里那几行。 */
+html.has-bg.bg-frosted :is(
+  /* 外壳：标题栏、左侧栏、各类导航栏。这几条里只有本身**有底色**的才收 ——
+     资源管理的 .cat-nav 与方块 / 收藏的 .cat-rail 只在背景图模式下补底色（见各自的
+     CSS），所以跟着收；平时透明、悬停才出底的按钮见下面第二张表 */
+  .frame-head, .topbar, .sidebar, .boot-head, .tab-rail, .si-rail,
+  .cat-rail, .cat-thumb,
+  /* 资源管理的分类栏只在背景图模式下有底色（见 resource.css），整条跟着糊 */
+  .resource-layout .cat-nav,
+  /* 通用控件：卡片、折叠头、分段、分页、整行添加、开关、步进器 */
+  .collapse-head, .icon-btn, .seg-tabs, .tab-btn,
+  .ui-btn.v-plain, .ui-btn.v-accent, .ui-btn.v-danger,
+  .page-btn, .add-row-btn, .switch, .stepper,
+  /* 资源管理的按钮（刷新、批量条）是半透明的 --bg-raised，不跟着糊就是一块看穿的方块 */
+  .mini-btn,
+  /* 各窗口的裸按钮：平时就有底色的那批 */
+  .account-btn, .card-btn, .empty-block-btn, .last-open,
+  .line-add, .line-del, .mp-cancel, .refresh-btn, .files-btn,
+  .retry-btn, .detail-jump, .install-btn, .multi-exit, .empty-clear,
+  /* 小标签 / 徽章：同屏摆在卡片上，不跟着糊就会是"有些清楚有些糊" */
+  .acc-type, .author-tag, .pack-badge, .dep-tag, .cat-chip,
+  .mp-tag, .res-tag, .tp-tag, .token-tag, .validity-badge,
+  /* 主窗口 */
+  .last-card, .entry-card, .empty-block, .page-back, .motd-card, .motd-refresh,
+  .meta-panel, .args-panel, .server-config, .exec-panel, .json-panel, .proxy-panel,
+  /* 主页详情里压在背景图上的「累计游戏时间 · 启动次数」，背景图模式下才垫底 */
+  .meta-stats,
+  .news-item, .build-notice, .sidebar-expand,
+  /* 设置 */
+  .settings-layout .row-card, .sample-box, .java-grid, .program-icon-preview,
+  .gp-test, .ap-chip, .ap-key, .pk-chip, .pad-extra-key,
+  /* 统计 / 帮助 */
+  .summary-card, .play-panel, .stats-table,
+  .about, .faq-item, .footer-note, .lic-block,
+  /* 方块列表 */
+  .block-prompt, .block-progress, .block-cell, .size-dock,
+  /* 资源收藏 / 资源管理 */
+  .collect-empty-box, .collect-card,
+  /* 空分组那句「这个分组里没有收藏」在背景图模式下垫了胶囊底，跟着一起糊 */
+  .collect-empty,
+  /* .mod-group-body 不在这里：它是个透明容器，模糊只会把分组头与 modid 小标题
+     背后糊出一条横带，行卡片自己有底色，不需要它 */
+  /* 表格的行同理交给容器（.mod-table-panel），不逐行糊 */
+  .mod-table-panel, .shot-cell, .detail-icon, .detail-shot,
+  /* 模组页只糊**分组块**：工具条不糊（那一带本来就没有卡片，糊了只是多一条模糊带）；
+     也不逐行糊 —— 每行各自 backdrop-filter 时模糊只在行自己的盒子里取样，相邻两行
+     之间会露出没糊的缝。分组块的宽度就是卡片的宽度（右侧 26 + 9px 的留白不在块里），
+     所以也不会在右边多出一块。 */
+  .resource-layout .mod-group,
+  /* 存档 / 数据包 / 资源包 / 光影 / 结构 / 服务器这些分类没有分组容器，行自己就是卡片，
+     逐行糊即可（行与行之间隔着 6px，不在同一块里，不会露缝）；模组页的行排除在外 ——
+     那里由上面的分组块整体糊 */
+  .resource-layout .item-list:not(.mod-groups) .item-row,
+  /* 压在图上、没有卡片兜底的文字各垫了一层底（见 resource.css），跟着一起糊 */
+  .resource-layout .pane-swap>.empty-tip,
+  .resource-layout .item-list:not(.mod-groups) .empty-tip,
+  .resource-layout .shot-list>.empty-tip,
+  .resource-layout .auto-enter-row,
+  .resource-layout .dp-save-row,
+  .resource-layout .item-list .load-progress,
+  /* 添加实例 / 整合包 / 资源 */
+  .add-card, .probe-card, .modpack-top, .res-top, .save-row, .dep-row,
+  .pack-item, .pack-icon, .group-drop, .dep-node, .multi-bar,
+  /* 账户 */
+  .acc-card, .acc-row, .table-card, .acc-images, .tex-item, .preview, .acc-empty, .skin-float,
+  .oauth-code, .oauth-url,
+  /* 服务器实例 */
+  .si-list, .si-table-card, .si-summary, .si-result, .si-config-head, .si-config-group-row,
+  /* 下载 / Java / 导出 / 配置文件 / 联机大厅 */
+  .overview, .task-item, .thread-item, .item-card, .pack-card, .mod-head, .cfg-list, .panel,
+  /* 骨架行 */
+  .sk-row
+) {
+  /* 老 macOS 的 WebKit 只认带前缀的写法；新版两个都认，重复一条不影响 */
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+/* 平时透明、悬停才出底的按钮：模糊跟着悬停态走。
+   常驻加会在一块没有底色的区域里糊出方斑，见上一条的口径。
+   新加这类按钮时把它补进来（含 .snap-hover：主窗口最大化键的悬停由插件转发） */
+html.has-bg.bg-frosted :is(
+  .ui-btn.v-ghost:hover, .ui-btn-icon:hover,
+  .wc-btn:hover, .wc-btn.snap-hover,
+  .topbar-icon-btn:hover, .mp-indicator:hover, .dl-indicator:hover,
+  .rs-indicator:hover, .jv-indicator:hover, .music-btn:hover,
+  .input-clear:hover, .back-btn:hover, .modal-x:hover, .step-btn:hover,
+  .multi-btn:hover, .tp-btn:hover, .detail-star:hover, .detail-link:hover,
+  .cat-item:hover, .option:hover, .menu-item:hover, .dp-cell:hover, .dp-nav:hover,
+  .ftree-row:hover, .found-item:hover, .pick-row:hover, .type-opt:hover,
+  .group-opt:hover, .cfg-dir:hover, .cfg-row:hover, .mods-row:hover
+) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+/* 纯色模式（html.no-gradient，lib/theme.ts 维护）：强调色渐变折回单色，
+   实例图标由 InstanceIcon 自己换成纯色。预设色的 --accent-grad 定义在 data-accent 块里，
+   这里按同样的特异性覆盖；蓝色没有 data-accent，靠顺序压过 base 块 */
+html.no-gradient,
+html.no-gradient[data-accent] {
+  --accent-grad: var(--accent);
+}
+
+/* ============================================================
+   系统材质模式（<html class="has-material">，lib/appearance.ts 维护）：
+   云母 / 亚克力 / 模糊是 DWM 在窗口背后合成的，窗口底色必须让给它 ——
+   按 window-vibrancy 的 demo（examples/tauri/public/index.html），html / body 全透明，
+   只在面板上压一层色，留白处就是材质本身。
+   --bg-raised 不动：下拉 / 菜单这类浮层要压住下层文字，半透明会糊成一片。
+   ============================================================ */
+
+html.has-material,
+html.has-material body,
+html.has-material #app,
+html.has-material .window-frame,
+html.has-material .main-window {
+  background: transparent;
+}
+
+/* 设置窗内容区原本靠整窗 --bg 垫底；窗根透明后小字会直接压在材质上，补一层折过的底 */
+html.has-material .tab-content {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
+/* 面板：跟随「窗口透明度」原值。再折下去深色主题下会和浅色壁纸混成一片中灰，字就糊了
+   （取样实测过：压到 36% 时卡片是 RGB(123,124,128)） */
+html.has-material {
+  --bg-side: color-mix(in srgb, #1a1d23 var(--window-alpha, 85%), transparent);
+  --bg-card: color-mix(in srgb, #22262e var(--window-alpha, 85%), transparent);
+  --bg-hover: color-mix(in srgb, #2a2f38 var(--window-alpha, 85%), transparent);
+  /* 下拉弹层 / 提示这类浮层必须不透明，半透明会透出下层内容，口径同 has-bg */
+  --bg-solid: #22262e;
+}
+
+html.has-material[data-theme="Light"] {
+  --bg-side: color-mix(in srgb, #f7f8fa var(--window-alpha, 85%), transparent);
+  --bg-card: color-mix(in srgb, #ffffff var(--window-alpha, 85%), transparent);
+  --bg-hover: color-mix(in srgb, #e9ecf1 var(--window-alpha, 85%), transparent);
+  --bg-solid: #ffffff;
+}
+</style>
+<style>
+:root {
+  --icon-size: 26px;
+  --glyph-weight: 1.5;
+  color-scheme: dark;
+}
+[data-theme="Light"] {
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11.5px;
+}
+.page-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(12px);
+}
+.head-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+.head-sub {
+  margin: 4px 0 0;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.tool-input {
+  width: 220px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+}
+.tool-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.tool-slider {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.tool-slider input {
+  width: 96px;
+  accent-color: var(--accent);
+}
+.tool-slider span {
+  min-width: 26px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tool-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease-out, border-color 0.12s ease-out;
+}
+.tool-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--bg-hover);
+}
+main {
+  max-width: 1760px;
+  padding: 20px 28px 72px;
+}
+.intro {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.intro p {
+  margin: 0 0 8px;
+}
+.intro p:last-child {
+  margin-bottom: 0;
+}
+.rules {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--text-dim);
+}
+.rules li {
+  margin: 2px 0;
+}
+.dim {
+  color: var(--text-dim);
+}
+.toolbar {
+  position: sticky;
+  top: var(--head-h, 96px);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 16px 0 12px;
+  padding: 8px 0;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(12px);
+}
+.chip {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background 0.12s ease-out, border-color 0.12s ease-out, color 0.12s ease-out;
+}
+.chip:hover {
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+.chip.is-on {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.chip b {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+.chip.is-on b {
+  color: var(--accent);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.item {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+.item[hidden] {
+  display: none;
+}
+.icon-box {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--icon-size) + 18px);
+  height: calc(var(--icon-size) + 18px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.icon-box svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+.icon-box.big {
+  width: 64px;
+  height: 64px;
+}
+.icon-box.big img {
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+.icon-box.is-empty {
+  color: var(--text-sub);
+  font-size: 10.5px;
+  letter-spacing: 1px;
+}
+.glyph {
+  stroke-width: var(--glyph-weight);
+}
+.entry-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+.entry-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.src {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-sub);
+  font-size: 10.5px;
+}
+.entry-note {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.entry-extra {
+  margin: 4px 0 0;
+  color: var(--text-sub);
+  font-size: 10.5px;
+}
+.card-copy {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-sub);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color 0.12s ease-out, border-color 0.12s ease-out;
+}
+.card-copy:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+.sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site {
+  color: var(--text-sub);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 10.5px;
+}
+.snippet summary {
+  margin-top: 4px;
+  color: var(--text-sub);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.snippet pre {
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.empty {
+  margin: 48px 0;
+  color: var(--text-sub);
+  text-align: center;
+}
+@media print {
+  .page-head,
+  .toolbar {
+    position: static;
+  }
+  .head-tools,
+  .toolbar {
+    display: none;
+  }
+}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="head-row">
+    <div class="head-brand"><h1>图标总览</h1><p class="head-sub">项目里全部 SVG 图标：来源、说明、用在哪里。</p></div>
+    <div class="head-tools">
+      <input id="q" class="tool-input" type="search" placeholder="搜名字 / 说明 / 文件名" aria-label="搜索图标">
+      <label class="tool-slider">尺寸 <input id="size" type="range" min="14" max="48" step="1" value="26"><span id="size-val">26</span></label>
+      <label class="tool-slider">线宽 <input id="weight" type="range" min="1" max="2.6" step="0.1" value="1.5"><span id="weight-val">1.5</span></label>
+      <button id="theme" class="tool-btn" type="button">切到浅色</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="intro">
+    <p>项目里的 SVG 图标只有这几个来源：<b>图标表</b>（<code>mml-vue/src/components/ui/glyphs.ts</code>，由 <code>GlyphIcon</code> 渲染）、组件里<b>手写的 <code>&lt;svg&gt;</code></b>、<b>独立文件</b>（<code>assets</code> 与 <code>design</code> 下的 svg）、以及由脚本算出来的<b>动态图形</b>。本页把它们合成一张表：同一个形状只出现一次，与图标表同形的手写副本并进图标那一格。卡片上的徽章说明这一格来自哪里。</p>
+    <ul class="rules">
+      <li><b>24 视窗</b>：图标几何一律按 <code>0 0 24 24</code> 画，唯一的例外是窗口控制按钮的 12 视窗。</li>
+      <li><b>只画几何</b>：颜色走 <code>currentColor</code>，不写死色值；尺寸与线宽由调用处的 <code>size</code> / <code>weight</code> 给。</li>
+      <li><b>新图标进图标表</b>：内联手写的形状没有第二份来源，改一次要找好几处。</li>
+    </ul>
+    <p class="dim">现状：图标表 <b>60</b> 个图标；另有 <b>25</b> 处手写副本（<b>8</b> 种形状）并进了对应图标；只在组件里手写、图标表里没有的有 <b>15</b> 种（16 处）；动态图形 <b>4</b> 个；静态文件 <b>5</b> 个。</p>
+    <p class="dim">本页由 <code>mml-vue/scripts/gen-icons.ts</code> 生成，改完图标跑 <code>npm run gen:icons</code> 重新生成；内联图标的说明写在那份脚本里。</p>
+  </section>
+  <div class="toolbar"><button type="button" class="chip is-on" data-filter="all">全部 <b>84</b></button><button type="button" class="chip" data-filter="glyph">图标表 <b>60</b></button><button type="button" class="chip" data-filter="inline">内联 <b>15</b></button><button type="button" class="chip" data-filter="file">文件 <b>5</b></button><button type="button" class="chip" data-filter="dynamic">动态 <b>4</b></button></div>
+  <div class="grid"><article class="item" data-kind="glyph" data-s="plus 加号 基础符号 图标表 src/components/accountselector.vue:72 src/windows/account/accountwindow.vue:798"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">plus</span><span class="src">图标表 · 手写 2 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;plus&quot; /&gt;">复制</button></p><p class="entry-note">加号</p><p class="entry-extra">这 2 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/components/AccountSelector.vue:72</li><li class="site">src/windows/account/AccountWindow.vue:798</li></ul></div></article><article class="item" data-kind="glyph" data-s="minus 减号 基础符号 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">minus</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;minus&quot; /&gt;">复制</button></p><p class="entry-note">减号</p></div></article><article class="item" data-kind="glyph" data-s="check 对勾 基础符号 图标表 src/windows/settings/parts/tabs/uitab.vue:171 src/windows/settings/parts/tabs/uitab.vue:181"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">check</span><span class="src">图标表 · 手写 2 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;check&quot; /&gt;">复制</button></p><p class="entry-note">对勾</p><p class="entry-extra">这 2 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/windows/settings/parts/tabs/UiTab.vue:171</li><li class="site">src/windows/settings/parts/tabs/UiTab.vue:181</li></ul></div></article><article class="item" data-kind="glyph" data-s="star 五角星：悬停露出的星框与已收藏的实心星共用 基础符号 图标表 src/components/projectcard.vue:53 src/components/projectdetailpage.vue:419"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">star</span><span class="src">图标表 · 手写 2 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;star&quot; /&gt;">复制</button></p><p class="entry-note">五角星：悬停露出的星框与已收藏的实心星共用</p><p class="entry-extra">这 2 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/components/ProjectCard.vue:53</li><li class="site">src/components/ProjectDetailPage.vue:419</li></ul></div></article><article class="item" data-kind="glyph" data-s="close 关闭 / 清空 基础符号 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">close</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;close&quot; /&gt;">复制</button></p><p class="entry-note">关闭 / 清空</p></div></article><article class="item" data-kind="glyph" data-s="alert 感叹号：依赖图里&quot;装着了但版本合不上&quot;那枚标记 基础符号 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.6h.01" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">alert</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;alert&quot; /&gt;">复制</button></p><p class="entry-note">感叹号：依赖图里&quot;装着了但版本合不上&quot;那枚标记</p></div></article><article class="item" data-kind="glyph" data-s="search 放大镜：搜索框左端那枚 基础符号 图标表 src/windows/main/sidebar/mainsidebar.vue:630"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">search</span><span class="src">图标表 · 手写 1 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;search&quot; /&gt;">复制</button></p><p class="entry-note">放大镜：搜索框左端那枚</p><p class="entry-extra">这 1 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/windows/main/sidebar/MainSidebar.vue:630</li></ul></div></article><article class="item" data-kind="glyph" data-s="chevron-left 左折线 基础符号 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">chevron-left</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;chevron-left&quot; /&gt;">复制</button></p><p class="entry-note">左折线</p></div></article><article class="item" data-kind="glyph" data-s="chevron-right 右折线 基础符号 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">chevron-right</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;chevron-right&quot; /&gt;">复制</button></p><p class="entry-note">右折线</p></div></article><article class="item" data-kind="glyph" data-s="chevron-down 下折线：下拉箭头 基础符号 图标表 src/components/accountselector.vue:81 src/components/filetree.vue:52 src/components/instanceselect.vue:445 src/components/launchargspanel.vue:387 src/components/modpackinstallbar.vue:105 src/windows/help/helpwindow.vue:246 src/windows/help/helpwindow.vue:270 src/windows/help/helpwindow.vue:309 src/windows/main/mainwindow.vue:2972 src/windows/main/mainwindow.vue:2989 src/windows/main/mainwindow.vue:3006 src/windows/main/mainwindow.vue:3041 src/windows/main/sidebar/mainsidebar.vue:668 src/windows/main/sidebar/mainsidebar.vue:786"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">chevron-down</span><span class="src">图标表 · 手写 14 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;chevron-down&quot; /&gt;">复制</button></p><p class="entry-note">下折线：下拉箭头</p><p class="entry-extra">这 14 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/components/AccountSelector.vue:81</li><li class="site">src/components/FileTree.vue:52</li><li class="site">src/components/InstanceSelect.vue:445</li><li class="site">src/components/LaunchArgsPanel.vue:387</li><li class="site">src/components/ModpackInstallBar.vue:105</li><li class="site">src/windows/help/HelpWindow.vue:246</li><li class="site">src/windows/help/HelpWindow.vue:270</li><li class="site">src/windows/help/HelpWindow.vue:309</li><li class="site">src/windows/main/MainWindow.vue:2972</li><li class="site">src/windows/main/MainWindow.vue:2989</li><li class="site">src/windows/main/MainWindow.vue:3006</li><li class="site">src/windows/main/MainWindow.vue:3041</li><li class="site">src/windows/main/sidebar/MainSidebar.vue:668</li><li class="site">src/windows/main/sidebar/MainSidebar.vue:786</li></ul></div></article><article class="item" data-kind="glyph" data-s="arrow-up 上移：带杆的箭头，与只有折线的 chevron 区分开 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">arrow-up</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;arrow-up&quot; /&gt;">复制</button></p><p class="entry-note">上移：带杆的箭头，与只有折线的 chevron 区分开</p></div></article><article class="item" data-kind="glyph" data-s="arrow-down 下移 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">arrow-down</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;arrow-down&quot; /&gt;">复制</button></p><p class="entry-note">下移</p></div></article><article class="item" data-kind="glyph" data-s="play 播放 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5.2v13.6L19 12 7.5 5.2z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">play</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;play&quot; /&gt;">复制</button></p><p class="entry-note">播放</p></div></article><article class="item" data-kind="glyph" data-s="ban 禁用：禁止符 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">ban</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;ban&quot; /&gt;">复制</button></p><p class="entry-note">禁用：禁止符</p></div></article><article class="item" data-kind="glyph" data-s="trash 删除：垃圾桶 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16" /><path d="M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7" /><path d="m6.5 7 1 12a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2l1-12" /><path d="M10 11v6M14 11v6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">trash</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;trash&quot; /&gt;">复制</button></p><p class="entry-note">删除：垃圾桶</p></div></article><article class="item" data-kind="glyph" data-s="pause 暂停：自定义音乐的标题栏入口 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5v14M14.5 5v14" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">pause</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;pause&quot; /&gt;">复制</button></p><p class="entry-note">暂停：自定义音乐的标题栏入口</p></div></article><article class="item" data-kind="glyph" data-s="stop 停止 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="1.6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">stop</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;stop&quot; /&gt;">复制</button></p><p class="entry-note">停止</p></div></article><article class="item" data-kind="glyph" data-s="power 电源：启动按钮运行中悬停的「关闭游戏」 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9" /><path d="M18.36 6.64a9 9 0 1 1-12.72 0" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">power</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;power&quot; /&gt;">复制</button></p><p class="entry-note">电源：启动按钮运行中悬停的「关闭游戏」</p></div></article><article class="item" data-kind="glyph" data-s="save 保存：软盘轮廓 + 下沿标签 + 上沿滑盖 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8" /><path d="M7 3v5h8" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">save</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;save&quot; /&gt;">复制</button></p><p class="entry-note">保存：软盘轮廓 + 下沿标签 + 上沿滑盖</p></div></article><article class="item" data-kind="glyph" data-s="pencil 重命名 / 编辑：铅笔 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">pencil</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;pencil&quot; /&gt;">复制</button></p><p class="entry-note">重命名 / 编辑：铅笔</p></div></article><article class="item" data-kind="glyph" data-s="refresh 刷新：一圈带缺口的圆 + 箭头 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6" /><path d="M20.5 4v5h-5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">refresh</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;refresh&quot; /&gt;">复制</button></p><p class="entry-note">刷新：一圈带缺口的圆 + 箭头</p></div></article><article class="item" data-kind="glyph" data-s="update 升级：向上的箭头（版本往上走），与「下载」那条向下的箭头区分开 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5" /><path d="m6 11 6-6 6 6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">update</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;update&quot; /&gt;">复制</button></p><p class="entry-note">升级：向上的箭头（版本往上走），与「下载」那条向下的箭头区分开</p></div></article><article class="item" data-kind="glyph" data-s="download 下载：向下的箭头 + 托盘 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">download</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;download&quot; /&gt;">复制</button></p><p class="entry-note">下载：向下的箭头 + 托盘</p></div></article><article class="item" data-kind="glyph" data-s="export 导出 / 上传：托盘 + 向上的箭头，与「下载」上下对称；日志窗口的「上传日志」也用它 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /><path d="m7 8 5-5 5 5" /><path d="M4 20h16" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">export</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;export&quot; /&gt;">复制</button></p><p class="entry-note">导出 / 上传：托盘 + 向上的箭头，与「下载」上下对称；日志窗口的「上传日志」也用它</p></div></article><article class="item" data-kind="glyph" data-s="export-list 导出列表：三行列表加一支向右送出去的箭头，与「下载」「导出」的托盘画法区分开。 模组工具条的「导出模组列表」与导出窗口的「生成实例信息」共用 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5h9M3.5 12h5.5M3.5 17.5h9" /><path d="M13.5 12h7.5" /><path d="m17.5 8.5 3.5 3.5-3.5 3.5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">export-list</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;export-list&quot; /&gt;">复制</button></p><p class="entry-note">导出列表：三行列表加一支向右送出去的箭头，与「下载」「导出」的托盘画法区分开。 模组工具条的「导出模组列表」与导出窗口的「生成实例信息」共用</p></div></article><article class="item" data-kind="glyph" data-s="folder-plus 新建分组：文件夹 + 加号 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h3.2l2 2.4H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" /><path d="M12 11v6M9 14h6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">folder-plus</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;folder-plus&quot; /&gt;">复制</button></p><p class="entry-note">新建分组：文件夹 + 加号</p></div></article><article class="item" data-kind="glyph" data-s="more 更多：三个点，工具条里&quot;其余操作&quot;的入口 操作 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18.5" cy="12" r="1.5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">more</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;more&quot; /&gt;">复制</button></p><p class="entry-note">更多：三个点，工具条里&quot;其余操作&quot;的入口</p></div></article><article class="item" data-kind="glyph" data-s="folder 文件夹：分组相关动作 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h3.2l2 2.4H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">folder</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;folder&quot; /&gt;">复制</button></p><p class="entry-note">文件夹：分组相关动作</p></div></article><article class="item" data-kind="glyph" data-s="document 文档：纸张轮廓 + 两行文字，与 filetree 的文件图标同款 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" /><path d="M14 2v6h6" /><path d="M8 13h8M8 17h5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">document</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;document&quot; /&gt;">复制</button></p><p class="entry-note">文档：纸张轮廓 + 两行文字，与 FileTree 的文件图标同款</p></div></article><article class="item" data-kind="glyph" data-s="copy 复制：两张叠放的纸 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">copy</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;copy&quot; /&gt;">复制</button></p><p class="entry-note">复制：两张叠放的纸</p></div></article><article class="item" data-kind="glyph" data-s="log 日志窗口：带两行文字的窗口；行数不能再多，15px 下三行会糊成一块 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="M8 9h8M8 14.5h5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">log</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;log&quot; /&gt;">复制</button></p><p class="entry-note">日志窗口：带两行文字的窗口；行数不能再多，15px 下三行会糊成一块</p></div></article><article class="item" data-kind="glyph" data-s="sliders 配置文件修改：两根滑杆，行距按图标满高给到 12 单位 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M16 6h4" /><path d="M4 18h4M12 18h8" /><circle cx="14" cy="6" r="2" /><circle cx="10" cy="18" r="2" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">sliders</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;sliders&quot; /&gt;">复制</button></p><p class="entry-note">配置文件修改：两根滑杆，行距按图标满高给到 12 单位</p></div></article><article class="item" data-kind="glyph" data-s="terminal 终端：&gt;_ 提示符 + 一行输出 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3" /><path d="M12 15h5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">terminal</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;terminal&quot; /&gt;">复制</button></p><p class="entry-note">终端：&gt;_ 提示符 + 一行输出</p></div></article><article class="item" data-kind="glyph" data-s="wrench 扳手：调校 / 修复 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">wrench</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;wrench&quot; /&gt;">复制</button></p><p class="entry-note">扳手：调校 / 修复</p></div></article><article class="item" data-kind="glyph" data-s="news 新闻：报纸 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2V6z" /><path d="M17 9h2a1 1 0 0 1 1 1v6a2 2 0 0 1-2 2" /><path d="M7 8h7M7 12h7M7 16h4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">news</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;news&quot; /&gt;">复制</button></p><p class="entry-note">新闻：报纸</p></div></article><article class="item" data-kind="glyph" data-s="check-square 勾选框：设置项已启用 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4" /><path d="m8.5 12.4 2.6 2.6 4.6-5.4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">check-square</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;check-square&quot; /&gt;">复制</button></p><p class="entry-note">勾选框：设置项已启用</p></div></article><article class="item" data-kind="glyph" data-s="history 更新记录：时钟 + 回绕箭头，读作&quot;历史&quot; 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">history</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;history&quot; /&gt;">复制</button></p><p class="entry-note">更新记录：时钟 + 回绕箭头，读作&quot;历史&quot;</p></div></article><article class="item" data-kind="glyph" data-s="puzzle 依赖检测：拼图块；transform 把带凸起的图形摆回 24 视窗正中 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1.25 .25)"><path d="M5 8a2 2 0 0 1 2-2h2.5a2.5 2.5 0 0 1 5 0H17a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 1 0 5V18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z" /></g></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">puzzle</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;puzzle&quot; /&gt;">复制</button></p><p class="entry-note">依赖检测：拼图块；transform 把带凸起的图形摆回 24 视窗正中</p></div></article><article class="item" data-kind="glyph" data-s="image 无图占位：与 lib/imagefallback.ts 里那张破图占位同一套画法 文件与资源 图标表 src/components/ui/asyncimage.vue:59 src/lib/imagefallback.ts:18"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="9" r="1.5" /><path d="m21 15-5-5L5 21" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">image</span><span class="src">图标表 · 手写 2 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;image&quot; /&gt;">复制</button></p><p class="entry-note">无图占位：与 lib/imageFallback.ts 里那张破图占位同一套画法</p><p class="entry-extra">这 2 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/components/ui/AsyncImage.vue:59</li><li class="site">src/lib/imageFallback.ts:18</li></ul></div></article><article class="item" data-kind="glyph" data-s="archive 存档：带盖的箱体 + 中间一道横线 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1.5" /><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" /><path d="M10 12h4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">archive</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;archive&quot; /&gt;">复制</button></p><p class="entry-note">存档：带盖的箱体 + 中间一道横线</p></div></article><article class="item" data-kind="glyph" data-s="package 模组：立方体包裹（六边形 + 三条棱） 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z" /><path d="M4 7.4l8 4.6 8-4.6" /><path d="M12 12v9.2" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">package</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;package&quot; /&gt;">复制</button></p><p class="entry-note">模组：立方体包裹（六边形 + 三条棱）</p></div></article><article class="item" data-kind="glyph" data-s="palette 资源包：调色盘 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.5 0-.4-.2-.8-.5-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z" /><circle cx="7.5" cy="11.5" r="1.2" /><circle cx="10" cy="7.8" r="1.2" /><circle cx="15" cy="8.2" r="1.2" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">palette</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;palette&quot; /&gt;">复制</button></p><p class="entry-note">资源包：调色盘</p></div></article><article class="item" data-kind="glyph" data-s="server 服务器：两层机架 + 指示灯 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">server</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;server&quot; /&gt;">复制</button></p><p class="entry-note">服务器：两层机架 + 指示灯</p></div></article><article class="item" data-kind="glyph" data-s="sun 光影包：太阳 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">sun</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;sun&quot; /&gt;">复制</button></p><p class="entry-note">光影包：太阳</p></div></article><article class="item" data-kind="glyph" data-s="cube 结构文件：等距立方体 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z" /><path d="M4 7.4l8 4.6 8-4.6M12 12v9.2M8 5.1l8 4.6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">cube</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;cube&quot; /&gt;">复制</button></p><p class="entry-note">结构文件：等距立方体</p></div></article><article class="item" data-kind="glyph" data-s="box 整合包 / 压缩包：带盖的箱体（添加实例的页签用） 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">box</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;box&quot; /&gt;">复制</button></p><p class="entry-note">整合包 / 压缩包：带盖的箱体（添加实例的页签用）</p></div></article><article class="item" data-kind="glyph" data-s="flask 实验性功能：锥形瓶 文件与资源 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4" /><path d="M10.8 3v5.4L5.6 17a2 2 0 0 0 1.7 3h9.4a2 2 0 0 0 1.7-3l-5.2-8.6V3" /><path d="M8.3 14.2h7.4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">flask</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;flask&quot; /&gt;">复制</button></p><p class="entry-note">实验性功能：锥形瓶</p></div></article><article class="item" data-kind="glyph" data-s="gear 齿轮：设置 界面与平台 图标表 src/windows/main/topbar/maintopbar.vue:113"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" /><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">gear</span><span class="src">图标表 · 手写 1 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;gear&quot; /&gt;">复制</button></p><p class="entry-note">齿轮：设置</p><p class="entry-extra">这 1 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/windows/main/topbar/MainTopbar.vue:113</li></ul></div></article><article class="item" data-kind="glyph" data-s="gamepad 手柄：左右握把 + 十字键 + 两个按键 界面与平台 图标表 src/windows/main/topbar/maintopbar.vue:131"><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a4 4 0 0 1 3.9 3.1l1 4.6a2.6 2.6 0 0 1-4.6 2.2L16 16H8l-1.3 1.9A2.6 2.6 0 0 1 2.1 15.7l1-4.6A4 4 0 0 1 7 8z" /><path d="M7.5 11v3M6 12.5h3" /><path d="M16 11.5h.01M17.5 13.5h.01" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">gamepad</span><span class="src">图标表 · 手写 1 处</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;gamepad&quot; /&gt;">复制</button></p><p class="entry-note">手柄：左右握把 + 十字键 + 两个按键</p><p class="entry-extra">这 1 处手写的形状与它完全一样，换成 GlyphIcon 即可</p><ul class="sites"><li class="site">src/windows/main/topbar/MainTopbar.vue:131</li></ul></div></article><article class="item" data-kind="glyph" data-s="user 人像：皮肤与头像 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">user</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;user&quot; /&gt;">复制</button></p><p class="entry-note">人像：皮肤与头像</p></div></article><article class="item" data-kind="glyph" data-s="coffee 咖啡杯：java 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1" /><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" /><path d="M6 2v2M10 2v2M14 2v2" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">coffee</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;coffee&quot; /&gt;">复制</button></p><p class="entry-note">咖啡杯：Java</p></div></article><article class="item" data-kind="glyph" data-s="maximize 四角括号朝外：向右占满 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5" /><path d="M20 9V4h-5" /><path d="M4 15v5h5" /><path d="M20 15v5h-5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">maximize</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;maximize&quot; /&gt;">复制</button></p><p class="entry-note">四角括号朝外：向右占满</p></div></article><article class="item" data-kind="glyph" data-s="restore 同一组括号朝内：收回 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4" /><path d="M15 4v5h5" /><path d="M9 20v-5H4" /><path d="M15 20v-5h5" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">restore</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;restore&quot; /&gt;">复制</button></p><p class="entry-note">同一组括号朝内：收回</p></div></article><article class="item" data-kind="glyph" data-s="github 仓库：github 标记 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">github</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;github&quot; /&gt;">复制</button></p><p class="entry-note">仓库：GitHub 标记</p></div></article><article class="item" data-kind="glyph" data-s="bug 问题反馈：虫子 界面与平台 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.88 1.88M14.12 3.88 16 2" /><path d="M9 7.13v-1a3 3 0 1 1 6 0v1" /><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6" /><path d="M12 20v-9" /><path d="M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4" /><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">bug</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;bug&quot; /&gt;">复制</button></p><p class="entry-note">问题反馈：虫子</p></div></article><article class="item" data-kind="glyph" data-s="grid 平铺：四格 页签 / 视图 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">grid</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;grid&quot; /&gt;">复制</button></p><p class="entry-note">平铺：四格</p></div></article><article class="item" data-kind="glyph" data-s="list 列表：三行短横 + 行首圆点 页签 / 视图 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">list</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;list&quot; /&gt;">复制</button></p><p class="entry-note">列表：三行短横 + 行首圆点</p></div></article><article class="item" data-kind="glyph" data-s="bars 柱状图：三根高低不同的柱子 页签 / 视图 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V11M12 20V4M18 20v-6" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">bars</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;bars&quot; /&gt;">复制</button></p><p class="entry-note">柱状图：三根高低不同的柱子</p></div></article><article class="item" data-kind="glyph" data-s="pie 饼图：圆 + 一撇切出来的扇形 页签 / 视图 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 3v9h9" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">pie</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;pie&quot; /&gt;">复制</button></p><p class="entry-note">饼图：圆 + 一撇切出来的扇形</p></div></article><article class="item" data-kind="glyph" data-s="globe 地球：认不出的页签图标都回落到它 页签 / 视图 图标表 "><div class="icon-box"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">globe</span><span class="src">图标表</span><button class="card-copy" type="button" data-copy="&lt;GlyphIcon name=&quot;globe&quot; /&gt;">复制</button></p><p class="entry-note">地球：认不出的页签图标都回落到它</p></div></article><article class="item" data-kind="inline" data-s="eye 5406d42d 内联 src/components/accountactions.vue:43"><div class="icon-box"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" />
+        <circle cx="12" cy="12" r="2.6" />
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">eye</span><span class="src">内联 ×1</span></p><p class="entry-note">查看皮肤：眼睛轮廓加瞳孔。</p><ul class="sites"><li class="site">src/components/AccountActions.vue:43</li></ul></div></article><article class="item" data-kind="inline" data-s="refresh-user e4c13430 内联 src/components/accountactions.vue:51"><div class="icon-box"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        
+        <g transform="translate(0.3 4.4) scale(0.66)" stroke-width="2.27">
+          <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
+        </g>
+        
+        <g transform="translate(13.8 0.6) scale(0.4)" stroke-width="3.75">
+          <path d="M20.5 12a8.5 8.5 0 1 1-2.5-6" />
+          <path d="M20.5 4v5h-5" />
+        </g>
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">refresh-user</span><span class="src">内联 ×1</span></p><p class="entry-note">一件短袖（皮肤）加右上角一圈刷新箭头，与「刷新 Token」的纯循环箭头区分开。</p><ul class="sites"><li class="site">src/components/AccountActions.vue:51</li></ul></div></article><article class="item" data-kind="inline" data-s="logout 703d253c 内联 src/components/accountactions.vue:68"><div class="icon-box"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+        <path d="M10 17l5-5-5-5M15 12H3" />
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">logout</span><span class="src">内联 ×1</span></p><p class="entry-note">重新登录：门框加向外的箭头。</p><ul class="sites"><li class="site">src/components/AccountActions.vue:68</li></ul></div></article><article class="item" data-kind="inline" data-s="alert-triangle 571f606a 内联 src/components/homepage.vue:114"><div class="icon-box"><svg class="build-notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+        stroke-width="1.5" stroke-linecap="round">
+        <path d="M12 8v5M12 16.5h.01" />
+        <path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">alert-triangle</span><span class="src">内联 ×1</span></p><p class="entry-note">测试版 / 预发布版提示条左侧的警告三角。</p><ul class="sites"><li class="site">src/components/HomePage.vue:114</li></ul></div></article><article class="item" data-kind="inline" data-s="users e70ee9f4 内联 src/components/homepage.vue:188"><div class="icon-box"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">users</span><span class="src">内联 ×1</span></p><p class="entry-note">联机大厅入口：两个人的轮廓。</p><ul class="sites"><li class="site">src/components/HomePage.vue:188</li></ul></div></article><article class="item" data-kind="inline" data-s="mcmod 3ea0520d 内联 src/components/projectdetailpage.vue:427"><div class="icon-box"><svg stroke="currentColor" class="detail-mcmod-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="28" height="28" rx="6" stroke="currentColor" stroke-width="1.5" />
+                  
+                  <text x="16" y="21.8" text-anchor="middle" fill="currentColor"
+                    font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="700"
+                    letter-spacing="-0.6">MC</text>
+                </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">mcmod</span><span class="src">内联 ×1</span></p><p class="entry-note">MC 百科站标的矢量重绘：圆角方框加 MC 文字，颜色跟按钮走。</p><ul class="sites"><li class="site">src/components/ProjectDetailPage.vue:427</li></ul></div></article><article class="item" data-kind="inline" data-s="external af31757a 内联 src/components/projectdetailpage.vue:437"><div class="icon-box"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">external</span><span class="src">内联 ×1</span></p><p class="entry-note">打开项目页面，方框加向外的箭头。</p><ul class="sites"><li class="site">src/components/ProjectDetailPage.vue:437</li></ul></div></article><article class="item" data-kind="inline" data-s="minimize 1fa96d93 内联 src/components/ui/windowcontrols.vue:169"><div class="icon-box"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor"
+        stroke-width="1.1" stroke-linecap="round">
+        <path d="M2.5 6h7" />
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">minimize</span><span class="src">内联 ×1</span></p><p class="entry-note">窗口最小化，12 视窗、1.1 线宽。</p><ul class="sites"><li class="site">src/components/ui/WindowControls.vue:169</li></ul></div></article><article class="item" data-kind="inline" data-s="maximize / restore 8447174d 内联 src/components/ui/windowcontrols.vue:174"><div class="icon-box"><svg viewBox="0 0 12 12" width="12" height="12" fill="none"
+        stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"><rect x="2.5" y="2.5" width="7" height="7" rx="1" /></svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">maximize / restore</span><span class="src">内联 ×1</span></p><p class="entry-note">窗口最大化按钮，两态切换；这里画的是常规态，最大化后换成两框叠放那版。</p><ul class="sites"><li class="site">src/components/ui/WindowControls.vue:174</li></ul></div></article><article class="item" data-kind="inline" data-s="close 45190b4c 内联 src/components/ui/windowcontrols.vue:183"><div class="icon-box"><svg v-else viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1"
+        stroke-linecap="round">
+        <path d="m3 3 6 6M9 3l-6 6" />
+      </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">close</span><span class="src">内联 ×1</span></p><p class="entry-note">窗口关闭，12 视窗。</p><ul class="sites"><li class="site">src/components/ui/WindowControls.vue:183</li></ul></div></article><article class="item" data-kind="inline" data-s="check 12 3e28689e 内联 src/components/ui/windowmaximizemenu.vue:74 src/components/ui/windowmaximizemenu.vue:81"><div class="icon-box"><svg class="wc-menu-check" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m2.5 6.2 2.4 2.4 4.6-5.2" />
+          </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">check 12</span><span class="src">内联 ×2</span></p><p class="entry-note">窗口最大化菜单里的勾选项，按 12 视窗画，线宽比其他图标细一档。</p><ul class="sites"><li class="site">src/components/ui/WindowMaximizeMenu.vue:74</li><li class="site">src/components/ui/WindowMaximizeMenu.vue:81</li></ul></div></article><article class="item" data-kind="inline" data-s="cape 3e31ed4b 内联 src/windows/account/views/accountgrid.vue:172"><div class="icon-box"><svg class="opacity-[0.55]" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3h8l1 3-1 3v12l-4-2.5L8 21V9L7 6z" />
+          </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">cape</span><span class="src">内联 ×1</span></p><p class="entry-note">账户网格的披风角标。</p><ul class="sites"><li class="site">src/windows/account/views/AccountGrid.vue:172</li></ul></div></article><article class="item" data-kind="inline" data-s="link 55f75465 内联 src/windows/collect/collectwindow.vue:1157"><div class="icon-box"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
+                      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
+                    </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">link</span><span class="src">内联 ×1</span></p><p class="entry-note">收藏窗口「打开网址」，两段链条。</p><ul class="sites"><li class="site">src/windows/collect/CollectWindow.vue:1157</li></ul></div></article><article class="item" data-kind="inline" data-s="home ea2d3fba 内联 src/windows/main/topbar/maintopbar.vue:103"><div class="icon-box"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10z" />
+          <path d="M9 22V12h6v10" />
+        </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">home</span><span class="src">内联 ×1</span></p><p class="entry-note">顶栏「启动器主页」开关。</p><ul class="sites"><li class="site">src/windows/main/topbar/MainTopbar.vue:103</li></ul></div></article><article class="item" data-kind="inline" data-s="book 10e5f688 内联 src/windows/main/topbar/maintopbar.vue:121"><div class="icon-box"><svg v-else viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg></div><div class="entry-body"><p class="entry-head"><span class="entry-name">book</span><span class="src">内联 ×1</span></p><p class="entry-note">顶栏「帮助」。</p><ul class="sites"><li class="site">src/windows/main/topbar/MainTopbar.vue:121</li></ul></div></article><article class="item" data-kind="dynamic" data-s="方块占位图 空实例图标：按种子生成一片色块，再用 svg 逐块铺出来，视窗跟着方块数走。 caab198a 动态 src/components/instanceplaceholder.vue:340"><div class="icon-box is-empty">动态</div><div class="entry-body"><p class="entry-head"><span class="entry-name">方块占位图</span><span class="src">动态</span></p><p class="entry-note">空实例图标：按种子生成一片色块，再用 SVG 逐块铺出来，视窗跟着方块数走。</p><details class="snippet"><summary>看源码</summary><pre>&lt;rect v-for=&quot;(b, i) in blocks&quot; :key=&quot;i&quot; :x=&quot;b.x - 0.02&quot; :y=&quot;b.y - 0.02&quot; :width=&quot;b.w + 0.04&quot;
+      height=&quot;1.04&quot; :fill=&quot;b.fill&quot; /&gt;</pre></details><ul class="sites"><li class="site">src/components/InstancePlaceholder.vue:340</li></ul></div></article><article class="item" data-kind="dynamic" data-s="账户占位图 账户头像 / 皮肤 / 披风的兜底：运行时按种子拼一份 svg 再转成 data uri。 da39a3ee 动态 src/lib/accountimages.ts:229"><div class="icon-box is-empty">动态</div><div class="entry-body"><p class="entry-head"><span class="entry-name">账户占位图</span><span class="src">动态</span></p><p class="entry-note">账户头像 / 皮肤 / 披风的兜底：运行时按种子拼一份 SVG 再转成 data URI。</p><details class="snippet"><summary>看源码</summary><pre>${body}</pre></details><ul class="sites"><li class="site">src/lib/accountImages.ts:229</li></ul></div></article><article class="item" data-kind="dynamic" data-s="手柄示意图 设置页的手柄图：机身、触摸板、摇杆、十字键、按键的矩形都由 geo 算出来，还会高亮当前按下的键。 b425c2d7 动态 src/windows/settings/parts/gamepaddiagram.vue:193"><div class="icon-box is-empty">动态</div><div class="entry-body"><p class="entry-head"><span class="entry-name">手柄示意图</span><span class="src">动态</span></p><p class="entry-note">设置页的手柄图：机身、触摸板、摇杆、十字键、按键的矩形都由 geo 算出来，还会高亮当前按下的键。</p><details class="snippet"><summary>看源码</summary><pre>&lt;rect class=&quot;pad-body&quot; :x=&quot;geo.body.x&quot; :y=&quot;geo.body.y&quot; :width=&quot;geo.body.w&quot; :height=&quot;geo.body.h&quot;
+        :rx=&quot;geo.body.rx&quot; /&gt;
+
+      
+      &lt;rect v-if=&quot;geo.touch&quot; class=&quot;pad-touch&quot; :x=&quot;geo.touch.x&quot; :y=&quot;geo.touch.y&quot; :width=&quot;geo.touch.w&quot;
+        :height=&quot;geo.touch.h&quot; rx=&quot;10&quot; /&gt;
+
+      
+      &lt;g&gt;
+        &lt;rect class=&quot;pad-key&quot; :class=&quot;{ on: pressed('leftTrigger'), pickable: interactive }&quot; :x=&quot;geo.bumperLeft.x&quot;
+          @click=&quot;pick('leftTrigger')&quot;
+          :y=&quot;geo.triggerY&quot; :width=&quot;geo.bumperLeft.w&quot; :height=&quot;geo.triggerH&quot; rx=&quot;9&quot; /&gt;
+        &lt;rect class=&quot;pad-fill&quot; :x=&quot;geo.bumperLeft.x + 2&quot; :y=&quot;geo.triggerY + geo.triggerH - 7&quot;
+          :width=&quot;triggerWidth('leftTrigger')&quot; height=&quot;3&quot; rx=&quot;1.5&quot; /&gt;
+        &lt;text class=&quot;pad-cap&quot; :class=&quot;{ on: pressed('leftTrigger') }&quot; :x=&quot;midX(geo.bumperLeft)&quot;
+          :y=&quot;geo.triggerY + geo.triggerH / 2&quot;&gt;{{ label(&quot;leftTrigger&quot;) }}&lt;/text&gt;
+        &lt;rect class=&quot;pad-key&quot; :class=&quot;{ on: pressed('rightTrigger'), pickable: interactive }&quot; :x=&quot;geo.bumperRight.x&quot;
+          @click=&quot;pick('rightTrigger')&quot;
+          :y=&quot;geo.triggerY&quot; :width=&quot;geo.bumperRight.w&quot; :height=&quot;geo.triggerH&quot; rx=&quot;9&quot; /&gt;
+        &lt;rect class=&quot;pad-fill&quot; :x=&quot;geo.bumperRight.x + 2&quot; :y=&quot;geo.triggerY + geo.triggerH - 7&quot;
+          :width=&quot;triggerWidth('rightTrigger')&quot; height=&quot;3&quot; rx=&quot;1.5&quot; /&gt;
+        &lt;text class=&quot;pad-cap&quot; :class=&quot;{ on: pressed('rightTrigger') }&quot; :x=&quot;midX(geo.bumperRight)&quot;
+          :y=&quot;geo.triggerY + geo.triggerH / 2&quot;&gt;{{ label(&quot;rightTrigger&quot;) }}&lt;/text&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;rect class=&quot;pad-key&quot; :class=&quot;{ on: pressed('leftTrigger2'), pickable: interactive }&quot; :x=&quot;geo.bumperLeft.x&quot;
+          @click=&quot;pick('leftTrigger2')&quot;
+          :y=&quot;geo.shoulderY&quot; :width=&quot;geo.bumperLeft.w&quot; :height=&quot;geo.shoulderH&quot; rx=&quot;8&quot; /&gt;
+        &lt;text class=&quot;pad-cap&quot; :class=&quot;{ on: pressed('leftTrigger2') }&quot; :x=&quot;midX(geo.bumperLeft)&quot;
+          :y=&quot;geo.shoulderY + geo.shoulderH / 2&quot;&gt;{{ label(&quot;leftTrigger2&quot;) }}&lt;/text&gt;
+        &lt;rect class=&quot;pad-key&quot; :class=&quot;{ on: pressed('rightTrigger2'), pickable: interactive }&quot; :x=&quot;geo.bumperRight.x&quot;
+          @click=&quot;pick('rightTrigger2')&quot;
+          :y=&quot;geo.shoulderY&quot; :width=&quot;geo.bumperRight.w&quot; :height=&quot;geo.shoulderH&quot; rx=&quot;8&quot; /&gt;
+        &lt;text class=&quot;pad-cap&quot; :class=&quot;{ on: pressed('rightTrigger2') }&quot; :x=&quot;midX(geo.bumperRight)&quot;
+          :y=&quot;geo.shoulderY + geo.shoulderH / 2&quot;&gt;{{ label(&quot;rightTrigger2&quot;) }}&lt;/text&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;circle class=&quot;pad-stick&quot; :class=&quot;{ on: pressed('leftThumb'), pickable: interactive }&quot; @click=&quot;pick('leftThumb')&quot; :cx=&quot;geo.leftStick.x&quot;
+          :cy=&quot;geo.leftStick.y&quot; r=&quot;20&quot; /&gt;
+        &lt;circle class=&quot;pad-dot&quot; :cx=&quot;geo.leftStick.x + axis('leftStickX') * 9&quot;
+          :cy=&quot;geo.leftStick.y - axis('leftStickY') * 9&quot; r=&quot;7&quot; /&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;path class=&quot;pad-key&quot; :d=&quot;dpadPath()&quot; /&gt;
+        &lt;rect class=&quot;pad-arm&quot; :class=&quot;{ on: pressed('dPadUp'), pickable: interactive }&quot; @click=&quot;pick('dPadUp')&quot; :x=&quot;dpadArm('up').x&quot; :y=&quot;dpadArm('up').y&quot;
+          width=&quot;14&quot; height=&quot;14&quot; rx=&quot;3&quot; /&gt;
+        &lt;rect class=&quot;pad-arm&quot; :class=&quot;{ on: pressed('dPadDown'), pickable: interactive }&quot; @click=&quot;pick('dPadDown')&quot; :x=&quot;dpadArm('down').x&quot;
+          :y=&quot;dpadArm('down').y&quot; width=&quot;14&quot; height=&quot;14&quot; rx=&quot;3&quot; /&gt;
+        &lt;rect class=&quot;pad-arm&quot; :class=&quot;{ on: pressed('dPadLeft'), pickable: interactive }&quot; @click=&quot;pick('dPadLeft')&quot; :x=&quot;dpadArm('left').x&quot;
+          :y=&quot;dpadArm('left').y&quot; width=&quot;14&quot; height=&quot;14&quot; rx=&quot;3&quot; /&gt;
+        &lt;rect class=&quot;pad-arm&quot; :class=&quot;{ on: pressed('dPadRight'), pickable: interactive }&quot; @click=&quot;pick('dPadRight')&quot; :x=&quot;dpadArm('right').x&quot;
+          :y=&quot;dpadArm('right').y&quot; width=&quot;14&quot; height=&quot;14&quot; rx=&quot;3&quot; /&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;circle class=&quot;pad-key&quot; :class=&quot;{ on: pressed('select'), pickable: interactive }&quot; @click=&quot;pick('select')&quot; :cx=&quot;geo.select.x&quot; :cy=&quot;geo.select.y&quot;
+          r=&quot;10&quot; /&gt;
+        &lt;circle class=&quot;pad-key&quot; :class=&quot;{ on: pressed('start'), pickable: interactive }&quot; @click=&quot;pick('start')&quot; :cx=&quot;geo.start.x&quot; :cy=&quot;geo.start.y&quot;
+          r=&quot;10&quot; /&gt;
+        &lt;text class=&quot;pad-cap pad-cap-key&quot; :class=&quot;{ on: pressed('select') }&quot; :x=&quot;geo.select.x&quot;
+          :y=&quot;geo.select.y&quot;&gt;{{ label(&quot;select&quot;)[0] }}&lt;/text&gt;
+        &lt;text class=&quot;pad-cap pad-cap-key&quot; :class=&quot;{ on: pressed('start') }&quot; :x=&quot;geo.start.x&quot;
+          :y=&quot;geo.start.y&quot;&gt;{{ label(&quot;start&quot;)[0] }}&lt;/text&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;circle class=&quot;pad-stick&quot; :class=&quot;{ on: pressed('rightThumb'), pickable: interactive }&quot; @click=&quot;pick('rightThumb')&quot; :cx=&quot;geo.rightStick.x&quot;
+          :cy=&quot;geo.rightStick.y&quot; r=&quot;20&quot; /&gt;
+        &lt;circle class=&quot;pad-dot&quot; :cx=&quot;geo.rightStick.x + axis('rightStickX') * 9&quot;
+          :cy=&quot;geo.rightStick.y - axis('rightStickY') * 9&quot; r=&quot;7&quot; /&gt;
+      &lt;/g&gt;
+
+      
+      &lt;g&gt;
+        &lt;circle v-for=&quot;side in FACE_SIDES&quot; :key=&quot;side&quot; class=&quot;pad-key&quot; :class=&quot;{ on: pressed(side), pickable: interactive }&quot;
+          :cx=&quot;facePoint(side).x&quot; :cy=&quot;facePoint(side).y&quot; :r=&quot;geo.faceRadius&quot; @click=&quot;pick(side)&quot; /&gt;
+        &lt;text v-for=&quot;side in FACE_SIDES&quot; :key=&quot;side&quot; class=&quot;pad-label&quot; :class=&quot;{ on: pressed(side) }&quot;
+          :x=&quot;facePoint(side).x&quot; :y=&quot;facePoint(side).y&quot;&gt;{{ label(side) }}&lt;/text&gt;
+      &lt;/g&gt;</pre></details><ul class="sites"><li class="site">src/windows/settings/parts/GamepadDiagram.vue:193</li></ul></div></article><article class="item" data-kind="dynamic" data-s="环形统计图 统计页的实例占比环：每个实例一段 dasharray，颜色取实例配色。 94ccab8a 动态 src/windows/stats/parts/daysharepie.vue:102"><div class="icon-box is-empty">动态</div><div class="entry-body"><p class="entry-head"><span class="entry-name">环形统计图</span><span class="src">动态</span></p><p class="entry-note">统计页的实例占比环：每个实例一段 dasharray，颜色取实例配色。</p><details class="snippet"><summary>看源码</summary><pre>&lt;circle :cx=&quot;50&quot; :cy=&quot;50&quot; :r=&quot;R&quot; fill=&quot;none&quot; stroke=&quot;var(--border)&quot; :stroke-width=&quot;W&quot; /&gt;
+      &lt;circle v-for=&quot;seg in segments&quot; :key=&quot;seg.uuid&quot; :cx=&quot;50&quot; :cy=&quot;50&quot; :r=&quot;R&quot; fill=&quot;none&quot;
+        :stroke=&quot;instanceColor(seg.uuid)&quot; :stroke-width=&quot;W&quot; :stroke-dasharray=&quot;seg.dash&quot; :stroke-dashoffset=&quot;seg.offset&quot;
+        transform=&quot;rotate(-90 50 50)&quot; v-tip=&quot;seg.tip&quot; /&gt;
+      
+      &lt;text x=&quot;50&quot; y=&quot;50&quot; class=&quot;ring-total fill-text text-title font-bold tabular-nums&quot; text-anchor=&quot;middle&quot; dominant-baseline=&quot;central&quot;&gt;{{ totalText }}&lt;/text&gt;</pre></details><ul class="sites"><li class="site">src/windows/stats/parts/DaySharePie.vue:102</li></ul></div></article><article class="item" data-kind="file" data-s="app-icon.svg 程序图标，512 视窗；与 src-tauri/icons 那套同源。 用在帮助窗口顶部 文件"><div class="icon-box big"><img alt="" src="data:image/svg+xml;base64,PCEtLQogIE3Cskwg56iL5bqP5Zu+5qCHIMK3IOaWueahiCBG44CM5ou85o6l44CN6ZWc5YOP54mICgogIOS4jiBmLWJsZW5kLWdlYXIuc3ZnIOeahOeri+aWueS9k+mDqOWIhuaYr+WQjOS4gOS7veWHoOS9le+8jOayv+S4rei9tOe6vyB4PTI1NiDlt6blj7PplZzlg4/vvJoKICDlt6bljYrlj5jmiJDnp5HmioDmlrnlnZfvvIzlj7PljYrlj5jmiJDljp/lp4vojYnmlrnlnZfjgIIKCiAg5Lit57q/5Y2V54us55S75LiA5p2h77yM5bGF5Lit5LqOIHg9MjU277yM5bem5Y+z5ZCEIDdweO+8muWug+S4jeWxnuS6juS7u+S9leS4gOWNiu+8jOaJgOS7peS4pOadoei+uQogIOS4gOagt+Wuve+8jOS4jeWPl+WPs+WNiuijgeWJquOAguWGt+eZvea4kOWPmOWDj+S4gOmBk+WFiee8ne+8jOWcqOiNieearuS4juaal+mdouadv+S4iumDveWkn+S6ruOAggoKICDlgZrms5XmmK/nu5nmlbTkuKrlm77lvaLlpZfkuIDlsYIgbWF0cml4KC0xIDAgMCAxIDUxMiAwKe+8jOS4gOS4qumhtueCuemDveS4jemHjeeul++8jAogIOaJgOS7peaOpee8neOAgeWklui9ruW7k+OAgeWPkeWFieijgeWJqueahOS9jee9ruS4jiBmLWJsZW5kLWdlYXIg55qE56uL5pa55L2T5Lil5qC85bem5Y+z5a+556ew44CCCiAgZGVmcyDph4znmoTmuJDlj5jjgIHpopfnspIgcGF0dGVybuOAgXJpZ2h0LWNsaXAg6YO95pivIHVzZXJTcGFjZU9uVXNl77yMCiAg5Lya6Lef552A6L+Z5bGC5Y+Y5o2i5LiA6LW36ZWc5YOP77yM5Y+z5Y2K55qE56eR5oqA57q/54Wn5qC35Y+q6JC95Zyo6L2u5buT5YaF44CCCi0tPgo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJncmFpbi10b3AiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgcGF0dGVyblRyYW5zZm9ybT0ibWF0cml4KDExLjM3NTAgNi41NjI1IC0xMS4zNzUwIDYuNTYyNSAyNTYuMCA0Ni4wKSI+CiAgICAgIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNyIKICAgICAgICAgICAgZD0iICAgICAgICBNMjU2LjAwMCA0Ni4wMDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDU5LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMwMS41MDAgNzIuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzU4LjM3NSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzgxLjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSA5MS45MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNTguMzc1IDEzMS4zMTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE00MDMuODc1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDc4LjgxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM0Ny4wMDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM4MS4xMjUgMTcwLjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMTExLjYyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI3OC43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTQ0LjQzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE3Ni4zNzUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxMjQuNzUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzI0LjI1MCAxOTAuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAxOTYuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTc2LjM3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNTEuMDAwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNjQuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAyMTYuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTMwLjg3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNzcuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPHBhdGggZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjA1IgogICAgICAgICAgICBkPSIgICAgICAgIE0zMjQuMjUwIDg1LjM3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgNTkuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSA2NS42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMzUuNjI1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNjkuNzUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zOTIuNTAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDY1LjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA3Mi4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDkxLjkzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMzNS42MjUgMTU3LjU2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgODUuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA5OC41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDExOC4xODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xOTkuMTI1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNjcuMzc1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMTAuNTAwIDE5MC4zNzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE0Mi4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMjI5Ljc1MGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgMjQyLjg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8L3BhdHRlcm4+PHBhdHRlcm4gaWQ9ImdyYWluLXNpZGUtbGVmdCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBwYXR0ZXJuVHJhbnNmb3JtPSJtYXRyaXgoMTEuMzc1MCA2LjU2MjUgMC4wMDAwIDEzLjEyNTAgNzQuMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIzMy4yNTAgMzA4LjUwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAyNTYuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIyMS44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI4OC44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMzI4LjE4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMyOC4xODhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MTMuNTAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDM5My44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgNDI2LjYyNWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAzOTMuODEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDQzOS43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8cGF0aCBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMDUiCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIxMC41MDAgMjgyLjI1MGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMjc1LjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMjU2LjAwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTQyLjI1MCAyODIuMjUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzE1LjA2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI2Mi41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMjg4LjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgMzQ3Ljg3NWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSAzODAuNjg4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMzkzLjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDQwNi45MzhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTA4LjEyNSAzNTQuNDM4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDM2Ny41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzNjEuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMTkuNTAwIDM3NC4xMjVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzgwLjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSA0NDYuMzEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPC9wYXR0ZXJuPjxwYXR0ZXJuIGlkPSJncmFpbi1zaWRlLXJpZ2h0IiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHBhdHRlcm5UcmFuc2Zvcm09Im1hdHJpeCgtMTEuMzc1MCA2LjU2MjUgLTExLjM3NTAgMTkuNjg3NSA0MzguMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIyMS44NzUgMzQxLjMxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDI5NS4zNzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAzODAuNjg4bC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMzIxLjYyNWwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDM0Ny44NzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCA0MTMuNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMzU0LjQzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDQzOS43NTBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAzOTMuODEybC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgNDA2LjkzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDQxMy41MDBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MzkuNzUwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgNDk4LjgxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDQ4NS42ODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCA1MTguNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgNDkyLjI1MGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xMDguMTI1IDUzOC4xODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoiIC8+CgogICAgICA8L3BhdHRlcm4+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtdG9wIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSIyNTYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyMjRjNmEiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE5M2Y1OSIgLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtZmFjZSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSIwIiB5MT0iMTUxIiB4Mj0iMCIgeTI9IjQ2NiI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzE3M2E1MiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGYyNzM3IiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0id2lyZS1ncmFkIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSI0NjYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZWUwYzYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iIzI0YzRmZiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNGY4Y2ZmIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9IndpcmUtZ2xvdyIgeD0iLTQwJSIgeT0iLTQwJSIgd2lkdGg9IjE4MCUiIGhlaWdodD0iMTgwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIC8+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2VhbS1ncmFkIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSI0NjYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlOWYzZmYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41IiBzdG9wLWNvbG9yPSIjYjRkZWZmIiAvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxMzkyY2UiIC8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJyaWdodC1jbGlwIj4KICAgICAgPHBhdGggZD0iTTI1Niw0NiBMNDM4LDE1MSBMNDM4LDM2MSBMMjU2LDQ2NiBaIiAvPgogICAgPC9jbGlwUGF0aD4KICAgIDwhLS0g56uL5pa55L2T5pW05L2T6L2u5buT77yM55So5p2l5YiH5o6J5Lit57q/5Zyo6aG254K55aSE5YiG5aS055qE5ZyG5aS0IC0tPgogICAgPGNsaXBQYXRoIGlkPSJjdWJlLWNsaXAiPgogICAgICA8cGF0aCBkPSJNNzQsMTUxIEwyNTYsNDYgTDQzOCwxNTEgTDQzOCwzNjEgTDI1Niw0NjYgTDc0LDM2MSBaIiAvPgogICAgPC9jbGlwUGF0aD4KICA8L2RlZnM+CgogIDxnIHRyYW5zZm9ybT0ibWF0cml4KC0xIDAgMCAxIDUxMiAwKSI+CiAgICA8IS0tIOW3puWNiu+8muWOn+Wni+iNieaWueWdlyAtLT4KICAgIDxwb2x5Z29uIHBvaW50cz0iNzQsMTUxIDI1NiwyNTYgMjU2LDQ2NiA3NCwzNjEiIGZpbGw9IiM4MzVmNDIiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9Ijc0LjAwLDE1MS4wMCAyNTYuMDAsMjU2LjAwIDI1Ni4wMCwzMDguNTAgMjQ0LjYyLDMwMS45NCAyNDQuNjIsMzE1LjA2IDIzMy4yNSwzMDguNTAgMjMzLjI1LDMyMS42MiAyMjEuODgsMzE1LjA2IDIyMS44OCwyODguODEgMjEwLjUwLDI4Mi4yNSAxOTkuMTIsMjc1LjY5IDE5OS4xMiwzMDEuOTQgMTg3Ljc1LDI5NS4zOCAxODcuNzUsMjgyLjI1IDE3Ni4zOCwyNzUuNjkgMTc2LjM4LDI2Mi41NiAxNjUuMDAsMjU2LjAwIDE2NS4wMCwyNjkuMTIgMTUzLjYyLDI2Mi41NiAxNTMuNjIsMjc1LjY5IDE0Mi4yNSwyNjkuMTIgMTQyLjI1LDI0Mi44OCAxMzAuODgsMjM2LjMxIDEzMC44OCwyNDkuNDQgMTE5LjUwLDI0Mi44OCAxMTkuNTAsMjI5Ljc1IDEwOC4xMiwyMjMuMTkgMTA4LjEyLDI0OS40NCA5Ni43NSwyNDIuODggOTYuNzUsMjE2LjYyIDg1LjM4LDIxMC4wNiA3NC4wMCwyMDMuNTAiIGZpbGw9IiM3NGE2MzIiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9Ijc0LDE1MSAyNTYsMjU2IDI1Niw0NjYgNzQsMzYxIiBmaWxsPSJ1cmwoI2dyYWluLXNpZGUtbGVmdCkiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9IjI1Niw0NiAyNTYsMjU2IDc0LDE1MSIgZmlsbD0iIzdkYjYzZSIgLz4KICAgIDxwb2x5Z29uIHBvaW50cz0iMjU2LDQ2IDI1NiwyNTYgNzQsMTUxIiBmaWxsPSJ1cmwoI2dyYWluLXRvcCkiIC8+CgogICAgPCEtLSDlj7PljYrvvJrnp5HmioDmlrnlnZfvvIjlj6rlnKjlj7PljYrova7lu5PlhoXvvIkgLS0+CiAgICA8ZyBjbGlwLXBhdGg9InVybCgjcmlnaHQtY2xpcCkiPgogICAgICA8cG9seWdvbiBwb2ludHM9IjI1Niw0NiA0MzgsMTUxIDI1NiwyNTYiIGZpbGw9InVybCgjdGVjaC10b3ApIiAvPgogICAgICA8cG9seWdvbiBwb2ludHM9IjQzOCwxNTEgMjU2LDI1NiAyNTYsNDY2IDQzOCwzNjEiIGZpbGw9InVybCgjdGVjaC1mYWNlKSIgLz4KICAgICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3dpcmUtZ3JhZCkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgICAgPGcgb3BhY2l0eT0iMC4zMCIgZmlsdGVyPSJ1cmwoI3dpcmUtZ2xvdykiPgogICAgICAgICAgPHBhdGggZD0iTTI1Niw0NiBMNDM4LDE1MSBMNDM4LDM2MSBMMjU2LDQ2NiBaIiBzdHJva2Utd2lkdGg9IjEzIiAvPgogICAgICAgICAgPHBhdGggZD0iTTQzOCwxNTEgTDI1NiwyNTYiIHN0cm9rZS13aWR0aD0iOSIgLz4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTI1NiwzMjEuNjIgTDI2Ny4zOCwzMTUuMDYgTDI2Ny4zOCwzMjguMTkgTDI3OC43NSwzMjEuNjIgTDI5MC4xMiwzMTUuMDYgTDI5MC4xMiwyODguODEgTDMwMS41LDI4Mi4yNSBMMzAxLjUsMzA4LjUgTDMxMi44OCwzMDEuOTQgTDMyNC4yNSwyOTUuMzggTDMyNC4yNSwyODIuMjUgTDMzNS42MiwyNzUuNjkgTDM0NywyNjkuMTIgTDM0NywyODIuMjUgTDM1OC4zOCwyNzUuNjkgTDM2OS43NSwyNjkuMTIgTDM2OS43NSwyNTYgTDM4MS4xMiwyNDkuNDQgTDM5Mi41LDI0Mi44OCBMMzkyLjUsMjU2IEw0MDMuODgsMjQ5LjQ0IEw0MTUuMjUsMjQyLjg4IEw0MTUuMjUsMjE2LjYyIEw0MjYuNjIsMjEwLjA2IEw0MzgsMjAzLjUiIHN0cm9rZS13aWR0aD0iNiIgb3BhY2l0eT0iMC45NSIgLz4KICAgICAgICA8cGF0aCBkPSJNMjU2LDQ2IEw0MzgsMTUxIEw0MzgsMzYxIEwyNTYsNDY2IFoiIHN0cm9rZS13aWR0aD0iNyIgLz4KICAgICAgICA8cGF0aCBkPSJNNDM4LDE1MSBMMjU2LDI1NiIgc3Ryb2tlLXdpZHRoPSI1IiAvPgogICAgICA8L2c+CiAgICA8L2c+CgogICAgPCEtLSDkuK3nur/vvJrlsYXkuK3kuo7mjqXnvJ3vvIzlt6blj7PlkIQgN3B477yb55S75Zyo6KOB5Ymq57uE5LmL5aSW77yM5LiN5Y+X5Y+z5Y2K6KOB5YmqIC0tPgogICAgPGcgY2xpcC1wYXRoPSJ1cmwoI2N1YmUtY2xpcCkiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNzZWFtLWdyYWQpIiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgICA8cGF0aCBkPSJNMjU2LDQ2IEwyNTYsNDY2IiBzdHJva2Utd2lkdGg9IjIyIiBvcGFjaXR5PSIwLjMyIiBmaWx0ZXI9InVybCgjd2lyZS1nbG93KSIgLz4KICAgICAgPHBhdGggZD0iTTI1Niw0NiBMMjU2LDQ2NiIgc3Ryb2tlLXdpZHRoPSIxNCIgLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPgo="></div><div class="entry-body"><p class="entry-head"><span class="entry-name">app-icon.svg</span><span class="src">文件 · 15 KB</span></p><p class="entry-note">程序图标，512 视窗；与 src-tauri/icons 那套同源。</p><p class="entry-extra">用在帮助窗口顶部</p><ul class="sites"><li class="site">mml-vue/src/assets/app-icon.svg</li></ul></div></article><article class="item" data-kind="file" data-s="java.svg java 运行时入口的咖啡杯，固定橙色描边，不跟 currentcolor 走。 用在 java 安装弹窗 文件"><div class="icon-box big"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTc2ZjAwIiBzdHJva2Utd2lkdGg9IjEuOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4NCiAgPHBhdGggZD0iTTE3IDhoMWE0IDQgMCAxIDEgMCA4aC0xIiAvPg0KICA8cGF0aCBkPSJNMyA4aDE0djZhNSA1IDAgMCAxLTUgNUg4YTUgNSAwIDAgMS01LTVaIiAvPg0KICA8cGF0aCBkPSJNOSAydjNNMTMgMnYzIiAvPg0KPC9zdmc+DQo="></div><div class="entry-body"><p class="entry-head"><span class="entry-name">java.svg</span><span class="src">文件 · 1 KB</span></p><p class="entry-note">Java 运行时入口的咖啡杯，固定橙色描边，不跟 currentColor 走。</p><p class="entry-extra">用在 Java 安装弹窗</p><ul class="sites"><li class="site">mml-vue/src/assets/java.svg</li></ul></div></article><article class="item" data-kind="file" data-s="f-blend.svg 图标方案 f「拼接」：左半科技方块、右半草方块。 设计源文件，app-icon.svg 由它导出 文件"><div class="icon-box big"><img alt="" src="data:image/svg+xml;base64,PCEtLQogIE3Cskwg56iL5bqP5Zu+5qCHIMK3IOaWueahiCBG44CM5ou85o6l44CN6ZWc5YOP54mICgogIOS4jiBmLWJsZW5kLWdlYXIuc3ZnIOeahOeri+aWueS9k+mDqOWIhuaYr+WQjOS4gOS7veWHoOS9le+8jOayv+S4rei9tOe6vyB4PTI1NiDlt6blj7PplZzlg4/vvJoKICDlt6bljYrlj5jmiJDnp5HmioDmlrnlnZfvvIzlj7PljYrlj5jmiJDljp/lp4vojYnmlrnlnZfjgIIKCiAg5Lit57q/5Y2V54us55S75LiA5p2h77yM5bGF5Lit5LqOIHg9MjU277yM5bem5Y+z5ZCEIDdweO+8muWug+S4jeWxnuS6juS7u+S9leS4gOWNiu+8jOaJgOS7peS4pOadoei+uQogIOS4gOagt+Wuve+8jOS4jeWPl+WPs+WNiuijgeWJquOAguWGt+eZvea4kOWPmOWDj+S4gOmBk+WFiee8ne+8jOWcqOiNieearuS4juaal+mdouadv+S4iumDveWkn+S6ruOAggoKICDlgZrms5XmmK/nu5nmlbTkuKrlm77lvaLlpZfkuIDlsYIgbWF0cml4KC0xIDAgMCAxIDUxMiAwKe+8jOS4gOS4qumhtueCuemDveS4jemHjeeul++8jAogIOaJgOS7peaOpee8neOAgeWklui9ruW7k+OAgeWPkeWFieijgeWJqueahOS9jee9ruS4jiBmLWJsZW5kLWdlYXIg55qE56uL5pa55L2T5Lil5qC85bem5Y+z5a+556ew44CCCiAgZGVmcyDph4znmoTmuJDlj5jjgIHpopfnspIgcGF0dGVybuOAgXJpZ2h0LWNsaXAg6YO95pivIHVzZXJTcGFjZU9uVXNl77yMCiAg5Lya6Lef552A6L+Z5bGC5Y+Y5o2i5LiA6LW36ZWc5YOP77yM5Y+z5Y2K55qE56eR5oqA57q/54Wn5qC35Y+q6JC95Zyo6L2u5buT5YaF44CCCi0tPgo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJncmFpbi10b3AiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgcGF0dGVyblRyYW5zZm9ybT0ibWF0cml4KDExLjM3NTAgNi41NjI1IC0xMS4zNzUwIDYuNTYyNSAyNTYuMCA0Ni4wKSI+CiAgICAgIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNyIKICAgICAgICAgICAgZD0iICAgICAgICBNMjU2LjAwMCA0Ni4wMDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDU5LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMwMS41MDAgNzIuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzU4LjM3NSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzgxLjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSA5MS45MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNTguMzc1IDEzMS4zMTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE00MDMuODc1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDc4LjgxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM0Ny4wMDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM4MS4xMjUgMTcwLjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMTExLjYyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI3OC43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTQ0LjQzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE3Ni4zNzUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxMjQuNzUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzI0LjI1MCAxOTAuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAxOTYuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTc2LjM3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNTEuMDAwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNjQuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAyMTYuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTMwLjg3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNzcuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPHBhdGggZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjA1IgogICAgICAgICAgICBkPSIgICAgICAgIE0zMjQuMjUwIDg1LjM3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgNTkuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSA2NS42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMzUuNjI1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNjkuNzUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zOTIuNTAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDY1LjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA3Mi4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDkxLjkzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMzNS42MjUgMTU3LjU2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgODUuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA5OC41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDExOC4xODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xOTkuMTI1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNjcuMzc1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMTAuNTAwIDE5MC4zNzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE0Mi4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMjI5Ljc1MGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgMjQyLjg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8L3BhdHRlcm4+PHBhdHRlcm4gaWQ9ImdyYWluLXNpZGUtbGVmdCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBwYXR0ZXJuVHJhbnNmb3JtPSJtYXRyaXgoMTEuMzc1MCA2LjU2MjUgMC4wMDAwIDEzLjEyNTAgNzQuMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIzMy4yNTAgMzA4LjUwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAyNTYuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIyMS44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI4OC44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMzI4LjE4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMyOC4xODhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MTMuNTAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDM5My44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgNDI2LjYyNWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAzOTMuODEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDQzOS43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8cGF0aCBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMDUiCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIxMC41MDAgMjgyLjI1MGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMjc1LjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMjU2LjAwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTQyLjI1MCAyODIuMjUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzE1LjA2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI2Mi41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMjg4LjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgMzQ3Ljg3NWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSAzODAuNjg4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMzkzLjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDQwNi45MzhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTA4LjEyNSAzNTQuNDM4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDM2Ny41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzNjEuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMTkuNTAwIDM3NC4xMjVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzgwLjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSA0NDYuMzEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPC9wYXR0ZXJuPjxwYXR0ZXJuIGlkPSJncmFpbi1zaWRlLXJpZ2h0IiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHBhdHRlcm5UcmFuc2Zvcm09Im1hdHJpeCgtMTEuMzc1MCA2LjU2MjUgLTExLjM3NTAgMTkuNjg3NSA0MzguMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIyMS44NzUgMzQxLjMxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDI5NS4zNzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAzODAuNjg4bC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMzIxLjYyNWwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDM0Ny44NzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCA0MTMuNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMzU0LjQzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDQzOS43NTBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAzOTMuODEybC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgNDA2LjkzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDQxMy41MDBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MzkuNzUwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgNDk4LjgxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDQ4NS42ODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCA1MTguNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgNDkyLjI1MGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xMDguMTI1IDUzOC4xODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoiIC8+CgogICAgICA8L3BhdHRlcm4+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtdG9wIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSIyNTYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyMjRjNmEiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE5M2Y1OSIgLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtZmFjZSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSIwIiB5MT0iMTUxIiB4Mj0iMCIgeTI9IjQ2NiI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzE3M2E1MiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGYyNzM3IiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0id2lyZS1ncmFkIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSI0NjYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZWUwYzYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iIzI0YzRmZiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNGY4Y2ZmIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9IndpcmUtZ2xvdyIgeD0iLTQwJSIgeT0iLTQwJSIgd2lkdGg9IjE4MCUiIGhlaWdodD0iMTgwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIC8+CiAgICA8L2ZpbHRlcj4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2VhbS1ncmFkIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSI0NjYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNlOWYzZmYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41IiBzdG9wLWNvbG9yPSIjYjRkZWZmIiAvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxMzkyY2UiIC8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGNsaXBQYXRoIGlkPSJyaWdodC1jbGlwIj4KICAgICAgPHBhdGggZD0iTTI1Niw0NiBMNDM4LDE1MSBMNDM4LDM2MSBMMjU2LDQ2NiBaIiAvPgogICAgPC9jbGlwUGF0aD4KICAgIDwhLS0g56uL5pa55L2T5pW05L2T6L2u5buT77yM55So5p2l5YiH5o6J5Lit57q/5Zyo6aG254K55aSE5YiG5aS055qE5ZyG5aS0IC0tPgogICAgPGNsaXBQYXRoIGlkPSJjdWJlLWNsaXAiPgogICAgICA8cGF0aCBkPSJNNzQsMTUxIEwyNTYsNDYgTDQzOCwxNTEgTDQzOCwzNjEgTDI1Niw0NjYgTDc0LDM2MSBaIiAvPgogICAgPC9jbGlwUGF0aD4KICA8L2RlZnM+CgogIDxnIHRyYW5zZm9ybT0ibWF0cml4KC0xIDAgMCAxIDUxMiAwKSI+CiAgICA8IS0tIOW3puWNiu+8muWOn+Wni+iNieaWueWdlyAtLT4KICAgIDxwb2x5Z29uIHBvaW50cz0iNzQsMTUxIDI1NiwyNTYgMjU2LDQ2NiA3NCwzNjEiIGZpbGw9IiM4MzVmNDIiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9Ijc0LjAwLDE1MS4wMCAyNTYuMDAsMjU2LjAwIDI1Ni4wMCwzMDguNTAgMjQ0LjYyLDMwMS45NCAyNDQuNjIsMzE1LjA2IDIzMy4yNSwzMDguNTAgMjMzLjI1LDMyMS42MiAyMjEuODgsMzE1LjA2IDIyMS44OCwyODguODEgMjEwLjUwLDI4Mi4yNSAxOTkuMTIsMjc1LjY5IDE5OS4xMiwzMDEuOTQgMTg3Ljc1LDI5NS4zOCAxODcuNzUsMjgyLjI1IDE3Ni4zOCwyNzUuNjkgMTc2LjM4LDI2Mi41NiAxNjUuMDAsMjU2LjAwIDE2NS4wMCwyNjkuMTIgMTUzLjYyLDI2Mi41NiAxNTMuNjIsMjc1LjY5IDE0Mi4yNSwyNjkuMTIgMTQyLjI1LDI0Mi44OCAxMzAuODgsMjM2LjMxIDEzMC44OCwyNDkuNDQgMTE5LjUwLDI0Mi44OCAxMTkuNTAsMjI5Ljc1IDEwOC4xMiwyMjMuMTkgMTA4LjEyLDI0OS40NCA5Ni43NSwyNDIuODggOTYuNzUsMjE2LjYyIDg1LjM4LDIxMC4wNiA3NC4wMCwyMDMuNTAiIGZpbGw9IiM3NGE2MzIiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9Ijc0LDE1MSAyNTYsMjU2IDI1Niw0NjYgNzQsMzYxIiBmaWxsPSJ1cmwoI2dyYWluLXNpZGUtbGVmdCkiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9IjI1Niw0NiAyNTYsMjU2IDc0LDE1MSIgZmlsbD0iIzdkYjYzZSIgLz4KICAgIDxwb2x5Z29uIHBvaW50cz0iMjU2LDQ2IDI1NiwyNTYgNzQsMTUxIiBmaWxsPSJ1cmwoI2dyYWluLXRvcCkiIC8+CgogICAgPCEtLSDlj7PljYrvvJrnp5HmioDmlrnlnZfvvIjlj6rlnKjlj7PljYrova7lu5PlhoXvvIkgLS0+CiAgICA8ZyBjbGlwLXBhdGg9InVybCgjcmlnaHQtY2xpcCkiPgogICAgICA8cG9seWdvbiBwb2ludHM9IjI1Niw0NiA0MzgsMTUxIDI1NiwyNTYiIGZpbGw9InVybCgjdGVjaC10b3ApIiAvPgogICAgICA8cG9seWdvbiBwb2ludHM9IjQzOCwxNTEgMjU2LDI1NiAyNTYsNDY2IDQzOCwzNjEiIGZpbGw9InVybCgjdGVjaC1mYWNlKSIgLz4KICAgICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3dpcmUtZ3JhZCkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgICAgPGcgb3BhY2l0eT0iMC4zMCIgZmlsdGVyPSJ1cmwoI3dpcmUtZ2xvdykiPgogICAgICAgICAgPHBhdGggZD0iTTI1Niw0NiBMNDM4LDE1MSBMNDM4LDM2MSBMMjU2LDQ2NiBaIiBzdHJva2Utd2lkdGg9IjEzIiAvPgogICAgICAgICAgPHBhdGggZD0iTTQzOCwxNTEgTDI1NiwyNTYiIHN0cm9rZS13aWR0aD0iOSIgLz4KICAgICAgICA8L2c+CiAgICAgICAgPHBhdGggZD0iTTI1NiwzMjEuNjIgTDI2Ny4zOCwzMTUuMDYgTDI2Ny4zOCwzMjguMTkgTDI3OC43NSwzMjEuNjIgTDI5MC4xMiwzMTUuMDYgTDI5MC4xMiwyODguODEgTDMwMS41LDI4Mi4yNSBMMzAxLjUsMzA4LjUgTDMxMi44OCwzMDEuOTQgTDMyNC4yNSwyOTUuMzggTDMyNC4yNSwyODIuMjUgTDMzNS42MiwyNzUuNjkgTDM0NywyNjkuMTIgTDM0NywyODIuMjUgTDM1OC4zOCwyNzUuNjkgTDM2OS43NSwyNjkuMTIgTDM2OS43NSwyNTYgTDM4MS4xMiwyNDkuNDQgTDM5Mi41LDI0Mi44OCBMMzkyLjUsMjU2IEw0MDMuODgsMjQ5LjQ0IEw0MTUuMjUsMjQyLjg4IEw0MTUuMjUsMjE2LjYyIEw0MjYuNjIsMjEwLjA2IEw0MzgsMjAzLjUiIHN0cm9rZS13aWR0aD0iNiIgb3BhY2l0eT0iMC45NSIgLz4KICAgICAgICA8cGF0aCBkPSJNMjU2LDQ2IEw0MzgsMTUxIEw0MzgsMzYxIEwyNTYsNDY2IFoiIHN0cm9rZS13aWR0aD0iNyIgLz4KICAgICAgICA8cGF0aCBkPSJNNDM4LDE1MSBMMjU2LDI1NiIgc3Ryb2tlLXdpZHRoPSI1IiAvPgogICAgICA8L2c+CiAgICA8L2c+CgogICAgPCEtLSDkuK3nur/vvJrlsYXkuK3kuo7mjqXnvJ3vvIzlt6blj7PlkIQgN3B477yb55S75Zyo6KOB5Ymq57uE5LmL5aSW77yM5LiN5Y+X5Y+z5Y2K6KOB5YmqIC0tPgogICAgPGcgY2xpcC1wYXRoPSJ1cmwoI2N1YmUtY2xpcCkiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNzZWFtLWdyYWQpIiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgICA8cGF0aCBkPSJNMjU2LDQ2IEwyNTYsNDY2IiBzdHJva2Utd2lkdGg9IjIyIiBvcGFjaXR5PSIwLjMyIiBmaWx0ZXI9InVybCgjd2lyZS1nbG93KSIgLz4KICAgICAgPHBhdGggZD0iTTI1Niw0NiBMMjU2LDQ2NiIgc3Ryb2tlLXdpZHRoPSIxNCIgLz4KICAgIDwvZz4KICA8L2c+Cjwvc3ZnPgo="></div><div class="entry-body"><p class="entry-head"><span class="entry-name">f-blend.svg</span><span class="src">文件 · 15 KB</span></p><p class="entry-note">图标方案 F「拼接」：左半科技方块、右半草方块。</p><p class="entry-extra">设计源文件，app-icon.svg 由它导出</p><ul class="sites"><li class="site">design/icon/f-blend.svg</li></ul></div></article><article class="item" data-kind="file" data-s="f-blend-gear.svg 方案 f 的齿轮版。 设计源文件，主题工坊 mml-theme-studio 用它 文件"><div class="icon-box big"><img alt="" src="data:image/svg+xml;base64,PCEtLQogIE3Cskwg5Li76aKY5bel5Z2K77yIbW1sLXRoZW1lLXN0dWRpb++8ieeoi+W6j+WbvuaghyDCtyDmlrnmoYggRuOAjOaLvOaOpeOAjSsg6b2/6L2uIMK3IOmVnOWDj+eJiAoKICDmsr/kuK3ovbTnur8geD0yNTYg5bem5Y+z6ZWc5YOP5pa55qGIIEYg55qE5p6E5Zu+77ya5bem5Y2K5piv56eR5oqA5pa55Z2X77yM5Y+z5Y2K5piv5Y6f5aeL6I2J5pa55Z2X44CCCiAg6ZWc5YOP55Sx5pW05Liq5Zu+5b2i5aSW5bGC55qEIG1hdHJpeCgtMSAwIDAgMSA1MTIgMCkg5a6M5oiQ77yM5Z2Q5qCH5LiO5pa55qGIIEYg5Y6f5Zu+5LiA5LiA5a+55bqU77yMCiAg5LiN6YeN566X5Lu75L2V6aG254K577ybZGVmcyDph4znmoQgcmlnaHQtY2xpcOOAgea4kOWPmOOAgemil+eykiBwYXR0ZXJuIOmDveaYryB1c2VyU3BhY2VPblVzZe+8jAogIOi3n+edgOi/meWxguWPmOaNouS4gOi1t+mVnOWDj+OAggoKICDnp5HmioDmhJ/nmoTnur/lj6rlsZ7kuo7np5HmioDljYrvvJoKICAgIC0g56eR5oqA5Y2K5pW05L2T6KOB5YiwIHJpZ2h0LWNsaXDvvIhUIOKGkiBSIOKGkiBCUiDihpIgQu+8ie+8jOmVnOWDj+WQjuiQveWcqOW3puWNiu+8m+Wklui9ruW7k+OAgeWFieaZlQogICAgICDpg73lnKjnp5HmioDljYrku6XlhoXvvIzkuKTljYrnnIvotbfmnaXkuIDmoLflpKfjgIIKICAgIC0g6I2J55qu5Y2K5Y+q5pyJ57qv6Imy6Z2iICsg6I2J55qu5Y+w6Zi2ICsg6aKX57KS77yM5rKh5pyJ5Lu75L2V5o+P6L655oiW5Y+R5YWJ44CCCgogIOS4ree6v+WNleeLrOeUu+S4gOadoe+8jOWxheS4reS6jiB4PTI1Nu+8jOW3puWPs+WQhCA3cHjvvJrlroPkuI3lsZ7kuo7ku7vkvZXkuIDljYrvvIzmiYDku6XkuKTmnaHovrkKICDkuIDmoLflrr3vvIzkuI3lj5fnp5HmioDljYroo4HliarjgILlhrfnmb3muJDlj5jlg4/kuIDpgZPlhYnnvJ3vvIzlnKjojYnnmq7kuI7mmpfpnaLmnb/kuIrpg73lpJ/kuq7jgIIKCiAg6b2/6L2u5b6956ug5LiN5Y+C5LiO6ZWc5YOP77yM54us56uL5pS+5Zyo55S76Z2i5Y+z5LiL6KeS77ya5aSW5ZyI5Yiw5Y+z6L6544CB5LiL6L655ZCE55WZIDEwMHB477yMCiAg5pW05L2T5pqW6YeR6Imy77yM5LiO56eR5oqA57q/55qE6Z2S6Imy5Yy65YiG5byA44CCCi0tPgo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUxMiA1MTIiIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj4KICA8ZGVmcz4KICAgIDxwYXR0ZXJuIGlkPSJncmFpbi10b3AiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgcGF0dGVyblRyYW5zZm9ybT0ibWF0cml4KDExLjM3NTAgNi41NjI1IC0xMS4zNzUwIDYuNTYyNSAyNTYuMCA0Ni4wKSI+CiAgICAgIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNyIKICAgICAgICAgICAgZD0iICAgICAgICBNMjU2LjAwMCA0Ni4wMDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDU5LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMwMS41MDAgNzIuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzU4LjM3NSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzgxLjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSA5MS45MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNTguMzc1IDEzMS4zMTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE00MDMuODc1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDc4LjgxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM0Ny4wMDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTM4MS4xMjUgMTcwLjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMTExLjYyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI3OC43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgMTQ0LjQzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE3Ni4zNzUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMDUuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxMjQuNzUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzI0LjI1MCAxOTAuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAxOTYuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxMTguMTg4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTc2LjM3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNTEuMDAwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAxNTcuNTYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzEyLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNjQuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAyMTYuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTMwLjg3NSAxMzEuMzEybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAxNDQuNDM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCAxNzcuMjUwbDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjIxLjg3NSAyMTAuMDYybDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPHBhdGggZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIwLjA1IgogICAgICAgICAgICBkPSIgICAgICAgIE0zMjQuMjUwIDg1LjM3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgNTkuMTI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjY3LjM3NSA2NS42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMzUuNjI1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNjkuNzUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zOTIuNTAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDY1LjY4OGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI5MC4xMjUgOTEuOTM4bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMzAxLjUwMCAxMTEuNjI1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA3Mi4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDkxLjkzOGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMTMxLjMxMmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMTA1LjA2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMzNS42MjUgMTU3LjU2MmwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgODUuMzc1bDExLjM3NSA2LjU2MiBsLTExLjM3NSA2LjU2MmwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjEwLjUwMCA5OC41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDEwNS4wNjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zNDcuMDAwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEyNC43NTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0zMTIuODc1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDExMS42MjVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDExOC4xODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMjEuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xOTkuMTI1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDE3MC42ODhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNjcuMzc1IDE4My44MTJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDEzNy44NzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDE3Ny4yNTBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDE0NC40MzhsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNTMuNjI1IDE1Ny41NjJsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMTAuNTAwIDE5MC4zNzVsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDIwMy41MDBsMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDYuNTYybC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMTM3Ljg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTUxLjAwMGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE0Mi4yNTAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTExOS41MDAgMTY0LjEyNWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgMjI5Ljc1MGwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI1Ni4wMDAgMjQyLjg3NWwxMS4zNzUgNi41NjIgbC0xMS4zNzUgNi41NjJsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8L3BhdHRlcm4+PHBhdHRlcm4gaWQ9ImdyYWluLXNpZGUtbGVmdCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBwYXR0ZXJuVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBwYXR0ZXJuVHJhbnNmb3JtPSJtYXRyaXgoMTEuMzc1MCA2LjU2MjUgMC4wMDAwIDEzLjEyNTAgNzQuMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIzMy4yNTAgMzA4LjUwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAyNTYuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIyMS44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI4OC44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMzI4LjE4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDMyOC4xODhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzU0LjQzOGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MTMuNTAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDM5My44MTJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTIzMy4yNTAgNDI2LjYyNWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTUzLjYyNSAzOTMuODEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yMzMuMjUwIDQzOS43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6IiAvPgogICAgICA8cGF0aCBmaWxsPSIjMDAwMDAwIiBmaWxsLW9wYWNpdHk9IjAuMDUiCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIxMC41MDAgMjgyLjI1MGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAyNjkuMTI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDMxNS4wNjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMjc1LjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE05Ni43NTAgMjU2LjAwMGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTQyLjI1MCAyODIuMjUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDI5NS4zNzVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE5OS4xMjUgMzE1LjA2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNODUuMzc1IDI2Mi41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEwOC4xMjUgMjg4LjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTY1LjAwMCAzMjEuNjI1bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNjUuMDAwIDMzNC43NTBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgMzQ3Ljg3NWwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSAzODAuNjg4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI0NC42MjUgMzkzLjgxMmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0yNDQuNjI1IDQwNi45MzhsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzMzQuNzUwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xNDIuMjUwIDM2MS4wMDBsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE1My42MjUgMzY3LjU2MmwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTA4LjEyNSAzNTQuNDM4bDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMzAuODc1IDM2Ny41NjJsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTk2Ljc1MCAzNjEuMDAwbDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyegogICAgICAgIE0xMTkuNTAwIDM3NC4xMjVsMTEuMzc1IDYuNTYyIGwwLjAwMCAxMy4xMjVsLTExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgMzgwLjY4OGwxMS4zNzUgNi41NjIgbDAuMDAwIDEzLjEyNWwtMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjQ0LjYyNSA0NDYuMzEybDExLjM3NSA2LjU2MiBsMC4wMDAgMTMuMTI1bC0xMS4zNzUgLTYuNTYyeiIgLz4KICAgICAgPC9wYXR0ZXJuPjxwYXR0ZXJuIGlkPSJncmFpbi1zaWRlLXJpZ2h0IiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHBhdHRlcm5UcmFuc2Zvcm09Im1hdHJpeCgtMTEuMzc1MCA2LjU2MjUgLTExLjM3NTAgMTkuNjg3NSA0MzguMCAxNTEuMCkiPgogICAgICA8cGF0aCBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDciCiAgICAgICAgICAgIGQ9IiAgICAgICAgTTIyMS44NzUgMzQxLjMxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0zMjQuMjUwIDI5NS4zNzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTk5LjEyNSAzODAuNjg4bC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMyNC4yNTAgMzIxLjYyNWwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDM0Ny44NzVsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTg3Ljc1MCA0MTMuNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTMxMi44NzUgMzU0LjQzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xODcuNzUwIDQzOS43NTBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjkwLjEyNSAzOTMuODEybC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTI2Ny4zNzUgNDA2LjkzOGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0yNzguNzUwIDQxMy41MDBsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMjMzLjI1MCA0MzkuNzUwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTEzMC44NzUgNDk4LjgxMmwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xNzYuMzc1IDQ4NS42ODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoKICAgICAgICBNMTE5LjUwMCA1MTguNTAwbC0xMS4zNzUgNi41NjIgbC0xMS4zNzUgMTkuNjg4bDExLjM3NSAtNi41NjJ6CiAgICAgICAgTTE4Ny43NTAgNDkyLjI1MGwtMTEuMzc1IDYuNTYyIGwtMTEuMzc1IDE5LjY4OGwxMS4zNzUgLTYuNTYyegogICAgICAgIE0xMDguMTI1IDUzOC4xODhsLTExLjM3NSA2LjU2MiBsLTExLjM3NSAxOS42ODhsMTEuMzc1IC02LjU2MnoiIC8+CgogICAgICA8L3BhdHRlcm4+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtdG9wIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSIyNTYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyMjRjNmEiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzE5M2Y1OSIgLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InRlY2gtZmFjZSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSIwIiB5MT0iMTUxIiB4Mj0iMCIgeTI9IjQ2NiI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzE3M2E1MiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGYyNzM3IiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0id2lyZS1ncmFkIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSI0NiIgeDI9IjAiIHkyPSI0NjYiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzZWUwYzYiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC41NSIgc3RvcC1jb2xvcj0iIzI0YzRmZiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNGY4Y2ZmIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxmaWx0ZXIgaWQ9IndpcmUtZ2xvdyIgeD0iLTQwJSIgeT0iLTQwJSIgd2lkdGg9IjE4MCUiIGhlaWdodD0iMTgwJSI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjYiIC8+CiAgICA8L2ZpbHRlcj4KICAgIDxjbGlwUGF0aCBpZD0icmlnaHQtY2xpcCI+CiAgICAgIDxwYXRoIGQ9Ik0yNTYsNDYgTDQzOCwxNTEgTDQzOCwzNjEgTDI1Niw0NjYgWiIgLz4KICAgIDwvY2xpcFBhdGg+CiAgICA8IS0tIOeri+aWueS9k+aVtOS9k+i9ruW7k++8jOeUqOadpeWIh+aOieS4ree6v+WcqOmhtueCueWkhOWIhuWktOeahOWchuWktCAtLT4KICAgIDxjbGlwUGF0aCBpZD0iY3ViZS1jbGlwIj4KICAgICAgPHBhdGggZD0iTTc0LDE1MSBMMjU2LDQ2IEw0MzgsMTUxIEw0MzgsMzYxIEwyNTYsNDY2IEw3NCwzNjEgWiIgLz4KICAgIDwvY2xpcFBhdGg+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNlYW0tZ3JhZCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSIwIiB5MT0iNDYiIHgyPSIwIiB5Mj0iNDY2Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZTlmM2ZmIiAvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iI2I0ZGVmZiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTM5MmNlIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iZ2Vhci1iYWNrIiBjeD0iMC41IiBjeT0iMC4zOCIgcj0iMC43NSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzE0MzM0NiIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDgxNjFmIiAvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2Vhci13aXJlIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSIyNTAiIHgyPSIwIiB5Mj0iMzc0Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZlMDhhIiAvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iI2ZmYmQ1OSIgLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmY4YTNkIiAvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2Vhci1mYWNlIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjAiIHkxPSIyNTAiIHgyPSIwIiB5Mj0iMzc0Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZkNzdhIiAvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNmNmFkM2QiIC8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RkODIxOCIgLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgoKICA8ZyB0cmFuc2Zvcm09Im1hdHJpeCgtMSAwIDAgMSA1MTIgMCkiPgogICAgPCEtLSDlt6bljYrvvJrljp/lp4vojYnmlrnlnZcgLS0+CiAgICA8cG9seWdvbiBwb2ludHM9Ijc0LDE1MSAyNTYsMjU2IDI1Niw0NjYgNzQsMzYxIiBmaWxsPSIjODM1ZjQyIiAvPgogICAgPHBvbHlnb24gcG9pbnRzPSI3NC4wMCwxNTEuMDAgMjU2LjAwLDI1Ni4wMCAyNTYuMDAsMzA4LjUwIDI0NC42MiwzMDEuOTQgMjQ0LjYyLDMxNS4wNiAyMzMuMjUsMzA4LjUwIDIzMy4yNSwzMjEuNjIgMjIxLjg4LDMxNS4wNiAyMjEuODgsMjg4LjgxIDIxMC41MCwyODIuMjUgMTk5LjEyLDI3NS42OSAxOTkuMTIsMzAxLjk0IDE4Ny43NSwyOTUuMzggMTg3Ljc1LDI4Mi4yNSAxNzYuMzgsMjc1LjY5IDE3Ni4zOCwyNjIuNTYgMTY1LjAwLDI1Ni4wMCAxNjUuMDAsMjY5LjEyIDE1My42MiwyNjIuNTYgMTUzLjYyLDI3NS42OSAxNDIuMjUsMjY5LjEyIDE0Mi4yNSwyNDIuODggMTMwLjg4LDIzNi4zMSAxMzAuODgsMjQ5LjQ0IDExOS41MCwyNDIuODggMTE5LjUwLDIyOS43NSAxMDguMTIsMjIzLjE5IDEwOC4xMiwyNDkuNDQgOTYuNzUsMjQyLjg4IDk2Ljc1LDIxNi42MiA4NS4zOCwyMTAuMDYgNzQuMDAsMjAzLjUwIiBmaWxsPSIjNzRhNjMyIiAvPgogICAgPHBvbHlnb24gcG9pbnRzPSI3NCwxNTEgMjU2LDI1NiAyNTYsNDY2IDc0LDM2MSIgZmlsbD0idXJsKCNncmFpbi1zaWRlLWxlZnQpIiAvPgogICAgPHBvbHlnb24gcG9pbnRzPSIyNTYsNDYgMjU2LDI1NiA3NCwxNTEiIGZpbGw9IiM3ZGI2M2UiIC8+CiAgICA8cG9seWdvbiBwb2ludHM9IjI1Niw0NiAyNTYsMjU2IDc0LDE1MSIgZmlsbD0idXJsKCNncmFpbi10b3ApIiAvPgoKICAgIDwhLS0g5Y+z5Y2K77ya56eR5oqA5pa55Z2X77yI5Y+q5Zyo5Y+z5Y2K6L2u5buT5YaF77yJIC0tPgogICAgPGcgY2xpcC1wYXRoPSJ1cmwoI3JpZ2h0LWNsaXApIj4KICAgICAgPHBvbHlnb24gcG9pbnRzPSIyNTYsNDYgNDM4LDE1MSAyNTYsMjU2IiBmaWxsPSJ1cmwoI3RlY2gtdG9wKSIgLz4KICAgICAgPHBvbHlnb24gcG9pbnRzPSI0MzgsMTUxIDI1NiwyNTYgMjU2LDQ2NiA0MzgsMzYxIiBmaWxsPSJ1cmwoI3RlY2gtZmFjZSkiIC8+CiAgICAgIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCN3aXJlLWdyYWQpIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgICAgIDxnIG9wYWNpdHk9IjAuMzAiIGZpbHRlcj0idXJsKCN3aXJlLWdsb3cpIj4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNTYsNDYgTDQzOCwxNTEgTDQzOCwzNjEgTDI1Niw0NjYgWiIgc3Ryb2tlLXdpZHRoPSIxMyIgLz4KICAgICAgICAgIDxwYXRoIGQ9Ik00MzgsMTUxIEwyNTYsMjU2IiBzdHJva2Utd2lkdGg9IjkiIC8+CiAgICAgICAgPC9nPgogICAgICAgIDxwYXRoIGQ9Ik0yNTYsMzIxLjYyIEwyNjcuMzgsMzE1LjA2IEwyNjcuMzgsMzI4LjE5IEwyNzguNzUsMzIxLjYyIEwyOTAuMTIsMzE1LjA2IEwyOTAuMTIsMjg4LjgxIEwzMDEuNSwyODIuMjUgTDMwMS41LDMwOC41IEwzMTIuODgsMzAxLjk0IEwzMjQuMjUsMjk1LjM4IEwzMjQuMjUsMjgyLjI1IEwzMzUuNjIsMjc1LjY5IEwzNDcsMjY5LjEyIEwzNDcsMjgyLjI1IEwzNTguMzgsMjc1LjY5IEwzNjkuNzUsMjY5LjEyIEwzNjkuNzUsMjU2IEwzODEuMTIsMjQ5LjQ0IEwzOTIuNSwyNDIuODggTDM5Mi41LDI1NiBMNDAzLjg4LDI0OS40NCBMNDE1LjI1LDI0Mi44OCBMNDE1LjI1LDIxNi42MiBMNDI2LjYyLDIxMC4wNiBMNDM4LDIwMy41IiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9IjAuOTUiIC8+CiAgICAgICAgPHBhdGggZD0iTTI1Niw0NiBMNDM4LDE1MSBMNDM4LDM2MSBMMjU2LDQ2NiBaIiBzdHJva2Utd2lkdGg9IjciIC8+CiAgICAgICAgPHBhdGggZD0iTTQzOCwxNTEgTDI1NiwyNTYiIHN0cm9rZS13aWR0aD0iNSIgLz4KICAgICAgPC9nPgogICAgPC9nPgoKICAgIDwhLS0g5Lit57q/77ya5bGF5Lit5LqO5o6l57yd77yM5bem5Y+z5ZCEIDdweO+8m+eUu+WcqOijgeWJque7hOS5i+Wklu+8jOS4jeWPl+WPs+WNiuijgeWJqiAtLT4KICAgIDxnIGNsaXAtcGF0aD0idXJsKCNjdWJlLWNsaXApIiBmaWxsPSJub25lIiBzdHJva2U9InVybCgjc2VhbS1ncmFkKSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgICAgPHBhdGggZD0iTTI1Niw0NiBMMjU2LDQ2NiIgc3Ryb2tlLXdpZHRoPSIyMiIgb3BhY2l0eT0iMC4zMiIgZmlsdGVyPSJ1cmwoI3dpcmUtZ2xvdykiIC8+CiAgICAgIDxwYXRoIGQ9Ik0yNTYsNDYgTDI1Niw0NjYiIHN0cm9rZS13aWR0aD0iMTQiIC8+CiAgICA8L2c+CiAgPC9nPgogIDwhLS0g6b2/6L2u5b6956ug77ya54us56uL5LqO56uL5pa55L2T77yM5aSW5ZyI5Yiw5Y+z6L6544CB5LiL6L655ZCE55WZIDEwMHB4IC0tPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQwIDYwKSI+CiAgICAgIDxjaXJjbGUgY3g9IjM1MCIgY3k9IjMxMiIgcj0iNzQiIGZpbGw9InVybCgjZ2Vhci1iYWNrKSIgc3Ryb2tlPSIjYzA4YTRhIiBzdHJva2Utb3BhY2l0eT0iMC41IiBzdHJva2Utd2lkdGg9IjIiIC8+CiAgICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDIyLjUgMzUwIDMxMikiPgogICAgICAgIDxwYXRoIGQ9Ik0zOTYuMjUgMjk5LjE3IEw0MTEuMTUgMzAxLjc3IEE2MiA2MiAwIDAgMSA0MTEuMTUgMzIyLjIzIEwzOTYuMjUgMzI0LjgzIEE0OCA0OCAwIDAgMSAzOTEuNzggMzM1LjY0IEw0MDAuNDggMzQ4LjAwIEE2MiA2MiAwIDAgMSAzODYuMDAgMzYyLjQ4IEwzNzMuNjQgMzUzLjc4IEE0OCA0OCAwIDAgMSAzNjIuODMgMzU4LjI1IEwzNjAuMjMgMzczLjE1IEE2MiA2MiAwIDAgMSAzMzkuNzcgMzczLjE1IEwzMzcuMTcgMzU4LjI1IEE0OCA0OCAwIDAgMSAzMjYuMzYgMzUzLjc4IEwzMTQuMDAgMzYyLjQ4IEE2MiA2MiAwIDAgMSAyOTkuNTIgMzQ4LjAwIEwzMDguMjIgMzM1LjY0IEE0OCA0OCAwIDAgMSAzMDMuNzUgMzI0LjgzIEwyODguODUgMzIyLjIzIEE2MiA2MiAwIDAgMSAyODguODUgMzAxLjc3IEwzMDMuNzUgMjk5LjE3IEE0OCA0OCAwIDAgMSAzMDguMjIgMjg4LjM2IEwyOTkuNTIgMjc2LjAwIEE2MiA2MiAwIDAgMSAzMTQuMDAgMjYxLjUyIEwzMjYuMzYgMjcwLjIyIEE0OCA0OCAwIDAgMSAzMzcuMTcgMjY1Ljc1IEwzMzkuNzcgMjUwLjg1IEE2MiA2MiAwIDAgMSAzNjAuMjMgMjUwLjg1IEwzNjIuODMgMjY1Ljc1IEE0OCA0OCAwIDAgMSAzNzMuNjQgMjcwLjIyIEwzODYuMDAgMjYxLjUyIEE2MiA2MiAwIDAgMSA0MDAuNDggMjc2LjAwIEwzOTEuNzggMjg4LjM2IEE0OCA0OCAwIDAgMSAzOTYuMjUgMjk5LjE3IFoiIGZpbGw9Im5vbmUiIHN0cm9rZT0idXJsKCNnZWFyLXdpcmUpIiBzdHJva2Utd2lkdGg9IjEzIiBvcGFjaXR5PSIwLjI0IiBmaWx0ZXI9InVybCgjd2lyZS1nbG93KSIgLz4KICAgICAgICA8cGF0aCBkPSJNMzk2LjI1IDI5OS4xNyBMNDExLjE1IDMwMS43NyBBNjIgNjIgMCAwIDEgNDExLjE1IDMyMi4yMyBMMzk2LjI1IDMyNC44MyBBNDggNDggMCAwIDEgMzkxLjc4IDMzNS42NCBMNDAwLjQ4IDM0OC4wMCBBNjIgNjIgMCAwIDEgMzg2LjAwIDM2Mi40OCBMMzczLjY0IDM1My43OCBBNDggNDggMCAwIDEgMzYyLjgzIDM1OC4yNSBMMzYwLjIzIDM3My4xNSBBNjIgNjIgMCAwIDEgMzM5Ljc3IDM3My4xNSBMMzM3LjE3IDM1OC4yNSBBNDggNDggMCAwIDEgMzI2LjM2IDM1My43OCBMMzE0LjAwIDM2Mi40OCBBNjIgNjIgMCAwIDEgMjk5LjUyIDM0OC4wMCBMMzA4LjIyIDMzNS42NCBBNDggNDggMCAwIDEgMzAzLjc1IDMyNC44MyBMMjg4Ljg1IDMyMi4yMyBBNjIgNjIgMCAwIDEgMjg4Ljg1IDMwMS43NyBMMzAzLjc1IDI5OS4xNyBBNDggNDggMCAwIDEgMzA4LjIyIDI4OC4zNiBMMjk5LjUyIDI3Ni4wMCBBNjIgNjIgMCAwIDEgMzE0LjAwIDI2MS41MiBMMzI2LjM2IDI3MC4yMiBBNDggNDggMCAwIDEgMzM3LjE3IDI2NS43NSBMMzM5Ljc3IDI1MC44NSBBNjIgNjIgMCAwIDEgMzYwLjIzIDI1MC44NSBMMzYyLjgzIDI2NS43NSBBNDggNDggMCAwIDEgMzczLjY0IDI3MC4yMiBMMzg2LjAwIDI2MS41MiBBNjIgNjIgMCAwIDEgNDAwLjQ4IDI3Ni4wMCBMMzkxLjc4IDI4OC4zNiBBNDggNDggMCAwIDEgMzk2LjI1IDI5OS4xNyBaIiBmaWxsPSJ1cmwoI2dlYXItZmFjZSkiIHN0cm9rZT0idXJsKCNnZWFyLXdpcmUpIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIC8+CiAgICAgICAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMzEyIiByPSIyOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGE0YzBmIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9IjAuNTUiIC8+CiAgICAgICAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMzEyIiByPSIxNiIgZmlsbD0iIzA4MTYxZiIgc3Ryb2tlPSJ1cmwoI2dlYXItd2lyZSkiIHN0cm9rZS13aWR0aD0iNCIgLz4KICAgICAgPC9nPgogIDwvZz4KPC9zdmc+Cg=="></div><div class="entry-body"><p class="entry-head"><span class="entry-name">f-blend-gear.svg</span><span class="src">文件 · 18 KB</span></p><p class="entry-note">方案 F 的齿轮版。</p><p class="entry-extra">设计源文件，主题工坊 mml-theme-studio 用它</p><ul class="sites"><li class="site">design/icon/f-blend-gear.svg</li></ul></div></article><article class="item" data-kind="file" data-s="gamepad-cursor.svg 一圈带径向渐变的灰色圆环，按 32 画、24 到 32 等比缩放。 设计源文件，手柄驱动时当指针 文件"><div class="icon-box big"><img alt="" src="data:image/svg+xml;base64,PCEtLQ0KICBNwrJMIOaJi+afhOWFieaghyDCtyDngbDoibLlnIbnjq8NCg0KICDmiYvmn4TpqbHliqjlhYnmoIfml7bnlKjnmoTmjIfpkojvvJrkuIDlnIjljYrpgI/mmI7nmoTngbDoibLlnIbnjq/vvIznjq/lhoXpgI/mmI7vvIzpmaTov5nkuIDlnIjmj4/ovrnlpJbmsqHmnInliKvnmoToo4XppbDjgIINCiAg5o+P6L655YGa5b6E5ZCR5riQ5Y+Y77ya5YaF5rK/5Lqu44CB5aSW5rK/5pqX77yM6aKc6Imy6aG6552A546v55qE5Y6a5bqm6LWw77yM5LiN5piv5LiK5LiL5oiW5pac5ZCR55qE5LiA6YGT44CCDQoNCiAg5oyJIDMyIOeUu++8jOeOr+S4ree6v+ebtOW+hCAyNOOAgeeOr+WuvSA0LjXvvJvlpJbmsr8gMjguNe+8jOWbm+WRqOeVmSAxLjc1IOi+uei3neOAgg0KICDlrp7pmYXnlKggMjQg5YiwIDMyIOetieavlOe8qeaUvu+8jOeOr+Wuvei3n+edgOe8qeOAgg0KLS0+DQo8c3ZnIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDMyIDMyIiB3aWR0aD0iMzIiIGhlaWdodD0iMzIiPg0KICA8dGl0bGU+5omL5p+E5YWJ5qCHPC90aXRsZT4NCiAgPGRlZnM+DQogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJyaW5nIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgY3g9IjE2IiBjeT0iMTYiIHI9IjE0LjI1Ij4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2M4YzhjOCIgLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMC42ODQyIiBzdG9wLWNvbG9yPSIjYzhjOGM4IiAvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjg0MjEiIHN0b3AtY29sb3I9IiM4YThhOGEiIC8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0ZTRlNGUiIC8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgPC9kZWZzPg0KICA8Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI3JpbmcpIiBzdHJva2Utb3BhY2l0eT0iMC41NSIgc3Ryb2tlLXdpZHRoPSI0LjUiIC8+DQo8L3N2Zz4NCg=="></div><div class="entry-body"><p class="entry-head"><span class="entry-name">gamepad-cursor.svg</span><span class="src">文件 · 1 KB</span></p><p class="entry-note">一圈带径向渐变的灰色圆环，按 32 画、24 到 32 等比缩放。</p><p class="entry-extra">设计源文件，手柄驱动时当指针</p><ul class="sites"><li class="site">design/cursor/gamepad-cursor.svg</li></ul></div></article></div>
+  <p id="empty" class="empty" hidden>没有匹配的图标。</p>
+</main>
+<script>
+(function () {
+  var root = document.documentElement;
+  var head = document.querySelector(".page-head");
+  var search = document.getElementById("q");
+  var size = document.getElementById("size");
+  var sizeVal = document.getElementById("size-val");
+  var weight = document.getElementById("weight");
+  var weightVal = document.getElementById("weight-val");
+  var themeBtn = document.getElementById("theme");
+  var empty = document.getElementById("empty");
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".chip[data-filter]"));
+  var items = Array.prototype.slice.call(document.querySelectorAll(".item"));
+  var kind = "all";
+
+  function measureHead() {
+    root.style.setProperty("--head-h", head.offsetHeight + "px");
+  }
+
+  function applyFilter() {
+    var term = search.value.trim().toLowerCase();
+    var shown = 0;
+    items.forEach(function (item) {
+      var hitKind = kind === "all" || item.getAttribute("data-kind") === kind;
+      var hitTerm = term === "" || (item.getAttribute("data-s") || "").indexOf(term) >= 0;
+      var hit = hitKind && hitTerm;
+      item.hidden = !hit;
+      if (hit) shown += 1;
+    });
+    empty.hidden = shown > 0;
+  }
+
+  function legacyCopy(text) {
+    var box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.top = "-100px";
+    document.body.appendChild(box);
+    box.select();
+    try {
+      document.execCommand("copy");
+    } finally {
+      document.body.removeChild(box);
+    }
+    return Promise.resolve();
+  }
+
+  function copyText(text) {
+    // 剪贴板权限被拒时（file:// 打开最常见）退回选区复制，按钮反馈照常给
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () {}, function () {
+        return legacyCopy(text);
+      });
+    }
+    return legacyCopy(text);
+  }
+
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      kind = chip.getAttribute("data-filter");
+      chips.forEach(function (other) {
+        other.classList.toggle("is-on", other === chip);
+      });
+      applyFilter();
+    });
+  });
+  measureHead();
+  if (window.ResizeObserver) new ResizeObserver(measureHead).observe(head);
+  search.addEventListener("input", applyFilter);
+  size.addEventListener("input", function () {
+    root.style.setProperty("--icon-size", size.value + "px");
+    sizeVal.textContent = size.value;
+  });
+  weight.addEventListener("input", function () {
+    root.style.setProperty("--glyph-weight", weight.value);
+    weightVal.textContent = Number(weight.value).toFixed(1);
+  });
+  themeBtn.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "Dark" ? "Light" : "Dark";
+    root.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "Dark" ? "切到浅色" : "切到深色";
+  });
+  document.addEventListener("click", function (event) {
+    var button = event.target && event.target.closest ? event.target.closest("[data-copy]") : null;
+    if (!button) return;
+    var label = button.textContent;
+    copyText(button.getAttribute("data-copy")).then(function () {
+      button.textContent = "已复制";
+      window.setTimeout(function () {
+        button.textContent = label;
+      }, 900);
+    });
+  });
+  applyFilter();
+})();
+</script>
+</body>
+</html>

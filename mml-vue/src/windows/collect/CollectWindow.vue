@@ -1048,11 +1048,11 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
       <template v-if="!isEmpty">
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('collect.addModpack')"
           :aria-label="t('collect.addModpack')" @click="openWindow('add_modpack')">
-          <GlyphIcon name="package" :size="15" :weight="1.8" add />
+          <GlyphIcon name="package" :size="15" add />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('collect.addResource')"
           :aria-label="t('collect.addResource')" @click="openAddResource">
-          <GlyphIcon name="puzzle" :size="15" :weight="1.8" add />
+          <GlyphIcon name="puzzle" :size="15" add />
         </BaseButton>
       </template>
     </template>
@@ -1060,10 +1060,7 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
     <div v-if="isEmpty"
       class="collect-empty-box flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-accent-border bg-side px-6 py-8 text-center text-dim">
       <div class="empty-mark flex h-[58px] w-[58px] items-center justify-center rounded-full bg-accent-soft text-accent">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="m12 2.6 2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.44 6.2 20.5l1.1-6.47-4.7-4.58 6.5-.95z" />
-        </svg>
+                <GlyphIcon name="star" :size="28" />
       </div>
       <p class="empty-title m-0 text-heading font-semibold text-fg">{{ t("collect.emptyTitle") }}</p>
       <p class="empty-hint m-0 max-w-[360px] text-body leading-[1.6]">{{ t("collect.empty") }}</p>
@@ -1130,14 +1127,14 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
                   <input type="checkbox" class="card-check" :checked="checked.has(item.uuid)" @click.stop
                     @change="toggleCheck(item.uuid, ($event.target as HTMLInputElement).checked)" />
                   <span class="check-mark">
-                    <GlyphIcon name="check" :size="11" :weight="3" />
+                    <GlyphIcon name="check" :size="11" />
                   </span>
                 </span>
                 <div class="card-icon flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-ctl bg-hover">
                   <!-- 用全仓通用的 AsyncImage：加载中是流光占位、失败是灰底占位，
                        与下载整合包窗口的项目图标同一套观感 -->
                   <AsyncImage v-if="iconOf(item)" :src="iconOf(item)" @error="onIconError(item)" />
-                  <GlyphIcon v-else class="card-icon-none text-dim" name="image" :size="22" :weight="1.6" />
+                  <GlyphIcon v-else class="card-icon-none text-dim" name="image" :size="22" />
                 </div>
                 <div class="card-text min-w-0 flex-1">
                   <!-- 搜索命中的那截给底色：看不出"为什么这条被搜出来"最难用 -->
@@ -1157,7 +1154,7 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
                   <button
                     class="card-act flex h-ctl w-ctl cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent p-0 text-dim transition-colors duration-[120ms]"
                     v-tip="t('collect.openUrl')" @click.stop="openUrl(item)">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
                       stroke-linecap="round" stroke-linejoin="round">
                       <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
                       <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19" />
@@ -1175,7 +1172,7 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
           <DragGhost v-if="collectGhost && collectDragItem" :x="collectGhost.x" :y="collectGhost.y">
             <div class="card-icon flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-ctl bg-hover">
               <AsyncImage v-if="iconOf(collectDragItem)" :src="iconOf(collectDragItem)" />
-              <GlyphIcon v-else class="card-icon-none text-dim" name="image" :size="22" :weight="1.6" />
+              <GlyphIcon v-else class="card-icon-none text-dim" name="image" :size="22" />
             </div>
             <span class="card-name truncate text-[13.5px] font-semibold leading-[1.35] text-fg">{{ collectDragItem.name }}</span>
           </DragGhost>

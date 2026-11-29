@@ -2653,7 +2653,7 @@ onMounted(async () => {
 
       <!-- 离线启动限制：未登录过微软正版账户时，离线账户不能启动 -->
       <section v-if="offlineLaunchBlocked" class="premium-lock" role="alert">
-        <GlyphIcon class="premium-lock-icon" name="alert" :size="16" :weight="2" />
+        <GlyphIcon class="premium-lock-icon" name="alert" :size="16" />
         <div class="premium-lock-text">
           <strong>{{ t("launch.premiumOfflineBlocked") }}</strong>
           <span>{{ t("launch.premiumOfflineHint") }}</span>
@@ -2717,11 +2717,11 @@ onMounted(async () => {
                 <div v-if="selected" class="icon-edit-overlay">
                   <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                     :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
-                    <GlyphIcon name="image" :size="15" :weight="1.8" />
+                    <GlyphIcon name="image" :size="15" />
                   </button>
                   <button v-if="blocksRendered" type="button" class="icon-edit" v-tip="t('actions.blockIcon')"
                     :aria-label="t('actions.blockIcon')" @click="openBlockWindow">
-                    <GlyphIcon name="cube" :size="15" :weight="1.8" />
+                    <GlyphIcon name="cube" :size="15" />
                   </button>
                 </div>
               </InstanceIcon>
@@ -2767,7 +2767,7 @@ onMounted(async () => {
                   <button type="button" class="launch-drop-toggle"
                     :disabled="!canLaunchMenu" v-tip="t('launchMenu.more')" :aria-label="t('launchMenu.more')"
                     :aria-expanded="launchMenuOpen" @click="openLaunchMenu">
-                    <GlyphIcon name="chevron-down" :size="14" :weight="2.2" />
+                    <GlyphIcon name="chevron-down" :size="14" />
                   </button>
                 </div>
                 <!-- 两组按钮各自贴紧：左边两个文字按钮一组、右边三个图标键一组，
@@ -2777,30 +2777,30 @@ onMounted(async () => {
                     <!-- 实例设置：含启动参数（与分组模式下的设置面板一致）。带文字：这两项是常用入口 -->
                     <BaseButton size="sm" class="has-text" :aria-label="t('detail.settings')" :disabled="!selected"
                       @click="toggleSettings">
-                      <GlyphIcon name="gear" :size="15" :weight="1.8" /> {{ t("detail.settings") }}
+                      <GlyphIcon name="gear" :size="15" /> {{ t("detail.settings") }}
                     </BaseButton>
                     <!-- 资源管理：分组模式的右侧详情面板里有这个入口，而列表模式没有详情面板，
                          这里不补一个就进不去资源管理窗口 -->
                     <BaseButton size="sm" class="has-text" :aria-label="t('actions.manageResource')"
                       :disabled="!selected" @click="onAction('manageResource')">
-                      <GlyphIcon name="package" :size="15" :weight="1.8" /> {{ t("actions.manageResource") }}
+                      <GlyphIcon name="package" :size="15" /> {{ t("actions.manageResource") }}
                     </BaseButton>
                   </div>
                   <div class="launch-sub-group">
                     <!-- 打开实例文件夹：调试启动已挪到启动按钮右侧的下拉里 -->
                     <BaseButton size="sm" class="icon-btn-head" v-tip="t('actions.openFolder')"
                       :aria-label="t('actions.openFolder')" :disabled="!selected" @click="onAction('openFolder')">
-                      <GlyphIcon name="folder" :size="15" :weight="1.8" />
+                      <GlyphIcon name="folder" :size="15" />
                     </BaseButton>
                     <!-- 实例日志：主页面不展示日志内容，直接开独立日志窗口 -->
                     <BaseButton size="sm" class="icon-btn-head" v-tip="t('detail.logs')" :aria-label="t('detail.logs')"
                       :disabled="!selected" @click="openLogWindow">
-                      <GlyphIcon name="log" :size="15" :weight="1.8" />
+                      <GlyphIcon name="log" :size="15" />
                     </BaseButton>
                     <!-- 导出实例：与右侧详情面板里的导出按钮同一个动作 -->
                     <BaseButton size="sm" class="icon-btn-head" v-tip="t('actions.export')"
                       :aria-label="t('actions.export')" :disabled="!selected" @click="openExportWindow">
-                      <GlyphIcon name="export" :size="15" :weight="1.8" />
+                      <GlyphIcon name="export" :size="15" />
                     </BaseButton>
                   </div>
                 </div>
@@ -2868,11 +2868,11 @@ onMounted(async () => {
                         <div class="icon-edit-overlay">
                           <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                             :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
-                            <GlyphIcon name="image" :size="15" :weight="1.8" />
+                            <GlyphIcon name="image" :size="15" />
                           </button>
                           <button v-if="blocksRendered" type="button" class="icon-edit" v-tip="t('actions.blockIcon')"
                             :aria-label="t('actions.blockIcon')" @click="openBlockWindow">
-                            <GlyphIcon name="cube" :size="15" :weight="1.8" />
+                            <GlyphIcon name="cube" :size="15" />
                           </button>
                         </div>
                       </InstanceIcon>
@@ -2911,7 +2911,7 @@ onMounted(async () => {
                             :disabled="!canLaunchMenu" v-tip="t('launchMenu.more')"
                             :aria-label="t('launchMenu.more')" :aria-expanded="launchMenuOpen"
                             @click="openLaunchMenu">
-                            <GlyphIcon name="chevron-down" :size="14" :weight="2.2" />
+                            <GlyphIcon name="chevron-down" :size="14" />
                           </button>
                         </div>
                         <div class="side-row">
@@ -2933,37 +2933,23 @@ onMounted(async () => {
                       <!-- 小图标快捷操作（单色 SVG） -->
                       <div class="meta-actions">
                         <button class="icon-btn" v-tip="t('actions.openFolder')" @click="onAction('openFolder')">
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
-                          </svg>
+                                                    <GlyphIcon name="folder" :size="15" />
                         </button>
                         <button class="icon-btn" v-tip="t('actions.export')" @click="openExportWindow">
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 15V3M8 7l4-4 4 4" />
-                            <path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
-                          </svg>
+                                                    <GlyphIcon name="export" :size="15" />
                         </button>
                         <!-- 实例日志窗口：与列表模式的「日志」按钮同一个图标，两种模式里认得出来 -->
                         <button class="icon-btn" v-tip="t('actions.viewLog')" @click="onAction('viewLog')">
-                          <GlyphIcon name="log" :size="15" :weight="1.8" />
+                          <GlyphIcon name="log" :size="15" />
                         </button>
                         <button class="icon-btn" v-tip="t('actions.editConfig')" @click="onAction('editConfig')">
-                          <GlyphIcon name="sliders" :size="15" :weight="1.8" />
+                          <GlyphIcon name="sliders" :size="15" />
                         </button>
                         <button class="icon-btn" v-tip="t('actions.rename')" @click="onAction('rename')">
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                          </svg>
+                                                    <GlyphIcon name="pencil" :size="15" />
                         </button>
                         <button class="icon-btn danger" v-tip="t('actions.delete')" @click="onAction('delete')">
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path
-                              d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
-                          </svg>
+                                                    <GlyphIcon name="trash" :size="15" />
                         </button>
                       </div>
                     </div>
@@ -2981,10 +2967,10 @@ onMounted(async () => {
                       <button class="collapse-head" :class="{ merged: execOpen }"
                         @click="execOpen = !execOpen">
                         <span>
-                          <GlyphIcon name="gear" :size="14" :weight="1.8" /> {{ t("exec.title") }}
+                          <GlyphIcon name="gear" :size="14" /> {{ t("exec.title") }}
                         </span>
                         <svg class="collapse-chevron" :class="{ flip: execOpen }" viewBox="0 0 24 24" width="13"
-                          height="13" fill="none" stroke="currentColor" stroke-width="2">
+                          height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                           <path d="m6 9 6 6 6-6" />
                         </svg>
                       </button>
@@ -2998,10 +2984,10 @@ onMounted(async () => {
                       <button class="collapse-head" :class="{ merged: jsonOpen }"
                         @click="jsonOpen = !jsonOpen">
                         <span>
-                          <GlyphIcon name="gear" :size="14" :weight="1.8" /> {{ t("customJson.title") }}
+                          <GlyphIcon name="gear" :size="14" /> {{ t("customJson.title") }}
                         </span>
                         <svg class="collapse-chevron" :class="{ flip: jsonOpen }" viewBox="0 0 24 24" width="13"
-                          height="13" fill="none" stroke="currentColor" stroke-width="2">
+                          height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                           <path d="m6 9 6 6 6-6" />
                         </svg>
                       </button>
@@ -3015,10 +3001,10 @@ onMounted(async () => {
                       <button class="collapse-head" :class="{ merged: serverOpen }"
                         @click="serverOpen = !serverOpen">
                         <span>
-                          <GlyphIcon name="gear" :size="14" :weight="1.8" /> {{ t("server.title") }}
+                          <GlyphIcon name="gear" :size="14" /> {{ t("server.title") }}
                         </span>
                         <svg class="collapse-chevron" :class="{ flip: serverOpen }" viewBox="0 0 24 24" width="13"
-                          height="13" fill="none" stroke="currentColor" stroke-width="2">
+                          height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                           <path d="m6 9 6 6 6-6" />
                         </svg>
                       </button>
@@ -3050,10 +3036,10 @@ onMounted(async () => {
                       <button class="collapse-head" :class="{ merged: proxyOpen }"
                         @click="proxyOpen = !proxyOpen">
                         <span>
-                          <GlyphIcon name="gear" :size="14" :weight="1.8" /> {{ t("proxy.title") }}
+                          <GlyphIcon name="gear" :size="14" /> {{ t("proxy.title") }}
                         </span>
                         <svg class="collapse-chevron" :class="{ flip: proxyOpen }" viewBox="0 0 24 24" width="13"
-                          height="13" fill="none" stroke="currentColor" stroke-width="2">
+                          height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                           <path d="m6 9 6 6 6-6" />
                         </svg>
                       </button>
@@ -3070,7 +3056,7 @@ onMounted(async () => {
                   <template v-if="multiSelect">
                     <div class="multi-detail">
                       <div class="multi-detail-icon">
-                        <GlyphIcon name="check-square" :size="32" :weight="1.8" />
+                        <GlyphIcon name="check-square" :size="32" />
                       </div>
                       <h2>{{ t("multi.detailTitle") }}</h2>
                       <p>{{ t("multi.detailDesc", { count: selectedIds.size }) }}</p>

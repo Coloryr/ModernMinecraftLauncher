@@ -12,7 +12,7 @@ defineProps<{
 <template>
   <div class="drop-layer">
     <div class="drop-box">
-      <GlyphIcon name="download" :size="42" :weight="1.6" />
+      <GlyphIcon name="download" :size="42" />
       <h2>{{ title }}</h2>
     </div>
   </div>

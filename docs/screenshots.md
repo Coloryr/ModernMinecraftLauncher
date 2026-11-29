@@ -374,7 +374,6 @@ npm run shots -- --clean
 | `lobby` | 联机大厅 | `lobby` | 1050×720 |
 | `lobby-waiting` | 联机大厅 · 等待中 | `lobby` | 1050×720 |
 | `lobby-error` | 联机大厅 · 错误 | `lobby` | 1050×720 |
-| `lobby-mapping` | 联机大厅 · 映射大厅 | `lobby` | 1050×720 |
 
 ### 配置文件
 

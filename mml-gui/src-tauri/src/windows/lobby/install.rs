@@ -43,6 +43,14 @@ fn asset() -> Result<Asset, String> {
             platform: "linux-arm64",
             digest: "845285ff264ac5fbc16db1a1605ad190e7fa64196516068cc309de5a1d2bf66d",
         }),
+        ("linux", "loongarch64") => Ok(Asset {
+            platform: "linux-loongarch64",
+            digest: "09bccb5537b9b79752fb1af9d4dee82483691d00b2fbf07d4eaa31f6dd2cee82",
+        }),
+        ("linux", "riscv64") => Ok(Asset {
+            platform: "linux-riscv64",
+            digest: "58767a9e8b6cc9a3cf9122d14ff0eab224867cf10e77d88c9a226fe9f77e19c2",
+        }),
         ("macos", "x86_64") => Ok(Asset {
             platform: "macos-x86_64",
             digest: "16306157d89423ce79fa901cdb75a6386ec1a9b1bd43a5d47c2c47cf01a16b86",
@@ -51,8 +59,87 @@ fn asset() -> Result<Asset, String> {
             platform: "macos-arm64",
             digest: "13de7f9ce8733971b23493fabbe7e16d480f1e0d16a6265b4861f5a01bbecb60",
         }),
+        ("freebsd", "x86_64") => Ok(Asset {
+            platform: "freebsd-x86_64",
+            digest: "cb5fe619af8690aaf39372ed266b69a1e617475edc86b1b54c9f385f457a81c7",
+        }),
         _ => Err(err_keys::LOBBY_PLATFORM.into()),
     }
+}
+
+/// 当前平台发布包的安装目录与可执行文件名
+///
+/// - `asset`: 当前平台的发布包
+///
+/// # 返回值
+///
+/// 当前平台的安装目录
+///
+/// - `asset`: 当前平台的发布包
+///
+/// # 返回值
+///
+/// 运行目录下的 terracotta/<版本>-<平台>；没配置运行目录时返回 `None`
+fn folder(asset: &Asset) -> Option<PathBuf> {
+    Some(
+        crate::gui_config::dir()?
+            .join("terracotta")
+            .join(format!("{VERSION}-{}", asset.platform)),
+    )
+}
+
+/// 条目是不是陶瓦本体
+///
+/// 各平台发布包里的文件名一样，但 macOS 包还带一个 .pkg 安装器；按「以 terracotta 开头、
+/// 且没有扩展名或扩展名是 exe」识别，Windows 的 .exe 与类 Unix 的无扩展名都能命中。
+///
+/// - `path`: 安装目录里的一个文件
+fn is_program(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    if !name.to_ascii_lowercase().starts_with("terracotta") {
+        return false;
+    }
+    let extension = path.extension().and_then(|item| item.to_str()).unwrap_or("");
+    matches!(extension.to_ascii_lowercase().as_str(), "" | "exe")
+}
+
+/// 在安装目录里找陶瓦可执行文件
+///
+/// - `folder`: 安装目录
+///
+/// # 返回值
+///
+/// 找到时返回可执行文件路径；目录不存在或没有匹配的文件返回 `None`
+fn find_program(folder: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| is_program(path))
+}
+
+/// 当前平台的陶瓦是否已经下载并通过摘要校验
+///
+/// # 返回值
+///
+/// 已安装返回 `true`；平台不支持或文件 / 摘要缺失返回 `false`
+pub(super) fn installed() -> bool {
+    let Ok(asset) = asset() else {
+        return false;
+    };
+    let Some(folder) = folder(&asset) else {
+        return false;
+    };
+    find_program(&folder).is_some()
+        && std::fs::read_to_string(folder.join("verified.sha256"))
+            .ok()
+            .as_deref()
+            == Some(asset.digest)
 }
 
 /// 确保陶瓦可执行文件就位且摘要匹配，没有就下载并解包
@@ -67,23 +154,17 @@ pub(super) async fn executable(
     model: &Arc<LobbyModel>,
     worker: Arc<WorkerLease>,
 ) -> Result<PathBuf, String> {
-    let Asset { platform, digest } = asset()?;
-    let folder = crate::gui_config::dir()
-        .ok_or(err_keys::LOBBY_CLOSED)?
-        .join("terracotta")
-        .join(format!("{VERSION}-{platform}"));
-    let name = format!(
-        "terracotta-{VERSION}-{platform}{}",
-        if cfg!(windows) { ".exe" } else { "" }
-    );
-    let exe = folder.join(&name);
-    if exe.is_file()
+    let asset = asset()?;
+    let platform = asset.platform;
+    let folder = folder(&asset).ok_or(err_keys::LOBBY_CLOSED)?;
+    let digest = asset.digest;
+    if let Some(program) = find_program(&folder)
         && std::fs::read_to_string(folder.join("verified.sha256"))
             .ok()
             .as_deref()
             == Some(digest)
     {
-        return Ok(exe);
+        return Ok(program);
     }
     {
         let mut view = model.view.lock().unwrap();
@@ -124,16 +205,16 @@ pub(super) async fn executable(
         {
             return Err(err_keys::LOBBY_DOWNLOAD.into());
         }
-        let folder = folder.clone();
+        let target = folder.clone();
         let token = cancel.clone();
         tauri::async_runtime::spawn_blocking(move || {
             // 取消 HTTP 等待不会停止阻塞解包，目录仍须由旧任务独占。
             let _worker = worker;
-            unpack(&bytes, &folder, &name, digest, &token)
+            unpack(&bytes, &target, digest, &token)
         })
         .await
         .map_err(|e| e.to_string())??;
-        Ok(exe)
+        find_program(&folder).ok_or_else(|| err_keys::LOBBY_DOWNLOAD.to_string())
     };
     let result = tokio::select! {
         _ = model.cancel.cancelled() => Err(err_keys::LOBBY_CLOSED.into()),
@@ -147,17 +228,15 @@ pub(super) async fn executable(
 ///
 /// - `bytes`: 已校验摘要的 tar.gz 内容
 /// - `folder`: 安装目录
-/// - `name`: 可执行文件名
 /// - `digest`: 已校验的摘要，最后写进 `verified.sha256`
 /// - `token`: 取消令牌，逐条检查
 ///
 /// # 返回值
 ///
-/// 解包并标记完成返回 `Ok(())`；取消、条目非法或缺少可执行文件返回错误
+/// 解包并标记完成返回 `Ok(())`；取消、条目非法或找不到陶瓦本体返回错误
 fn unpack(
     bytes: &[u8],
     folder: &Path,
-    name: &str,
     digest: &str,
     token: &tokio_util::sync::CancellationToken,
 ) -> Result<(), String> {
@@ -192,7 +271,7 @@ fn unpack(
     if token.is_cancelled() {
         return Err(err_keys::LOBBY_CLOSED.into());
     }
-    if !folder.join(name).is_file() {
+    if find_program(folder).is_none() {
         return Err(err_keys::LOBBY_DOWNLOAD.into());
     }
     std::fs::write(folder.join("verified.sha256"), digest).map_err(|e| e.to_string())

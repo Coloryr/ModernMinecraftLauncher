@@ -10,6 +10,7 @@ import { showToast } from "../../lib/toast";
 import { SKIN_CAT } from "./types";
 import { BLOCK_SIZE_ORDER, type BlockSize } from "./types";
 import CategoryRail from "../../components/CategoryRail.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import BlockGrid from "./parts/BlockGrid.vue";
 import BlockDetailModal from "./parts/BlockDetailModal.vue";
 import InstancePickModal from "./parts/InstancePickModal.vue";
@@ -581,12 +582,7 @@ async function onDetailRemove() {
     <div v-if="!rendered"
       class="block-prompt mr-[26px] flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-accent-border bg-card px-5 pt-8 pb-6">
       <div class="block-prompt-icon mb-2 flex h-[84px] w-[84px] items-center justify-center rounded-panel bg-accent-soft text-accent">
-        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3 4.5 7.5v9L12 21l7.5-4.5v-9L12 3z" />
-          <path d="M4.5 7.5 12 12l7.5-4.5" />
-          <path d="M12 12v9" />
-        </svg>
+        <GlyphIcon name="cube" :size="40" />
       </div>
       <h2 class="block-prompt-title text-display font-bold">
         {{ status?.error ? t("blocks.renderFailed") : running ? t("blocks.rendering") : t("blocks.renderPromptTitle") }}

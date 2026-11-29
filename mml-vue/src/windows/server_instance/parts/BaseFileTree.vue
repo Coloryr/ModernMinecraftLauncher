@@ -109,7 +109,7 @@ watch(
     <div v-for="row in rows" :key="row.entry.path" class="si-row-item"
       :style="{ paddingLeft: `${8 + row.depth * 16}px` }">
       <span class="si-caret" :class="{ open: opened.has(row.entry.path) }" @click="toggleDir(row.entry.path)">
-        <GlyphIcon v-if="row.entry.dir" name="chevron-down" :size="12" :weight="2.4" />
+        <GlyphIcon v-if="row.entry.dir" name="chevron-down" :size="12" />
       </span>
       <input type="checkbox" class="si-box" :checked="picked.has(row.entry.path)" :disabled="disabled"
         @change="emit('toggle', row.entry.path)" />

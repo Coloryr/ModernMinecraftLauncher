@@ -313,9 +313,18 @@ pub const LOBBY_DOWNLOAD: &str = "err.lobbyDownload";
 pub const LOBBY_START: &str = "err.lobbyStart";
 /// 房间状态不支持该操作，或房间参数无效
 pub const LOBBY_STATE: &str = "err.lobbyState";
-/// 映射大厅服务尚未接入
-pub const LOBBY_MAPPING: &str = "err.lobbyMapping";
-
+/// 本地局域网扫描启动失败
+pub const LOBBY_SCAN: &str = "err.lobbyScan";
+/// frpc 下载、校验或启动失败
+pub const LOBBY_FRP: &str = "err.lobbyFrp";
+/// 自定义 FRP 的配置为空
+pub const LOBBY_FRP_CONFIG: &str = "err.lobbyFrpConfig";
+/// 已有 frpc 在运行
+pub const LOBBY_FRP_BUSY: &str = "err.lobbyFrpBusy";
+/// 「启动」只认自定义来源，平台隧道要走「映射」
+pub const LOBBY_FRP_TUNNEL: &str = "err.lobbyFrpTunnel";
+/// 创建隧道时名称、节点或端口没填全
+pub const LOBBY_FRP_CREATE_FORM: &str = "err.lobbyFrpCreateForm";
 #[cfg(test)]
 #[path = "../tests/unit/err_keys_tests.rs"]
 mod tests;

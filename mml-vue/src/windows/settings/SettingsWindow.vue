@@ -9,7 +9,7 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
-import SettingsRail from "./parts/SettingsRail.vue";
+import TabRail from "../../components/ui/TabRail.vue";
 import SettingsSearch from "./parts/SettingsSearch.vue";
 import SaveStateText from "./parts/SaveStateText.vue";
 import UiTab from "./parts/tabs/UiTab.vue";
@@ -157,6 +157,16 @@ const visibleTabs = computed(() =>
   SETTINGS_TABS.filter(
     (item) => item.id !== "client" || !clientLocked.value || clientUnlocked.value,
   ),
+);
+
+/** 左侧导航条目：标题与说明随语言切换，其余交给共用的标签栏 */
+const railItems = computed(() =>
+  visibleTabs.value.map((item) => ({
+    id: item.id,
+    icon: item.icon,
+    label: t(`winSettings.tab.${item.id}`),
+    desc: t(`winSettings.tabDesc.${item.id}`),
+  })),
 );
 
 /** 第一次加载配置期间不把「刚锁定」误判成需要踢回首页 */
@@ -369,7 +379,7 @@ function onKeyDown(e: KeyboardEvent) {
     </template>
 
     <div class="settings-layout flex flex-1 min-h-0">
-      <SettingsRail v-model="tab" :tabs="visibleTabs" />
+      <TabRail v-model="tab" :items="railItems" />
 
       <!-- 右侧内容区：每个标签一个面板，独立滚动 -->
       <div class="tab-content flex-1 min-w-0 overflow-y-scroll [scrollbar-gutter:stable] pt-0 pb-[22px]">

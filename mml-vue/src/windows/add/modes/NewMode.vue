@@ -194,7 +194,7 @@ function onLoaderPathPick(e: Event) {
         </select>
         <button class="ui-btn-icon" :disabled="versionBusy" v-tip="t('add.versionRefresh')"
           :aria-label="t('add.versionRefresh')" @click="emit('refreshVersions')">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
       <!-- 校验失败的原因贴在版本下拉下面 -->
@@ -219,7 +219,7 @@ function onLoaderPathPick(e: Event) {
         </select>
         <button class="ui-btn-icon" :disabled="!newVersion || loaderLoading || loaderVerLoading"
           v-tip="t('add.loaderRefresh')" :aria-label="t('add.loaderRefresh')" @click="emit('refreshLoaders')">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
       <!-- 查询进度就地显示在这里：它属于"加载器类型"这个下拉，浮在窗口正上方离得太远 -->
@@ -238,7 +238,7 @@ function onLoaderPathPick(e: Event) {
         <button class="ui-btn-icon" :disabled="!newVersion || noLoaderVersion || loaderVerLoading || loaderLoading"
           v-tip="t('add.loaderVerRefresh')" :aria-label="t('add.loaderVerRefresh')"
           @click="emit('refreshLoaderVersions')">
-          <GlyphIcon name="refresh" :size="14" :weight="2" />
+          <GlyphIcon name="refresh" :size="14" />
         </button>
       </div>
       <!-- 拉取加载器版本：进度同样就地显示，别浮到窗口顶上 -->

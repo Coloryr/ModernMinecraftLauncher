@@ -55,7 +55,7 @@ const active = usePageActive();
           <div v-if="title" class="modal-head">
             <h3>{{ title }}</h3>
             <button v-if="closable" class="modal-x" :disabled="closeDisabled" @click="emit('close')">
-              <GlyphIcon name="close" :size="14" :weight="2.2" />
+              <GlyphIcon name="close" :size="14" />
             </button>
           </div>
           <div class="modal-body">

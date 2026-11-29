@@ -58,7 +58,7 @@ defineExpose({ focus });
 
 <template>
   <div class="search-box" :style="{ width }">
-    <GlyphIcon class="sb-icon" name="search" :size="13" :weight="2" />
+    <GlyphIcon class="sb-icon" name="search" :size="13" />
     <input ref="inputEl" :value="modelValue" class="field-input sb-input" :placeholder="placeholder" spellcheck="false"
       autocomplete="off" @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
       @focus="emit('focus')" @blur="emit('blur')" @keydown="emit('keydown', $event)" />
@@ -66,7 +66,7 @@ defineExpose({ focus });
          mousedown 已 prevent，点它不会先触发 blur（设置窗口的下拉靠 blur 收起） -->
     <button v-if="hasText" class="input-clear sb-clear" :aria-label="clearLabel || placeholder" @mousedown.prevent
       @click="clear">
-      <GlyphIcon name="close" :size="12" :weight="2.4" />
+      <GlyphIcon name="close" :size="12" />
     </button>
     <slot name="drop" />
   </div>

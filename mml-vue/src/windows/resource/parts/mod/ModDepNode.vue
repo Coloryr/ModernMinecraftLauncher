@@ -77,7 +77,7 @@ const tip = computed(() => {
 
     <!-- 装没装：装了打勾，装了但版本对不上（或只有禁用包提供）打感叹号 -->
     <span v-if="props.data.mark" class="dep-node-mark inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full" :class="props.data.mark">
-      <GlyphIcon :name="props.data.mark === 'ok' ? 'check' : 'alert'" :size="11" :weight="2.8" />
+      <GlyphIcon :name="props.data.mark === 'ok' ? 'check' : 'alert'" :size="11" />
     </span>
 
     <Handle type="source" :position="Position.Right" class="dep-handle h-px w-px min-h-0 min-w-0 border-0 bg-transparent opacity-0" />

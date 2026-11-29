@@ -115,7 +115,7 @@ function openSettings() {
         <span class="pick-title">{{ t("gamepadPopup.pads") }}</span>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('gamepadPopup.refresh')"
           :aria-label="t('gamepadPopup.refresh')" @click="load">
-          <GlyphIcon name="refresh" :size="14" :weight="1.8" />
+          <GlyphIcon name="refresh" :size="14" />
         </BaseButton>
       </div>
       <label class="pick-row" :class="{ active: !config?.device }">

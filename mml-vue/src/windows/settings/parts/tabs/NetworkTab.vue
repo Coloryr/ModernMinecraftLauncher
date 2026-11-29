@@ -143,7 +143,7 @@ const {
             </button>
           </div>
           <button class="line-add" @click="addDnsLine">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
         </div>
       </template>

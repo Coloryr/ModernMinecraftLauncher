@@ -419,7 +419,7 @@ function onNoteEnter(event: KeyboardEvent) {
       <span class="mod-cell mod-group-cell">
         <button class="mod-tree-caret" :class="{ collapsed: !groupOpen }" :aria-expanded="groupOpen"
           :aria-label="groupLabel" @click.stop="emit('toggle-group')">
-          <GlyphIcon name="chevron-down" :size="13" :weight="2.4" />
+          <GlyphIcon name="chevron-down" :size="13" />
         </button>
         <span class="mod-group-label" :title="groupLabel" @pointerdown.stop="emit('drag-group', $event)"
           @click.stop="emit('toggle-group')">{{ groupLabel }}</span>
@@ -463,7 +463,7 @@ function onNoteEnter(event: KeyboardEvent) {
               :aria-label="row.kind === 'patches' ? t('resource.modPatchList') : row.item.name || row.item.file"
               v-tip="row.open ? t('resource.modCollapse') : t('resource.modExpand')"
               @click.stop="toggleExpand(row.key)" @pointerdown.stop>
-              <GlyphIcon name="chevron-down" :size="13" :weight="2.4" />
+              <GlyphIcon name="chevron-down" :size="13" />
             </button>
             <span v-else class="mod-tree-caret-placeholder" />
           </span>

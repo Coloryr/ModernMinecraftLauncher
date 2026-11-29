@@ -311,11 +311,11 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
       <template v-if="depItem">
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('resource.depGraphReset')"
           :aria-label="t('resource.depGraphReset')" @click="depPage?.resetView()">
-          <GlyphIcon name="refresh" :size="15" :weight="1.8" />
+          <GlyphIcon name="refresh" :size="15" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('resource.depGraphFit')"
           :aria-label="t('resource.depGraphFit')" @click="depPage?.showAll()">
-          <GlyphIcon name="maximize" :size="15" :weight="1.8" />
+          <GlyphIcon name="maximize" :size="15" />
         </BaseButton>
       </template>
       <InstanceChip v-else :instance="instance" />

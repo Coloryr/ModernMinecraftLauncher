@@ -2209,7 +2209,7 @@ onBeforeUnmount(() => {
           <button class="mod-group-toggle" :aria-label="t('resource.groupCollapse')" @pointerdown.stop
             @click.stop="toggleCollapse(sec.id)">
             <GlyphIcon class="mod-group-caret" :class="{ collapsed: !isOpen(sec.id) }" name="chevron-down" :size="13"
-              :weight="2.4" />
+              />
           </button>
           <span class="mod-group-handle"
             v-tip="canDragSection(sec.id) ? t('resource.groupDragTip') : ''"
@@ -2372,7 +2372,7 @@ onBeforeUnmount(() => {
     <div class="dep-list mr-[-8px] flex max-h-[52vh] flex-col gap-2.5 overflow-y-auto pr-2">
       <div v-for="g in depGroups" :key="g.kind" class="dep-group">
         <button class="dep-group-head flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-0 py-0.5 text-left text-body font-semibold text-fg" :class="{ collapsed: !isDepOpen(g.kind) }" @click="toggleDepGroup(g.kind)">
-          <GlyphIcon class="dep-group-caret transition-transform duration-100" name="chevron-down" :size="13" :weight="2.4" />
+          <GlyphIcon class="dep-group-caret transition-transform duration-100" name="chevron-down" :size="13" />
           <span class="dep-group-label">{{ t(DEP_KIND_LABEL[g.kind]) }}</span>
           <span class="dep-group-count text-meta font-normal text-dim">{{ g.items.length }}</span>
         </button>

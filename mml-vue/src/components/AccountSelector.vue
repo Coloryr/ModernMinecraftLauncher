@@ -69,7 +69,7 @@ function pick(account: AccountStoreDto) {
         <!-- 加号用 SVG 而非全角“＋”字符：中文字体把该字形画在 em 框偏上位置，
              盒子居中了笔画仍显偏上，SVG 由 flex 居中不受字体度量影响 -->
         <span class="avatar placeholder">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -79,7 +79,7 @@ function pick(account: AccountStoreDto) {
         </span>
       </template>
       <svg class="chevron" :class="{ flip: open }" viewBox="0 0 24 24" width="14" height="14" fill="none"
-        stroke="currentColor" stroke-width="2">
+        stroke="currentColor" stroke-width="1.5">
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>

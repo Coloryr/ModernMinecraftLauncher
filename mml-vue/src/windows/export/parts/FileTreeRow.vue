@@ -43,8 +43,8 @@ function sizeText(size: number): string {
     :style="{ paddingLeft: `${8 + depth * 16}px` }" :aria-busy="open && loading">
     <span class="tree-caret" :class="{ open }" :title="open && loading ? t('winExport.loadingFiles') : undefined"
       @click="entry.dir && emit('open', entry.path)">
-      <GlyphIcon v-if="open && loading" name="refresh" :size="12" :weight="2.4" class="animate-spin" />
-      <GlyphIcon v-else-if="entry.dir" name="chevron-down" :size="12" :weight="2.4" />
+      <GlyphIcon v-if="open && loading" name="refresh" :size="12" class="animate-spin" />
+      <GlyphIcon v-else-if="entry.dir" name="chevron-down" :size="12" />
     </span>
     <input type="checkbox" class="tree-box" :checked="locked || checked" :indeterminate="!locked && indeterminate" :disabled="locked"
       :title="locked ? t('winExport.mandatory') : undefined" @change="emit('toggle', entry)" />

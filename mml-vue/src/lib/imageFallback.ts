@@ -15,7 +15,7 @@
 // 被这一下误触发就会把占位藏掉，最后图标区整个空着。
 
 /** 占位图：灰底 + 图片图标，深浅两种主题都看得清 */
-const FALLBACK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9aa3af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>`;
+const FALLBACK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#9aa3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>`;
 
 /** 占位图 data URI，样式见 styles/base.css 的 img[data-mml-fallback] */
 export const IMAGE_FALLBACK_SRC = `data:image/svg+xml,${encodeURIComponent(FALLBACK_SVG)}`;

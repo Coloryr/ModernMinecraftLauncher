@@ -1107,7 +1107,7 @@ onActivated(async () => {
                 spellcheck="false" :disabled="searching" @keydown.enter="submitSearch" />
               <button v-if="filter" class="input-clear search-clear" :aria-label="t('common.clearSearch')"
                 @mousedown.prevent @click="clearSearch">
-                <GlyphIcon name="close" :size="12" :weight="2.4" />
+                <GlyphIcon name="close" :size="12" />
               </button>
             </div>
             <button class="search-btn" :disabled="searching || !sorts.length" @click="submitSearch">
@@ -1177,10 +1177,7 @@ onActivated(async () => {
           <div v-else-if="saves.length === 0" class="empty-tip">{{ t("resource.empty") }}</div>
           <label v-for="save in saves" :key="save.dir" class="save-row" :class="{ on: pickedSave === save.dir }">
             <input v-model="pickedSave" type="radio" name="save-pick" :value="save.dir" />
-            <svg class="save-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            </svg>
+                        <GlyphIcon name="folder" :size="16" class="save-icon" />
             <span class="save-text">
               <span class="save-name">{{ save.name }}</span>
               <span class="save-dir">{{ save.dir }}</span>

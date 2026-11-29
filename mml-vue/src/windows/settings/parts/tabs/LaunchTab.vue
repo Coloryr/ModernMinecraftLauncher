@@ -339,7 +339,7 @@ watch(memoryConflict, async (bad) => {
             </button>
           </div>
           <button class="line-add" @click="addEnv">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
         </div>
 
@@ -356,7 +356,7 @@ watch(memoryConflict, async (bad) => {
             </button>
           </div>
           <button class="line-add" @click="addJvmArg">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
         </div>
 
@@ -373,7 +373,7 @@ watch(memoryConflict, async (bad) => {
             </button>
           </div>
           <button class="line-add" @click="addGameArg">
-            <GlyphIcon name="plus" :size="13" :weight="2.2" /> {{ t("args.addLine") }}
+            <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
           </button>
         </div>
       </div>

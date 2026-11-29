@@ -17,26 +17,75 @@ export type LobbyStateDto = {
   profiles: LobbyProfileDto[],
 };
 
+export type LobbyFrpDto = {
+  running: boolean,
+  kind: string,
+  address: string,
+  log: string[],
+  downloading: boolean,
+  downloadPercent: number,
+};
+
+export type LobbyFrpKeysDto = {
+  natfrp: string,
+  openfrp: string,
+};
+
+export type LobbyTunnelDto = {
+  id: string,
+  name: string,
+  kind: string,
+  remote: string,
+  local: string,
+};
+
 export type LobbyViewDto = {
   account: string,
   accountUuid: string,
   version: string,
   sessionGeneration: number,
+  installed: boolean,
   ready: boolean,
   downloading: boolean,
   downloadPercent: number,
   nodes: string[],
+  localGames: LobbyLocalGameDto[],
+  localScanning: boolean,
   state: LobbyStateDto,
+  frp: LobbyFrpDto,
 };
 
-export type MappingRoomDto = {
-  id: string,
+export type LobbyLocalGameDto = {
+  motd: string,
+  port: number,
+  address: string,
+};
+
+export type LobbyFrpNodeDto = {
+  id: number,
   name: string,
-  players: number,
+  host: string,
+  vip: number,
+  description: string,
+  creatable: boolean,
+  publicGame: boolean,
+  http: boolean,
 };
 
-export type MappingLobbyDto = {
-  available: boolean,
-  rooms: MappingRoomDto[],
+export type LobbyFrpAccountDto = {
+  name: string,
+  group: string,
+  level: number,
+  maxTunnels: number,
+};
+
+export type LobbyFrpCreateDto = {
+  name: string,
+  kind: string,
+  node: number,
+  localIp: string,
+  localPort: number,
+  remote: string,
+  note: string,
 };
 

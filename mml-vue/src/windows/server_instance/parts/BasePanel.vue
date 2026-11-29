@@ -23,7 +23,7 @@ const { baseEntries, pickedBase, pickAllBase, toggleBase, refreshBase, busy, loa
     <button class="ui-btn-icon" :disabled="busy || loading"
       v-tip="t('serverInstance.refresh')" :aria-label="t('serverInstance.refresh')"
       @click="refreshBase">
-      <GlyphIcon name="refresh" :size="14" :weight="2" />
+      <GlyphIcon name="refresh" :size="14" />
     </button>
   </div>
   <div v-if="!baseEntries.length" class="empty-tip">{{ t("serverInstance.baseEmpty") }}</div>

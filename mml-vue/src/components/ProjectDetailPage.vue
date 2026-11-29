@@ -416,7 +416,7 @@ function onStarClick(e: MouseEvent) {
               </button>
               <button class="detail-star" :class="{ on: current.isStar }"
                 v-tip="current.isStar ? t('modpack.unstar') : t('modpack.star')" @click="onStarClick">
-                <svg viewBox="0 0 24 24" width="20" height="20" stroke-width="2" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke-width="1.5" stroke-linejoin="round">
                   <path
                     d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                 </svg>
@@ -425,7 +425,7 @@ function onStarClick(e: MouseEvent) {
                 :aria-label="t('modpack.openMcmod')" @click="openMcmod">
                 <!-- 站点 favicon 的矢量重绘：只留圆角外框与 MC，颜色跟按钮 currentColor 走 -->
                 <svg class="detail-mcmod-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                  <rect x="2" y="2" width="28" height="28" rx="6" stroke="currentColor" stroke-width="2" />
+                  <rect x="2" y="2" width="28" height="28" rx="6" stroke="currentColor" stroke-width="1.5" />
                   <!-- 用文字而不是手描路径，16px 下更清楚，也不会因为路径坐标不对称看着歪 -->
                   <text x="16" y="21.8" text-anchor="middle" fill="currentColor"
                     font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="700"
@@ -434,7 +434,7 @@ function onStarClick(e: MouseEvent) {
               </button>
               <button v-if="current.url" class="detail-link" v-tip="t('modpack.openPage')"
                 @click="api.openUrl(current.url)">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
                   stroke-linecap="round" stroke-linejoin="round">
                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                   <polyline points="15 3 21 3 21 9" />

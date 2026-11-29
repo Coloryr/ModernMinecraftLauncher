@@ -6,6 +6,7 @@ import { computed } from "vue";
 import { t } from "../lib/i18n";
 import { isRunning, javaTasks, overallPercent } from "../lib/javaTasks";
 import { openJavaPopup } from "../windows/windowManager";
+import GlyphIcon from "./ui/GlyphIcon.vue";
 
 /** 进行中的任务 */
 const running = computed(() => javaTasks.value.filter(isRunning));
@@ -35,12 +36,7 @@ const iconState = computed(() => {
     :aria-label="tipText" @click="openJavaPopup()">
     <span class="jv-ind-icon">
       <!-- 咖啡杯：Java 的通用记号 -->
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
-        <path d="M3 8h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5Z" />
-        <path d="M9 2v3M13 2v3" />
-      </svg>
+            <GlyphIcon name="coffee" :size="17" />
     </span>
     <span v-if="running.length" class="jv-ind-track">
       <span class="jv-ind-fill" :style="{ width: percent + '%' }" />

@@ -431,12 +431,12 @@ function shortHash(hash: string): string {
       <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="loading || tidying"
         v-tip="t('winSettings.resourceLinkTidyTip')" :aria-label="t('winSettings.resourceLinkTidyTip')"
         @click="tidy()">
-        <GlyphIcon name="wrench" :size="15" :weight="1.8" />
+        <GlyphIcon name="wrench" :size="15" />
       </BaseButton>
       <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="loading || tidying"
         v-tip="t('winSettings.resourceLinkRefresh')" :aria-label="t('winSettings.resourceLinkRefresh')"
         @click="load">
-        <GlyphIcon name="refresh" :size="15" :weight="1.8" class="res-refresh-icon"
+        <GlyphIcon name="refresh" :size="15" class="res-refresh-icon"
           :class="{ 'is-spinning': loading }" />
       </BaseButton>
     </template>
@@ -527,13 +527,13 @@ function shortHash(hash: string): string {
         <button class="res-pager-btn" :disabled="loading || tidying || currentPage <= 1"
           :aria-label="t('winSettings.resourceLinkPrev')" v-tip="t('winSettings.resourceLinkPrev')"
           @click="goPage(currentPage - 1)">
-          <GlyphIcon name="chevron-left" :size="14" :weight="2.2" />
+          <GlyphIcon name="chevron-left" :size="14" />
         </button>
         <span class="res-page">{{ t("winSettings.resourceLinkPage", { page: currentPage, pages: pageCount }) }}</span>
         <button class="res-pager-btn" :disabled="loading || tidying || currentPage >= pageCount"
           :aria-label="t('winSettings.resourceLinkNext')" v-tip="t('winSettings.resourceLinkNext')"
           @click="goPage(currentPage + 1)">
-          <GlyphIcon name="chevron-right" :size="14" :weight="2.2" />
+          <GlyphIcon name="chevron-right" :size="14" />
         </button>
       </div>
     </div>

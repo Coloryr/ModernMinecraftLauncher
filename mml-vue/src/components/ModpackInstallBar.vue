@@ -102,7 +102,7 @@ async function clearDone() {
     <div class="mp-bar-head" :class="{ 'no-toggle': !collapsible }" @click="collapsible && (open = !open)">
       <span class="mp-bar-title">{{ headText }}</span>
       <span v-if="collapsible" class="mp-bar-chevron" :class="{ up: open }" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5"
           stroke-linecap="round" stroke-linejoin="round">
           <path d="m6 9 6 6 6-6" />
         </svg>
