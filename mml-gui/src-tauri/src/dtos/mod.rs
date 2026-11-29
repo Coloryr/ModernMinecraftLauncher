@@ -122,6 +122,7 @@ pub use window_dto::{DropPathDto, FileDropDto, MenuActionEvent, WindowSizeDto};
 
 mod lobby_dto;
 pub use lobby_dto::{
-    LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpDto, LobbyFrpKeysDto, LobbyFrpNodeDto,
-    LobbyLocalGameDto, LobbyProfileDto, LobbyStateDto, LobbyTunnelDto, LobbyViewDto,
+    LobbyCustomFrpDto, LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpDto, LobbyFrpKeysDto,
+    LobbyFrpNodeDto, LobbyLocalGameDto, LobbyProfileDto, LobbyStateDto, LobbyTunnelDto,
+    LobbyViewDto,
 };

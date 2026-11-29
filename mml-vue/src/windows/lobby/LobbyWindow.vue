@@ -8,9 +8,11 @@ import LocalGameItem from "./LocalGameItem.vue";
 import TabRail from "../../components/ui/TabRail.vue";
 import {
   commands,
+  type LobbyCustomFrpDto,
   type LobbyFrpAccountDto,
   type LobbyFrpCreateDto,
   type LobbyFrpNodeDto,
+  type LobbyLocalGameDto,
   type LobbyTunnelDto,
   type LobbyViewDto,
 } from "../../lib/bindings";
@@ -64,6 +66,14 @@ const localGames = computed(() => view.value?.localGames ?? []);
 const scanningLocal = computed(() => view.value?.localScanning ?? false);
 /** frpc 是否在跑；「FRP 进程」只在它跑起来后才出现 */
 const frpRunning = computed(() => view.value?.frp.running ?? false);
+
+/** 进程页的运行状态：映射的隧道带上通道 id，自定义来源只写来源 */
+const frpRunningText = computed(() => {
+  if (!frpRunning.value) return t("lobby.frp.notRunning");
+  const kind = t(`lobby.frp.kind.${view.value?.frp.kind ?? ""}`);
+  const tunnel = view.value?.frp.tunnel ?? "";
+  return t(tunnel ? "lobby.frp.runningTunnel" : "lobby.frp.running", { kind, tunnel });
+});
 /** 外网地址弹窗 */
 const addressOpen = ref(false);
 /** 上次提示过的地址，同一地址不重复弹 */
@@ -93,45 +103,115 @@ const stateText = computed(() => t(`lobby.state.${state.value}`));
 const natfrpNodes = ref<LobbyFrpNodeDto[]>([]);
 /** NATFRP 账户信息：用户组等级决定能不能用 VIP 节点 */
 const natfrpAccount = ref<LobbyFrpAccountDto | null>(null);
-/** 选中的节点 id */
+/** OpenFRP 节点列表 */
+const openfrpNodes = ref<LobbyFrpNodeDto[]>([]);
+/** OpenFRP 账户信息 */
+const openfrpAccount = ref<LobbyFrpAccountDto | null>(null);
+/** 两个平台各自选中的节点 id */
 const createNode = ref(0);
+const openfrpNode = ref(0);
 /** 正在创建隧道 */
 const creating = ref(false);
 /** 节点延迟，单位毫秒，0 表示超时；键是节点 id */
 const nodeLatency = ref<Record<number, number>>({});
+const openfrpLatency = ref<Record<number, number>>({});
 /** 正在测延迟 */
 const pinging = ref(false);
+/** 正在等浏览器完成 OpenFrp 授权：登录按钮转圈，直到拿到凭据或超时 */
+const loggingIn = ref(false);
+/** 正在刷新账户的平台：对应的「刷新账户」按钮转圈 */
+const refreshingAccount = ref<"natfrp" | "openfrp" | "">("");
+/** 正在拉隧道的平台：对应的「获取隧道」按钮转圈 */
+const fetchingKind = ref<"natfrp" | "openfrp" | "">("");
 
 /** 能建隧道的节点按 VIP 等级分组；组内保持接口给的 id 顺序 */
-const nodeGroups = computed(() => {
+function groupNodes(list: LobbyFrpNodeDto[]) {
   const groups = new Map<number, LobbyFrpNodeDto[]>();
-  for (const node of natfrpNodes.value) {
+  for (const node of list) {
     if (!node.creatable) continue;
-    const list = groups.get(node.vip) ?? [];
-    list.push(node);
-    groups.set(node.vip, list);
+    const bucket = groups.get(node.vip) ?? [];
+    bucket.push(node);
+    groups.set(node.vip, bucket);
   }
   return [...groups.entries()]
     .sort(([left], [right]) => left - right)
     .map(([vip, nodes]) => ({ vip, nodes }));
-});
-
-/** 创建时用的本地端口：优先用本机检测到的局域网端口，没有就按 25565 */
-const createPort = computed(() => localGames.value[0]?.port ?? 25565);
-
-/** 账户等级能不能用这个节点：等级不够的 VIP 节点在下拉里禁用 */
-function nodeAllowed(node: LobbyFrpNodeDto) {
-  if (!natfrpAccount.value) return true;
-  return node.vip <= natfrpAccount.value.level;
 }
 
-/** 下拉里的节点文案：名称、延迟，锁住的 VIP 节点标出需要的等级 */
-function nodeOptionLabel(node: LobbyFrpNodeDto) {
+const nodeGroups = computed(() => groupNodes(natfrpNodes.value));
+const openfrpNodeGroups = computed(() => groupNodes(openfrpNodes.value));
+
+/** 隧道固定连本机 25565，和「本地游戏」的实时扫描没有关系 */
+const tunnelPort = 25565;
+
+/** 自定义 FRP 条目 */
+const customEntries = ref<LobbyCustomFrpDto[]>([]);
+/** 条目是否已经载入过 */
+const customLoaded = ref(false);
+/** 表单：正在编辑的条目 id，空串表示新增 */
+const customId = ref("");
+const customName = ref("");
+const customServer = ref("");
+const customServerPort = ref<number | string>(7000);
+const customToken = ref("");
+const customRemotePort = ref<number | string>("");
+const savingCustom = ref(false);
+
+/** 表单能不能保存：地址与两个端口都要填 */
+const canSaveCustom = computed(
+  () =>
+    customServer.value.trim() !== "" &&
+    Number(customServerPort.value) > 0 &&
+    Number(customRemotePort.value) > 0,
+);
+
+/** 账户等级能不能用这个节点：等级不够的 VIP 节点在下拉里禁用 */
+function allowedFor(account: LobbyFrpAccountDto | null, node: LobbyFrpNodeDto) {
+  if (!account) return true;
+  return node.vip <= account.level;
+}
+
+/** 节点延迟文案；没测过返回空串 */
+function latencyOf(map: Record<number, number>, id: number) {
+  const value = map[id];
+  if (value === undefined) return "";
+  return value > 0 ? t("lobby.frp.latencyMs", { ms: value }) : t("lobby.frp.latencyTimeout");
+}
+
+/** 下拉选项文案：名称、延迟，锁住的节点补一句要求 */
+function labelFor(node: LobbyFrpNodeDto, latency: string, allowed: boolean, required: string) {
   const parts = [node.name];
-  const latency = latencyText(node.id);
   if (latency) parts.push(latency);
-  if (!nodeAllowed(node)) parts.push(t("lobby.frp.nodeVipRequired", { level: node.vip }));
+  if (!allowed) parts.push(required);
   return parts.join(" · ");
+}
+
+function nodeOptionLabel(node: LobbyFrpNodeDto) {
+  return labelFor(
+    node,
+    latencyOf(nodeLatency.value, node.id),
+    allowedFor(natfrpAccount.value, node),
+    t("lobby.frp.nodeVipRequired", { level: node.vip }),
+  );
+}
+
+/** OpenFrp 的节点档位只有普通 / VIP / SVIP 三档，2 即 SVIP */
+function openfrpNeedLabel(level: number) {
+  return t(level >= 2 ? "lobby.frp.nodeNeedSvip" : "lobby.frp.nodeNeedVip");
+}
+
+/** OpenFrp 节点分组标题，与档位文案同一口径 */
+function openfrpGroupLabel(level: number) {
+  return t(level >= 2 ? "lobby.frp.nodeGroupSvipTier" : "lobby.frp.nodeGroupVipTier");
+}
+
+function openfrpNodeLabel(node: LobbyFrpNodeDto) {
+  return labelFor(
+    node,
+    latencyOf(openfrpLatency.value, node.id),
+    allowedFor(openfrpAccount.value, node),
+    openfrpNeedLabel(node.vip),
+  );
 }
 
 /** 选好节点、且账户能用它就能建，其余参数由本机端口自动填 */
@@ -142,27 +222,51 @@ const canCreate = computed(() => {
     !creating.value &&
     natfrpToken.value.trim() !== "" &&
     node !== undefined &&
-    nodeAllowed(node)
+    allowedFor(natfrpAccount.value, node)
   );
 });
 
-// 节点或账户信息换了以后，选中的节点没了 / 用不了就清掉
-watch([nodeGroups, natfrpAccount], () => {
-  const node = natfrpNodes.value.find((item) => item.id === createNode.value);
-  if (!node || !nodeAllowed(node)) createNode.value = 0;
+const canCreateOpenfrp = computed(() => {
+  const node = openfrpNodes.value.find((item) => item.id === openfrpNode.value);
+  return (
+    !busy.value &&
+    !creating.value &&
+    openfrpAuth.value.trim() !== "" &&
+    node !== undefined &&
+    allowedFor(openfrpAccount.value, node)
+  );
 });
 
-/** 检测节点延迟，按节点 id 记下来 */
-async function pingNodes() {
-  if (!natfrpNodes.value.length || pinging.value) return;
+/** 节点 / 账户变了就把选择回落到第一个能用的，避免下拉显示第一项但模型值还是 0 */
+function autoSelect(
+  list: LobbyFrpNodeDto[],
+  selected: { value: number },
+  account: LobbyFrpAccountDto | null,
+) {
+  const usable = list.filter((node) => allowedFor(account, node));
+  if (!usable.some((node) => node.id === selected.value)) {
+    selected.value = usable[0]?.id ?? 0;
+  }
+}
+
+watch([nodeGroups, natfrpAccount], () => autoSelect(natfrpNodes.value, createNode, natfrpAccount.value));
+watch([openfrpNodeGroups, openfrpAccount], () =>
+  autoSelect(openfrpNodes.value, openfrpNode, openfrpAccount.value),
+);
+
+/** 检测一批节点的延迟，按节点 id 记下来 */
+async function pingList(list: LobbyFrpNodeDto[], target: { value: Record<number, number> }) {
+  if (!list.length || pinging.value) return;
   pinging.value = true;
   try {
-    const pings = await commands.lobby.frpPing(natfrpNodes.value.map((node) => node.host));
+    const pings = await commands.lobby.frpPing(list.map((node) => node.host));
     const next: Record<number, number> = {};
-    natfrpNodes.value.forEach((node, index) => {
+    list.forEach((node, index) => {
+      // 平台不给地址的节点没有延迟可测，空着比显示「超时」准确
+      if (!node.host) return;
       next[node.id] = pings[index] ?? 0;
     });
-    nodeLatency.value = next;
+    target.value = next;
   } catch {
     /* 延迟只是参考，测不到就不显示 */
   } finally {
@@ -170,19 +274,12 @@ async function pingNodes() {
   }
 }
 
-/**
- * 节点延迟文案
- *
- * - `id`: 节点 id
- *
- * # 返回值
- *
- * 形如 32 ms；超时是「超时」，还没测过是空串
- */
-function latencyText(id: number) {
-  const value = nodeLatency.value[id];
-  if (value === undefined) return "";
-  return value > 0 ? t("lobby.frp.latencyMs", { ms: value }) : t("lobby.frp.latencyTimeout");
+function pingNodes() {
+  return pingList(natfrpNodes.value, nodeLatency);
+}
+
+function pingOpenfrpNodes() {
+  return pingList(openfrpNodes.value, openfrpLatency);
 }
 
 /**
@@ -270,7 +367,10 @@ async function run(operation: () => Promise<unknown>) {
     const next = await commands.lobby.status();
     if (active && ticket === generation) applyView(next);
   } catch (cause) {
-    if (active && ticket === generation) error.value = tErr(cause);
+    if (active && ticket === generation) {
+      error.value = tErr(cause);
+      showToast(tErr(cause));
+    }
   } finally {
     if (active && ticket === generation) busy.value = false;
   }
@@ -292,6 +392,14 @@ function roomAction(action: string) {
  */
 function toggleLocalScan(enable: boolean) {
   return run(() => commands.lobby.localScan(enable));
+}
+
+/** 复制 frpc 运行日志，方便贴出来排查 */
+async function copyLog() {
+  const text = view.value?.frp.log.join("\n") ?? "";
+  if (!text) return;
+  if (await copyText(text)) showToast(t("account.copied"));
+  else showToast(t("account.copyFail"));
 }
 
 /** 下载并校验陶瓦，不启动；装好后再由用户点「启动陶瓦」 */
@@ -316,39 +424,141 @@ async function fetchTunnels(kind: "natfrp" | "openfrp") {
   const credential = kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
   if (!credential) return;
   busy.value = true;
+  fetchingKind.value = kind;
   error.value = "";
   try {
+    // 只给 OpenFrp 密钥时节点与账户接口用不了，只拉隧道
+    if (kind === "openfrp" && openfrpTokenMode.value) {
+      openfrpTunnels.value = await commands.lobby.frpTunnels(kind, credential);
+      openfrpLoaded.value = true;
+      return;
+    }
     const [list, nodes, account] = await Promise.all([
       commands.lobby.frpTunnels(kind, credential),
-      kind === "natfrp" ? commands.lobby.frpNodes(credential) : Promise.resolve([]),
-      kind === "natfrp" ? commands.lobby.frpAccount(credential) : Promise.resolve(null),
+      commands.lobby.frpNodes(kind, credential),
+      commands.lobby.frpAccount(kind, credential),
     ]);
     if (kind === "natfrp") {
-      natfrpAccount.value = account;
       natfrpTunnels.value = list;
       natfrpNodes.value = nodes;
+      natfrpAccount.value = account;
       natfrpLoaded.value = true;
       void pingNodes();
     } else {
       openfrpTunnels.value = list;
+      openfrpNodes.value = nodes;
+      openfrpAccount.value = account;
       openfrpLoaded.value = true;
+      void pingOpenfrpNodes();
     }
   } catch (cause) {
     error.value = tErr(cause);
   } finally {
     busy.value = false;
+    fetchingKind.value = "";
   }
 }
 
 /**
- * 映射一条隧道：后端自动下载 frpc 并启动
+ * 重新拉一次账户信息，不重拉隧道与节点
+ *
+ * - `kind`: natfrp / openfrp
+ */
+async function refreshAccount(kind: "natfrp" | "openfrp") {
+  if (busy.value) return;
+  const credential = kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
+  if (!credential) return;
+  busy.value = true;
+  refreshingAccount.value = kind;
+  error.value = "";
+  try {
+    const account = await commands.lobby.frpAccount(kind, credential);
+    if (kind === "natfrp") natfrpAccount.value = account;
+    else openfrpAccount.value = account;
+  } catch (cause) {
+    error.value = tErr(cause);
+    showToast(tErr(cause));
+  } finally {
+    busy.value = false;
+    refreshingAccount.value = "";
+  }
+}
+
+/** 映射前待选本地游戏的动作；点一条游戏时把端口交给它 */
+const mapPick = ref<{ apply: (port: number) => void } | null>(null);
+
+/**
+ * 真正发起映射
+ *
+ * - `kind`: natfrp / openfrp
+ * - `tunnel`: 选中的隧道
+ * - `localPort`: 本地游戏端口，null 表示沿用隧道自己的本地端口
+ */
+function doMap(kind: "natfrp" | "openfrp", tunnel: LobbyTunnelDto, localPort: number | null) {
+  const credential = kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
+  // 取配置与下载 frpc 都要时间，先给一句"在做了"，不然点完像没反应
+  showToast(t("lobby.frp.mapping"));
+  return run(() => commands.lobby.frpMap(kind, credential, tunnel.id, localPort));
+}
+
+/**
+ * 映射一条隧道：本机有几个本地游戏就带着它的端口，多个时先让用户选
+ *
+ * OpenFRP 用简易启动，本地端口由平台上的隧道决定，这里不传。
  *
  * - `kind`: natfrp / openfrp
  * - `tunnel`: 选中的隧道
  */
 function mapTunnel(kind: "natfrp" | "openfrp", tunnel: LobbyTunnelDto) {
-  const credential = kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
-  return run(() => commands.lobby.frpMap(kind, credential, tunnel.id));
+  // OpenFRP 的本地端口由平台隧道决定，这里不传
+  const map = (port: number | null) =>
+    doMap(kind, tunnel, kind === "openfrp" ? null : port);
+  if (kind === "openfrp" || !localGames.value.length) return map(null);
+  if (localGames.value.length === 1) return map(localGames.value[0].port);
+  mapPick.value = { apply: (port) => void map(port) };
+}
+
+/**
+ * 选中的本地游戏：映射到它的端口
+ *
+ * - `game`: 用户选的本地游戏
+ */
+function pickMapGame(game: LobbyLocalGameDto) {
+  const pending = mapPick.value;
+  if (!pending) return;
+  mapPick.value = null;
+  pending.apply(game.port);
+}
+
+/** 待确认删除的隧道，带上是哪个平台 */
+const deletePick = ref<{ kind: "natfrp" | "openfrp"; tunnel: LobbyTunnelDto } | null>(null);
+
+/** 删除确认后真正执行，成功后用返回的列表刷新 */
+async function removeTunnel() {
+  const pending = deletePick.value;
+  if (!pending || busy.value) return;
+  const credential =
+    pending.kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
+  if (!credential) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const list = await commands.lobby.frpDelete(pending.kind, credential, pending.tunnel.id);
+    if (pending.kind === "natfrp") {
+      natfrpTunnels.value = list;
+      natfrpLoaded.value = true;
+    } else {
+      openfrpTunnels.value = list;
+      openfrpLoaded.value = true;
+    }
+    deletePick.value = null;
+    showToast(t("lobby.frp.deleted", { name: pending.tunnel.name }));
+  } catch (cause) {
+    error.value = tErr(cause);
+    showToast(tErr(cause));
+  } finally {
+    busy.value = false;
+  }
 }
 
 /** 本地保存的 FRP 凭据是否已经载入 */
@@ -367,41 +577,88 @@ async function loadFrpKeys() {
   }
 }
 
-/** 把两个凭据写回本地文件，与账户数据库同目录 */
+/** 打开浏览器完成 OpenFrp 登录，成功后填进凭据并拉一次隧道 */
+async function loginOpenfrp() {
+  if (busy.value) return;
+  busy.value = true;
+  loggingIn.value = true;
+  error.value = "";
+  try {
+    const authorization = await commands.lobby.frpLogin();
+    openfrpAuth.value = authorization;
+    await commands.lobby.frpKeysSave(natfrpToken.value, authorization);
+    showToast(t("lobby.frp.loginOk"));
+    // 登录本身占着 busy，先放开，否则 fetchTunnels 会被它挡回去、什么也不拉
+    busy.value = false;
+    await fetchTunnels("openfrp");
+  } catch (cause) {
+    error.value = tErr(cause);
+    showToast(tErr(cause));
+  } finally {
+    busy.value = false;
+    loggingIn.value = false;
+  }
+}
+
+/** OpenFRP 只填了密钥（16 进制）：只能拉隧道与映射，账户 / 节点 / 建删都要登录凭据 */
+const openfrpTokenMode = computed(() => {
+  const value = openfrpAuth.value.trim();
+  return value.length >= 16 && value.length <= 64 && /^[0-9a-f]+$/i.test(value);
+});
+
+/** 把两个凭据写回本地文件，与账户数据库同目录；填完后就自动拉一次隧道 */
 async function saveFrpKeys() {
   try {
     await commands.lobby.frpKeysSave(natfrpToken.value, openfrpAuth.value);
   } catch (cause) {
     showToast(tErr(cause));
   }
+  // 离开大厅时只保存，不再发请求
+  if (!active) return;
+  if (section.value === "natfrp" && natfrpToken.value.trim() && !natfrpLoaded.value) {
+    void fetchTunnels("natfrp");
+  } else if (section.value === "openfrp" && openfrpAuth.value.trim() && !openfrpLoaded.value) {
+    void fetchTunnels("openfrp");
+  }
 }
 
 /**
  * 用当前选中的节点建一条 TCP 隧道
  *
- * 名称取本机检测到的存档名，本地端口取该存档的端口，没检测到就按 25565；
- * 建好后直接用返回的列表刷新，省一次「获取隧道」。
+ * 平台要求隧道名是 3–20 位字母、数字或下划线，所以按「mml_端口_随机」生成；
+ * 本地端口固定 25565，和「本地游戏」的实时扫描无关。
+ *
+ * - `kind`: natfrp / openfrp
  */
-async function createTunnel() {
-  if (!canCreate.value) return;
-  const game = localGames.value[0];
+async function createTunnel(kind: "natfrp" | "openfrp") {
+  const credential = kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
+  const node = kind === "natfrp" ? createNode.value : openfrpNode.value;
+  if (!credential || !node || busy.value || creating.value) return;
+  const suffix = Math.random().toString(36).slice(2, 6).padEnd(4, "0");
   const tunnel: LobbyFrpCreateDto = {
-    name: (game?.motd?.trim() || t("lobby.frp.createDefaultName")).slice(0, 32),
+    name: `mml_${tunnelPort}_${suffix}`.slice(0, 20),
     kind: "tcp",
-    node: createNode.value,
+    node,
     localIp: "127.0.0.1",
-    localPort: createPort.value,
+    localPort: tunnelPort,
     remote: "",
     note: "",
   };
   creating.value = true;
   error.value = "";
   try {
-    natfrpTunnels.value = await commands.lobby.frpCreate(natfrpToken.value.trim(), tunnel);
-    natfrpLoaded.value = true;
+    const list = await commands.lobby.frpCreate(kind, credential, tunnel);
+    if (kind === "natfrp") {
+      natfrpTunnels.value = list;
+      natfrpLoaded.value = true;
+    } else {
+      openfrpTunnels.value = list;
+      openfrpLoaded.value = true;
+    }
     showToast(t("lobby.frp.created", { name: tunnel.name }));
   } catch (cause) {
     error.value = tErr(cause);
+    showToast(tErr(cause));
   } finally {
     creating.value = false;
   }
@@ -410,6 +667,82 @@ async function createTunnel() {
 /** 用当前配置文本启动自定义 frpc，frpc 会在启动前自动下载 */
 function startFrpc() {
   return run(() => commands.lobby.frpStart("custom", customConfig.value));
+}
+
+/** 拉一次自定义条目 */
+async function loadCustom() {
+  try {
+    customEntries.value = await commands.lobby.frpCustomList();
+    customLoaded.value = true;
+  } catch (cause) {
+    showToast(tErr(cause));
+  }
+}
+
+/** 表单回到新增状态 */
+function resetCustomForm() {
+  customId.value = "";
+  customName.value = "";
+  customServer.value = "";
+  customServerPort.value = 7000;
+  customToken.value = "";
+  customRemotePort.value = "";
+}
+
+/** 把一条条目填进表单 */
+function editCustom(entry: LobbyCustomFrpDto) {
+  customId.value = entry.id;
+  customName.value = entry.name;
+  customServer.value = entry.server;
+  customServerPort.value = entry.serverPort;
+  customToken.value = entry.token;
+  customRemotePort.value = entry.remotePort;
+}
+
+/** 新增或更新条目 */
+async function saveCustom() {
+  if (!canSaveCustom.value || savingCustom.value) return;
+  savingCustom.value = true;
+  try {
+    const updating = customId.value !== "";
+    customEntries.value = await commands.lobby.frpCustomSave({
+      id: customId.value,
+      name: customName.value.trim(),
+      server: customServer.value.trim(),
+      serverPort: Number(customServerPort.value),
+      token: customToken.value.trim(),
+      remotePort: Number(customRemotePort.value),
+    });
+    showToast(t(updating ? "lobby.frp.customUpdated" : "lobby.frp.customSaved"));
+    resetCustomForm();
+  } catch (cause) {
+    showToast(tErr(cause));
+  } finally {
+    savingCustom.value = false;
+  }
+}
+
+/** 删除条目 */
+async function removeCustom(entry: LobbyCustomFrpDto) {
+  if (busy.value) return;
+  try {
+    customEntries.value = await commands.lobby.frpCustomRemove(entry.id);
+    if (customId.value === entry.id) resetCustomForm();
+    showToast(t("lobby.frp.customRemoved"));
+  } catch (cause) {
+    showToast(tErr(cause));
+  }
+}
+
+/** 映射一条自定义条目：配置由后端按条目生成，本地端口跟着本机游戏走 */
+function mapCustom(entry: LobbyCustomFrpDto) {
+  const map = (port: number | null) => {
+    showToast(t("lobby.frp.mapping"));
+    return run(() => commands.lobby.frpCustomMap(entry.id, port));
+  };
+  if (!localGames.value.length) return map(null);
+  if (localGames.value.length === 1) return map(localGames.value[0].port);
+  mapPick.value = { apply: (port) => void map(port) };
 }
 
 /** 停止 frpc */
@@ -428,6 +761,20 @@ watch(natfrpToken, () => {
 watch(openfrpAuth, () => {
   openfrpLoaded.value = false;
   openfrpTunnels.value = [];
+  openfrpNodes.value = [];
+  openfrpAccount.value = null;
+  openfrpNode.value = 0;
+});
+
+// 切到 FRP 页就自动拉一次：NATFRP 连带节点与账户，省得再点「获取隧道」
+watch(section, (now) => {
+  if (now === "natfrp" && natfrpToken.value.trim() && !natfrpLoaded.value) {
+    void fetchTunnels("natfrp");
+  } else if (now === "openfrp" && openfrpAuth.value.trim() && !openfrpLoaded.value) {
+    void fetchTunnels("openfrp");
+  } else if (now === "custom" && !customLoaded.value) {
+    void loadCustom();
+  }
 });
 
 // 进程退出后离开「FRP 进程」页，别的页不跟着跳
@@ -536,9 +883,16 @@ onBeforeUnmount(deactivate);
                       <span class="text-title font-semibold">{{ view.version || t('lobby.downloadHint') }}</span>
                       <span class="text-meta text-accent" role="status">{{ stateText }}</span>
                     </div>
-                    <BaseButton :disabled="busy || view.downloading" @click="start">
-                      {{ t(view.ready ? 'lobby.refreshNodes' : 'lobby.start') }}
-                    </BaseButton>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                      <!-- 没拿到房间码/地址时（扫描中、异常）当前房间分栏不显示，退出入口留在这里 -->
+                      <BaseButton v-if="view.ready && !waiting && !view.state.room && !view.state.address"
+                        :disabled="busy" @click="roomAction('leave')">
+                        {{ t('lobby.leave') }}
+                      </BaseButton>
+                      <BaseButton :disabled="busy || view.downloading" @click="start">
+                        {{ t(view.ready ? 'lobby.refreshNodes' : 'lobby.start') }}
+                      </BaseButton>
+                    </div>
                   </div>
                   <p v-if="view.state.exception !== null" class="page-hint text-red [overflow-wrap:anywhere]">{{ t(
                     `lobby.exception.${view.state.exception}`) }}</p>
@@ -566,19 +920,29 @@ onBeforeUnmount(deactivate);
                   </div>
                 </section>
 
-                <section v-if="view.ready && !waiting" class="page-group">
+                <section v-if="view.state.room || view.state.address" class="page-group">
                   <h3 class="page-group-title">{{ t('lobby.currentRoom') }}</h3>
-                  <div v-if="view.state.room" class="page-row">
+                  <!-- 邀请码、复制与退出放在同一个框里 -->
+                  <div class="room-box">
                     <div class="flex min-w-0 flex-col gap-1">
-                      <span class="text-meta text-dim">{{ t('lobby.roomCode') }}</span>
-                      <code class="select-text [overflow-wrap:anywhere]">{{ view.state.room }}</code>
+                      <span class="text-meta text-dim">
+                        {{ view.state.room ? t('lobby.roomCode') : t('lobby.address') }}
+                      </span>
+                      <code class="selectable-text [overflow-wrap:anywhere]">{{ view.state.room || view.state.address }}</code>
                     </div>
-                    <BaseButton @click="copy(view.state.room)">{{ t('lobby.copyCode') }}</BaseButton>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                      <BaseButton @click="copy(view.state.room || view.state.address)">
+                        {{ view.state.room ? t('lobby.copyCode') : t('lobby.copyAddress') }}
+                      </BaseButton>
+                      <BaseButton variant="danger" :disabled="busy" @click="roomAction('leave')">
+                        {{ t('lobby.leave') }}
+                      </BaseButton>
+                    </div>
                   </div>
-                  <div v-if="view.state.address" class="page-row">
+                  <div v-if="view.state.room && view.state.address" class="page-row">
                     <div class="flex min-w-0 flex-col gap-1">
                       <span class="text-meta text-dim">{{ t('lobby.address') }}</span>
-                      <code class="select-text [overflow-wrap:anywhere]">{{ view.state.address }}</code>
+                      <code class="selectable-text [overflow-wrap:anywhere]">{{ view.state.address }}</code>
                     </div>
                     <BaseButton @click="copy(view.state.address)">{{ t('lobby.copyAddress') }}</BaseButton>
                   </div>
@@ -591,10 +955,6 @@ onBeforeUnmount(deactivate);
                     <span class="page-hint">{{ member.kind === 'HOST' ? t('lobby.host') : member.vendor }}</span>
                   </div>
                   <p v-if="view.state.address" class="page-hint">{{ t('lobby.joinHint') }}</p>
-                  <div class="page-row">
-                    <span class="text-body">{{ t('lobby.currentRoom') }}</span>
-                    <BaseButton :disabled="busy" @click="roomAction('leave')">{{ t('lobby.leave') }}</BaseButton>
-                  </div>
                 </section>
 
                 <section v-if="view.nodes.length" class="page-group">
@@ -623,8 +983,25 @@ onBeforeUnmount(deactivate);
                 <h3 class="page-group-title">{{ t('lobby.group.account') }}</h3>
                 <div class="page-field">
                   <label class="text-meta text-dim" for="lobby-natfrp-token">{{ t('lobby.frp.token') }}</label>
-                  <input id="lobby-natfrp-token" v-model="natfrpToken" type="password" autocomplete="off"
-                    class="field-input" :placeholder="t('lobby.frp.tokenPlaceholder')" @blur="saveFrpKeys" />
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <input id="lobby-natfrp-token" v-model="natfrpToken" type="password" autocomplete="off"
+                      class="field-input min-w-0 flex-1" :placeholder="t('lobby.frp.tokenPlaceholder')"
+                      @blur="saveFrpKeys" />
+                    <BaseButton size="sm" :disabled="busy || !natfrpToken.trim()"
+                      :loading="refreshingAccount === 'natfrp'" @click="refreshAccount('natfrp')">
+                      {{ t('lobby.frp.refreshAccount') }}
+                    </BaseButton>
+                  </div>
+                </div>
+                <div v-if="natfrpAccount" class="page-row">
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="min-w-0 truncate text-title font-semibold">{{ natfrpAccount.name }}</span>
+                    <span class="page-hint">{{ t('lobby.frp.accountGroup', { group: natfrpAccount.group }) }} ·
+                      {{ t('lobby.frp.accountTunnels', { count: natfrpAccount.maxTunnels }) }}</span>
+                  </div>
+                  <span class="shrink-0 text-meta text-dim">
+                    {{ natfrpAccount.level > 0 ? t('lobby.frp.accountVip', { level: natfrpAccount.level }) : t('lobby.frp.accountNormal') }}
+                  </span>
                 </div>
               </section>
 
@@ -632,7 +1009,8 @@ onBeforeUnmount(deactivate);
                 <h3 class="page-group-title">{{ t('lobby.group.tunnels') }}</h3>
                 <div class="page-row">
                   <span class="page-hint">{{ t('lobby.frp.natfrpHint') }}</span>
-                  <BaseButton :disabled="busy || !natfrpToken.trim()" @click="fetchTunnels('natfrp')">
+                  <BaseButton :disabled="busy || !natfrpToken.trim()" :loading="fetchingKind === 'natfrp'"
+                    @click="fetchTunnels('natfrp')">
                     {{ t('lobby.frp.fetchTunnels') }}
                   </BaseButton>
                 </div>
@@ -646,10 +1024,16 @@ onBeforeUnmount(deactivate);
                     <span class="min-w-0 truncate text-title">{{ tunnel.name }}</span>
                     <span class="page-hint">{{ tunnel.kind }} · {{ tunnel.remote }}</span>
                   </div>
-                  <BaseButton :disabled="busy || frpRunning || !natfrpToken.trim()"
-                    @click="mapTunnel('natfrp', tunnel)">
-                    {{ t('lobby.frp.map') }}
-                  </BaseButton>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <BaseButton :disabled="busy || frpRunning || !natfrpToken.trim()"
+                      @click="mapTunnel('natfrp', tunnel)">
+                      {{ t('lobby.frp.map') }}
+                    </BaseButton>
+                    <BaseButton variant="danger" :disabled="busy || frpRunning || !natfrpToken.trim()"
+                      @click="deletePick = { kind: 'natfrp', tunnel }">
+                      {{ t('lobby.frp.delete') }}
+                    </BaseButton>
+                  </div>
                 </div>
               </section>
 
@@ -657,41 +1041,29 @@ onBeforeUnmount(deactivate);
                 <h3 class="page-group-title">{{ t('lobby.frp.createTitle') }}</h3>
                 <p class="page-hint">{{ t('lobby.frp.createOnlyNode') }}</p>
 
-                <div v-if="natfrpAccount" class="page-row">
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <span class="min-w-0 truncate text-title font-semibold">{{ natfrpAccount.name }}</span>
-                    <span class="page-hint">{{ t('lobby.frp.accountGroup', { group: natfrpAccount.group }) }} ·
-                      {{ t('lobby.frp.accountTunnels', { count: natfrpAccount.maxTunnels }) }}</span>
-                  </div>
-                  <span class="shrink-0 text-meta text-dim">
-                    {{ natfrpAccount.level > 0 ? t('lobby.frp.accountVip', { level: natfrpAccount.level }) : t('lobby.frp.accountNormal') }}
-                  </span>
-                </div>
-
                 <div class="page-field">
                   <label class="text-meta text-dim" for="lobby-frp-node">{{ t('lobby.frp.createNode') }}</label>
-                  <select id="lobby-frp-node" v-model.number="createNode" class="field-select"
-                    :disabled="creating || !nodeGroups.length">
-                    <optgroup v-for="group in nodeGroups" :key="group.vip"
-                      :label="group.vip === 0 ? t('lobby.frp.nodeGroupNormal') : t('lobby.frp.nodeGroupVip', { level: group.vip })">
-                      <option v-for="node in group.nodes" :key="node.id" :value="node.id" :disabled="!nodeAllowed(node)">
-                        {{ nodeOptionLabel(node) }}
-                      </option>
-                    </optgroup>
-                  </select>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="lobby-frp-node" v-model.number="createNode" class="field-select min-w-0 flex-1"
+                      :disabled="creating || !nodeGroups.length">
+                      <optgroup v-for="group in nodeGroups" :key="group.vip"
+                        :label="group.vip === 0 ? t('lobby.frp.nodeGroupNormal') : t('lobby.frp.nodeGroupVip', { level: group.vip })">
+                        <option v-for="node in group.nodes" :key="node.id" :value="node.id"
+                          :disabled="!allowedFor(natfrpAccount, node)">
+                          {{ nodeOptionLabel(node) }}
+                        </option>
+                      </optgroup>
+                    </select>
+                    <BaseButton size="sm" :disabled="pinging || !natfrpNodes.length" @click="pingNodes">
+                      {{ t('lobby.frp.refreshLatency') }}
+                    </BaseButton>
+                    <BaseButton variant="accent" :disabled="!canCreate" @click="createTunnel('natfrp')">
+                      {{ t('lobby.frp.createSubmit') }}
+                    </BaseButton>
+                  </div>
                   <span v-if="!nodeGroups.length" class="page-hint">{{ t('lobby.frp.createNoNode') }}</span>
                   <span v-else-if="!natfrpAccount" class="page-hint">{{ t('lobby.frp.accountUnknown') }}</span>
-                </div>
-
-                <div class="page-row">
-                  <div class="flex min-w-0 flex-col gap-2">
-                    <span class="page-hint">{{ t('lobby.frp.createHintLocal', { port: createPort }) }}</span>
-                    <BaseButton size="sm" class="self-start" :disabled="pinging || !natfrpNodes.length"
-                      @click="pingNodes">{{ t('lobby.frp.refreshLatency') }}</BaseButton>
-                  </div>
-                  <BaseButton variant="accent" :disabled="!canCreate" @click="createTunnel">
-                    {{ t('lobby.frp.createSubmit') }}
-                  </BaseButton>
+                  <span v-else class="page-hint">{{ t('lobby.frp.createHintLocal', { port: tunnelPort }) }}</span>
                 </div>
               </section>
             </template>
@@ -706,8 +1078,30 @@ onBeforeUnmount(deactivate);
                 <h3 class="page-group-title">{{ t('lobby.group.account') }}</h3>
                 <div class="page-field">
                   <label class="text-meta text-dim" for="lobby-openfrp-auth">{{ t('lobby.frp.authorization') }}</label>
-                  <input id="lobby-openfrp-auth" v-model="openfrpAuth" type="password" autocomplete="off"
-                    class="field-input" :placeholder="t('lobby.frp.authorizationPlaceholder')" @blur="saveFrpKeys" />
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <input id="lobby-openfrp-auth" v-model="openfrpAuth" type="password" autocomplete="off"
+                      class="field-input min-w-0 flex-1" :placeholder="t('lobby.frp.authorizationPlaceholder')"
+                      @blur="saveFrpKeys" />
+                    <BaseButton size="sm" :disabled="busy" :loading="loggingIn" @click="loginOpenfrp">
+                      {{ t('lobby.frp.login') }}
+                    </BaseButton>
+                    <BaseButton v-if="!openfrpTokenMode" size="sm" :disabled="busy || !openfrpAuth.trim()"
+                      :loading="refreshingAccount === 'openfrp'" @click="refreshAccount('openfrp')">
+                      {{ t('lobby.frp.refreshAccount') }}
+                    </BaseButton>
+                  </div>
+                </div>
+                <p class="page-hint">{{ t(loggingIn ? 'lobby.frp.loginWaiting' : 'lobby.frp.loginHint') }}</p>
+                <p v-if="openfrpTokenMode" class="page-hint">{{ t('lobby.frp.tokenMode') }}</p>
+                <div v-if="openfrpAccount" class="page-row">
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="min-w-0 truncate text-title font-semibold">{{ openfrpAccount.name }}</span>
+                    <span class="page-hint">{{ t('lobby.frp.accountGroup', { group: openfrpAccount.group }) }} ·
+                      {{ t('lobby.frp.accountTunnels', { count: openfrpAccount.maxTunnels }) }}</span>
+                  </div>
+                  <span class="shrink-0 text-meta text-dim">
+                    {{ openfrpAccount.level > 0 ? t('lobby.frp.accountVip', { level: openfrpAccount.level }) : t('lobby.frp.accountNormal') }}
+                  </span>
                 </div>
               </section>
 
@@ -715,7 +1109,8 @@ onBeforeUnmount(deactivate);
                 <h3 class="page-group-title">{{ t('lobby.group.tunnels') }}</h3>
                 <div class="page-row">
                   <span class="page-hint">{{ t('lobby.frp.openfrpHint') }}</span>
-                  <BaseButton :disabled="busy || !openfrpAuth.trim()" @click="fetchTunnels('openfrp')">
+                  <BaseButton :disabled="busy || !openfrpAuth.trim()" :loading="fetchingKind === 'openfrp'"
+                    @click="fetchTunnels('openfrp')">
                     {{ t('lobby.frp.fetchTunnels') }}
                   </BaseButton>
                 </div>
@@ -729,10 +1124,46 @@ onBeforeUnmount(deactivate);
                     <span class="min-w-0 truncate text-title">{{ tunnel.name }}</span>
                     <span class="page-hint">{{ tunnel.kind }} · {{ tunnel.remote }}</span>
                   </div>
-                  <BaseButton :disabled="busy || frpRunning || !openfrpAuth.trim()"
-                    @click="mapTunnel('openfrp', tunnel)">
-                    {{ t('lobby.frp.map') }}
-                  </BaseButton>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <BaseButton :disabled="busy || frpRunning || !openfrpAuth.trim()"
+                      @click="mapTunnel('openfrp', tunnel)">
+                      {{ t('lobby.frp.map') }}
+                    </BaseButton>
+                    <BaseButton v-if="!openfrpTokenMode" variant="danger"
+                      :disabled="busy || frpRunning || !openfrpAuth.trim()"
+                      @click="deletePick = { kind: 'openfrp', tunnel }">
+                      {{ t('lobby.frp.delete') }}
+                    </BaseButton>
+                  </div>
+                </div>
+              </section>
+
+              <section v-if="!openfrpTokenMode" class="page-group">
+                <h3 class="page-group-title">{{ t('lobby.frp.createTitle') }}</h3>
+                <p class="page-hint">{{ t('lobby.frp.createOnlyNode') }}</p>
+                <div class="page-field">
+                  <label class="text-meta text-dim" for="lobby-openfrp-node">{{ t('lobby.frp.createNode') }}</label>
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="lobby-openfrp-node" v-model.number="openfrpNode" class="field-select min-w-0 flex-1"
+                      :disabled="creating || !openfrpNodeGroups.length">
+                      <optgroup v-for="group in openfrpNodeGroups" :key="group.vip"
+                        :label="group.vip === 0 ? t('lobby.frp.nodeGroupNormal') : openfrpGroupLabel(group.vip)">
+                        <option v-for="node in group.nodes" :key="node.id" :value="node.id"
+                          :disabled="!allowedFor(openfrpAccount, node)">
+                          {{ openfrpNodeLabel(node) }}
+                        </option>
+                      </optgroup>
+                    </select>
+                    <BaseButton size="sm" :disabled="pinging || !openfrpNodes.length" @click="pingOpenfrpNodes">
+                      {{ t('lobby.frp.refreshLatency') }}
+                    </BaseButton>
+                    <BaseButton variant="accent" :disabled="!canCreateOpenfrp" @click="createTunnel('openfrp')">
+                      {{ t('lobby.frp.createSubmit') }}
+                    </BaseButton>
+                  </div>
+                  <span v-if="!openfrpNodeGroups.length" class="page-hint">{{ t('lobby.frp.createNoNode') }}</span>
+                  <span v-else-if="!openfrpAccount" class="page-hint">{{ t('lobby.frp.accountUnknown') }}</span>
+                  <span v-else class="page-hint">{{ t('lobby.frp.createHintLocal', { port: tunnelPort }) }}</span>
                 </div>
               </section>
             </template>
@@ -744,7 +1175,77 @@ onBeforeUnmount(deactivate);
               </header>
 
               <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.frp.config') }}</h3>
+                <h3 class="page-group-title">{{ t('lobby.frp.customEntries') }}</h3>
+                <p v-if="!customEntries.length" class="page-hint">{{ t('lobby.frp.customEmpty') }}</p>
+                <div v-for="entry in customEntries" :key="entry.id" class="page-row">
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="min-w-0 truncate text-title">{{ entry.name }}</span>
+                    <span class="page-hint">
+                      {{ t('lobby.frp.customRoute', { server: entry.server, port: entry.serverPort, remote: entry.remotePort }) }}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <BaseButton :disabled="busy || frpRunning" @click="mapCustom(entry)">
+                      {{ t('lobby.frp.map') }}
+                    </BaseButton>
+                    <BaseButton :disabled="busy" @click="editCustom(entry)">
+                      {{ t('lobby.frp.customEdit') }}
+                    </BaseButton>
+                    <BaseButton variant="danger" :disabled="busy" @click="removeCustom(entry)">
+                      {{ t('lobby.frp.delete') }}
+                    </BaseButton>
+                  </div>
+                </div>
+              </section>
+
+              <section class="page-group">
+                <h3 class="page-group-title">
+                  {{ customId ? t('lobby.frp.customEditTitle') : t('lobby.frp.customAddTitle') }}
+                </h3>
+                <div class="page-field">
+                  <label class="text-meta text-dim" for="lobby-custom-name">{{ t('lobby.frp.customName') }}</label>
+                  <input id="lobby-custom-name" v-model="customName" class="field-input"
+                    :placeholder="t('lobby.frp.customNamePlaceholder')" />
+                </div>
+                <div class="page-field">
+                  <label class="text-meta text-dim" for="lobby-custom-server">{{ t('lobby.frp.customServer') }}</label>
+                  <input id="lobby-custom-server" v-model="customServer" class="field-input"
+                    :placeholder="t('lobby.frp.customServerPlaceholder')" />
+                </div>
+                <div class="flex flex-wrap gap-2.5">
+                  <div class="page-field min-w-0 flex-1">
+                    <label class="text-meta text-dim" for="lobby-custom-server-port">{{ t('lobby.frp.customServerPort') }}</label>
+                    <input id="lobby-custom-server-port" v-model.number="customServerPort" type="number" min="1"
+                      max="65535" class="field-input" />
+                  </div>
+                  <div class="page-field min-w-0 flex-1">
+                    <label class="text-meta text-dim" for="lobby-custom-remote-port">{{ t('lobby.frp.customRemotePort') }}</label>
+                    <input id="lobby-custom-remote-port" v-model.number="customRemotePort" type="number" min="1"
+                      max="65535" class="field-input" />
+                  </div>
+                </div>
+                <div class="page-field">
+                  <label class="text-meta text-dim" for="lobby-custom-token">{{ t('lobby.frp.customToken') }}</label>
+                  <input id="lobby-custom-token" v-model="customToken" class="field-input"
+                    :placeholder="t('lobby.frp.customTokenPlaceholder')" />
+                </div>
+                <div class="page-row">
+                  <span class="page-hint">{{ t('lobby.frp.customFormHint') }}</span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <BaseButton v-if="customId" :disabled="savingCustom" @click="resetCustomForm">
+                      {{ t('lobby.frp.customCancel') }}
+                    </BaseButton>
+                    <BaseButton variant="accent" :disabled="savingCustom || !canSaveCustom" :loading="savingCustom"
+                      @click="saveCustom">
+                      {{ customId ? t('lobby.frp.customUpdate') : t('lobby.frp.customSave') }}
+                    </BaseButton>
+                  </div>
+                </div>
+              </section>
+
+              <section class="page-group">
+                <h3 class="page-group-title">{{ t('lobby.frp.customAdvanced') }}</h3>
+                <p class="page-hint">{{ t('lobby.frp.customAdvancedHint') }}</p>
                 <div class="page-field">
                   <textarea v-model="customConfig" rows="10" :aria-label="t('lobby.frp.config')"
                     class="cmd-text" :placeholder="t('lobby.frp.configPlaceholder')"></textarea>
@@ -770,24 +1271,27 @@ onBeforeUnmount(deactivate);
               <section class="page-group">
                 <h3 class="page-group-title">{{ t('lobby.group.status') }}</h3>
                 <div class="page-row">
-                  <span class="text-title font-semibold">{{ frpRunning
-                    ? t('lobby.frp.running', { kind: t(`lobby.frp.kind.${view.frp.kind}`) })
-                    : t('lobby.frp.notRunning') }}</span>
+                  <span class="text-title font-semibold">{{ frpRunningText }}</span>
                   <BaseButton :disabled="busy || !frpRunning" @click="stopFrpc">{{ t('lobby.frp.stop') }}</BaseButton>
                 </div>
               </section>
 
               <section v-if="view.frp.address" class="page-group">
                 <h3 class="page-group-title">{{ t('lobby.frp.address') }}</h3>
-                <div class="page-row">
-                  <code class="select-text [overflow-wrap:anywhere]">{{ view.frp.address }}</code>
+                <div class="page-row selectable-text">
+                  <code class="selectable-text [overflow-wrap:anywhere]">{{ view.frp.address }}</code>
                   <BaseButton @click="copy(view.frp.address)">{{ t('lobby.frp.copyAddress') }}</BaseButton>
                 </div>
               </section>
 
               <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.frp.logTitle') }}</h3>
-                <pre class="m-0 max-h-[320px] min-h-[160px] overflow-auto rounded-ctl border border-border bg-raised px-3 py-2 text-meta leading-[1.5] text-dim [font-family:Cascadia_Code,Consolas,monospace]">{{ view.frp.log.length ? view.frp.log.join('\n') : t('lobby.frp.noLog') }}</pre>
+                <div class="flex items-center gap-3">
+                  <h3 class="page-group-title min-w-0 flex-1">{{ t('lobby.frp.logTitle') }}</h3>
+                  <BaseButton size="sm" :disabled="!view.frp.log.length" @click="copyLog">
+                    {{ t('lobby.frp.copyLog') }}
+                  </BaseButton>
+                </div>
+                <pre class="selectable-text m-0 max-h-[320px] min-h-[160px] overflow-auto rounded-ctl border border-border bg-raised px-3 py-2 text-meta leading-[1.5] text-dim [font-family:Cascadia_Code,Consolas,monospace]">{{ view.frp.log.length ? view.frp.log.join('\n') : t('lobby.frp.noLog') }}</pre>
               </section>
             </template>
           </template>
@@ -799,12 +1303,40 @@ onBeforeUnmount(deactivate);
     <BaseModal v-if="addressOpen" :title="t('lobby.frp.addressTitle')" :width="440" below-titlebar
       @close="addressOpen = false">
       <p class="modal-text">{{ t('lobby.frp.addressHint') }}</p>
-      <div class="copy-row flex flex-wrap items-center justify-between gap-3 rounded-ctl border border-border px-3 py-2">
-        <code class="select-text [overflow-wrap:anywhere]">{{ view?.frp.address }}</code>
+      <div class="copy-row selectable-text flex flex-wrap items-center justify-between gap-3 rounded-ctl border border-border px-3 py-2">
+        <code class="selectable-text [overflow-wrap:anywhere]">{{ view?.frp.address }}</code>
       </div>
       <div class="modal-actions">
         <BaseButton @click="addressOpen = false">{{ t('actions.cancel') }}</BaseButton>
         <BaseButton variant="accent" @click="copy(view?.frp.address ?? '')">{{ t('lobby.frp.copyAddress') }}</BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- 删除隧道前确认一次，平台侧删掉就回不来了 -->
+    <BaseModal v-if="deletePick" :title="t('lobby.frp.deleteTitle')" :width="420" below-titlebar
+      @close="deletePick = null">
+      <p class="modal-text">{{ t('lobby.frp.deleteHint', { name: deletePick.tunnel.name }) }}</p>
+      <div class="modal-actions">
+        <BaseButton @click="deletePick = null">{{ t('actions.cancel') }}</BaseButton>
+        <BaseButton variant="danger" :disabled="busy" @click="removeTunnel">{{ t('lobby.frp.delete') }}</BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- 本机开着多个局域网游戏：映射前先选一个 -->
+    <BaseModal v-if="mapPick" :title="t('lobby.frp.pickGameTitle')" :width="460" below-titlebar
+      @close="mapPick = null">
+      <p class="modal-text">{{ t('lobby.frp.pickGameHint') }}</p>
+      <div class="flex flex-col gap-2">
+        <div v-for="game in localGames" :key="game.port" class="pick-row">
+          <div class="flex min-w-0 flex-col gap-1">
+            <strong class="min-w-0 truncate text-title">{{ game.motd || t('lobby.localUnnamed') }}</strong>
+            <span class="page-hint">{{ game.address }}</span>
+          </div>
+          <BaseButton @click="pickMapGame(game)">{{ t('lobby.frp.pickGameUse') }}</BaseButton>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <BaseButton @click="mapPick = null">{{ t('actions.cancel') }}</BaseButton>
       </div>
     </BaseModal>
   </WindowFrame>
@@ -813,6 +1345,39 @@ onBeforeUnmount(deactivate);
 <style scoped>
 /* 排版 / 间距 / 字号 / 颜色都在模板的工具类上（见 AGENTS.md §16 与 tailwind.css）：
    这里只留状态类、元素特例与断点 —— 它们要么依赖层叠，要么框架给的写法表达不了 */
+
+/* 映射前选本地游戏的条目：弹窗被 Teleport 到 body，用不了 .lobby-page 下的行卡片 */
+.pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-side);
+}
+
+/* 当前房间的邀请码框：码 / 地址与复制、退出放在同一个框里 */
+.room-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-side);
+}
+
+/* 地址与日志要能拖选复制：body 上统一关掉了选中（base.css），这里再显式放行一次 */
+.lobby-page .selectable-text,
+.lobby-page pre {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
 
 /* 背景图会透到内容区，垫一层接近页面底色的半透明层，保证正文对比度 */
 .lobby-content {

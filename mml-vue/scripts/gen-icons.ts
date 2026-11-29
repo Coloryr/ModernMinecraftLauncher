@@ -66,9 +66,9 @@ const INLINE_NOTES: Record<string, { name: string; note: string }> = {
   "e70ee9f4": { name: "users", note: "联机大厅入口：两个人的轮廓。" },
   "3ea0520d": { name: "mcmod", note: "MC 百科站标的矢量重绘：圆角方框加 MC 文字，颜色跟按钮走。" },
   "af31757a": { name: "external", note: "打开项目页面，方框加向外的箭头。" },
-  "1fa96d93": { name: "minimize", note: "窗口最小化，12 视窗、1.1 线宽。" },
-  "45190b4c": { name: "close", note: "窗口关闭，12 视窗。" },
-  "8447174d": { name: "maximize / restore", note: "窗口最大化按钮，两态切换；这里画的是常规态，最大化后换成两框叠放那版。" },
+  "1fa96d93": { name: "minimize 12", note: "窗口最小化，12 视窗、1.1 线宽。" },
+  "45190b4c": { name: "close 12", note: "窗口关闭，12 视窗。" },
+  "8447174d": { name: "maximize 12", note: "窗口最大化按钮，两态切换；这里画的是常规态，最大化后换成两框叠放那版。" },
   "3e31ed4b": { name: "cape", note: "账户网格的披风角标。" },
   "55f75465": { name: "link", note: "收藏窗口「打开网址」，两段链条。" },
   "ea2d3fba": { name: "home", note: "顶栏「启动器主页」开关。" },
@@ -348,7 +348,8 @@ const duplicateSites = [...glyphSites.values()].reduce((sum, list) => sum + list
 const duplicateShapes = inlineItems.filter((item) => item.sameAs !== "");
 
 for (const item of inlineAll) {
-  if (!INLINE_NOTES[item.hash]) console.warn("未登记说明：" + item.hash + " " + item.sites.join(" "));
+  // 并进图标卡的手写副本不单独渲染，用不到自己的说明
+  if (!item.sameAs && !INLINE_NOTES[item.hash]) console.warn("未登记说明：" + item.hash + " " + item.sites.join(" "));
 }
 
 /** 总览里的一格；四种来源合成一张表，靠徽章区分 */

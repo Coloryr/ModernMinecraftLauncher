@@ -131,6 +131,16 @@ pub struct SakuraFrpTunnelCreatedObj {
     pub remote: String,
 }
 
+/// 删除隧道的结果，对应 `tunnel/delete` 的响应
+#[derive(Serialize, Deserialize, Debug, Default)]
+#[serde(default)]
+pub struct SakuraFrpDeleteObj {
+    /// 删除成功的隧道 ID
+    pub deleted: Vec<i32>,
+    /// 已删除但未能踢下线的隧道 ID
+    pub failed: Vec<i32>,
+}
+
 /// 通道配置查询请求体，对应 `tunnel/config` 接口
 #[derive(Serialize, Deserialize, Debug, Default)]
 #[serde(default)]
@@ -305,6 +315,42 @@ pub async fn create_tunnel(
     Err(err)
 }
 
+/// 删除隧道
+///
+/// - `key`: 账户密钥
+/// - `ids`: 要删除的隧道 ID，最多 10 条
+///
+/// # 返回值
+///
+/// 删除结果；平台拒绝时返回带平台说明的错误
+pub async fn delete_tunnels(key: &str, ids: &[i32]) -> CoreResult<SakuraFrpDeleteObj> {
+    let client = crate::get_work_client();
+    let url = format!("{}tunnel/delete?token={key}", urls::SAKURA_FRP);
+    let joined = ids
+        .iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let fields = [FormField {
+        key: "ids",
+        value: &joined,
+    }];
+    let (status, text) = client.post_form_get_status_text(&url, &fields).await?;
+    if (200..300).contains(&status) {
+        return serde_json::from_str(&text).map_err(|error| {
+            let err = crate::serialize_err_context::<SakuraFrpDeleteObj>(
+                ErrorType::SerializerError(ErrorData::from_error(error)),
+                &url,
+            );
+            crate::log_request_error(&err);
+            err
+        });
+    }
+    let err = crate::http_error(platform_error_text(&text), url, Some(status));
+    crate::log_request_error(&err);
+    Err(err)
+}
+
 /// 从平台的错误响应里取一句人话
 ///
 /// SakuraFrp 失败时返回 `{"code":401,"msg":"访问密钥无效"}`，`msg` 就是给用户看的那句；
@@ -396,7 +442,8 @@ pub async fn build_download_item() -> CoreResult<FileItemObj> {
         name: format!("SakuraFrp {}", obj.title),
         file: Default::default(),
         url: obj.url,
-        hash: FileHash::Sha1(obj.hash),
+        // 平台的 hash 是 32 位十六进制，即 MD5
+        hash: FileHash::Md5(obj.hash),
         later: LaterRun::None,
     })
 }

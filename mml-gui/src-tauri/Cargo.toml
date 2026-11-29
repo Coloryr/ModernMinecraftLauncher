@@ -26,7 +26,7 @@ tauri = { version = "~2.12.5", features = ["tray-icon"] }
 base64.workspace = true
 tauri-plugin-dialog.workspace = true
 # 系统通知：启动器不在前台时，下载完成这类结果用系统提示告诉用户，见 notify.rs
-tauri-plugin-notification = "~2.8.0"
+tauri-plugin-notification = "~2.8.1"
 tauri-plugin-decoration = { path = "../../target/vendor/tauri-plugin-decoration" }
 async-trait.workspace = true
 gui-macros = { path = "../../ipc-gen/macros" }
@@ -46,6 +46,9 @@ encoding_rs.workspace = true
 flate2.workspace = true
 tar.workspace = true
 sha2.workspace = true
+# OpenFrp 远程登录：NaCl box 解 Authorization
+crypto_box.workspace = true
+rand_core.workspace = true
 pbkdf2 = "~0.13.0"
 reqwest.workspace = true
 # 系统语言：首次启动没有配置文件时用它选界面语言，见 gui_config::system_locale

@@ -95,6 +95,8 @@ import {
   currentAccount as storeCurrentAccount,
   loadAccounts,
   setCurrentAccount,
+  setCurrentAccountByUuid,
+  typeLabelKey,
   clearCurrentAccount,
 } from "../../lib/accountStore";
 import { listen } from "@tauri-apps/api/event";
@@ -2316,6 +2318,12 @@ const launchMenuItems = computed<RowMenuItem[]>(() => {
     tip: t("launchMenu.exportArgsTip"),
     disabled: !canLaunchMenu.value,
   });
+  items.push({
+    id: "account",
+    label: t("launchMenu.otherAccount"),
+    tip: otherAccounts.value.length ? t("launchMenu.otherAccountTip") : t("launchMenu.noOtherAccount"),
+    disabled: !canLaunchMenu.value || otherAccounts.value.length === 0,
+  });
   return items;
 });
 
@@ -2341,6 +2349,49 @@ function onLaunchMenuPick(id: string) {
   launchMenuOpen.value = false;
   if (id === "debug") launchDebugger();
   if (id === "export") void exportLaunchArgs();
+  if (id === "account") openAccountPick();
+}
+
+/** 当前账户之外的其它账户，「使用其他账户启动」从这里挑 */
+const otherAccounts = computed(() =>
+  accounts.value.filter((acc) => acc.uuid !== currentAccount.value?.uuid),
+);
+
+/** 换账户启动弹窗是否打开 */
+const accountPickOpen = ref(false);
+/** 弹窗里选中的账户 uuid */
+const pickAccountUuid = ref("");
+/** 正在切换账户并启动 */
+const pickingAccount = ref(false);
+
+/** 打开换账户启动弹窗：先重拉一次账户，别的窗口刚加 / 删过账户时不能停在旧快照 */
+function openAccountPick() {
+  if (!otherAccounts.value.length) return;
+  pickAccountUuid.value = otherAccounts.value[0]?.uuid ?? "";
+  accountPickOpen.value = true;
+  void loadAccounts();
+}
+
+// 列表晚到或被同步改掉时，保证选着一个仍然存在的账户
+watch(otherAccounts, (list) => {
+  if (!accountPickOpen.value) return;
+  if (!list.some((acc) => acc.uuid === pickAccountUuid.value)) {
+    pickAccountUuid.value = list[0]?.uuid ?? "";
+  }
+});
+
+/** 用选中的账户启动：后端按「当前账户」取凭据，所以先切过去再走普通启动 */
+async function launchWithAccount() {
+  if (pickingAccount.value || !pickAccountUuid.value) return;
+  pickingAccount.value = true;
+  try {
+    // 切换失败（如联机大厅锁定）时中止，提示已经由账户存储弹过
+    if (!(await setCurrentAccountByUuid(pickAccountUuid.value))) return;
+    accountPickOpen.value = false;
+    await launch();
+  } finally {
+    pickingAccount.value = false;
+  }
 }
 
 /**
@@ -3086,6 +3137,26 @@ onMounted(async () => {
       <div class="modal-actions">
         <BaseButton :disabled="stopBusy" @click="stopAsk = false">{{ t("add.cancel") }}</BaseButton>
         <BaseButton variant="danger" :disabled="stopBusy" @click="doStop">{{ t("launch.stop") }}</BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- ===== 使用其他账户启动：挑一个账户，切成当前账户后再启动 ===== -->
+    <BaseModal v-if="accountPickOpen" :title="t('launchMenu.pickAccountTitle')" :closable="false"
+      @close="accountPickOpen = false">
+      <p class="modal-text">{{ t("launchMenu.pickAccountDesc") }}</p>
+      <div class="pick-account-list">
+        <label v-for="acc in otherAccounts" :key="acc.uuid" class="pick-account-row"
+          :class="{ 'is-on': pickAccountUuid === acc.uuid }">
+          <input v-model="pickAccountUuid" type="radio" :value="acc.uuid" class="pick-account-radio" />
+          <span class="pick-account-name">{{ acc.userName }}</span>
+          <span class="pick-account-type">{{ t(typeLabelKey(acc.authType)) }}</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <BaseButton @click="accountPickOpen = false">{{ t("add.cancel") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="pickingAccount || !pickAccountUuid" @click="launchWithAccount">
+          {{ t("launchMenu.pickAccountStart") }}
+        </BaseButton>
       </div>
     </BaseModal>
 

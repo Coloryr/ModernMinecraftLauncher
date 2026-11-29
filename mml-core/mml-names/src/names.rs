@@ -82,6 +82,7 @@ pub const VERSION_FILE: &str = "version.json";
 pub const AUTH_FILE: &str = "auth.json";
 pub const AUTH_SELECT_FILE: &str = "auth_select.json";
 pub const FRP_FILE: &str = "frp.json";
+pub const FRP_CUSTOM_FILE: &str = "frp_custom.json";
 pub const MAVEN_FILE: &str = "maven.json";
 pub const JAVA_FILE: &str = "java";
 pub const JAVAW_FILE: &str = "javaw.exe";

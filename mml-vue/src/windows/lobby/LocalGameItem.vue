@@ -12,6 +12,6 @@ defineProps<{
 <template>
   <div class="page-row">
     <strong class="min-w-0 truncate text-title">{{ game.motd || t('lobby.localUnnamed') }}</strong>
-    <code class="shrink-0 select-text text-body text-dim">{{ game.address }}</code>
+    <code class="shrink-0 selectable-text text-body text-dim">{{ game.address }}</code>
   </div>
 </template>

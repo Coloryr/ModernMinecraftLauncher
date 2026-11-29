@@ -10,15 +10,19 @@ withDefaults(
     size?: "sm" | "md" | "lg";
     /** 是否禁用 */
     disabled?: boolean;
+    /** 是否加载中：显示转圈并禁止点击，文案仍由插槽给 */
+    loading?: boolean;
     /** 是否占满整行宽度 */
     block?: boolean;
   }>(),
-  { variant: "plain", size: "md", disabled: false, block: false },
+  { variant: "plain", size: "md", disabled: false, loading: false, block: false },
 );
 </script>
 
 <template>
-  <button class="ui-btn" :class="[`v-${variant}`, `s-${size}`, { 'btn-block': block }]" :disabled="disabled">
+  <button class="ui-btn" :class="[`v-${variant}`, `s-${size}`, { 'btn-block': block, 'is-loading': loading }]"
+    :disabled="disabled || loading" :aria-busy="loading">
+    <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
     <slot />
   </button>
 </template>

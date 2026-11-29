@@ -15,6 +15,7 @@ use mml_names::i18_items::error_type::ErrorType;
 use mml_net::sakurafrp_api::{
     NODE_FLAG_CREATABLE, NODE_FLAG_HTTP, NODE_FLAG_PUBLIC_GAME, SakuraFrpCreateTunnelArg,
 };
+use rand_core::{OsRng, RngCore};
 use serde::Deserialize;
 use std::{
     collections::VecDeque,
@@ -40,6 +41,12 @@ pub(super) struct FrpProcess {
     child: Child,
     /// 启动来源：natfrp / openfrp / custom
     pub(super) kind: String,
+    /// 映射的隧道 id；自定义来源为空串
+    pub(super) tunnel: String,
+    /// 启动时刻，日志里迟迟没有成功提示时用它兜底公布地址
+    started: std::time::Instant,
+    /// 平台给的外网地址，frpc 日志里没等到成功提示也能用
+    candidate: String,
 }
 
 /// GitHub 发布信息里用得到的字段
@@ -315,6 +322,8 @@ fn verify(hash: &FileHash, bytes: &[u8], platform: &str, kind: &str) -> Result<b
 
 /// 解包下载到的 frpc 发布包
 ///
+/// 平台给的包有三种：tar.gz、zip，以及直接给可执行文件（NATFRP 的 frpc 就是裸二进制）。
+///
 /// - bytes: 压缩包内容
 /// - exe: 可执行文件最终位置
 ///
@@ -325,6 +334,11 @@ fn unpack(bytes: &[u8], exe: &Path) -> Result<(), String> {
     let folder = exe.parent().ok_or(err_keys::LOBBY_FRP)?;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let temp = exe.with_extension("tmp");
+    if !bytes.starts_with(&[0x1f, 0x8b]) && !bytes.starts_with(b"PK") {
+        // 裸可执行文件：摘要已在上一步校验过，直接落盘
+        std::fs::write(&temp, bytes).map_err(|e| e.to_string())?;
+        return finish(&temp, exe);
+    }
     if bytes.starts_with(&[0x1f, 0x8b]) {
         let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
         for entry in archive.entries().map_err(|e| e.to_string())? {
@@ -362,12 +376,20 @@ fn unpack(bytes: &[u8], exe: &Path) -> Result<(), String> {
 
 /// 条目是不是 frpc 本体
 ///
+/// 平台包里的名字不统一：可能是 `frpc.exe`，也可能带架构，如
+/// `frpc_windows_amd64.exe`；配置文件 `frpc.toml` / `frpc.ini` 不算。
+///
 /// - path: 压缩包里的条目路径
 fn is_frpc(path: &Path) -> bool {
-    let name = if cfg!(windows) { "frpc.exe" } else { "frpc" };
-    path.file_name()
-        .and_then(|item| item.to_str())
-        .is_some_and(|item| item.eq_ignore_ascii_case(name))
+    let Some(name) = path.file_name().and_then(|item| item.to_str()) else {
+        return false;
+    };
+    let name = name.to_ascii_lowercase();
+    if cfg!(windows) {
+        name.starts_with("frpc") && name.ends_with(".exe")
+    } else {
+        name.starts_with("frpc") && !name.contains('.')
+    }
 }
 
 /// 把一个条目写到临时文件
@@ -459,6 +481,27 @@ pub(super) async fn tunnels(
                 .collect())
         }
         "openfrp" => {
+            if openfrp_is_token(credential) {
+                // 只给密钥时走 token 接口：按节点分组返回，字段是 name / type / remote / local
+                let list = mml_net::openfrp_api::get_channel(credential)
+                    .await
+                    .map_err(|e| e.to_string())?;
+                if !list.success {
+                    return Err(list.message);
+                }
+                return Ok(list
+                    .data
+                    .into_iter()
+                    .flat_map(|group| group.proxies)
+                    .map(|proxy| LobbyTunnelDto {
+                        id: proxy.id.to_string(),
+                        name: proxy.name,
+                        kind: proxy.p_type,
+                        remote: proxy.remote,
+                        local: proxy.local,
+                    })
+                    .collect());
+            }
             let list = mml_net::openfrp_api::get_user_proxies(credential)
                 .await
                 .map_err(|e| e.to_string())?;
@@ -477,6 +520,20 @@ pub(super) async fn tunnels(
         }
         _ => Err(err_keys::LOBBY_FRP.into()),
     }
+}
+
+/// OpenFrp 是否只给了用户密钥
+///
+/// 密钥是 16–64 位十六进制，只能拉隧道与简易启动；账户、节点、建删隧道要登录凭据。
+///
+/// - credential: 用户在 OpenFRP 页填的凭据
+///
+/// # 返回值
+///
+/// 看起来是密钥时返回 true
+fn openfrp_is_token(credential: &str) -> bool {
+    let value = credential.trim();
+    (16..=64).contains(&value.len()) && value.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// 节点 frpc 服务端口，延迟检测连的就是它
@@ -506,17 +563,27 @@ pub(super) async fn ping(hosts: &[String]) -> Vec<u32> {
 
 /// 检测单个节点的延迟
 ///
+/// 地址可以是 `host` 或 `host:port`；OpenFrp 的节点端口不是固定的 7000，得用它自己的。
+///
 /// - host: 节点地址
 ///
 /// # 返回值
 ///
 /// 握手耗时，单位毫秒；超时或连不上返回 0
 async fn ping_one(host: &str) -> u32 {
-    if host.trim().is_empty() {
+    let host = host.trim();
+    if host.is_empty() {
         return 0;
     }
+    let (host, port) = match host.rsplit_once(':') {
+        Some((name, port)) => match port.parse::<u16>() {
+            Ok(port) => (name, port),
+            Err(_) => (host, NODE_PORT),
+        },
+        None => (host, NODE_PORT),
+    };
     let start = std::time::Instant::now();
-    let connect = tokio::net::TcpStream::connect((host, NODE_PORT));
+    let connect = tokio::net::TcpStream::connect((host, port));
     if tokio::time::timeout(std::time::Duration::from_secs(2), connect)
         .await
         .is_ok_and(|result| result.is_ok())
@@ -527,80 +594,159 @@ async fn ping_one(host: &str) -> u32 {
     }
 }
 
-/// 获取 NATFRP 账户信息
+/// 获取账户信息
 ///
 /// 用户组等级决定能建哪些 VIP 节点，隧道数上限用来提前拦下超额创建。
 ///
-/// - credential: NATFRP 访问密钥
+/// - kind: natfrp / openfrp
+/// - credential: NATFRP 访问密钥或 OpenFRP 登录凭据
 ///
 /// # 返回值
 ///
 /// 账户信息；凭据为空或接口失败返回错误
-pub(super) async fn account(credential: &str) -> Result<LobbyFrpAccountDto, String> {
+pub(super) async fn account(
+    kind: &str,
+    credential: &str,
+) -> Result<LobbyFrpAccountDto, String> {
     if credential.trim().is_empty() {
         return Err(err_keys::LOBBY_FRP.into());
     }
-    let info = mml_net::sakurafrp_api::get_user_info(credential)
-        .await
-        .map_err(platform_error)?;
-    Ok(LobbyFrpAccountDto {
-        name: info.name,
-        group: info.group.name,
-        level: info.group.level,
-        max_tunnels: info.tunnels,
-    })
+    match kind {
+        "natfrp" => {
+            let info = mml_net::sakurafrp_api::get_user_info(credential)
+                .await
+                .map_err(platform_error)?;
+            Ok(LobbyFrpAccountDto {
+                name: info.name,
+                group: info.group.name,
+                level: info.group.level,
+                max_tunnels: info.tunnels,
+            })
+        }
+        "openfrp" => {
+            if openfrp_is_token(credential) {
+                return Err(err_keys::LOBBY_FRP_LOGIN.into());
+            }
+            let info = mml_net::openfrp_api::get_user_info(credential)
+                .await
+                .map_err(platform_error)?;
+            if !info.flag {
+                return Err(info.msg);
+            }
+            Ok(LobbyFrpAccountDto {
+                name: info.data.username,
+                group: info.data.friendly_group,
+                level: openfrp_level(&info.data.group),
+                max_tunnels: info.data.proxies as i32,
+            })
+        }
+        _ => Err(err_keys::LOBBY_FRP.into()),
+    }
 }
 
-/// 获取 NATFRP 节点列表
+/// 获取节点列表
 ///
-/// - credential: NATFRP 访问密钥
+/// - kind: natfrp / openfrp
+/// - credential: 平台凭据
 ///
 /// # 返回值
 ///
-/// 节点列表，节点能不能建隧道、能不能穿透公开游戏由平台给的标记位决定；
-/// 凭据为空或接口失败返回错误
-pub(super) async fn nodes(credential: &str) -> Result<Vec<LobbyFrpNodeDto>, String> {
+/// 节点列表；节点能不能建隧道、支不支持 HTTP、需要什么用户组由平台字段决定
+pub(super) async fn nodes(
+    kind: &str,
+    credential: &str,
+) -> Result<Vec<LobbyFrpNodeDto>, String> {
     if credential.trim().is_empty() {
         return Err(err_keys::LOBBY_FRP.into());
     }
-    let list = mml_net::sakurafrp_api::get_nodes(credential)
-        .await
-        .map_err(platform_error)?;
-    Ok(list
-        .into_iter()
-        .map(|item| LobbyFrpNodeDto {
-            id: item.id,
-            name: item.node.name,
-            host: item.node.host,
-            vip: item.node.vip,
-            description: item.node.description,
-            creatable: item.node.flag & NODE_FLAG_CREATABLE != 0,
-            public_game: item.node.flag & NODE_FLAG_PUBLIC_GAME != 0,
-            // 文档把「允许 HTTP」写成 0b11，两位都要有才算放行
-            http: item.node.flag & NODE_FLAG_HTTP
-                == NODE_FLAG_HTTP,
-        })
-        .collect())
+    match kind {
+        "natfrp" => {
+            let list = mml_net::sakurafrp_api::get_nodes(credential)
+                .await
+                .map_err(platform_error)?;
+            Ok(list
+                .into_iter()
+                .map(|item| LobbyFrpNodeDto {
+                    id: item.id,
+                    name: plain_name(&item.node.name),
+                    host: item.node.host,
+                    vip: item.node.vip,
+                    description: item.node.description,
+                    creatable: item.node.flag & NODE_FLAG_CREATABLE != 0,
+                    public_game: item.node.flag & NODE_FLAG_PUBLIC_GAME != 0,
+                    // 文档把「允许 HTTP」写成 0b11，两位都要有才算放行
+                    http: item.node.flag & NODE_FLAG_HTTP
+                        == NODE_FLAG_HTTP,
+                })
+                .collect())
+        }
+        "openfrp" => {
+            if openfrp_is_token(credential) {
+                return Err(err_keys::LOBBY_FRP_LOGIN.into());
+            }
+            let list = mml_net::openfrp_api::get_node_list(credential)
+                .await
+                .map_err(platform_error)?;
+            if !list.flag {
+                return Err(list.msg);
+            }
+            Ok(list
+                .data
+                .list
+                .into_iter()
+                .map(|node| LobbyFrpNodeDto {
+                    id: node.id as i32,
+                    name: plain_name(&node.name),
+                    host: openfrp_node_host(&node.hostname, &node.port),
+                    vip: openfrp_vip(&node.group),
+                    description: node.description,
+                    creatable: node.status == 200 && !node.fully_loaded,
+                    public_game: false,
+                    http: node.protocol_support.http,
+                })
+                .collect())
+        }
+        _ => Err(err_keys::LOBBY_FRP.into()),
+    }
 }
 
-/// 创建一条 NATFRP 隧道
+/// OpenFRP 远程端口的可用区间：平台按节点分配，免费节点都落在这一段
+const OPENFRP_PORT_START: i32 = 50_000;
+/// 区间上界，含本值
+const OPENFRP_PORT_END: i32 = 60_000;
+/// 端口被占用时最多换几个再放弃
+const OPENFRP_PORT_TRIES: usize = 5;
+
+/// 在可用区间里随机取一个远程端口
 ///
-/// 隧道建在平台的账户里，之后在隧道列表里点「映射」启动 frpc；节点是否适合公开游戏
-/// 由调用方按节点标记位先筛过一遍，这里只做参数校验，平台会再校验一次。
+/// # 返回值
 ///
-/// - credential: NATFRP 访问密钥
+/// `OPENFRP_PORT_START` 到 `OPENFRP_PORT_END` 之间的端口
+fn openfrp_random_port() -> i32 {
+    let span = (OPENFRP_PORT_END - OPENFRP_PORT_START + 1) as u32;
+    OPENFRP_PORT_START + (OsRng.next_u32() % span) as i32
+}
+
+/// 创建一条隧道
+///
+/// 隧道建在平台的账户里，之后在隧道列表里点「映射」启动 frpc；这里只做参数校验，
+/// 平台会再校验一次。
+///
+/// - kind: natfrp / openfrp
+/// - credential: 平台凭据
 /// - request: 隧道参数
 ///
 /// # 返回值
 ///
 /// 创建后重新拉到的隧道列表；凭据为空、参数不合法或平台拒绝时返回错误
 pub(super) async fn create(
+    kind: &str,
     credential: &str,
     request: &LobbyFrpCreateDto,
 ) -> Result<Vec<LobbyTunnelDto>, String> {
     let name = request.name.trim();
-    let kind = request.kind.trim();
-    let http = matches!(kind, "http" | "https");
+    let c_type = request.kind.trim();
+    let http = matches!(c_type, "http" | "https");
     let local_ip = if request.local_ip.trim().is_empty() {
         "127.0.0.1"
     } else {
@@ -614,21 +760,208 @@ pub(super) async fn create(
     {
         return Err(err_keys::LOBBY_FRP_CREATE_FORM.into());
     }
-    mml_net::sakurafrp_api::create_tunnel(
-        credential,
-        &SakuraFrpCreateTunnelArg {
-            name,
-            c_type: kind,
-            node: request.node,
-            local_ip,
-            local_port: request.local_port,
-            remote: if http { request.remote.trim() } else { "" },
-            note: request.note.trim(),
-        },
-    )
-    .await
-    .map_err(platform_error)?;
-    tunnels("natfrp", credential).await
+    match kind {
+        "natfrp" => {
+            mml_net::sakurafrp_api::create_tunnel(
+                credential,
+                &SakuraFrpCreateTunnelArg {
+                    name,
+                    c_type,
+                    node: request.node,
+                    local_ip,
+                    local_port: request.local_port,
+                    remote: if http { request.remote.trim() } else { "" },
+                    note: request.note.trim(),
+                },
+            )
+            .await
+            .map_err(platform_error)?;
+        }
+        "openfrp" => {
+            if openfrp_is_token(credential) {
+                return Err(err_keys::LOBBY_FRP_LOGIN.into());
+            }
+            // TCP / UDP 必须给远程端口，平台不会自动分配；端口被占就换一个重试
+            let mut last_error = String::new();
+            for _ in 0..OPENFRP_PORT_TRIES {
+                let response = mml_net::openfrp_api::create_proxy(
+                    credential,
+                    &mml_net::openfrp_api::OpenFrpCreateArg {
+                        name,
+                        node_id: request.node as i64,
+                        c_type,
+                        local_addr: local_ip,
+                        local_port: request.local_port,
+                        domain: if http { request.remote.trim() } else { "" },
+                        remote_port: if http { 0 } else { openfrp_random_port() },
+                    },
+                )
+                .await
+                .map_err(platform_error)?;
+                if response.flag {
+                    last_error.clear();
+                    break;
+                }
+                last_error = response.msg;
+                // 只有端口被占才值得换一个，其余错误直接返回
+                if http || !last_error.contains("占用") {
+                    return Err(last_error);
+                }
+            }
+            if !last_error.is_empty() {
+                return Err(last_error);
+            }
+        }
+        _ => return Err(err_keys::LOBBY_FRP.into()),
+    }
+    tunnels(kind, credential).await
+}
+
+/// 删除一条隧道
+///
+/// - kind: natfrp / openfrp
+/// - credential: 平台凭据
+/// - tunnel: 隧道 id
+///
+/// # 返回值
+///
+/// 删除后重新拉到的隧道列表；凭据或 id 非法、平台拒绝时返回错误
+pub(super) async fn delete(
+    kind: &str,
+    credential: &str,
+    tunnel: &str,
+) -> Result<Vec<LobbyTunnelDto>, String> {
+    if credential.trim().is_empty() {
+        return Err(err_keys::LOBBY_FRP.into());
+    }
+    match kind {
+        "natfrp" => {
+            let id: i32 = tunnel
+                .parse()
+                .map_err(|_| err_keys::LOBBY_FRP.to_string())?;
+            mml_net::sakurafrp_api::delete_tunnels(credential, &[id])
+                .await
+                .map_err(platform_error)?;
+        }
+        "openfrp" => {
+            if openfrp_is_token(credential) {
+                return Err(err_keys::LOBBY_FRP_LOGIN.into());
+            }
+            let id: i64 = tunnel
+                .parse()
+                .map_err(|_| err_keys::LOBBY_FRP.to_string())?;
+            let response = mml_net::openfrp_api::remove_proxy(credential, id)
+                .await
+                .map_err(platform_error)?;
+            if !response.flag {
+                return Err(response.msg);
+            }
+        }
+        _ => return Err(err_keys::LOBBY_FRP.into()),
+    }
+    tunnels(kind, credential).await
+}
+
+/// OpenFrp 节点地址：能拿到端口就拼成 host:port，否则只留主机名
+///
+/// - hostname: 节点主机名；无权限时是提示文本
+/// - port: 节点端口，可能是数字或提示文本
+///
+/// # 返回值
+///
+/// 延迟检测用的地址
+fn openfrp_node_host(hostname: &str, port: &serde_json::Value) -> String {
+    let hostname = hostname.trim();
+    // 无权限查看的节点给的是中文提示而不是地址，当成没有地址，界面不显示「超时」
+    if !hostname.is_ascii() || hostname.contains(' ') {
+        return String::new();
+    }
+    let port = match port {
+        serde_json::Value::Number(value) => value.as_i64().map(|port| port.to_string()),
+        serde_json::Value::String(value) => value.trim().parse::<i64>().ok().map(|port| port.to_string()),
+        _ => None,
+    };
+    match port {
+        Some(port) => format!("{hostname}:{port}"),
+        None => hostname.to_string(),
+    }
+}
+
+/// 去掉平台名称里的 HTML 标记，只留可显示的文字
+///
+/// 部分节点名带渐变文字标记，形如 `<span style="…">北京多线</span>`，下拉框里会
+/// 原样显示成一段源码，这里在转 DTO 时剥掉。
+///
+/// - text: 平台给的名称
+///
+/// # 返回值
+///
+/// 去掉标签、还原常见实体并去掉首尾空白的名称；只剩标记时退回原文
+fn plain_name(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    let plain = out
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&");
+    let plain = plain.trim();
+    if plain.is_empty() {
+        text.trim().to_string()
+    } else {
+        plain.to_string()
+    }
+}
+
+/// 节点要求的用户组等级：normal = 0、vip = 1、svip = 2
+///
+/// 平台的 `group` 是「允许使用该节点的用户组」列表，普通节点会把
+/// `normal;vip;svip;admin;dev` 全列上，所以要求的是其中**最低**的一档；
+/// 取最大值会把每个节点都标成 SVIP。
+///
+/// - group: 节点允许的用户组，分号分隔
+///
+/// # 返回值
+///
+/// 需要的等级；没有任何已知用户组时按 0 处理
+fn openfrp_vip(group: &str) -> i32 {
+    group
+        .split(';')
+        .filter_map(|item| match item.trim() {
+            "normal" => Some(0),
+            "vip" => Some(1),
+            "svip" => Some(2),
+            _ => None,
+        })
+        .min()
+        .unwrap_or(0)
+}
+
+/// 账户的用户组等级，用来判断能不能用 VIP 节点
+///
+/// - group: 用户组标识，如 normal / vip / svip
+///
+/// # 返回值
+///
+/// 等级：svip = 2、vip = 1，其余 0
+fn openfrp_level(group: &str) -> i32 {
+    if group.contains("svip") {
+        2
+    } else if group.contains("vip") {
+        1
+    } else {
+        0
+    }
 }
 
 /// 网络层错误转成界面文案
@@ -654,6 +987,7 @@ fn platform_error(error: ErrorType) -> String {
 /// - kind: natfrp / openfrp
 /// - credential: NATFRP 访问密钥或 OpenFRP 登录凭据
 /// - tunnel: 隧道 id
+/// - local_port: 本地游戏端口；给了就把 NATFRP 生成的配置指到这个端口
 ///
 /// # 返回值
 ///
@@ -663,12 +997,13 @@ pub(super) async fn map(
     kind: &str,
     credential: &str,
     tunnel: &str,
+    local_port: Option<u16>,
 ) -> Result<(), String> {
     if alive(model) {
         return Err(err_keys::LOBBY_FRP_BUSY.into());
     }
-    let (launch, address) = prepare(kind, credential, tunnel).await?;
-    start_with(model, kind, launch, address).await
+    let (launch, address) = prepare(kind, credential, tunnel, local_port).await?;
+    start_with(model, kind, launch, address, tunnel).await
 }
 
 /// 取一条隧道的启动方式与外网地址
@@ -676,6 +1011,7 @@ pub(super) async fn map(
 /// - kind: natfrp / openfrp
 /// - credential: 平台凭据
 /// - tunnel: 隧道 id
+/// - local_port: 本地游戏端口，只有 NATFRP 的配置方式能改
 ///
 /// # 返回值
 ///
@@ -684,6 +1020,7 @@ async fn prepare(
     kind: &str,
     credential: &str,
     tunnel: &str,
+    local_port: Option<u16>,
 ) -> Result<(Launch, String), String> {
     if credential.trim().is_empty() {
         return Err(err_keys::LOBBY_FRP.to_string());
@@ -704,19 +1041,38 @@ async fn prepare(
             if config.trim().is_empty() {
                 return Err(err_keys::LOBBY_FRP.into());
             }
-            let remote = mml_net::sakurafrp_api::get_channel(credential)
-                .await
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .find(|channel| channel.id == id)
-                .map(|channel| channel.remote)
-                .unwrap_or_default();
-            Ok((Launch::Config(config), remote))
+            let config = match local_port {
+                Some(port) => patch_local_port(&config, port),
+                None => config,
+            };
+            // 隧道列表里的 remote 对 TCP 只是一个端口（如 15061），外网地址得按配置里的
+            // serverAddr + remotePort 拼；HTTP 隧道则由 customDomains 给出域名
+            let address = address_of(&config);
+            Ok((Launch::Config(config), address))
         }
         "openfrp" => {
             let id: i64 = tunnel
                 .parse()
                 .map_err(|_| err_keys::LOBBY_FRP.to_string())?;
+            if openfrp_is_token(credential) {
+                // 只有密钥：frpc 直接用密钥简易启动，外网地址从 token 接口的隧道列表里取
+                let address = mml_net::openfrp_api::get_channel(credential)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .data
+                    .into_iter()
+                    .flat_map(|group| group.proxies)
+                    .find(|proxy| proxy.id == id)
+                    .map(|proxy| proxy.remote)
+                    .unwrap_or_default();
+                return Ok((
+                    Launch::Simple {
+                        user: credential.trim().to_string(),
+                        proxy: tunnel.to_string(),
+                    },
+                    address,
+                ));
+            }
             let user = mml_net::openfrp_api::get_user_info(credential)
                 .await
                 .map_err(|e| e.to_string())?
@@ -744,6 +1100,38 @@ async fn prepare(
         }
         _ => Err(err_keys::LOBBY_FRP.into()),
     }
+}
+
+/// 把 frpc 配置里的本地端口换成指定端口
+///
+/// 只改 `localPort` / `local_port` 两种写法，缩进保留，其余行原样输出。
+///
+/// - config: 平台生成的配置文本
+/// - port: 要指向的本地端口
+///
+/// # 返回值
+///
+/// 替换后的配置文本
+fn patch_local_port(config: &str, port: u16) -> String {
+    let mut out = String::with_capacity(config.len() + 16);
+    for line in config.lines() {
+        let trimmed = line.trim_start();
+        if let Some((key, _)) = trimmed.split_once('=') {
+            let key = key.trim();
+            if key == "localPort" || key == "local_port" {
+                let indent = &line[..line.len() - trimmed.len()];
+                out.push_str(indent);
+                out.push_str(key);
+                out.push_str(" = ");
+                out.push_str(&port.to_string());
+                out.push('\n');
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
 }
 
 /// 启动自定义来源：配置文本写盘后拉起
@@ -775,6 +1163,7 @@ pub(super) async fn start(
         kind,
         Launch::Config(config.to_string()),
         address_of(config),
+        "",
     )
     .await
 }
@@ -794,6 +1183,7 @@ async fn start_with(
     kind: &str,
     launch: Launch,
     candidate: String,
+    tunnel: &str,
 ) -> Result<(), String> {
     let exe = ensure(model, kind).await?;
     let folder = exe.parent().ok_or(err_keys::LOBBY_FRP)?.to_path_buf();
@@ -816,7 +1206,7 @@ async fn start_with(
             proxy,
         ],
     };
-    spawn(model, kind, &exe, &folder, &args, candidate)
+    spawn(model, kind, &exe, &folder, &args, candidate, tunnel)
 }
 
 /// 拉起 frpc 并挂上日志读取
@@ -834,6 +1224,7 @@ fn spawn(
     folder: &Path,
     args: &[String],
     candidate: String,
+    tunnel: &str,
 ) -> Result<(), String> {
     let mut command = Command::new(exe);
     command
@@ -852,6 +1243,7 @@ fn spawn(
     let stderr = child.stderr.take();
     model.frp_log.lock().unwrap().clear();
     model.frp_address.lock().unwrap().clear();
+    let stored = candidate.clone();
     let candidate = Arc::new(candidate);
     for stream in [
         stdout.map(|stream| Box::new(stream) as Box<dyn Read + Send>),
@@ -870,6 +1262,9 @@ fn spawn(
     *model.frp.lock().unwrap() = Some(FrpProcess {
         child,
         kind: kind.to_string(),
+        tunnel: tunnel.to_string(),
+        started: std::time::Instant::now(),
+        candidate: stored,
     });
     Ok(())
 }
@@ -924,17 +1319,26 @@ pub(super) fn stop(model: &LobbyModel) {
 pub(super) fn dto(model: &LobbyModel) -> LobbyFrpDto {
     let running = alive(model);
     let (downloading, download_percent) = *model.frp_download.lock().unwrap();
-    let kind = model
-        .frp
-        .lock()
-        .unwrap()
-        .as_ref()
-        .map(|process| process.kind.clone())
-        .unwrap_or_default();
+    let mut address = model.frp_address.lock().unwrap().clone();
+    let mut kind = String::new();
+    let mut tunnel = String::new();
+    if let Some(process) = model.frp.lock().unwrap().as_ref() {
+        kind = process.kind.clone();
+        tunnel = process.tunnel.clone();
+        // 有的 frpc 版本不打 start proxy success，进程活过一秒就按平台给的地址公布
+        if address.is_empty()
+            && !process.candidate.is_empty()
+            && process.started.elapsed() >= std::time::Duration::from_millis(1500)
+        {
+            address = process.candidate.clone();
+            *model.frp_address.lock().unwrap() = address.clone();
+        }
+    }
     LobbyFrpDto {
         running,
         kind,
-        address: model.frp_address.lock().unwrap().clone(),
+        tunnel,
+        address,
         log: model.frp_log.lock().unwrap().iter().cloned().collect(),
         downloading,
         download_percent,

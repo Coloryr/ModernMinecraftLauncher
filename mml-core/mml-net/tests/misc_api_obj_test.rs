@@ -289,11 +289,9 @@ fn deserialize_openfrp_download() {
     assert!(obj.flag);
     assert_eq!(obj.data.latest, "/OF_0.61.1_4df06100_250122/");
     assert_eq!(obj.data.latest_full, "OF_0.61.1_4df06100_250122");
-    assert_eq!(obj.data.source.len(), 1);
-    assert_eq!(
-        obj.data.source[0].value,
-        "https://staticassets.naids.com/client"
-    );
+    let source = obj.data.source.as_ref().expect("旧接口的 source");
+    assert_eq!(source.len(), 1);
+    assert_eq!(source[0].value, "https://staticassets.naids.com/client");
 }
 
 /// SakuraFrp 客户端下载信息反序列化

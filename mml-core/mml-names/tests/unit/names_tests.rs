@@ -83,6 +83,7 @@ fn file_constants_have_no_separators() {
         AUTH_FILE,
         AUTH_SELECT_FILE,
         FRP_FILE,
+        FRP_CUSTOM_FILE,
         MAVEN_FILE,
         OPTIFINE_FILE,
         LITELOADER_FILE,

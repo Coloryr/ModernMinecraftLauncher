@@ -133,6 +133,32 @@ impl Client {
         abortable(handle_response(resp)).await
     }
 
+    /// 发送带 Authorization 头与 JSON 请求体的 POST 请求，返回反序列化的 JSON
+    ///
+    /// OpenFrp 的写操作（建 / 删隧道）要登录后的 Authorization，请求体是一组字段。
+    ///
+    /// - `url`: 请求地址
+    /// - `authorization`: 鉴权头的值，原样放进 `Authorization`
+    /// - `body`: 请求体，序列化成 JSON
+    ///
+    /// # 返回值
+    ///
+    /// 响应体反序列化成 `T`
+    pub async fn post_json_auth_body<B: Serialize, T: DeserializeOwned + Send + 'static>(
+        &self,
+        url: &str,
+        authorization: &str,
+        body: &B,
+    ) -> CoreResult<T> {
+        let req = self
+            .inner
+            .post(url)
+            .header(AUTHORIZATION, authorization)
+            .json(body);
+        let resp = abortable(async { req.send().await.map_err(map_err) }).await?;
+        abortable(handle_response(resp)).await
+    }
+
     /// 发送带速率限制的 POST 请求，JSON 请求体，返回反序列化的 JSON
     ///
     /// - `url`: 请求地址

@@ -6,9 +6,17 @@ use super::*;
 ///
 /// 清空内存列表后按配置重建：有效的 Java 记录真实信息，
 /// 无效的保留占位条目，`major_version` 为 -1，加载完成后触发变更事件。
+/// 配置里一个 Java 都没有时按首次启动处理，转去后台扫描系统。
 pub fn load() {
     let config = mml_config::read_config();
     let config = &config.java_list;
+
+    if config.is_empty() {
+        // 首次启动：扫描是阻塞操作，放阻塞线程池，结果由 scan_java 写回并广播
+        JVMS.write().unwrap().clear();
+        tokio::task::spawn_blocking(scan_java);
+        return;
+    }
 
     add_list(config);
 }
@@ -267,7 +275,6 @@ fn add_list(list: &Vec<JvmConfigObj>) {
 
     // 在异步任务中逐个测试 Java
     tokio::task::spawn(async move {
-        let mut empty: bool = false;
         for item in list_cloned.iter() {
             let path = item.local.clone();
             let path = if path.starts_with(names::JAVA_DIR) {
@@ -299,16 +306,10 @@ fn add_list(list: &Vec<JvmConfigObj>) {
                 info.name = item.name.clone();
                 list1.insert(item.name.clone(), Arc::new(info));
             }
-
-            empty = false;
         }
 
         // 配置加载完成，含无效占位条目，通知 UI 刷新列表
         invoke_jvm_change();
-
-        if empty {
-            scan_java();
-        }
     });
 }
 

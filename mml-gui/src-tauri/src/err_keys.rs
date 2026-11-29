@@ -325,6 +325,12 @@ pub const LOBBY_FRP_BUSY: &str = "err.lobbyFrpBusy";
 pub const LOBBY_FRP_TUNNEL: &str = "err.lobbyFrpTunnel";
 /// 创建隧道时名称、节点或端口没填全
 pub const LOBBY_FRP_CREATE_FORM: &str = "err.lobbyFrpCreateForm";
+/// OpenFrp 只给了密钥，这个操作需要登录凭据
+pub const LOBBY_FRP_LOGIN: &str = "err.lobbyFrpLogin";
+/// OpenFrp 远程登录失败
+pub const LOBBY_FRP_LOGIN_FAILED: &str = "err.lobbyFrpLoginFailed";
+/// OpenFrp 远程登录等待超时
+pub const LOBBY_FRP_LOGIN_TIMEOUT: &str = "err.lobbyFrpLoginTimeout";
 #[cfg(test)]
 #[path = "../tests/unit/err_keys_tests.rs"]
 mod tests;

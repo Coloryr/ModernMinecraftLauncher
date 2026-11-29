@@ -1,17 +1,19 @@
 //! 正版账户验证、陶瓦联机操作与本机局域网检测。
 
+mod custom;
 mod frp;
 mod install;
 mod keys;
 mod local;
+mod openfrp_login;
 pub(crate) mod model;
 mod room;
 mod runtime;
 
 use crate::{
     dtos::{
-        LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpKeysDto, LobbyFrpNodeDto, LobbyTunnelDto,
-        LobbyViewDto,
+        LobbyCustomFrpDto, LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpKeysDto,
+        LobbyFrpNodeDto, LobbyTunnelDto, LobbyViewDto,
     },
     err_keys,
 };
@@ -219,6 +221,7 @@ pub async fn lobby_frp_tunnels(
 /// - `kind`: natfrp / openfrp
 /// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
 /// - `tunnel`: 隧道 id
+/// - `local_port`: 本地游戏端口；NATFRP 会把生成的配置指到这个端口，OpenFRP 忽略
 ///
 /// # 返回值
 ///
@@ -228,45 +231,93 @@ pub async fn lobby_frp_map(
     kind: String,
     credential: String,
     tunnel: String,
+    local_port: Option<u16>,
 ) -> Result<LobbyViewDto, String> {
     let model = model::get()?;
     let _operation = model.gate.lock().await;
     model.check()?;
-    frp::map(&model, &kind, &credential, &tunnel).await?;
+    frp::map(&model, &kind, &credential, &tunnel, local_port).await?;
     lobby_status().await
 }
 
-/// 获取 NATFRP 节点列表
+/// 删除一条隧道
 ///
-/// - `credential`: NATFRP 访问密钥
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
+/// - `tunnel`: 隧道 id
+///
+/// # 返回值
+///
+/// 删除后重新拉到的隧道列表；凭据或 id 非法、平台拒绝时返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_delete(
+    kind: String,
+    credential: String,
+    tunnel: String,
+) -> Result<Vec<LobbyTunnelDto>, String> {
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::delete(&kind, &credential, &tunnel).await
+}
+
+/// 获取节点列表
+///
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
 ///
 /// # 返回值
 ///
 /// 节点列表；凭据为空或接口失败返回错误
 #[gui_macros::command]
-pub async fn lobby_frp_nodes(credential: String) -> Result<Vec<LobbyFrpNodeDto>, String> {
+pub async fn lobby_frp_nodes(
+    kind: String,
+    credential: String,
+) -> Result<Vec<LobbyFrpNodeDto>, String> {
     let model = model::get()?;
     let _operation = model.gate.lock().await;
     model.check()?;
-    frp::nodes(&credential).await
+    frp::nodes(&kind, &credential).await
 }
 
-/// 获取 NATFRP 账户信息
+/// 获取账户信息
 ///
-/// - `credential`: NATFRP 访问密钥
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
 ///
 /// # 返回值
 ///
 /// 用户名、用户组等级与隧道数上限；凭据为空或接口失败返回错误
 #[gui_macros::command]
-pub async fn lobby_frp_account(credential: String) -> Result<LobbyFrpAccountDto, String> {
+pub async fn lobby_frp_account(
+    kind: String,
+    credential: String,
+) -> Result<LobbyFrpAccountDto, String> {
     let model = model::get()?;
     let _operation = model.gate.lock().await;
     model.check()?;
-    frp::account(&credential).await
+    frp::account(&kind, &credential).await
 }
 
-/// 检测 NATFRP 节点延迟
+/// OpenFrp 远程登录：打开浏览器授权，拿到 Authorization 后返回
+///
+/// # 返回值
+///
+/// 登录后的 Authorization；等待超时或平台失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_login() -> Result<String, String> {
+    let login = openfrp_login::request().await?;
+    mml_sys::open_helper::open_url(&login.url);
+    for _ in 0..(openfrp_login::TIMEOUT_SECS / 2) {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        if let Some(authorization) = openfrp_login::poll(&login).await? {
+            return Ok(authorization);
+        }
+    }
+    Err(err_keys::LOBBY_FRP_LOGIN_TIMEOUT.into())
+}
+
+/// 检测节点延迟
 ///
 /// - `hosts`: 节点地址列表，顺序与返回值一一对应
 ///
@@ -278,9 +329,10 @@ pub async fn lobby_frp_ping(hosts: Vec<String>) -> Vec<u32> {
     frp::ping(&hosts).await
 }
 
-/// 创建一条 NATFRP 隧道
+/// 创建一条隧道
 ///
-/// - `credential`: NATFRP 访问密钥
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
 /// - `tunnel`: 隧道参数
 ///
 /// # 返回值
@@ -288,13 +340,14 @@ pub async fn lobby_frp_ping(hosts: Vec<String>) -> Vec<u32> {
 /// 创建后重新拉到的隧道列表；凭据为空、参数不合法或平台拒绝时返回错误
 #[gui_macros::command]
 pub async fn lobby_frp_create(
+    kind: String,
     credential: String,
     tunnel: LobbyFrpCreateDto,
 ) -> Result<Vec<LobbyTunnelDto>, String> {
     let model = model::get()?;
     let _operation = model.gate.lock().await;
     model.check()?;
-    frp::create(&credential, &tunnel).await
+    frp::create(&kind, &credential, &tunnel).await
 }
 
 /// 读取本地保存的 FRP 凭据
@@ -318,6 +371,61 @@ pub fn lobby_frp_keys() -> LobbyFrpKeysDto {
 #[gui_macros::command]
 pub fn lobby_frp_keys_save(natfrp: String, openfrp: String) -> Result<(), String> {
     keys::set(natfrp, openfrp)
+}
+
+/// 读取自定义 FRP 条目
+///
+/// # 返回值
+///
+/// 保存过的全部条目；还没保存过时为空列表
+#[gui_macros::command]
+pub fn lobby_frp_custom_list() -> Vec<LobbyCustomFrpDto> {
+    custom::list()
+}
+
+/// 新增或更新一条自定义 FRP 条目
+///
+/// - `entry`: 条目内容；id 为空表示新增
+///
+/// # 返回值
+///
+/// 保存后的全部条目；地址为空、端口为 0 或 id 不存在时返回错误
+#[gui_macros::command]
+pub fn lobby_frp_custom_save(entry: LobbyCustomFrpDto) -> Result<Vec<LobbyCustomFrpDto>, String> {
+    custom::upsert(entry)
+}
+
+/// 删除一条自定义 FRP 条目
+///
+/// - `id`: 条目 id
+///
+/// # 返回值
+///
+/// 删除后的全部条目；id 不存在时返回错误
+#[gui_macros::command]
+pub fn lobby_frp_custom_remove(id: String) -> Result<Vec<LobbyCustomFrpDto>, String> {
+    custom::remove(&id)
+}
+
+/// 按自定义条目生成 frpc 配置并启动
+///
+/// - `id`: 条目 id
+/// - `local_port`: 本地游戏端口；不传用条目自己的
+///
+/// # 返回值
+///
+/// 启动后的视图；条目不存在、已有进程在跑或启动失败返回错误
+#[gui_macros::command]
+pub async fn lobby_frp_custom_map(
+    id: String,
+    local_port: Option<u16>,
+) -> Result<LobbyViewDto, String> {
+    let config = custom::config(&id, local_port)?;
+    let model = model::get()?;
+    let _operation = model.gate.lock().await;
+    model.check()?;
+    frp::start(&model, "custom", &config).await?;
+    lobby_status().await
 }
 
 /// 启动 frpc

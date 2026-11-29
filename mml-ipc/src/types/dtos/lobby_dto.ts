@@ -20,6 +20,7 @@ export type LobbyStateDto = {
 export type LobbyFrpDto = {
   running: boolean,
   kind: string,
+  tunnel: string,
   address: string,
   log: string[],
   downloading: boolean,
@@ -77,6 +78,15 @@ export type LobbyFrpAccountDto = {
   group: string,
   level: number,
   maxTunnels: number,
+};
+
+export type LobbyCustomFrpDto = {
+  id: string,
+  name: string,
+  server: string,
+  serverPort: number,
+  token: string,
+  remotePort: number,
 };
 
 export type LobbyFrpCreateDto = {

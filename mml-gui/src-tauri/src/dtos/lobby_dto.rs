@@ -49,6 +49,8 @@ pub struct LobbyFrpDto {
     pub running: bool,
     /// 启动来源：natfrp / openfrp / custom；没在跑时为空串
     pub kind: String,
+    /// 映射的隧道 id；自定义来源为空串
+    pub tunnel: String,
     /// 识别到的外网地址；还没识别到时为空串
     pub address: String,
     /// 最近的日志行，最新的在末尾
@@ -163,6 +165,24 @@ pub struct LobbyFrpAccountDto {
     pub level: i32,
     /// 隧道数上限
     pub max_tunnels: i32,
+}
+
+/// 自定义 FRP 条目：自建 frps 的地址、端口与认证信息
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyCustomFrpDto {
+    /// 条目 id，新增时为空串，由后端生成
+    pub id: String,
+    /// 条目名称，留空时用服务器地址
+    pub name: String,
+    /// frps 服务器地址
+    pub server: String,
+    /// frps 服务端口，一般是 7000
+    pub server_port: u16,
+    /// 认证令牌，服务器没开认证时为空串
+    pub token: String,
+    /// 远程端口，frps 上对外暴露的端口
+    pub remote_port: u16,
 }
 
 /// 创建隧道时提交的参数

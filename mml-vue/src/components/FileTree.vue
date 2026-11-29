@@ -65,8 +65,8 @@ function onChevronClick(node: FileNode) {
             " />
 
         <!-- 图标 -->
-                <GlyphIcon name="folder" :size="14" class="ftree-ico tree-folder-icon" />
-                <GlyphIcon name="document" :size="14" class="ftree-ico" />
+        <GlyphIcon v-if="node.isDir" name="folder" :size="14" class="ftree-ico tree-folder-icon" />
+        <GlyphIcon v-else name="document" :size="14" class="ftree-ico" />
 
         <span class="ftree-name">{{ node.name }}</span>
       </div>
