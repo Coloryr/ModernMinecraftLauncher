@@ -144,6 +144,74 @@ async fn fetch_project(
     Fetched::None
 }
 
+/// findmod 按项目 ID 反查的响应
+#[derive(Debug, Deserialize)]
+struct McmodLookup {
+    /// 业务码，100 才是成功
+    res: i32,
+    /// 请求的项目 ID → 百科条目；查不到是 null
+    #[serde(default)]
+    data: HashMap<String, Option<McmodItem>>,
+}
+
+/// 按 CurseForge / Modrinth 项目 ID 反查百科条目
+///
+/// - `kind`: 0 = CurseForge，1 = Modrinth
+/// - `ids`: 项目 ID 列表，一页最多 20 个，请求体不会超过服务端的 500 字节限制
+///
+/// # 返回值
+///
+/// 项目 ID → 百科条目；接口不可用或查不到时返回空表，不阻断资源列表
+pub(crate) async fn lookup(kind: u8, ids: Vec<String>) -> HashMap<String, McmodDto> {
+    if ids.is_empty() || kind > 1 {
+        return HashMap::new();
+    }
+
+    let body = serde_json::json!({ "type": kind, "ids": ids });
+    // 反查只是给详情页补一个入口，超时就当没有，别把资源列表拖住
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_secs(2))
+        .build()
+    else {
+        return HashMap::new();
+    };
+    let Ok(resp) = client.post(API).json(&body).send().await else {
+        return HashMap::new();
+    };
+    if !resp.status().is_success() {
+        return HashMap::new();
+    }
+    let Ok(list) = resp.json::<McmodLookup>().await else {
+        return HashMap::new();
+    };
+    if list.res != 100 {
+        return HashMap::new();
+    }
+
+    let mut out = HashMap::new();
+    for (key, item) in list.data {
+        let Some(item) = item else {
+            continue;
+        };
+        if item.mcmod_type != 0 {
+            continue;
+        }
+        out.insert(
+            key,
+            McmodDto {
+                mcmod_id: item.mcmod_id.to_string(),
+                mcmod_name: item.mcmod_name,
+                curseforge_id: text_of(item.curseforge_id.as_deref()),
+                curseforge_url: text_of(item.curseforge_url.as_deref()),
+                modrinth_id: text_of(item.modrinth_id.as_deref()),
+                modrinth_url: text_of(item.modrinth_url.as_deref()),
+                mcmod_url: format!("https://www.mcmod.cn/class/{}.html", item.mcmod_id),
+            },
+        );
+    }
+    out
+}
+
 /// 加载器转 findmod 的 0–4 编号
 ///
 /// - `loader`: 启动器里的加载器

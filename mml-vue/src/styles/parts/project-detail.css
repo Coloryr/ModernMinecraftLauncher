@@ -293,6 +293,14 @@ html.has-bg.bg-frosted .detail-page {
   color: var(--accent);
 }
 
+/* MC百科 入口按钮里的站点图标：外框已经画在 SVG 里，这里只定显示尺寸。
+   比普通 16px 图标略大，让里面的 MC 在 32px 图标按钮里能看清 */
+.detail-mcmod-icon {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
 .detail-scroll {
   flex: 1;
   min-height: 0;

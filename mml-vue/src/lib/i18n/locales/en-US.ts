@@ -2266,6 +2266,7 @@ export default {
   "modpack.allCategories": "All categories",
   "modpack.sourceFail": "Failed to load search sources, check your network and try again",
   "modpack.openPage": "Project page",
+  "modpack.openMcmod": "Open on MC百科",
   "modpack.installed": "Installed",
   "modpack.downloading": "Downloading",
   "modpack.fileMeta": "{n} downloads · {date} · {size}",

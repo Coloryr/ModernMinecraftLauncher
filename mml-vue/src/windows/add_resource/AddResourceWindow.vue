@@ -538,12 +538,18 @@ function showProject(item: ProjectItemDto) {
 /**
  * 点开列表项
  *
- * mcmod 条目先看两个源：都有时让用户选，只有一个时直接进对应项目；
+ * mcmod 页签的条目先看两个源：都有时让用户选，只有一个时直接进对应项目；
  * 两个都没有时没有可打开的详情，改为打开百科页面。
+ * 其他页签的项目已经确定了源，百科 ID 只用来在详情页加入口，不再询问。
  */
 function openDetail(item: ProjectItemDto) {
   if (item.source.source === "mcmod") {
     if (item.url) void api.openUrl(item.url).catch(() => { });
+    return;
+  }
+  // 反查到的 mcmod 不代表这条结果来自 mcmod 页签，别把两个百科 ID 当成"要选源"
+  if (source.value !== "mcmod") {
+    showProject(item);
     return;
   }
   const modrinth = item.mcmod?.modrinthId ?? "";

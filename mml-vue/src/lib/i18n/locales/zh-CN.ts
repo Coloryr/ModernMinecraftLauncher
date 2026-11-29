@@ -2267,6 +2267,7 @@ export default {
   "modpack.allCategories": "全部分类",
   "modpack.sourceFail": "加载搜索源失败，请检查网络后重试",
   "modpack.openPage": "项目页",
+  "modpack.openMcmod": "在 MC百科 打开",
   "modpack.installed": "已安装",
   "modpack.downloading": "下载中",
   "modpack.fileMeta": "{n} 次下载 · {date} · {size}",

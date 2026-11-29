@@ -3,6 +3,8 @@
 //! 搜索走内核的搜索入口，带当前实例的游戏版本与加载器；
 //! 只回一页结果，翻页由前端再调一次。
 
+use std::collections::HashMap;
+
 use mml_game::launcher::{FileType, ModPackType};
 use mml_game::{curseforge, modrinth};
 use mml_names::i18_items::error_type::ErrorType;
@@ -82,6 +84,15 @@ pub async fn add_resource_list(
             }
             .map_err(|err| err.to_string())?;
 
+            // 非 mcmod 源也带上百科条目：按 CurseForge 项目 ID 反查一次，
+            // 详情页据此显示「从 MC百科 打开」的入口
+            let mcmod = if file_type == FileType::Mod {
+                let ids = list.data.iter().map(|item| item.id.to_string()).collect();
+                crate::windows::add_resource::mcmod::lookup(0, ids).await
+            } else {
+                HashMap::new()
+            };
+
             let mut list1 = Vec::new();
 
             let mut map = CURSEFOGRE_INFO.write().await;
@@ -97,7 +108,7 @@ pub async fn add_resource_list(
                     true,
                     collect_utils::is_star(&pid),
                     check_download_now(uuid.as_ref(), &item.id.to_string()),
-                    None,
+                    mcmod.get(&pid).cloned(),
                 );
 
                 list1.push(temp);
@@ -135,8 +146,20 @@ pub async fn add_resource_list(
             .map_err(|err| err.to_string())?;
 
             // 搜索结果不给作者头像：按 author_id 批量查一次，一页一次请求；
-            // 查不到就让前端退回名字首字母的占位
-            let avatars = modrinth::author_avatars(&list.hits).await;
+            // 查不到就让前端退回名字首字母的占位。百科反查与它并行，别串行多等一次
+            let (avatars, mcmod) = if file_type == FileType::Mod {
+                let ids = list
+                    .hits
+                    .iter()
+                    .map(|item| item.project_id.clone())
+                    .collect();
+                tokio::join!(
+                    modrinth::author_avatars(&list.hits),
+                    crate::windows::add_resource::mcmod::lookup(1, ids)
+                )
+            } else {
+                (modrinth::author_avatars(&list.hits).await, HashMap::new())
+            };
 
             let mut list1 = Vec::new();
             // 缓存先攒着，**构建 DTO 期间不持锁**：new_modrinth 里会 await 查
@@ -155,7 +178,7 @@ pub async fn add_resource_list(
                     true,
                     collect_utils::is_star(&pid),
                     check_download_now(uuid.as_ref(), &pid),
-                    None,
+                    mcmod.get(&pid).cloned(),
                     avatars.get(&item.author_id).cloned(),
                 )
                 .await;

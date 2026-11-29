@@ -356,6 +356,12 @@ function scrollToVersions() {
   scrollToElementSmooth(versionsRef.value, 8);
 }
 
+/** 打开条目的 MC 百科页面；地址随后端条目给出 */
+function openMcmod() {
+  const url = current.value?.mcmod?.mcmodUrl;
+  if (url) void api.openUrl(url).catch(() => { });
+}
+
 /** 收藏按钮：按钮先弹一下，实心与否仍以后端结果为准 */
 function onStarClick(e: MouseEvent) {
   popStar(e.currentTarget as HTMLElement | null);
@@ -413,6 +419,17 @@ function onStarClick(e: MouseEvent) {
                 <svg viewBox="0 0 24 24" width="20" height="20" stroke-width="2" stroke-linejoin="round">
                   <path
                     d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
+              </button>
+              <button v-if="current.mcmod?.mcmodUrl" class="detail-link" v-tip="t('modpack.openMcmod')"
+                :aria-label="t('modpack.openMcmod')" @click="openMcmod">
+                <!-- 站点 favicon 的矢量重绘：只留圆角外框与 MC，颜色跟按钮 currentColor 走 -->
+                <svg class="detail-mcmod-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <rect x="2" y="2" width="28" height="28" rx="6" stroke="currentColor" stroke-width="2" />
+                  <!-- 用文字而不是手描路径，16px 下更清楚，也不会因为路径坐标不对称看着歪 -->
+                  <text x="16" y="21.8" text-anchor="middle" fill="currentColor"
+                    font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="700"
+                    letter-spacing="-0.6">MC</text>
                 </svg>
               </button>
               <button v-if="current.url" class="detail-link" v-tip="t('modpack.openPage')"

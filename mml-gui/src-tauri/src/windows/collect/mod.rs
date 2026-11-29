@@ -372,7 +372,18 @@ pub async fn collect_project_item(
                 .await
                 .map_err(|err| err.to_string())?;
 
-            ProjectItemDto::new_curseforge(&data.data, file_type, false, true, is_star, false, None)
+            // 收藏条目也要带百科入口：按源站项目 ID 反查一次
+            let mcmod = if file_type == FileType::Mod {
+                crate::windows::add_resource::mcmod::lookup(0, vec![pid.clone()])
+                    .await
+                    .remove(&pid)
+            } else {
+                None
+            };
+
+            ProjectItemDto::new_curseforge(
+                &data.data, file_type, false, true, is_star, false, mcmod,
+            )
         }
         ModPackType::Modrinth => {
             let data = modrinth_api::get_project(&pid)
@@ -391,8 +402,16 @@ pub async fn collect_project_item(
                 ..Default::default()
             };
 
+            let mcmod = if file_type == FileType::Mod {
+                crate::windows::add_resource::mcmod::lookup(1, vec![pid.clone()])
+                    .await
+                    .remove(&pid)
+            } else {
+                None
+            };
+
             // 这里不发作者请求：条目只用来打开详情，详情页会拿详情接口的作者
-            ProjectItemDto::new_modrinth(&hit, file_type, false, true, is_star, false, None, None)
+            ProjectItemDto::new_modrinth(&hit, file_type, false, true, is_star, false, mcmod, None)
                 .await
         }
         _ => return Err(String::from(err_keys::SOURCE_TYPE)),
