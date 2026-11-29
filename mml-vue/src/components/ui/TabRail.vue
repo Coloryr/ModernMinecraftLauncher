@@ -17,6 +17,8 @@ interface RailItem {
   desc?: string;
   /** 图标名，取自 GlyphIcon */
   icon: GlyphName;
+  /** 是否禁用这一项；缺省为可用，禁用项点不动、也不参与悬停反馈 */
+  disabled?: boolean;
 }
 
 const props = defineProps<{
@@ -102,7 +104,7 @@ onBeforeUnmount(() => {
     <button v-for="item in items" :key="item.id" type="button" role="tab"
       class="tab-item relative z-[1] flex items-center gap-2.5 px-3 py-[9px] border-0 rounded-card bg-transparent text-dim cursor-pointer text-left transition-[background-color,color] duration-[120ms]"
       :class="{ active: modelValue === item.id }" :aria-selected="modelValue === item.id"
-      @click="emit('update:modelValue', item.id)">
+      :disabled="item.disabled" @click="emit('update:modelValue', item.id)">
       <span class="tab-icon shrink-0 flex">
         <GlyphIcon :name="item.icon" :size="16" />
       </span>
@@ -127,9 +129,19 @@ onBeforeUnmount(() => {
     height 0.18s var(--ease-out);
 }
 
-.tab-item:hover:not(.active) {
+.tab-item:hover:not(.active):not(:disabled) {
   background: var(--bg-card);
   color: var(--text);
+}
+
+/* 禁用项（如正在生成时的「开始生成」）：还能看见但不能切过去。
+   选中项不加透明度，否则当前页看着像被关掉了 */
+.tab-item:disabled {
+  cursor: default;
+}
+
+.tab-item:disabled:not(.active) {
+  opacity: 0.55;
 }
 
 .tab-item:focus-visible {

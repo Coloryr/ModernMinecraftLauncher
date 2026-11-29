@@ -12,8 +12,8 @@ mod runtime;
 
 use crate::{
     dtos::{
-        LobbyCustomFrpDto, LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpKeysDto,
-        LobbyFrpNodeDto, LobbyTunnelDto, LobbyViewDto,
+        LobbyBackgroundDto, LobbyCustomFrpDto, LobbyFrpAccountDto, LobbyFrpCreateDto,
+        LobbyFrpKeysDto, LobbyFrpNodeDto, LobbyTunnelDto, LobbyViewDto,
     },
     err_keys,
 };
@@ -562,6 +562,35 @@ pub async fn lobby_launch_game(app: AppHandle, uuid: String) -> Result<(), Strin
 #[gui_macros::command]
 pub fn lobby_close() {
     let _ = crate::windows::lifecycle::drop_model_for_kind("lobby");
+}
+
+/// 后台联机会话：大厅窗口关着、房间还在时给主窗口标题栏显示状态按钮
+///
+/// 窗口关着时没人轮询，这里顺带刷新一次陶瓦状态，房间结束后按钮跟着消失。
+///
+/// # 返回值
+///
+/// 房间码、状态与人数；窗口还开着、没有会话或陶瓦已连不上时返回 `None`
+#[gui_macros::command]
+pub async fn lobby_background() -> Option<LobbyBackgroundDto> {
+    let model = model::get().ok()?;
+    if crate::windows::lifecycle::app_has_window("mml-lobby") {
+        return None;
+    }
+    if model.session.lock().unwrap().is_none() {
+        return None;
+    }
+    // 状态拉不到说明陶瓦已经没了，别再挂一个过期的按钮
+    lobby_status().await.ok()?;
+    if !model.in_room() {
+        return None;
+    }
+    let view = model.view.lock().unwrap();
+    Some(LobbyBackgroundDto {
+        room: view.state.room.clone().unwrap_or_default(),
+        state: view.state.state.clone(),
+        members: view.state.profiles.len() as i32,
+    })
 }
 
 /// 关闭真实窗口前的收尾：联机进行中只收起界面

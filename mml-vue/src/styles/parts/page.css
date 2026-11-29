@@ -1,26 +1,26 @@
-/* 联机大厅的页面排版（设置式）
+/* 设置式页面排版：联机大厅与服务器实例生成窗口共用
  *
- * 页面头（大标题 + 说明）、分组标题（强调色竖条 + 下划线）、行卡片（底色 + 描边）与提示行。
- * 全部挂在 .lobby-page 之下：这是大厅内容区的容器类，不会碰主页面 / 设置窗口里同名的
- * .page-head、.page-title 等类。
+ * 页面头（大标题 + 说明）、分组标题（强调色竖条 + 下划线）、行卡片（底色 + 描边）与提示行，
+ * 口径与设置窗口的 .set-content-head / .group-title / .row-card 是同一套。
+ * 全部挂在 .page-scope 之下：这是内容区的容器类，不会碰主页面里同名的 .page-head、.page-title 等类。
  */
 
 /* 页面头：大标题与一行说明 */
-.lobby-page .page-head {
+.page-scope .page-head {
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 
-.lobby-page .page-title {
+.page-scope .page-title {
   margin: 0;
   font-size: 19px;
   font-weight: 800;
   line-height: 1.3;
 }
 
-.lobby-page .page-sub {
+.page-scope .page-sub {
   margin: 0;
   font-size: 12px;
   color: var(--text-dim);
@@ -28,7 +28,7 @@
 }
 
 /* 分组：标题下面一列行卡片 */
-.lobby-page .page-group {
+.page-scope .page-group {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -38,7 +38,7 @@
 }
 
 /* 分组标题：左侧竖条 + 底部分隔线，与设置窗口的分组标题同一口径 */
-.lobby-page .page-group-title {
+.page-scope .page-group-title {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,7 +49,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.lobby-page .page-group-title::before {
+.page-scope .page-group-title::before {
   content: "";
   width: 3px;
   height: 13px;
@@ -59,7 +59,7 @@
 }
 
 /* 一行：底色 + 描边 + 圆角，行内左右两端各放一块内容 */
-.lobby-page .page-row {
+.page-scope .page-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -72,7 +72,7 @@
 }
 
 /* 表单型行卡片：标签与控件上下排，控件铺满整行 */
-.lobby-page .page-field {
+.page-scope .page-field {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -85,7 +85,7 @@
 }
 
 /* 分组内的说明 / 状态文字 */
-.lobby-page .page-hint {
+.page-scope .page-hint {
   margin: 0;
   font-size: 11.5px;
   color: var(--text-dim);

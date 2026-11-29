@@ -16,7 +16,9 @@ import { pluginDecorated } from "../../../lib/decoration";
 import GamepadPopup from "../../../components/GamepadPopup.vue";
 import { useGamepadPresent } from "../../../lib/gamepadPresent";
 import MainBrand from "./MainBrand.vue";
-import type { AccountStoreDto } from "../../../lib/bindings";
+import { commands, type AccountStoreDto, type LobbyBackgroundDto } from "../../../lib/bindings";
+import { isTauri } from "../../../lib/util";
+import { openWindow } from "../../windowManager";
 import type { FeatureId } from "../types";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 
@@ -64,6 +66,52 @@ watch(hasGamepad, (present) => {
   if (!present) gamepadOpen.value = false;
 });
 
+/** 后台联机会话：大厅窗口关着但房间还在 */
+const lobbyInfo = ref<LobbyBackgroundDto | null>(null);
+/** 上一次查询还没回来就不叠加下一次 */
+let lobbyQuerying = false;
+let lobbyTimer: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * 查一次后台联机会话
+ *
+ * 后端会顺带刷新陶瓦状态：房间结束后这里拿到 null，按钮跟着消失。
+ */
+async function refreshLobbyInfo() {
+  if (!isTauri() || lobbyQuerying) return;
+  lobbyQuerying = true;
+  try {
+    lobbyInfo.value = await commands.lobby.background();
+  } catch {
+    lobbyInfo.value = null;
+  } finally {
+    lobbyQuerying = false;
+  }
+}
+
+onMounted(() => {
+  void refreshLobbyInfo();
+  lobbyTimer = setInterval(refreshLobbyInfo, 3000);
+});
+
+onUnmounted(() => {
+  clearInterval(lobbyTimer);
+});
+
+/** 后台联机的悬停提示：房主带房间码，加入方只说明在房间 */
+const lobbyTip = computed(() => {
+  const info = lobbyInfo.value;
+  if (!info) return "";
+  return info.room
+    ? t("lobby.backgroundTip", { room: info.room })
+    : t("lobby.backgroundTipNoRoom");
+});
+
+/** 打开大厅：后台会话还在时按同一个窗口 uuid 接回去 */
+function openLobby() {
+  void openWindow("lobby");
+}
+
 /** 顶栏动作，一律抛给主窗口执行 */
 const emit = defineEmits<{
   /** 切换启动器主页 */
@@ -96,6 +144,18 @@ const emit = defineEmits<{
       <DownloadTitleIndicator v-if="!modpackWindowOpen" />
       <ResourceTitleIndicator />
       <JavaTitleIndicator />
+
+      <!-- 后台联机：大厅窗口关了但房间还在，点一下接回大厅 -->
+      <button v-if="lobbyInfo" class="topbar-icon-btn lobby-status" v-tip="lobbyTip"
+        :aria-label="lobbyTip" @click="openLobby">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span class="lobby-dot" aria-hidden="true" />
+      </button>
 
       <!-- 启动器主页（切换按钮） -->
       <button class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
@@ -216,6 +276,21 @@ const emit = defineEmits<{
 }
 
 /* 尺寸与圆角走标题栏标准（styles/titlebar.css 的方形图标键），这里只留外观 */
+/* 后台联机按钮：右下角一个状态点，表示房间还在跑 */
+.lobby-status {
+  position: relative;
+}
+
+.lobby-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
 .topbar-icon-btn {
   border: 1px solid transparent;
   background: transparent;

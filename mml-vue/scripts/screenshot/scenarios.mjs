@@ -1942,7 +1942,7 @@ export const scenarios = [
     size: [1050, 800],
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("基础文件", ".si-rail"), after: 600 }],
+    actions: [{ eval: clickText("基础文件", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-mods",
@@ -1951,7 +1951,7 @@ export const scenarios = [
     size: [1050, 800],
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("模组", ".si-rail"), after: 600 }],
+    actions: [{ eval: clickText("模组", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-packs",
@@ -1960,7 +1960,7 @@ export const scenarios = [
     size: [1050, 800],
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("资源包", ".si-rail"), after: 600 }],
+    actions: [{ eval: clickText("资源包", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-configs",
@@ -1969,7 +1969,7 @@ export const scenarios = [
     size: [1050, 800],
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("配置文件", ".si-rail"), after: 600 }],
+    actions: [{ eval: clickText("配置文件", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-start",
@@ -1978,7 +1978,7 @@ export const scenarios = [
     size: [1050, 800],
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("开始生成", ".si-rail"), after: 600 }],
+    actions: [{ eval: clickText("开始生成", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-progress",
@@ -1991,7 +1991,7 @@ export const scenarios = [
       { wait: 1500 },
       { eval: setInput("#si-folder", "C:\\server"), after: 200 },
       { eval: setInput("#si-url", "https://example.com/mml"), after: 600 },
-      { eval: clickText("开始生成", ".si-rail"), after: 400 },
+      { eval: clickText("开始生成", ".tab-rail"), after: 400 },
       { eval: clickText("生成", ".si-actions"), after: 300 },
       { eval: emit("server-instance-progress", { now: 42, total: 100, text: "正在复制模组" }), after: 500 },
     ],

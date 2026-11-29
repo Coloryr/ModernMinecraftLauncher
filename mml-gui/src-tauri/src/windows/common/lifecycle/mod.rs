@@ -16,8 +16,8 @@ pub(crate) use self::close::{
 pub use self::close::show_main_window;
 pub use self::events::on_window_event;
 pub(crate) use self::models::{
-    drop_model_for_kind, ensure_model_for_kind, model_for_kind, window_model, window_model_by_uuid,
-    window_model_or_insert,
+    app_has_window, drop_model_for_kind, ensure_model_for_kind, model_for_kind, window_model,
+    window_model_by_uuid, window_model_or_insert,
 };
 #[cfg(test)]
 pub(crate) use self::models::remove_window_model;

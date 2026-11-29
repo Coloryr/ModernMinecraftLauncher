@@ -80,6 +80,12 @@ export type LobbyFrpAccountDto = {
   maxTunnels: number,
 };
 
+export type LobbyBackgroundDto = {
+  room: string,
+  state: string,
+  members: number,
+};
+
 export type LobbyCustomFrpDto = {
   id: string,
   name: string,

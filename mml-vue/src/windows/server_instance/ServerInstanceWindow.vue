@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, provide, ref } from "vue";
+import { computed, provide } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import InstanceSelect from "../../components/InstanceSelect.vue";
+import TabRail from "../../components/ui/TabRail.vue";
 import { t } from "../../lib/i18n";
 import GeneralPanel from "./parts/GeneralPanel.vue";
 import BasePanel from "./parts/BasePanel.vue";
@@ -12,7 +13,6 @@ import PacksPanel from "./parts/PacksPanel.vue";
 import ConfigsPanel from "./parts/ConfigsPanel.vue";
 import StartPanel from "./parts/StartPanel.vue";
 import { useServerInstance } from "./useServerInstance";
-import { useSlidingThumb } from "../../composables/useSlidingThumb";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
 import { ServerInstanceKey } from "./context";
 
@@ -24,17 +24,21 @@ provide(ServerInstanceKey, instance);
 
 const { instances, currentUuid, busy, loading, section, sections, pickInstance, openGuide } = instance;
 
-/** 左侧分页容器与选中项色块 */
-const railEl = ref<HTMLElement | null>(null);
-const activeIndex = computed(() => sections.value.findIndex((item) => item.id === section.value));
-const { thumbStyle, thumbReady } = useSlidingThumb(
-  railEl,
-  ".si-rail-item",
-  () => activeIndex.value,
+/** 左侧分页条目：文案由本窗口翻译好再交给标签栏 */
+const railItems = computed(() =>
+  sections.value.map((item) => ({
+    id: item.id,
+    icon: item.icon,
+    label: t(item.labelKey),
+    desc: t(`serverInstance.tabDesc.${item.id}`),
+    // 生成中不让切走：进度与结果都落在这一页
+    disabled: busy.value && item.id === "start",
+  })),
 );
+
 /** 右侧分页：标题只渐变、不位移；面板里的字段按顺序落下 */
 const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *", {
-  fade: ".si-head",
+  fade: ".page-head",
 });
 </script>
 <template>
@@ -53,34 +57,23 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *"
     </template>
 
     <div class="si-layout flex min-h-0 flex-1">
-      <!-- 左侧分页 -->
-      <nav ref="railEl" class="si-rail" :class="{ ready: thumbReady }">
-        <span class="si-thumb" :style="thumbStyle" aria-hidden="true"></span>
-        <button v-for="item in sections" :key="item.id" class="si-rail-item" :class="{ active: section === item.id }"
-          :disabled="loading || (busy && item.id === 'start')" @click="section = item.id">
-          <span class="si-rail-icon">
-            <GlyphIcon :name="item.icon" :size="16" />
-          </span>
-          <span class="si-rail-text">
-            <span class="si-rail-title">{{ t(item.labelKey) }}</span>
-            <span class="si-rail-desc">{{ t(`serverInstance.tabDesc.${item.id}`) }}</span>
-          </span>
-        </button>
-      </nav>
+      <!-- 左侧分页：与设置窗口、联机大厅共用同一个标签栏 -->
+      <TabRail v-model="section" :items="railItems" />
 
-      <div class="si-content relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden py-[22px] pl-[26px]" :inert="loading">
+      <div class="si-content relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-[22px] pl-[26px] pt-[22px]"
+        :inert="loading">
         <Transition :css="false" mode="out-in" @enter="enterPage" @leave="leavePage">
-          <div v-if="!instances.length" key="__empty" class="si-page flex min-h-0 flex-1 flex-col">
-            <header class="si-head mb-3.5 pr-[26px]">
-              <h2 class="si-title text-display font-extrabold">{{ t(`serverInstance.tab.${section}`) }}</h2>
-              <p class="si-sub mt-1 text-body text-dim">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+          <div v-if="!instances.length" key="__empty" class="page-scope si-page flex min-h-0 flex-1 flex-col">
+            <header class="page-head mb-4 pr-[26px]">
+              <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
+              <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
             </header>
             <p class="empty-tip">{{ t("serverInstance.noInstance") }}</p>
           </div>
-          <div v-else :key="section" class="si-page flex min-h-0 flex-1 flex-col">
-            <header class="si-head mb-3.5 pr-[26px]">
-              <h2 class="si-title text-display font-extrabold">{{ t(`serverInstance.tab.${section}`) }}</h2>
-              <p class="si-sub mt-1 text-body text-dim">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+          <div v-else :key="section" class="page-scope si-page flex min-h-0 flex-1 flex-col">
+            <header class="page-head mb-4 pr-[26px]">
+              <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
+              <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
             </header>
             <GeneralPanel v-if="section === 'general'" />
             <BasePanel v-else-if="section === 'base'" />

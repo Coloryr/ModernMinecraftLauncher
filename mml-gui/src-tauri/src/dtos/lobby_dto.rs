@@ -167,6 +167,18 @@ pub struct LobbyFrpAccountDto {
     pub max_tunnels: i32,
 }
 
+/// 后台联机会话：大厅窗口已关但房间还在时给主窗口标题栏用
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyBackgroundDto {
+    /// 房间码；加入方陶瓦不返回，为空串
+    pub room: String,
+    /// 陶瓦状态，如 host-ok / guest-ok
+    pub state: String,
+    /// 房间里的人数
+    pub members: i32,
+}
+
 /// 自定义 FRP 条目：自建 frps 的地址、端口与认证信息
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

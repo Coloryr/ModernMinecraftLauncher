@@ -824,7 +824,7 @@ onBeforeUnmount(deactivate);
       <TabRail v-if="view && !loading" v-model="section" :items="railItems" />
 
       <div class="lobby-content min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]">
-        <div class="lobby-page mx-auto flex w-full max-w-[780px] flex-col gap-3.5 px-6 py-5">
+        <div class="page-scope mx-auto flex w-full max-w-[780px] flex-col gap-3.5 px-6 py-5">
           <p v-if="loading" role="status">{{ t('lobby.verifying') }}</p>
           <p v-if="error" class="error text-red [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
 
@@ -931,7 +931,7 @@ onBeforeUnmount(deactivate);
                       <code class="selectable-text [overflow-wrap:anywhere]">{{ view.state.room || view.state.address }}</code>
                     </div>
                     <div class="flex flex-wrap items-center justify-end gap-2">
-                      <BaseButton @click="copy(view.state.room || view.state.address)">
+                      <BaseButton @click="copy(view.state.room || view.state.address || '')">
                         {{ view.state.room ? t('lobby.copyCode') : t('lobby.copyAddress') }}
                       </BaseButton>
                       <BaseButton variant="danger" :disabled="busy" @click="roomAction('leave')">
@@ -1346,7 +1346,7 @@ onBeforeUnmount(deactivate);
 /* 排版 / 间距 / 字号 / 颜色都在模板的工具类上（见 AGENTS.md §16 与 tailwind.css）：
    这里只留状态类、元素特例与断点 —— 它们要么依赖层叠，要么框架给的写法表达不了 */
 
-/* 映射前选本地游戏的条目：弹窗被 Teleport 到 body，用不了 .lobby-page 下的行卡片 */
+/* 映射前选本地游戏的条目：弹窗被 Teleport 到 body，用不了 .page-scope 下的行卡片 */
 .pick-row {
   display: flex;
   align-items: center;
@@ -1372,8 +1372,8 @@ onBeforeUnmount(deactivate);
 }
 
 /* 地址与日志要能拖选复制：body 上统一关掉了选中（base.css），这里再显式放行一次 */
-.lobby-page .selectable-text,
-.lobby-page pre {
+.page-scope .selectable-text,
+.page-scope pre {
   -webkit-user-select: text;
   user-select: text;
   cursor: text;

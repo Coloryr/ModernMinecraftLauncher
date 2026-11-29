@@ -3,7 +3,7 @@
 //
 // 状态在 useSettingsGamepad：切到别的标签时本组件会被卸载，未保存的编辑内容
 // 必须留在设置窗口那一层。
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -67,7 +67,41 @@ const {
   addAxis,
 } = props.settings;
 
-onMounted(init);
+/** 顶部配置条：贴到内容区上沿时换成吸顶那套观感 */
+const barEl = ref<HTMLElement | null>(null);
+/** 配置条是否正粘在内容区上沿 */
+const stuck = ref(false);
+/** 包住本页的滚动容器，即设置窗口的 .tab-content */
+let scroller: HTMLElement | null = null;
+
+/**
+ * 重新量配置条有没有粘在内容区上沿
+ *
+ * 纯 CSS 判断不了"粘住了"（没有 :stuck 这种伪类），只能量位置：条顶边碰到滚动区上沿就算吸住。
+ * 未吸顶时它只是页面里普通的一行，见样式里的 .gp-bar 与 .gp-bar.is-stuck。
+ */
+function syncStuck() {
+  const bar = barEl.value;
+  if (!bar || !scroller) return;
+  const next = bar.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 0.5;
+  if (next !== stuck.value) stuck.value = next;
+}
+
+onMounted(() => {
+  init();
+  scroller = barEl.value?.closest<HTMLElement>(".tab-content") ?? null;
+  scroller?.addEventListener("scroll", syncStuck, { passive: true });
+  window.addEventListener("resize", syncStuck);
+  void nextTick(syncStuck);
+});
+
+onActivated(syncStuck);
+
+onBeforeUnmount(() => {
+  scroller?.removeEventListener("scroll", syncStuck);
+  window.removeEventListener("resize", syncStuck);
+  scroller = null;
+});
 
 /** 新建弹窗的输入框：打开即聚焦，免得还要再点一下才能输入 */
 const createInput = ref<HTMLInputElement | null>(null);
@@ -202,7 +236,7 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
       <BaseSwitch :model-value="config.enabled" @update:model-value="(value) => config && (config.enabled = value)" />
     </div>
     <!-- 配置：下拉选一份；除保存外都是图标键，文字进提示 -->
-    <div class="gp-bar flex items-center gap-2.5 pb-4 border-b border-border">
+    <div ref="barEl" class="gp-bar flex items-center gap-2.5 pb-4 border-b border-border" :class="{ 'is-stuck': stuck }">
       <span class="gp-bar-label shrink-0 text-body text-dim">{{ t("winGamepad.profiles") }}</span>
       <select class="field-select gp-select grow-0 shrink basis-[220px] min-w-[120px] max-w-full" :value="editing" :aria-label="t('winGamepad.profiles')"
         @change="onPick">
@@ -413,17 +447,12 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
 </template>
 
 <style scoped>
-/* 顶部配置行吸在内容区顶部（定位与层叠留在这里，其余排版在模板的工具类上） */
+/* 顶部配置行吸在内容区顶部（定位与层叠留在这里，其余排版在模板的工具类上）。
+   两种状态：未吸顶时就是页面里普通的一行，粘到上沿才垫底 + 毛玻璃 */
 .gp-bar {
   position: sticky;
   top: 0;
   z-index: 1;
-  /* 吸顶后内容从这一条底下滚过去：页面底色 62% + 背景模糊，滚过去是一片毛玻璃而不是透出的字。
-     底色必须跟页面同色（不能用卡片色）：否则空的地方会显出一条色带，看着像块实底；
-     同色时静止状态看不到条，只有内容经过才有糊过的痕迹 */
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.06);
-  backdrop-filter: blur(16px) saturate(1.06);
   /* 铺满整条内容宽度：负外边距吃掉内容区左右留白、条里再补回来，滚过去时左右不留白边 */
   margin-left: calc(-1 * var(--set-pad-l));
   margin-right: calc(-1 * var(--set-pad-r));
@@ -431,6 +460,14 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
   padding-right: var(--set-pad-r);
   /* 吸顶时上方留一点空，控件不贴着标题栏 */
   padding-top: 10px;
+}
+
+/* 粘在上沿（.is-stuck 由本组件量位置后挂上）：内容从这一条底下滚过去，要垫一层与页面同色的
+   半透明底 + 背景模糊，才不会和这一行的控件糊在一起。底色不能取卡片色，否则静止时看成一条色带 */
+.gp-bar.is-stuck {
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.06);
+  backdrop-filter: blur(16px) saturate(1.06);
 }
 
 /* 生效中的配置：按钮此时禁用，默认的 0.5 透明度会把状态一起压掉，
