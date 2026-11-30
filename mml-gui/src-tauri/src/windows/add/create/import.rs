@@ -412,9 +412,12 @@ pub async fn add_import_server_pack(
 #[gui_macros::ipc_group("add")]
 #[gui_macros::command]
 pub async fn add_probe_server_pack(url: String) -> Result<ServerPackProbeDto, String> {
-    let (manifest, pack) = add_game::fetch_server_pack(&url)
+    let fetched = add_game::fetch_server_pack(&url)
         .await
         .map_err(|e| e.to_string())?;
+    let pack = fetched.pack;
+    let name = pack.display_name(fetched.info.as_ref());
+    let pack_version = pack.display_version(fetched.info.as_ref());
     // 首次导入也要能挑可选模组：清单里的可选项先摆出来，没勾的这次不下
     let mods = pack
         .online_list
@@ -435,12 +438,12 @@ pub async fn add_probe_server_pack(url: String) -> Result<ServerPackProbeDto, St
         })
         .collect();
     Ok(ServerPackProbeDto {
-        url: manifest,
-        name: pack.name,
+        url: fetched.manifest_url,
+        name,
         version: pack.version,
         loader: pack.loader.id().to_string(),
         loader_version: pack.loader_version,
-        pack_version: pack.pack_version,
+        pack_version,
         text: pack.text,
         file_count: pack.online_list.len() as u64,
         archive_count: pack.archive_list.len() as u64,

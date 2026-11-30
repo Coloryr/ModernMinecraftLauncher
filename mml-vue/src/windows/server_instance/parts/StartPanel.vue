@@ -31,7 +31,7 @@ const {
 
 <template>
   <!-- 与「总体设定」页同一套分组：先概要、再生成，块距交给 .page-group -->
-  <section class="si-section flex min-h-0 flex-1 flex-col overflow-y-scroll pr-[17px] [scrollbar-gutter:stable]">
+  <section class="si-section flex flex-col">
     <section class="page-group">
       <h3 class="page-group-title">{{ t("serverInstance.secSummary") }}</h3>
       <div class="si-summary">

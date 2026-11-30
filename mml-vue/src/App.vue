@@ -84,6 +84,8 @@ const windowMap: Record<WindowKind, Component> = {
   server_instance: defineAsyncComponent(
     () => import("./windows/server_instance/ServerInstanceWindow.vue"),
   ),
+  cloud: defineAsyncComponent(() => import("./windows/cloud/CloudWindow.vue")),
+  openlist: defineAsyncComponent(() => import("./windows/openlist/OpenListWindow.vue")),
 };
 
 const currentWindow = computed(() => windowMap[currentKind.value]);

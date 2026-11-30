@@ -11,6 +11,22 @@ export type ServerInstanceOptionsDto = {
   baseFiles: string[],
   resourcePacks: ServerInstancePickDto[],
   custom: ServerInstanceCustomDto[],
+  sources: string[],
+  mirrors: ServerInstanceMirrorDto[],
+  chunkThreshold: number,
+  chunkSize: number,
+  updateOnce: ServerInstanceUpdateOnceDto[],
+};
+
+export type ServerInstanceMirrorDto = {
+  from: string,
+  to: string,
+};
+
+export type ServerInstanceUpdateOnceDto = {
+  file: string,
+  generation: number,
+  enabled: boolean,
 };
 
 export type ServerInstanceCustomDto = {
@@ -70,6 +86,11 @@ export type ServerInstanceMetaDto = {
   configs: ServerInstanceConfigDto[] | null,
   modTexts: Record<string, string>,
   custom: ServerInstanceCustomDto[],
+  sources: string[],
+  mirrors: ServerInstanceMirrorDto[],
+  chunkThreshold: number,
+  chunkSize: number,
+  updateOnce: ServerInstanceUpdateOnceDto[],
 };
 
 export type ServerInstanceSnapshotDto = {

@@ -357,6 +357,7 @@ fn is_reserved_base(name: &str) -> bool {
         names::GAME_FILE,
         names::ICON_FILE,
         names::SERVER_FILE,
+        names::SERVER_INFO_FILE,
         names::SERVER_INSTANCE_ID_FILE,
     ]
     .iter()
@@ -384,6 +385,7 @@ fn is_reserved_game_file(path: &Path) -> bool {
         return false;
     };
     second.eq_ignore_ascii_case(names::SERVER_FILE)
+        || second.eq_ignore_ascii_case(names::SERVER_INFO_FILE)
         || second.eq_ignore_ascii_case(&format!("{}.sha1", names::SERVER_FILE))
         || second.eq_ignore_ascii_case(&format!("{}.old", names::SERVER_FILE))
 }

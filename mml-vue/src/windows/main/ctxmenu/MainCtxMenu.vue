@@ -7,7 +7,6 @@
 // 目标分组的选择**不在这里**：那是个弹窗，见 MainWindow 的"选择目标分组"。
 import { computed } from "vue";
 import { t } from "../../../lib/i18n";
-import { isSourceBuild } from "../../../lib/buildInfo";
 import RowMenu, { type RowMenuItem } from "../../../components/ui/RowMenu.vue";
 import type { CtxMenuState, GroupView, InstMenuAction } from "../types";
 
@@ -84,8 +83,7 @@ const items = computed<RowMenuItem[]>(() => {
       { id: "shortcut", label: t("actions.shortcut") },
       { id: "copy", label: t("actions.copyInstance") },
     ];
-    // 云存档同步：功能还没做，只在源码启动（测试版）时露出来，点了提示「制作中」
-    if (isSourceBuild) list.push({ id: "cloudSave", label: t("actions.cloudSync") });
+    list.push({ id: "cloudSave", label: t("actions.cloudSync") });
     list.push({ id: "delete", label: t("actions.delete"), danger: true, separated: true });
     return list;
   }

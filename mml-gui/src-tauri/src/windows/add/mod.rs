@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::log_text::NotifyText;
 // 带命令的子模块必须 `pub(crate)`：生成的 `tauri_commands!` 从 crate 根引用它们
+pub(crate) mod cloud;
 pub(crate) mod create;
 pub(crate) mod loader;
 pub(crate) mod model;

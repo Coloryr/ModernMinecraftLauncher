@@ -10,7 +10,7 @@ const { busy, name, version, text, url, folder, pickFolder } = ctx;
 
 <template>
   <!-- 分组与节奏照设置窗口的设置分组排：标题条 + 16px 块距，标签贴住自己的控件 -->
-  <section class="si-section flex min-h-0 flex-1 flex-col overflow-y-scroll pr-[17px] [scrollbar-gutter:stable]">
+  <section class="si-section flex flex-col">
     <section class="page-group">
       <h3 class="page-group-title">{{ t("serverInstance.secInfo") }}</h3>
       <div class="field-row-2">

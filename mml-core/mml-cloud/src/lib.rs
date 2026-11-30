@@ -1,4 +1,5 @@
-//! ColorMC 兼容云同步：SHA1 清单、差异压缩包与 HTTP 客户端。
+//! ColorMC 兼容云同步：SHA1 清单、差异压缩包与 HTTP 客户端；
+//! 以及 OpenList 只读文件源（登录、目录、下载）。
 
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
@@ -6,6 +7,9 @@ use std::{collections::BTreeMap, fmt, io};
 
 pub mod archive;
 pub mod client;
+pub mod link;
+pub mod onedrive;
+pub mod openlist;
 
 /// 相对文件名到 SHA1 的映射，排序保证修订号稳定。
 pub type Manifest = BTreeMap<String, String>;
@@ -107,6 +111,34 @@ pub struct World {
     /// 完整文件清单。
     #[serde(default)]
     pub files: Manifest,
+    /// 云端展开后的总字节数。
+    #[serde(default)]
+    pub size: u64,
+    /// 已上传的备份份数。
+    #[serde(default)]
+    pub backups: u32,
+}
+
+/// 某份存档在云端的一份完整备份。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Backup {
+    /// 备份 id，服务器生成的 UUID。
+    pub id: String,
+    /// 服务器 UTC 上传时间。
+    pub time: String,
+    /// 用户填写的备注，缺省为空。
+    #[serde(default)]
+    pub note: String,
+    /// 展开后的总字节数。
+    #[serde(default)]
+    pub size: u64,
+    /// 文件数量。
+    #[serde(default)]
+    pub files: u32,
+    /// 备份里的存档图标，Base64 PNG；没有则为空。
+    #[serde(default)]
+    pub icon: String,
 }
 
 /// 生成小写 SHA1。

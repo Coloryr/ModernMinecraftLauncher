@@ -226,7 +226,45 @@ pub async fn server_instance_get_meta(
                     content: item.content.clone(),
                 })
                 .collect(),
+            sources: meta.sources.clone(),
+            mirrors: meta
+                .mirrors
+                .iter()
+                .map(|item| crate::dtos::server_instance_dto::ServerInstanceMirrorDto {
+                    from: item.from.clone(),
+                    to: item.to.clone(),
+                })
+                .collect(),
+            chunk_threshold: meta.chunk_threshold,
+            chunk_size: if meta.chunk_size == 0 {
+                8
+            } else {
+                meta.chunk_size
+            },
+            update_once: meta
+                .update_once
+                .iter()
+                .map(|item| crate::dtos::server_instance_dto::ServerInstanceUpdateOnceDto {
+                    file: item.file.clone(),
+                    generation: item.generation,
+                    enabled: item.enabled,
+                })
+                .collect(),
         }))
+}
+
+/// 取实例的游戏目录，给「一次更新」选文件时当默认目录
+///
+/// - `uuid`: 实例 uuid
+///
+/// # 返回值
+///
+/// 游戏目录的绝对路径
+#[gui_macros::ipc_group("server_instance")]
+#[gui_macros::command]
+pub fn server_instance_game_dir(uuid: String) -> Result<String, String> {
+    let game = instance_snapshot(&uuid)?;
+    Ok(game.get_game_path().to_string_lossy().to_string())
 }
 
 /// 读取已保存的自定义编号，给模组 / 资源包表格回填

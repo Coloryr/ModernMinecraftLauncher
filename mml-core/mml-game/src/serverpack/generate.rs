@@ -76,6 +76,7 @@ pub fn build_server_pack(
         online_list,
         archive_list,
         base: None,
+        ..Default::default()
     }
 }
 

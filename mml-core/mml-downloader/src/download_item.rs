@@ -3,9 +3,14 @@
 //! 定义单个下载文件的状态跟踪结构体 [`DownloadItem`]，
 //! 使用原子变量实现线程安全的状态和进度更新。
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, AtomicU64, Ordering},
+};
 
 use mml_base::file_item::FileItemObj;
+
+use crate::plan::DownloadPlan;
 
 /// 下载项的状态机
 ///
@@ -85,6 +90,8 @@ impl DownloadItemState {
 pub struct DownloadItem {
     /// 文件基本信息，含 URL、路径、哈希等
     pub base: FileItemObj,
+    /// 本批的附加计划：候选地址、分片、源健康度
+    pub plan: Arc<DownloadPlan>,
     /// 下载时是否覆盖已存在的文件，缺省为 `false`
     pub overwrite: bool,
     /// 文件总大小，单位字节；元信息未知时为 0
@@ -106,8 +113,21 @@ impl DownloadItem {
     ///
     /// 新建的下载项，大小为 0、状态为 `Wait`
     pub fn new(file: FileItemObj) -> Self {
+        Self::with_plan(file, Arc::new(DownloadPlan::default()))
+    }
+
+    /// 创建带附加计划的下载项目
+    ///
+    /// - `file`: 文件基本信息
+    /// - `plan`: 本批的候选地址、分片与源健康度
+    ///
+    /// # 返回值
+    ///
+    /// 新建的下载项，大小为 0、状态为 `Wait`
+    pub fn with_plan(file: FileItemObj, plan: Arc<DownloadPlan>) -> Self {
         DownloadItem {
             base: file,
+            plan,
             overwrite: false,
             all_size: AtomicU64::new(0),
             now_size: AtomicU64::new(0),

@@ -6,7 +6,6 @@ use super::SERVER_PACK_SUFFIX;
 
 use std::path::Path;
 
-use mml_base::serialize_tools;
 use mml_names::{
     i18_items::error_type::{CoreResult, DataNotFoundData, ErrorType},
     names,
@@ -17,7 +16,7 @@ use uuid::Uuid;
 use crate::{
     gui_hook::{AddInstanceGui, AddModPackGui, AddModPackState},
     launcher::{ModPackType, instance_setting_obj::InstanceSettingObj},
-    serverpack::serverpack_obj::ServerPackObj,
+    serverpack::FetchedPack,
 };
 
 /// 把用户填的在线实例地址规整成 `server.json` 的下载地址
@@ -65,12 +64,9 @@ pub fn server_pack_base_url(manifest: &str) -> String {
 ///
 /// # 返回值
 ///
-/// 实际读取的清单地址（已补 `server.json`）与解析出的清单
-pub async fn fetch_server_pack(url: &str) -> CoreResult<(String, ServerPackObj)> {
-    let manifest_url = normalize_server_pack_url(url)?;
-    let data = mml_net::get_work_client().get_bytes(&manifest_url).await?;
-    let pack = serialize_tools::json_from_bytes::<ServerPackObj>(&data)?;
-    Ok((manifest_url, pack))
+/// 见 [`FetchedPack`]；同时带回同目录的 `server_info.json`
+pub async fn fetch_server_pack(url: &str) -> CoreResult<FetchedPack> {
+    crate::serverpack::source::fetch_pack_from(url).await
 }
 
 /// 从在线服务器包创建实例，并把包内容同步下来
@@ -132,18 +128,24 @@ pub async fn install_server_pack_from_url_with_skip(
         gui.set_state(AddModPackState::CheckServerPack);
         gui.set_now(0, None);
     }
-    let (manifest_url, pack) = fetch_server_pack(url).await?;
-    let base_url = server_pack_base_url(&manifest_url);
+    let fetched = fetch_server_pack(url).await?;
+    let base_url = fetched.base_url.clone();
+    let pack_name = fetched.pack.display_name(fetched.info.as_ref());
+    let version = fetched.pack.version.clone();
+    let loader = fetched.pack.loader;
+    let loader_version = fetched.pack.loader_version.clone();
+    let icon = fetched.pack.icon.clone();
+    let pack = fetched.pack;
 
     if cancel.is_cancelled() {
         return Err(ErrorType::TaskCancel);
     }
 
     let obj = InstanceSettingObj {
-        name: name.unwrap_or(pack.name.clone()),
-        version: pack.version.clone(),
-        loader: pack.loader,
-        loader_version: pack.loader_version.clone(),
+        name: name.unwrap_or(pack_name),
+        version,
+        loader,
+        loader_version,
         is_modpack: true,
         modpack_type: ModPackType::ServerPack,
         server_url: Some(base_url.clone()),
@@ -159,8 +161,7 @@ pub async fn install_server_pack_from_url_with_skip(
         gui.set_now(0, Some(total));
     }
 
-    // 图标名先取出来：清单本体要整个交给同步流程
-    let icon = pack.icon.clone();
+    // 图标名已在拉清单时取出：清单本体要整个交给同步流程
     // 进度推到添加窗口的弹窗上：整批一个下载任务，完成数从任务表同步
     let progress_gui = pack_gui.clone();
     let report = move |done: usize, all: usize| {
@@ -213,24 +214,26 @@ pub async fn upgrade_server_pack(
     cancel: CancellationToken,
     skip: &[String],
 ) -> CoreResult<()> {
-    let url = game
-        .server_url
-        .clone()
-        .filter(|item| !item.trim().is_empty())
-        .ok_or(ErrorType::DataNotFound(DataNotFoundData::Info))?;
-
     // 先拉远端清单，再谈对比：几万个条目的包光下载清单就要一会儿
     if let Some(gui) = &gui {
         gui.set_state(AddModPackState::CheckServerPack);
         gui.set_now(0, None);
     }
-    let (manifest_url, pack) = fetch_server_pack(&url).await?;
+    let fetched = game.fetch_sync_pack(false).await?;
+    // 清单没变就直接收工；server_info.json 的 Sha1 让这一趟不必下载整份清单
+    if fetched.unchanged {
+        if let Some(gui) = &gui {
+            gui.set_state(AddModPackState::Done);
+            gui.set_now(0, Some(0));
+        }
+        return Ok(());
+    }
+    let base_url = fetched.base_url.clone();
+    let pack = fetched.pack;
     // 图标名先取出来：清单本体要整个交给同步流程
     let icon = pack.icon.clone();
 
     let total = pack.online_list.len() + pack.archive_list.len();
-    // 版本号没变就不必重下图标
-    let same_version = game.same_pack_version(&pack.pack_version);
     if let Some(gui) = &gui {
         gui.set_state(AddModPackState::CheckFile);
         gui.set_now(0, Some(total));
@@ -260,10 +263,7 @@ pub async fn upgrade_server_pack(
     }
 
     // 图标会随清单换，按新清单再取一次；下不下来都不影响实例可用
-    if !same_version {
-        let base = server_pack_base_url(&manifest_url);
-        download_server_pack_icon(&game.uuid, game, &base, icon.as_deref()).await;
-    }
+    download_server_pack_icon(&game.uuid, game, &base_url, icon.as_deref()).await;
 
     if let Some(gui) = &gui {
         gui.set_state(AddModPackState::Done);

@@ -1,6 +1,6 @@
 //! HTTP 协议不把密钥放在 URL；所有响应均有大小和时间限制。
 
-use crate::{Error, MAX_ARCHIVE, Manifest, Result, World, archive, revision};
+use crate::{Backup, Error, MAX_ARCHIVE, Manifest, Result, World, archive, revision};
 use reqwest::{Client as HttpClient, RequestBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,6 +37,34 @@ pub struct Storage {
     pub used: u64,
     /// 总配额，单位字节。
     pub size: u64,
+}
+
+/// 云端实例配置（实例同步）的状态。
+#[derive(Clone, Debug, Deserialize)]
+pub struct ConfigInfo {
+    /// 最近上传时间，UTC。
+    #[serde(default)]
+    pub time: String,
+    /// 展开后的总字节数。
+    #[serde(default)]
+    pub size: u64,
+    /// 文件数量。
+    #[serde(default)]
+    pub files: u32,
+    /// 清单修订号，用于拒绝并发覆盖。
+    #[serde(default)]
+    pub revision: String,
+}
+
+/// 云端实例列表里的一条。
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct RemoteInstance {
+    /// 云端实例 UUID。
+    #[serde(rename = "UUID")]
+    pub uuid: String,
+    /// 实例名。
+    pub name: String,
 }
 
 /// 含超时与鉴权头的云同步客户端。
@@ -120,9 +148,11 @@ impl Client {
     }
 
     async fn json(&self, action: &str, uuid: &str, name: &str) -> Result<Value> {
-        Ok(serde_json::from_slice(
-            &Self::response(self.request(action, uuid, name)).await?,
-        )?)
+        Self::json_request(self.request(action, uuid, name)).await
+    }
+
+    async fn json_request(request: RequestBuilder) -> Result<Value> {
+        Ok(serde_json::from_slice(&Self::response(request).await?)?)
     }
 
     /// 校验密钥并读取配额。
@@ -135,6 +165,16 @@ impl Client {
         Ok(serde_json::from_value(
             self.json("getstate", "", "").await?,
         )?)
+    }
+
+    /// 列出当前客户端密钥下的全部云端实例。
+    ///
+    /// # 返回值
+    ///
+    /// 实例 UUID 与名字；没有实例时为空表。
+    pub async fn instances(&self) -> Result<Vec<RemoteInstance>> {
+        let value = self.json("getlist", "", "").await?;
+        Ok(serde_json::from_value(value["list"].clone())?)
     }
 
     /// 查询实例启用状态。
@@ -175,6 +215,84 @@ impl Client {
     pub async fn worlds(&self, uuid: &str) -> Result<Vec<World>> {
         let value = self.json("getworldlist", uuid, "").await?;
         Ok(serde_json::from_value(value["list"].clone())?)
+    }
+
+    /// 读取云端实例配置的元数据。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 时间、大小与文件数；云端还没有配置时返回 `err.cloudMissing`。
+    pub async fn config_info(&self, uuid: &str) -> Result<ConfigInfo> {
+        Ok(serde_json::from_value(
+            self.json("getconfiginfo", uuid, "").await?,
+        )?)
+    }
+
+    /// 读取云端实例配置的文件清单。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 相对实例根目录的清单；云端还没有配置时返回 `err.cloudMissing`。
+    pub async fn config_files(&self, uuid: &str) -> Result<Manifest> {
+        let value = self.json("getconfigfiles", uuid, "").await?;
+        Ok(serde_json::from_value(value["list"].clone())?)
+    }
+
+    /// 把本地实例配置（配置文件与模组）的差异上传到云端。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    /// - `local`: 本地配置清单，用 `archive::scan_paths` 生成
+    ///
+    /// # 返回值
+    ///
+    /// true 表示传输了差异，false 表示内容相同。
+    pub async fn upload_config(&self, uuid: &str, root: &Path, local: &Manifest) -> Result<bool> {
+        let remote = match self.config_files(uuid).await {
+            Ok(manifest) => manifest,
+            Err(err) if err.key == "err.cloudMissing" => Manifest::new(),
+            Err(err) => return Err(err),
+        };
+        let Some(bytes) = archive::delta(root, local, &remote)? else {
+            return Ok(false);
+        };
+        Self::response(
+            self.request("putconfig", uuid, "")
+                .header("if-match", revision(&remote))
+                .header("content-type", "application/zip")
+                .body(bytes),
+        )
+        .await?;
+        Ok(true)
+    }
+
+    /// 下载云端实例配置并应用到本地实例目录，只触碰配置与模组文件。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    /// - `backups`: 被覆盖文件的备份父目录
+    /// - `local`: 本地配置清单，用于把云端已删除的文件也从本地移除
+    ///
+    /// # 返回值
+    ///
+    /// true 表示应用了差异，false 表示云端与本地相同。
+    pub async fn download_config(
+        &self,
+        uuid: &str,
+        root: &Path,
+        backups: &Path,
+        local: &Manifest,
+    ) -> Result<bool> {
+        let bytes = Self::response(self.request("pullconfig", uuid, "").json(local)).await?;
+        if serde_json::from_slice::<Value>(&bytes).is_ok() {
+            return Ok(false);
+        }
+        archive::apply_scoped(root, &bytes, backups)?;
+        Ok(true)
     }
 
     /// 上传一个存档的新增、修改和删除文件。
@@ -239,6 +357,105 @@ impl Client {
         }
         archive::apply(root, &bytes, backups)?;
         Ok(true)
+    }
+
+    /// 列出某个云端存档已上传的完整备份。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `name`: 存档目录名
+    ///
+    /// # 返回值
+    ///
+    /// 按上传时间倒序的备份列表。
+    pub async fn world_backups(&self, uuid: &str, name: &str) -> Result<Vec<Backup>> {
+        archive::validate_name(name)?;
+        let value = self.json("getworldbackups", uuid, name).await?;
+        Ok(serde_json::from_value(value["list"].clone())?)
+    }
+
+    /// 把本地存档当前内容作为一份完整备份上传。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `name`: 存档目录名
+    /// - `root`: 本地存档目录
+    /// - `note`: 用户备注，空串表示不写
+    ///
+    /// # 返回值
+    ///
+    /// 服务端生成的备份元数据。
+    pub async fn upload_world_backup(
+        &self,
+        uuid: &str,
+        name: &str,
+        root: &Path,
+        note: &str,
+    ) -> Result<Backup> {
+        archive::validate_name(name)?;
+        if !root.is_dir() {
+            return Err(Error::new("err.cloudMissing"));
+        }
+        let local = archive::scan(root)?;
+        let bytes = archive::zip_manifest(root, &local)?;
+        let note: String = url::form_urlencoded::byte_serialize(note.as_bytes()).collect();
+        let value = Self::json_request(
+            self.request("putworldbackup", uuid, name)
+                .header("note", note)
+                .header("content-type", "application/zip")
+                .body(bytes),
+        )
+        .await?;
+        Ok(serde_json::from_value(value["backup"].clone())?)
+    }
+
+    /// 下载一份云端备份并应用到本地存档目录。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `name`: 存档目录名
+    /// - `id`: 备份 id
+    /// - `root`: 本地存档目录
+    /// - `backups`: 被覆盖文件的备份父目录
+    ///
+    /// # 返回值
+    ///
+    /// 应用成功时返回空结果。
+    pub async fn download_world_backup(
+        &self,
+        uuid: &str,
+        name: &str,
+        id: &str,
+        root: &Path,
+        backups: &Path,
+    ) -> Result<()> {
+        archive::validate_name(name)?;
+        archive::validate_name(id)?;
+        let bytes = Self::response(
+            self.request("pullworldbackup", uuid, name)
+                .header("backup", id)
+                .header("content-type", "application/zip"),
+        )
+        .await?;
+        archive::apply_scoped(root, &bytes, backups)?;
+        Ok(())
+    }
+
+    /// 删除一份云端备份。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `name`: 存档目录名
+    /// - `id`: 备份 id
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功时返回空结果。
+    pub async fn delete_world_backup(&self, uuid: &str, name: &str, id: &str) -> Result<()> {
+        archive::validate_name(name)?;
+        archive::validate_name(id)?;
+        Self::json_request(
+            self.request("deleteworldbackup", uuid, name)
+                .header("backup", id),
+        )
+        .await?;
+        Ok(())
     }
 
     /// 删除一个云端存档。

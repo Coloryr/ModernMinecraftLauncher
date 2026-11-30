@@ -68,6 +68,8 @@ pub const MANIFEST_FILE: &str = "manifest.json";
 pub const MODRINTH_FILE: &str = "modrinth.index.json";
 pub const ICON_FILE: &str = "icon.png";
 pub const SERVER_FILE: &str = "server.json";
+/// 服务器包信息：包名、版本、更新日志与清单 SHA-1，与 server.json 放在同一发布目录
+pub const SERVER_INFO_FILE: &str = "server_info.json";
 /// 服务器实例自定义编号映射，放在实例根目录
 pub const SERVER_INSTANCE_ID_FILE: &str = "server_instance_ids.json";
 pub const SERVER_OLD_FILE: &str = "server.old.json";

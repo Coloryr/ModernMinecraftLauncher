@@ -192,12 +192,16 @@ fn probe_reads_manifest_summary() {
     ensure_init();
     let port = json_server(manifest());
 
-    let (url, pack) = block_on(mml_game::add_game::fetch_server_pack(&format!(
+    let fetched = block_on(mml_game::add_game::fetch_server_pack(&format!(
         "http://127.0.0.1:{port}"
     )))
     .expect("探测应成功");
+    let pack = fetched.pack;
 
-    assert_eq!(url, format!("http://127.0.0.1:{port}/server.json"));
+    assert_eq!(
+        fetched.manifest_url,
+        format!("http://127.0.0.1:{port}/server.json")
+    );
     assert_eq!(pack.name, "ATM10 测试实例");
     assert_eq!(pack.version, "1.21.1");
     assert_eq!(pack.loader, LoaderType::NeoForge);

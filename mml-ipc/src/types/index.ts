@@ -32,6 +32,8 @@ export * from "./dtos/main_dto";
 export * from "./dtos/minecraft_dto";
 export * from "./dtos/mod_export_dto";
 export * from "./dtos/motd_dto";
+export * from "./dtos/onedrive_dto";
+export * from "./dtos/openlist_dto";
 export * from "./dtos/resource_dto";
 export * from "./dtos/server_instance_dto";
 export * from "./dtos/settings_dto/launch";

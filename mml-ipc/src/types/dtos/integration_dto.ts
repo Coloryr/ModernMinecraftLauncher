@@ -5,18 +5,55 @@ export type CloudConfigDto = {
   serverKey: string,
   clientKey: string,
   remoteUuid: string,
+  serverId: string,
+};
+
+export type CloudServerDto = {
+  id: string,
+  name: string,
+  server: string,
+  serverKey: string,
+  clientKey: string,
+};
+
+export type CloudRemoteInstanceDto = {
+  uuid: string,
+  name: string,
+  downloaded: boolean,
+  localUuid: string,
+  localName: string,
+};
+
+export type CloudInstanceDto = {
+  exists: boolean,
+  time: string,
+  size: number,
+  files: number,
 };
 
 export type CloudWorldDto = {
   name: string,
   time: string,
   files: number,
+  size: number,
+  backups: number,
+  icon: string,
+};
+
+export type CloudBackupDto = {
+  id: string,
+  time: string,
+  note: string,
+  size: number,
+  files: number,
+  icon: string,
 };
 
 export type CloudStatusDto = {
   enabled: boolean,
   used: number,
   quota: number,
+  instance: CloudInstanceDto,
   worlds: CloudWorldDto[],
 };
 

@@ -38,6 +38,9 @@ pub struct InstanceInfoDto {
     pub fid: Option<String>,
     /// 在线网络整合包地址，即 ServerPack
     pub server_url: Option<String>,
+    /// 手动追加的清单来源，按顺序排在清单自带的 Sources 之后
+    #[serde(default)]
+    pub server_sources: Vec<String>,
     /// 游戏内语言
     pub lang: Option<String>,
     /// 渲染器：default / opengl / vulkan，取自实例 options.txt 的 preferredGraphicsBackend；

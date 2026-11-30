@@ -11,7 +11,7 @@ const { baseEntries, pickedBase, pickAllBase, toggleBase, refreshBase, busy, loa
 </script>
 
 <template>
-<section class="si-section stretch flex min-h-0 flex-1 flex-col gap-2 overflow-hidden pr-[26px]">
+<section class="si-section stretch flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div class="si-section-head flex items-center gap-2">
     <span class="si-counter shrink-0 text-meta text-dim [font-variant-numeric:tabular-nums]">{{ t("serverInstance.baseCount", { n: pickedBase.size }) }}</span>
     <BaseButton size="sm" :disabled="busy || !baseEntries.length" @click="pickAllBase(true)">

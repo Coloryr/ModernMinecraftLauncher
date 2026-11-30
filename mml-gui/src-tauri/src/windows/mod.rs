@@ -26,6 +26,8 @@ pub mod lobby;
 pub mod log;
 pub mod main;
 pub mod minecraft;
+pub mod onedrive;
+pub mod openlist;
 pub mod resource;
 pub(crate) mod server_instance;
 pub mod settings;

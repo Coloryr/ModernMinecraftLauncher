@@ -328,12 +328,37 @@ pub struct InstancePatch {
     /// 在线整合包地址
     #[serde(default, deserialize_with = "double_option")]
     pub server_url: Option<Option<String>>,
+    /// 手动追加的清单来源；传空表表示清空
+    #[serde(default)]
+    pub server_sources: Option<Vec<String>>,
     /// 游戏内语言
     pub lang: Option<String>,
     /// 渲染器：default / opengl / vulkan，未知值按 default
     pub renderer: Option<String>,
     /// 日志编码：utf8 / gbk
     pub log_encoding: Option<String>,
+}
+
+/// 实例的清单来源，给来源管理弹窗
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerPackSourcesDto {
+    /// 实例网址，即最初填的那个发布目录
+    pub entry: String,
+    /// 本地清单里自带的来源，只读
+    pub manifest: Vec<String>,
+    /// 实例设置里手动追加的来源，可编辑
+    pub manual: Vec<String>,
+}
+
+/// 单源测试结果
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerPackSourceTestDto {
+    /// 包名
+    pub name: String,
+    /// 包版本
+    pub version: String,
 }
 
 /// 方块窗口的用户数据：左栏顺序 / 自建分组 / 收藏

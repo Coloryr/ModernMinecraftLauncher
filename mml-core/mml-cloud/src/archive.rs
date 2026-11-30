@@ -127,35 +127,75 @@ fn scan_dir(root: &Path, dir: &Path, files: &mut Manifest, total: &mut u64) -> R
         if meta.file_type().is_symlink() {
             return Err(Error::new("err.cloudPath"));
         }
-        let entry_path = entry.path();
-        let name = entry_path
-            .strip_prefix(root)
-            .map_err(|_| Error::new("err.cloudPath"))?
-            .to_str()
-            .ok_or_else(|| Error::new("err.cloudPath"))?
-            .replace('\\', "/");
-        relative_path(&name)?;
         if meta.is_dir() {
             scan_dir(root, &entry.path(), files, total)?;
-        } else if meta.is_file() && name != DELETE_FILE && name != "session.lock" {
-            *total = total.saturating_add(meta.len());
-            if *total > MAX_UNPACKED || files.len() >= MAX_FILES {
-                return Err(Error::new("err.cloudLimit"));
-            }
-            let mut file = File::open(entry.path())?;
-            let mut hash = Sha1::new();
-            let mut buffer = [0u8; 64 * 1024];
-            loop {
-                let n = file.read(&mut buffer)?;
-                if n == 0 {
-                    break;
-                }
-                hash.update(&buffer[..n]);
-            }
-            files.insert(name, crate::hex(&hash.finalize()));
+        } else if meta.is_file() {
+            insert_file(root, &entry.path(), files, total)?;
         }
     }
     Ok(())
+}
+
+fn insert_file(root: &Path, path: &Path, files: &mut Manifest, total: &mut u64) -> Result<()> {
+    let name = path
+        .strip_prefix(root)
+        .map_err(|_| Error::new("err.cloudPath"))?
+        .to_str()
+        .ok_or_else(|| Error::new("err.cloudPath"))?
+        .replace('\\', "/");
+    relative_path(&name)?;
+    if name == DELETE_FILE || name == "session.lock" {
+        return Ok(());
+    }
+    let meta = fs::symlink_metadata(path)?;
+    *total = total.saturating_add(meta.len());
+    if *total > MAX_UNPACKED || files.len() >= MAX_FILES {
+        return Err(Error::new("err.cloudLimit"));
+    }
+    let mut file = File::open(path)?;
+    let mut hash = Sha1::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+    }
+    files.insert(name, crate::hex(&hash.finalize()));
+    Ok(())
+}
+
+/// 只扫描指定的相对路径，用于实例配置同步。
+///
+/// - `root`: 实例根目录
+/// - `paths`: 相对路径，可以是目录或单个文件；不存在的条目直接跳过
+///
+/// # 返回值
+///
+/// 这些路径下的普通文件清单，相对 `root` 且统一用斜杠。
+pub fn scan_paths(root: &Path, paths: &[&str]) -> Result<Manifest> {
+    regular_root(root)?;
+    let mut files = Manifest::new();
+    let mut total = 0;
+    for item in paths {
+        let relative = relative_path(item)?;
+        let path = root.join(&relative);
+        if !path.try_exists()? {
+            continue;
+        }
+        let meta = fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            return Err(Error::new("err.cloudPath"));
+        }
+        if meta.is_dir() {
+            scan_dir(root, &path, &mut files, &mut total)?;
+        } else if meta.is_file() {
+            insert_file(root, &path, &mut files, &mut total)?;
+        }
+    }
+    validate_manifest(&files)?;
+    Ok(files)
 }
 
 /// 验证清单中的路径、SHA1 与数量。
@@ -423,4 +463,71 @@ pub fn apply(target: &Path, bytes: &[u8], backup_root: &Path) -> Result<Option<P
         let _ = fs::remove_dir_all(&staging);
     }
     result
+}
+
+/// 把一份清单打成完整 ZIP，用于配置同步与备份下载。
+///
+/// - `root`: 清单对应的目录
+/// - `manifest`: 要打包的文件清单
+///
+/// # 返回值
+///
+/// ZIP 字节；清单为空时返回缺失错误。
+pub fn zip_manifest(root: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
+    delta(root, manifest, &Manifest::new())?.ok_or_else(|| Error::new("err.cloudMissing"))
+}
+
+/// 把差异包直接应用到已有目录，只触碰包里列出的文件。
+///
+/// 实例同步的目录里混着游戏本体与存档，不能整目录替换；被覆盖或删除的旧文件
+/// 先复制到 `backup_root/<uuid>/<相对路径>`，需要时可以手工还原。
+///
+/// - `root`: 目标根目录
+/// - `bytes`: 差异包
+/// - `backup_root`: 旧文件备份的父目录
+///
+/// # 返回值
+///
+/// 有文件被改动时返回本次备份目录，否则返回 `None`。
+pub fn apply_scoped(root: &Path, bytes: &[u8], backup_root: &Path) -> Result<Option<PathBuf>> {
+    let patch = unpack(bytes)?;
+    fs::create_dir_all(root)?;
+    let backup = backup_root.join(Uuid::new_v4().to_string());
+    let mut touched = false;
+
+    let backup_file = |relative: &str| -> Result<()> {
+        let source = root.join(relative_path(relative)?);
+        if !source.is_file() {
+            return Ok(());
+        }
+        let target = backup.join(relative_path(relative)?);
+        fs::create_dir_all(target.parent().ok_or_else(|| Error::new("err.cloudPath"))?)?;
+        fs::copy(&source, &target)?;
+        Ok(())
+    };
+
+    for name in &patch.deleted {
+        let path = root.join(relative_path(name)?);
+        if path.is_file() {
+            backup_file(name)?;
+            fs::remove_file(path)?;
+            touched = true;
+        }
+    }
+    for (name, data) in &patch.files {
+        let path = root.join(relative_path(name)?);
+        if path.exists() {
+            backup_file(name)?;
+        }
+        fs::create_dir_all(path.parent().ok_or_else(|| Error::new("err.cloudPath"))?)?;
+        // 先写临时文件再替换，写一半失败不会毁掉原文件
+        let temporary = path.with_extension(format!("cloud-{}.tmp", Uuid::new_v4()));
+        fs::write(&temporary, data)?;
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        fs::rename(&temporary, &path)?;
+        touched = true;
+    }
+    Ok(touched.then_some(backup))
 }

@@ -437,6 +437,8 @@ pub enum ErrorType {
     IpcBindError(ErrorData),
     /// 独立云同步服务器无法启动或继续服务。
     CloudServerFailed(ErrorData),
+    /// 独立云同步服务器管理命令失败。
+    CloudServerCli(ErrorData),
     /// IPC：接受连接失败
     IpcAcceptError(ErrorData),
     /// IPC：发送数据失败

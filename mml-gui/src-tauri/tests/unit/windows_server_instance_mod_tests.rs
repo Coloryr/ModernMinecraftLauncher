@@ -79,6 +79,11 @@ fn options(
             })
             .collect(),
         custom: Vec::new(),
+        sources: Vec::new(),
+        mirrors: Vec::new(),
+        chunk_threshold: 0,
+        chunk_size: 8,
+        update_once: Vec::new(),
     }
 }
 
@@ -556,7 +561,7 @@ fn mods_follow_selection_and_exclusions() {
 
 /// 目录同步方式：压缩包与逐文件各写各的
 #[test]
-fn mml_pack_writes_manifest_sidecar_and_archive() {
+fn mml_pack_writes_manifest_and_archive() {
     // 打压缩包会打日志，日志系统每进程只 boot 一次
     crate::test_support::ensure_boot();
     let base = crate::test_support::temp_dir("server-instance-mml");
@@ -607,9 +612,9 @@ fn mml_pack_writes_manifest_sidecar_and_archive() {
     assert!(local.fid.as_deref().unwrap_or_default().starts_with("custom-f-"));
     assert_eq!(
         local.url.as_deref(),
-        Some("https://example.invalid/pack/mods/local.jar")
+        Some("https://example.invalid/pack/files/mods/local.jar")
     );
-    assert_eq!(fs::read(out.join("mods/local.jar")).unwrap(), b"local");
+    assert_eq!(fs::read(out.join("files/mods/local.jar")).unwrap(), b"local");
     assert_eq!(pack.archive_list.len(), 1);
     assert_eq!(pack.archive_list[0].file, "config.zip");
     assert_eq!(pack.archive_list[0].dir, "config");
@@ -620,13 +625,20 @@ fn mml_pack_writes_manifest_sidecar_and_archive() {
     );
     assert!(out.join("config.zip").is_file());
 
-    // 客户端逐字比对 SHA1，末尾多一个换行就永远对不上
-    let sidecar = fs::read_to_string(out.join("server.json.sha1")).unwrap();
-    assert_eq!(sidecar, sha1(&manifest));
-    assert!(!sidecar.ends_with('\n'));
+    // 清单不再写包名与版本，也不再有 .sha1 旁文件
+    assert_eq!(pack.name, "");
+    assert_eq!(pack.pack_version, "");
+    assert!(!out.join("server.json.sha1").exists());
+    assert!(!out.join("mods/local.jar").exists(), "托管文件改放 files/ 下");
+    // server_info.json 的 Sha1 是写完清单之后再算的
+    let info: mml_game::serverpack::serverpack_obj::ServerInfoObj =
+        serde_json::from_slice(&fs::read(out.join("server_info.json")).unwrap()).unwrap();
+    assert_eq!(info.sha1, sha1(&manifest));
+    assert_eq!(info.pack_version, "1.0.0");
+    assert_eq!(info.name, "服务器");
 
     assert_eq!(result.manifest, "server.json");
-    assert_eq!(result.files, ["config.zip", "mods"]);
+    assert_eq!(result.files, ["config.zip", "files", "server_info.json"]);
     // 三个文件都同步：online.jar、local.jar 与 config/a.toml
     assert_eq!(result.count, 3);
 
@@ -671,10 +683,10 @@ fn mml_mixes_archive_and_per_file_dirs() {
     assert_eq!(pack.online_list[0].file, "kubejs/startup.js");
     assert_eq!(
         pack.online_list[0].url.as_deref(),
-        Some("https://example.invalid/pack/kubejs/startup.js")
+        Some("https://example.invalid/pack/files/kubejs/startup.js")
     );
-    assert_eq!(fs::read(out.join("kubejs/startup.js")).unwrap(), b"js");
-    assert_eq!(result.files, ["config.zip", "kubejs"]);
+    assert_eq!(fs::read(out.join("files/kubejs/startup.js")).unwrap(), b"js");
+    assert_eq!(result.files, ["config.zip", "files", "server_info.json"]);
     assert_eq!(result.count, 2);
 
     crate::test_support::cleanup(&[&base, &out]);
@@ -736,9 +748,9 @@ fn mods_take_manual_url_over_recorded() {
         .unwrap();
     assert_eq!(
         b.url.as_deref(),
-        Some("https://example.invalid/pack/mods/b.jar")
+        Some("https://example.invalid/pack/files/mods/b.jar")
     );
-    assert_eq!(fs::read(out.join("mods/b.jar")).unwrap(), b"b");
+    assert_eq!(fs::read(out.join("files/mods/b.jar")).unwrap(), b"b");
 
     crate::test_support::cleanup(&[&base, &out]);
 }
@@ -786,7 +798,7 @@ fn mml_resource_pack_with_source_is_not_copied() {
     assert_eq!(pack.online_list[0].pid.as_deref(), Some("111"));
     // 用了在线地址就不复制
     assert!(!out.join("resourcepacks/p.zip").exists());
-    assert!(result.files.is_empty());
+    assert_eq!(result.files, ["server_info.json"]);
     assert_eq!(result.count, 1);
 
     crate::test_support::cleanup(&[&base, &out]);
@@ -820,7 +832,7 @@ fn mml_resource_packs_are_hosted_per_file() {
     assert_eq!(pack.online_list.len(), 1);
     assert_eq!(
         pack.online_list[0].url.as_deref(),
-        Some("https://example.invalid/pack/resourcepacks/%E4%B8%AD%E6%96%87%201.zip")
+        Some("https://example.invalid/pack/files/resourcepacks/%E4%B8%AD%E6%96%87%201.zip")
     );
     assert_eq!(
         pack.online_list[0].sha1.as_deref(),
@@ -828,10 +840,10 @@ fn mml_resource_packs_are_hosted_per_file() {
     );
     assert!(pack.archive_list.is_empty());
     assert_eq!(
-        fs::read(out.join("resourcepacks/中文 1.zip")).unwrap(),
+        fs::read(out.join("files/resourcepacks/中文 1.zip")).unwrap(),
         b"pack"
     );
-    assert_eq!(result.files, ["resourcepacks"]);
+    assert_eq!(result.files, ["files", "server_info.json"]);
     assert_eq!(result.count, 1);
 
     crate::test_support::cleanup(&[&base, &out]);
@@ -1352,9 +1364,9 @@ fn mml_uses_edited_custom_ids() {
     assert!(item.custom);
     assert_eq!(
         item.url.as_deref(),
-        Some("https://example.invalid/pack/mods/local.jar")
+        Some("https://example.invalid/pack/files/mods/local.jar")
     );
-    assert!(out.join("mods/local.jar").is_file());
+    assert!(out.join("files/mods/local.jar").is_file());
 
     // 已生成过的自定义项目编号锁定，改项目号无效；文件号仍可改
     let mut second_options = options.clone();
@@ -1718,7 +1730,7 @@ fn custom_content_writes_hosted_file() {
     .unwrap();
 
     assert_eq!(
-        fs::read_to_string(out.join("config").join("late.toml")).unwrap(),
+        fs::read_to_string(out.join("files").join("config").join("late.toml")).unwrap(),
         text,
         "内容要落到输出文件夹"
     );
@@ -1729,7 +1741,7 @@ fn custom_content_writes_hosted_file() {
     assert!(item.custom, "内容文件走自定义编号");
     assert_eq!(
         item.url.as_deref(),
-        Some("https://example.invalid/pack/config/late.toml")
+        Some("https://example.invalid/pack/files/config/late.toml")
     );
     assert_eq!(item.sha1.as_deref(), Some(sha1(text.as_bytes()).as_str()));
 
@@ -1794,3 +1806,88 @@ fn mod_text_goes_to_manifest_and_meta() {
     crate::test_support::cleanup(&[&instance, &out]);
 }
 
+/// 同步设置：来源、镜像、分片与一次更新都写进清单，文件按约定落盘
+#[test]
+fn mml_sync_settings_write_sources_chunks_and_once() {
+    use crate::dtos::server_instance_dto::{ServerInstanceMirrorDto, ServerInstanceUpdateOnceDto};
+
+    crate::test_support::ensure_boot();
+    let base = crate::test_support::temp_dir("server-instance-sync");
+    let out = crate::test_support::temp_dir("server-instance-sync-out");
+    fs::create_dir_all(base.join("mods")).unwrap();
+    fs::create_dir_all(base.join("config")).unwrap();
+    // 1.2 MiB：超过 1 MiB 门限，单片装得下
+    fs::write(base.join("mods/big.jar"), vec![7u8; 1_200_000]).unwrap();
+    fs::write(base.join("config/once.cfg"), b"once").unwrap();
+
+    let mut options = options(&["mods/big.jar"], &[], &[]);
+    options.sources = vec!["https://backup.example/pack/server.json".into()];
+    options.mirrors = vec![ServerInstanceMirrorDto {
+        from: String::new(),
+        to: "https://mirror.example/pack".into(),
+    }];
+    options.chunk_threshold = 1;
+    options.chunk_size = 4;
+    options.update_once = vec![ServerInstanceUpdateOnceDto {
+        file: "config/once.cfg".into(),
+        generation: 2,
+        enabled: true,
+    }];
+    let contents = contents(&base, &options);
+    generate_mml(
+        &game(),
+        &HashMap::new(),
+        &base,
+        &out,
+        "https://example.invalid/pack",
+        &options,
+        &contents,
+        &|_, _, _| {},
+    )
+    .unwrap();
+
+    let pack: ServerPackObj =
+        serde_json::from_slice(&fs::read(out.join("server.json")).unwrap()).unwrap();
+    assert_eq!(
+        pack.sources,
+        vec!["https://backup.example/pack/server.json".to_string()]
+    );
+    assert_eq!(pack.download_sources.len(), 1);
+    assert_eq!(pack.download_sources[0].to, "https://mirror.example/pack/");
+
+    let chunks = pack.chunks.as_ref().expect("应写分片索引");
+    let entry = chunks.files.get("mods/big.jar").expect("大文件应进分片");
+    assert_eq!(entry.parts.len(), 1);
+    assert_eq!(entry.size, 1_200_000);
+    assert_eq!(entry.chunk_size, 4 * 1024 * 1024);
+    let part = out
+        .join("chunks")
+        .join(&entry.sha256)
+        .join("4194304")
+        .join("000001.part");
+    assert!(part.is_file());
+
+    assert_eq!(pack.update_once.len(), 1);
+    let once = &pack.update_once[0];
+    assert_eq!(once.file, "config/once.cfg");
+    assert_eq!(once.generation, 2);
+    assert_eq!(
+        once.url,
+        "https://example.invalid/pack/files/config/once.cfg"
+    );
+    assert!(once.sha1.is_some() && once.sha256.is_some());
+    assert!(out.join("files/config/once.cfg").is_file());
+    // 一次更新不写进 Files
+    assert!(!pack.online_list.iter().any(|item| item.file == "config/once.cfg"));
+    // 包名与版本只在 server_info.json 里，清单顶层不再出现
+    let raw: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("server.json")).unwrap()).unwrap();
+    assert!(raw.get("Name").is_none());
+    assert!(raw.get("PackVersion").is_none());
+    assert!(raw.get("Sources").is_some());
+    assert!(raw.get("DownloadSources").is_some());
+    assert!(raw.get("Chunks").is_some());
+    assert!(raw.get("UpdateOnce").is_some());
+
+    crate::test_support::cleanup(&[&base, &out]);
+}

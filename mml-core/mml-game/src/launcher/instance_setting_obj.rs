@@ -139,6 +139,9 @@ pub struct InstanceSettingObj {
     /// 服务器实例网址
     #[serde(rename = "ServerUrl")]
     pub server_url: Option<String>,
+    /// 手动追加的清单来源，按顺序排在清单自带的 Sources 之后；空表示只用清单与网址
+    #[serde(rename = "ServerSources")]
+    pub server_sources: Vec<String>,
     /// 自定义模组加载器
     #[serde(rename = "CustomLoader")]
     pub custom_loader: Option<CustomLoaderObj>,

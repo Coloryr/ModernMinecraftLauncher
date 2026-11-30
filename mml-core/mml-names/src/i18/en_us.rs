@@ -93,6 +93,73 @@ impl I18Lang for EnUs {
             InfoType::CloudServerStart { address } => {
                 format!("Save cloud sync server listening on {address}")
             }
+            InfoType::CloudServerLink { client, link } => {
+                format!("Client {client}: {link}")
+            }
+            InfoType::CloudServerLinkHelp => {
+                "Paste the link above into the instance's Resources > Saves > Save cloud sync"
+                    .to_string()
+            }
+            InfoType::CloudServerCliConsole => {
+                "Server is running. Type management commands (help for usage); stop or Ctrl+C shuts down."
+                    .to_string()
+            }
+            InfoType::CloudServerCliConsoleHelp => "Console commands:
+  account list
+  account add                    prompt for name and quota
+  account add --name NAME --quota 2G
+  account quota --key KEY --quota SIZE
+  account remove --key KEY [--purge]
+  account link NAME|KEY
+  space
+  key [--count N]
+  link [NAME|KEY]
+  stop
+  help"
+                .to_string(),
+            InfoType::CloudServerCliNamePrompt => "Account name: ".to_string(),
+            InfoType::CloudServerCliQuotaPrompt => "Quota (e.g. 1G, default 1G): ".to_string(),
+            InfoType::CloudServerCliStopping => "Stop requested; shutting down…".to_string(),
+            InfoType::CloudServerCliHelp => "Usage:
+  mml-cloud-server [serve] [--config PATH]
+  mml-cloud-server init [--config PATH] [--listen ADDR] [--public-url URL] [--name NAME] [--quota SIZE] [--force]
+  mml-cloud-server link [--config PATH] [--client KEY|NAME]
+  mml-cloud-server account list [--config PATH]
+  mml-cloud-server account add [--config PATH] [--name NAME] [--quota SIZE] [--key KEY]
+  mml-cloud-server account remove [--config PATH] --key KEY [--purge]
+  mml-cloud-server account link [--config PATH] NAME|KEY
+  mml-cloud-server account quota [--config PATH] --key KEY --quota SIZE
+  mml-cloud-server space [--config PATH]
+  mml-cloud-server key [--count N]
+  stop                       Stop the server from its console"
+                .to_string(),
+            InfoType::CloudServerCliInit { path, key } => {
+                format!("Created cloud sync config {path} with client key {key}")
+            }
+            InfoType::CloudServerCliAccountsHeader => "NAME\tCLIENT KEY\tQUOTA\tUSED".to_string(),
+            InfoType::CloudServerCliAccount {
+                name,
+                key,
+                quota,
+                used,
+            } => format!("{name}\t{key}\t{quota}\t{used}"),
+            InfoType::CloudServerCliNoAccounts => "No client accounts configured".to_string(),
+            InfoType::CloudServerCliAccountAdded { name, key, quota } => {
+                format!("Added account {name} ({key}) with quota {quota}")
+            }
+            InfoType::CloudServerCliAccountRemoved { key } => {
+                format!("Removed account {key}; cloud data kept")
+            }
+            InfoType::CloudServerCliQuota { key, quota } => {
+                format!("Quota for {key} set to {quota}")
+            }
+            InfoType::CloudServerCliSpace { used, quota, free } => {
+                format!("Used {used} of {quota}; free {free}")
+            }
+            InfoType::CloudServerCliKey { key } => key.to_string(),
+            InfoType::CloudServerCliPurged { key } => {
+                format!("Deleted cloud data for {key}")
+            }
             InfoType::IpcServerStart { port } => {
                 format!("IPC: server started, listening on 127.0.0.1:{port}")
             }
@@ -423,6 +490,9 @@ impl I18Lang for EnUs {
             }
             ErrorType::CloudServerFailed(data) => {
                 format!("Save cloud sync server failed: {}", data.error)
+            }
+            ErrorType::CloudServerCli(data) => {
+                format!("Cloud sync server command failed: {}", data.error)
             }
             ErrorType::IpcBindError(data) => {
                 format!("IPC: failed to bind the port: {}", data.error)

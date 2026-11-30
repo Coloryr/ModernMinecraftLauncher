@@ -29,6 +29,8 @@ pub mod main_dto;
 pub mod minecraft_dto;
 pub mod mod_export_dto;
 pub mod motd_dto;
+pub mod onedrive_dto;
+pub mod openlist_dto;
 pub mod resource_dto;
 pub mod server_instance_dto;
 pub mod settings_dto;
@@ -84,10 +86,14 @@ pub use main_dto::{
     AutoSaveTargetDto, Block2dFaceDto, BlockGroupDto, BlockGroupsDto, BlockItemDto, BlockStatusDto,
     CustomJsonItemDto, ErrorEvent, ExitEvent, IconSourceDto, InstanceChangeEvent, InstanceLangDto,
     DebugLaunchDto, DebuggerInfoDto, InstancePatch, LaunchCommandDto, LaunchPrecheckDto, LogEvent,
-    NewsItem, NsightInstallDto, StartArgDto, StateEvent, SystemMemoryDto,
+    NewsItem, NsightInstallDto, ServerPackSourceTestDto, ServerPackSourcesDto, StartArgDto,
+    StateEvent, SystemMemoryDto,
 };
 pub use minecraft_dto::{
     MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto, MinecraftVersionDto,
+};
+pub use openlist_dto::{
+    OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto, OpenListServerDto,
 };
 pub use motd_dto::{MotdDto, MotdSegmentDto};
 pub use resource_dto::{

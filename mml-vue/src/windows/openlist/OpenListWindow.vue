@@ -1,0 +1,280 @@
+<script setup lang="ts">
+// OpenList 下载源窗口：选服务器 → 浏览目录 → 下载；压缩包交给「添加实例」导入。
+import { computed, onMounted, ref, watch } from "vue";
+import WindowFrame from "../../components/ui/WindowFrame.vue";
+import BaseButton from "../../components/ui/BaseButton.vue";
+import BaseModal from "../../components/ui/BaseModal.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
+import { commands, type OpenListNodeDto, type OpenListRecordDto, type OpenListServerDto } from "../../lib/bindings";
+import { t, tErr } from "../../lib/i18n";
+import { formatSize, formatTime } from "../../lib/format";
+import { showToast } from "../../lib/toast";
+import { openWindow } from "../windowManager";
+import { useWindowRefresh } from "../../composables/useWindowRefresh";
+
+defineEmits<{ (e: "close"): void }>();
+
+const servers = ref<OpenListServerDto[]>([]);
+const serverId = ref("");
+const path = ref("/");
+const nodes = ref<OpenListNodeDto[]>([]);
+const busy = ref(false);
+const error = ref("");
+const loading = ref(false);
+const recordOpen = ref(false);
+const recordName = ref("");
+const recordBusy = ref(false);
+const recordsOpen = ref(false);
+const recordsLoading = ref(false);
+const records = ref<OpenListRecordDto[]>([]);
+
+const parentPath = computed(() => {
+  const parts = path.value.split("/").filter(Boolean);
+  parts.pop();
+  return "/" + parts.join("/");
+});
+
+async function loadServers() {
+  try {
+    servers.value = await commands.settings.openlistServers();
+  } catch (reason) {
+    error.value = tErr(reason);
+  }
+  if (!servers.value.some((item) => item.id === serverId.value)) {
+    serverId.value = servers.value[0]?.id ?? "";
+  }
+}
+
+/** 首次进入时建好 /mml，并默认落在它里面；只读账号回落到根目录。 */
+async function ensureRoot() {
+  if (!serverId.value) {
+    path.value = "/";
+    return;
+  }
+  try {
+    path.value = (await commands.openlist.ensureRoot(serverId.value)) ? "/mml" : "/";
+  } catch {
+    path.value = "/";
+  }
+}
+
+async function loadPath() {
+  if (!serverId.value) {
+    nodes.value = [];
+    return;
+  }
+  loading.value = true;
+  error.value = "";
+  try {
+    const result = await commands.openlist.list(serverId.value, path.value, "");
+    nodes.value = result.nodes;
+  } catch (reason) {
+    nodes.value = [];
+    error.value = tErr(reason);
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function enter(node: OpenListNodeDto) {
+  if (!node.isDir) {
+    await download(node);
+    return;
+  }
+  path.value = node.path;
+  await loadPath();
+}
+
+async function download(node: OpenListNodeDto) {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const file = await commands.openlist.download(serverId.value, node.path, "");
+    if (file.archive) {
+      openWindow("add", { drop: { path: file.path, kind: "archive" } });
+    } else {
+      showToast(t("openlist.downloaded", { name: file.name, path: file.path }));
+    }
+  } catch (reason) {
+    error.value = tErr(reason);
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** 往 /mml/instances.json 追加一条实例记录。 */
+async function createRecord() {
+  if (!recordName.value.trim() || recordBusy.value) return;
+  recordBusy.value = true;
+  error.value = "";
+  try {
+    const record = await commands.openlist.createInstance(serverId.value, recordName.value.trim());
+    recordOpen.value = false;
+    recordName.value = "";
+    showToast(t("openlist.instanceCreated", { name: record.name }));
+    await showRecords();
+  } catch (reason) {
+    error.value = tErr(reason);
+  } finally {
+    recordBusy.value = false;
+  }
+}
+
+/** 读取 /mml/instances.json 并打开实例列表。 */
+async function showRecords() {
+  recordsOpen.value = true;
+  recordsLoading.value = true;
+  error.value = "";
+  try {
+    records.value = await commands.openlist.instances(serverId.value);
+  } catch (reason) {
+    records.value = [];
+    error.value = tErr(reason);
+  } finally {
+    recordsLoading.value = false;
+  }
+}
+
+async function up() {
+  if (path.value === "/") return;
+  path.value = parentPath.value;
+  await loadPath();
+}
+
+watch(serverId, async () => {
+  await ensureRoot();
+  await loadPath();
+});
+
+useWindowRefresh(async () => {
+  await loadServers();
+  await loadPath();
+});
+onMounted(async () => {
+  await loadServers();
+  await ensureRoot();
+  await loadPath();
+});
+</script>
+
+<template>
+  <WindowFrame :title="t('winTitle.openlist')" body-fill @close="$emit('close')">
+    <template #head-right>
+      <select v-if="servers.length" v-model="serverId" class="field-select head-select" :disabled="busy || loading"
+        :aria-label="t('openlist.server')">
+        <option v-for="item in servers" :key="item.id" :value="item.id">{{ item.name }}</option>
+      </select>
+    </template>
+
+    <div class="openlist-window flex min-h-0 flex-1 flex-col gap-3">
+      <div v-if="!servers.length" class="flex flex-col items-start gap-2">
+        <p class="empty-tip">{{ t("openlist.noServer") }}</p>
+        <BaseButton size="sm" @click="openWindow('settings', { tab: 'openlist' })">
+          {{ t("openlist.openSettings") }}
+        </BaseButton>
+      </div>
+      <template v-else>
+        <div class="flex items-center gap-2">
+          <BaseButton size="sm" :disabled="busy || loading || path === '/'" @click="up">
+            {{ t("openlist.up") }}
+          </BaseButton>
+          <input v-model="path" class="field-input min-w-0 flex-1" :disabled="busy || loading" spellcheck="false"
+            @keyup.enter="loadPath" />
+          <BaseButton size="sm" :disabled="busy || loading" @click="loadPath">{{ t("openlist.refresh") }}</BaseButton>
+          <BaseButton size="sm" :disabled="busy || loading" @click="recordOpen = true">{{ t("openlist.newInstance") }}</BaseButton>
+          <BaseButton size="sm" :disabled="busy || loading" @click="showRecords">{{ t("openlist.instances") }}</BaseButton>
+        </div>
+
+        <div class="openlist-list flex min-h-0 flex-1 flex-col overflow-y-auto rounded-card border border-border">
+          <p v-if="loading" class="empty-tip">{{ t("openlist.loading") }}</p>
+          <p v-else-if="!nodes.length" class="empty-tip">{{ t("openlist.empty") }}</p>
+          <template v-else>
+            <button v-for="node in nodes" :key="node.path" type="button" class="openlist-row"
+              :disabled="busy" @click="enter(node)">
+              <GlyphIcon :name="node.isDir ? 'folder' : 'document'" :size="16" class="shrink-0 text-dim" />
+              <span class="min-w-0 flex-1 truncate text-left">{{ node.name }}</span>
+              <span class="w-[90px] shrink-0 text-right text-meta text-dim">
+                {{ node.isDir ? "" : formatSize(node.size) }}
+              </span>
+              <span class="w-[150px] shrink-0 text-right text-meta text-dim">
+                {{ node.modified ? formatTime(Date.parse(node.modified)) : "" }}
+              </span>
+            </button>
+          </template>
+        </div>
+      </template>
+
+      <div class="flex items-center justify-between gap-2">
+        <span class="field-hint">{{ t("openlist.archiveHint") }}</span>
+        <p v-if="busy" class="field-hint" role="status">{{ t("openlist.downloading") }}</p>
+      </div>
+      <p v-if="error" class="text-ctl text-red" role="alert">{{ error }}</p>
+    </div>
+
+    <BaseModal v-if="recordOpen" :title="t('openlist.newInstanceTitle')" :close-disabled="recordBusy"
+      @close="recordOpen = false">
+      <p class="modal-text">{{ t("openlist.newInstanceText") }}</p>
+      <input v-model="recordName" class="field-input" :disabled="recordBusy" maxlength="60"
+        :placeholder="t('openlist.instanceNamePlaceholder')" />
+      <div class="modal-actions">
+        <BaseButton :disabled="recordBusy" @click="recordOpen = false">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton :disabled="recordBusy || !recordName.trim()" @click="createRecord">
+          {{ t("openlist.create") }}
+        </BaseButton>
+      </div>
+      <p v-if="error" class="text-ctl text-red mt-3" role="alert">{{ error }}</p>
+    </BaseModal>
+
+    <BaseModal v-if="recordsOpen" :title="t('openlist.instancesTitle')" @close="recordsOpen = false">
+      <p v-if="recordsLoading" class="empty-tip">{{ t("openlist.loading") }}</p>
+      <p v-else-if="!records.length" class="empty-tip">{{ t("openlist.instancesEmpty") }}</p>
+      <div v-else class="flex flex-col gap-2">
+        <article v-for="record in records" :key="record.uuid"
+          class="flex flex-col gap-1 rounded-card border border-border p-3">
+          <strong>{{ record.name }}</strong>
+          <span class="text-meta text-dim [overflow-wrap:anywhere]">{{ record.uuid }}</span>
+          <span class="text-meta text-dim">{{ formatTime(Date.parse(record.created)) }}</span>
+        </article>
+      </div>
+      <p v-if="error" class="text-ctl text-red mt-3" role="alert">{{ error }}</p>
+    </BaseModal>
+  </WindowFrame>
+</template>
+
+<style scoped>
+.openlist-window {
+  padding: 14px 16px 16px;
+}
+
+.openlist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ctl-font);
+  cursor: pointer;
+}
+
+.openlist-row:last-child {
+  border-bottom: 0;
+}
+
+.openlist-row:hover {
+  background: var(--bg-hover);
+}
+
+.openlist-row:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.head-select {
+  max-width: 220px;
+}
+</style>

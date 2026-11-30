@@ -40,7 +40,9 @@ impl Server {
             listen: String::new(),
             data_dir: root.join("data"),
             server_key: SERVER.into(),
+            public_url: String::new(),
             clients: BTreeMap::from([(CLIENT.into(), quota), (OTHER.into(), quota)]),
+            names: BTreeMap::new(),
         })
         .unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -464,4 +466,275 @@ async fn restart_preserves_worlds_enabled_state_and_storage_usage() {
             archive::scan(&source).unwrap()
         );
     }
+}
+
+#[tokio::test]
+async fn instance_config_sync_roundtrip_ignores_saves() {
+    let server = Server::start(1024 * 1024).await;
+    let uuid = Uuid::new_v4().to_string();
+    let client = server.client(CLIENT);
+    client.set_enabled(&uuid, "instance", true).await.unwrap();
+
+    let source = server.root.join("instance");
+    fs::create_dir_all(source.join(".minecraft/config")).unwrap();
+    fs::create_dir_all(source.join(".minecraft/mods")).unwrap();
+    fs::create_dir_all(source.join(".minecraft/saves/world")).unwrap();
+    fs::write(source.join(".minecraft/config/a.toml"), b"a=1").unwrap();
+    fs::write(source.join(".minecraft/mods/mod.jar"), b"jar").unwrap();
+    fs::write(source.join(".minecraft/saves/world/level.dat"), b"save").unwrap();
+    let paths = [".minecraft/config", ".minecraft/mods"];
+
+    let manifest = archive::scan_paths(&source, &paths).unwrap();
+    assert!(client.upload_config(&uuid, &source, &manifest).await.unwrap());
+    assert!(!client.upload_config(&uuid, &source, &manifest).await.unwrap());
+    let info = client.config_info(&uuid).await.unwrap();
+    assert_eq!(info.files, 2);
+    assert_eq!(info.revision.len(), 40);
+    assert!(info.size > 0);
+    let files = client.config_files(&uuid).await.unwrap();
+    assert!(files.contains_key(".minecraft/config/a.toml"));
+    assert!(!files.contains_key(".minecraft/saves/world/level.dat"));
+
+    let body = archive::delta(&source, &manifest, &Manifest::new())
+        .unwrap()
+        .unwrap();
+    let stale = server
+        .post("putconfig", &uuid, "")
+        .header("if-match", "stale")
+        .body(body)
+        .send()
+        .await
+        .unwrap()
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(stale["res"], 105);
+
+    let target = server.root.join("instance-download");
+    fs::create_dir_all(target.join(".minecraft/config")).unwrap();
+    fs::write(target.join(".minecraft/config/old.toml"), b"old").unwrap();
+    let local = archive::scan_paths(&target, &paths).unwrap();
+    assert!(
+        client
+            .download_config(&uuid, &target, &server.root.join("backups"), &local)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        fs::read(target.join(".minecraft/config/a.toml")).unwrap(),
+        b"a=1"
+    );
+    assert_eq!(
+        fs::read(target.join(".minecraft/mods/mod.jar")).unwrap(),
+        b"jar"
+    );
+    assert!(!target.join(".minecraft/config/old.toml").exists());
+    assert!(!target.join(".minecraft/saves").exists());
+    let local = archive::scan_paths(&target, &paths).unwrap();
+    assert!(
+        !client
+            .download_config(&uuid, &target, &server.root.join("backups"), &local)
+            .await
+            .unwrap()
+    );
+    assert!(fs::read_dir(server.root.join("backups")).unwrap().count() > 0);
+}
+
+#[tokio::test]
+async fn save_backups_keep_full_snapshots_and_metadata() {
+    let server = Server::start(4 * 1024 * 1024).await;
+    let uuid = Uuid::new_v4().to_string();
+    let client = server.client(CLIENT);
+    client.set_enabled(&uuid, "world", true).await.unwrap();
+
+    let source = server.root.join("world");
+    fs::create_dir_all(source.join("region")).unwrap();
+    fs::write(source.join("level.dat"), b"first").unwrap();
+    fs::write(source.join("icon.png"), b"png").unwrap();
+    client.upload(&uuid, "world", &source).await.unwrap();
+
+    let worlds = client.worlds(&uuid).await.unwrap();
+    assert_eq!(worlds.len(), 1);
+    assert!(!worlds[0].icon.is_empty());
+    assert!(worlds[0].size > 0);
+    assert_eq!(worlds[0].backups, 0);
+
+    let backup = client
+        .upload_world_backup(&uuid, "world", &source, "首通")
+        .await
+        .unwrap();
+    assert_eq!(backup.note, "首通");
+    assert!(backup.size > 0);
+    assert!(!backup.icon.is_empty());
+    assert_eq!(client.worlds(&uuid).await.unwrap()[0].backups, 1);
+
+    fs::write(source.join("level.dat"), b"second").unwrap();
+    client.upload(&uuid, "world", &source).await.unwrap();
+    let backups = client.world_backups(&uuid, "world").await.unwrap();
+    assert_eq!(backups.len(), 1);
+    assert_eq!(backups[0].id, backup.id);
+    assert_eq!(backups[0].note, "首通");
+
+    let target = server.root.join("restore");
+    client
+        .download_world_backup(
+            &uuid,
+            "world",
+            &backup.id,
+            &target,
+            &server.root.join("restore-backup"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fs::read(target.join("level.dat")).unwrap(), b"first");
+    assert_eq!(fs::read(target.join("icon.png")).unwrap(), b"png");
+
+    client
+        .delete_world_backup(&uuid, "world", &backup.id)
+        .await
+        .unwrap();
+    assert!(
+        client
+            .world_backups(&uuid, "world")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(client.worlds(&uuid).await.unwrap()[0].backups, 0);
+}
+
+#[tokio::test]
+async fn instance_list_returns_created_instance() {
+    let server = Server::start(1024 * 1024).await;
+    let client = server.client(CLIENT);
+    let remote = Uuid::new_v4().to_string();
+    client.set_enabled(&remote, "列表实例", true).await.unwrap();
+    let list = client.instances().await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].uuid, remote);
+    assert_eq!(list[0].name, "列表实例");
+}
+
+#[tokio::test]
+async fn full_instance_flow_creates_config_save_and_backup() {
+    let server = Server::start(16 * 1024 * 1024).await;
+    let client = server.client(CLIENT);
+    let remote = Uuid::new_v4().to_string();
+    client.set_enabled(&remote, "测试实例", true).await.unwrap();
+
+    let source = server.root.join("instance");
+    fs::create_dir_all(source.join(".minecraft/config")).unwrap();
+    fs::create_dir_all(source.join(".minecraft/mods")).unwrap();
+    fs::create_dir_all(source.join(".minecraft/resourcepacks")).unwrap();
+    fs::create_dir_all(source.join(".minecraft/saves/world/region")).unwrap();
+    fs::write(source.join(".minecraft/config/new.toml"), b"new=1").unwrap();
+    fs::write(source.join(".minecraft/mods/mod.jar"), b"jar").unwrap();
+    fs::write(source.join(".minecraft/resourcepacks/pack.zip"), b"pack").unwrap();
+    fs::write(source.join(".minecraft/options.txt"), b"lang:zh_cn").unwrap();
+    fs::write(source.join(".minecraft/saves/world/level.dat"), b"first").unwrap();
+    fs::write(source.join("game.json"), b"{\"Name\":\"test\",\"Version\":\"1.20.1\"}").unwrap();
+
+    let paths = [
+        "game.json",
+        ".minecraft/config",
+        ".minecraft/mods",
+        ".minecraft/resourcepacks",
+        ".minecraft/options.txt",
+    ];
+    let manifest = archive::scan_paths(&source, &paths).unwrap();
+    assert!(
+        client
+            .upload_config(&remote, &source, &manifest)
+            .await
+            .unwrap()
+    );
+
+    let saves = source.join(".minecraft/saves/world");
+    assert!(client.upload(&remote, "world", &saves).await.unwrap());
+
+    let target = server.root.join("target-instance");
+    fs::create_dir_all(target.join(".minecraft/config")).unwrap();
+    fs::write(target.join(".minecraft/config/old.toml"), b"old").unwrap();
+    let local = archive::scan_paths(&target, &paths).unwrap();
+    assert!(
+        client
+            .download_config(&remote, &target, &server.root.join("backups"), &local)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        fs::read(target.join(".minecraft/config/new.toml")).unwrap(),
+        b"new=1"
+    );
+    assert_eq!(
+        fs::read(target.join(".minecraft/mods/mod.jar")).unwrap(),
+        b"jar"
+    );
+    assert_eq!(
+        fs::read(target.join(".minecraft/resourcepacks/pack.zip")).unwrap(),
+        b"pack"
+    );
+    assert!(!target.join(".minecraft/config/old.toml").exists());
+    assert!(!target.join(".minecraft/saves").exists());
+    assert!(target.join("game.json").is_file());
+
+    let save_target = server.root.join("target-save");
+    assert!(
+        client
+            .download(&remote, "world", &save_target, &server.root.join("backups"))
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        fs::read(save_target.join("level.dat")).unwrap(),
+        b"first"
+    );
+
+    let backup = client
+        .upload_world_backup(&remote, "world", &saves, "测试备份")
+        .await
+        .unwrap();
+    fs::write(saves.join("level.dat"), b"second").unwrap();
+    assert!(client.upload(&remote, "world", &saves).await.unwrap());
+    assert_eq!(
+        client.world_backups(&remote, "world").await.unwrap()[0].note,
+        "测试备份"
+    );
+
+    let restore = server.root.join("restore-save");
+    client
+        .download_world_backup(&remote, "world", &backup.id, &restore, &server.root.join("restore-backups"))
+        .await
+        .unwrap();
+    assert_eq!(fs::read(restore.join("level.dat")).unwrap(), b"first");
+
+    client
+        .delete_world_backup(&remote, "world", &backup.id)
+        .await
+        .unwrap();
+    assert!(
+        client
+            .world_backups(&remote, "world")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn generated_link_roundtrips_server_and_client_keys() {
+    let config = Config {
+        listen: "0.0.0.0:48080".into(),
+        data_dir: PathBuf::from("data"),
+        server_key: SERVER.into(),
+        public_url: "https://cloud.example.com/".into(),
+        clients: BTreeMap::from([(CLIENT.into(), 1024)]),
+        names: BTreeMap::new(),
+    };
+    let link = mml_cloud_server::link_for(&config, CLIENT).unwrap();
+    let decoded = mml_cloud::link::decode(&link).unwrap();
+    assert_eq!(decoded.settings.server, "https://cloud.example.com");
+    assert_eq!(decoded.settings.server_key, SERVER);
+    assert_eq!(decoded.settings.client_key, CLIENT);
+    assert!(mml_cloud_server::link_for(&config, OTHER).is_none());
 }

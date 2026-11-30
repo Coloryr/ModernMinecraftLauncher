@@ -1,11 +1,40 @@
 /* 左导航 + 右内容，与设置窗口同一套骨架：外壳 body-fill + body-flush，这里 flex: 1 就占满。
    左侧导航直接用共享的 TabRail，页面头 / 分组标题走 styles/parts/page.css 的 .page-scope，
-   本文件只留本窗自己的分组节奏与控件外观（表单行、状态色、:deep 等）。 */
+   本文件只留本窗自己的内容区滚动、分组节奏与控件外观（表单行、状态色、:deep 等）。 */
 
-/* 内容区底色：窗口根在背景图模式下是透明的（themes.css 的 has-bg 一节），
-   设置窗口的 .tab-content 同样补了一层 --bg；不补的话密集表单直接压在背景图上 */
+/* 内容区：与设置窗口的 .tab-content 同一套 —— 自己滚，右内边距减掉滚动条那 9px，
+   内容右缘因此仍落在 26px 上（同 .frame-body.gutter）。顶部留白放在滚动内容里，
+   大标题才会跟着内容一起滚走，见 .si-page */
+.si-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  padding: 0 17px 22px 26px;
+}
+
+/* 内容区底色：窗口根在背景图 / 材质模式下是透明的，设置窗口的 .tab-content 同样补了一层，
+   不补的话密集表单直接压在图上；材质模式跟设置窗口一样折进窗口透明度 */
 html.has-bg .si-content {
   background: var(--bg);
+}
+
+html.has-material .si-content {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
+/* 分页：顶部留白在滚动区里，标题跟着滚。flex: none 让它按内容撑开，页比一屏高时
+   由 .si-scroll 滚动 */
+.si-page {
+  flex: none;
+  padding-top: 22px;
+}
+
+/* 整屏高的表格页：占满剩余高度、自己不滚，滚动交给里面的列表 / 表格，大标题固定在顶部 */
+.si-page.stretch {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* 表单页的分组与节奏：与设置窗口的设置分组同一档 —— 分组之间 24px、块与块 16px */
@@ -32,15 +61,6 @@ html.has-bg .si-content {
 .si-section .si-field>.field-label,
 .si-section .si-field>.field-hint {
   margin: 0;
-}
-
-/* 撑满的页自己不滚（滚动交给里面的列表 / 表格），没有槽位，右缘直接留 26px。
-   scrollbar-gutter 必须显式取消：基类的 stable 在 overflow: hidden 下照样占 9px，
-   不取消的话这四页的内容右缘会比页头多缩 9px（同 WindowFrame 的 .frame-body.fill） */
-.si-section.stretch {
-  overflow: hidden;
-  scrollbar-gutter: auto;
-  padding-right: 26px;
 }
 
 /* 切换实例 / 重扫目录：整块内容区盖一层加载，内容本身由 inert 禁用交互 */
@@ -77,6 +97,33 @@ html.has-bg .si-content {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* 同步设置里的多输入行：两个地址框平分，按钮不缩 */
+.si-mirror-row .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 一次更新一行：文件路径占剩余宽度，轮次与启用跟在后面 */
+.si-once-row .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.si-meta-label {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.si-check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .si-row .field-label {

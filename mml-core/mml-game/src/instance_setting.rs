@@ -158,6 +158,7 @@ impl InstanceSettingObj {
             fid: self.fid.clone(),
             icon: self.icon.clone(),
             server_url: self.server_url.clone(),
+            server_sources: self.server_sources.clone(),
             custom_loader: self.custom_loader.clone(),
             encoding: self.encoding,
         }

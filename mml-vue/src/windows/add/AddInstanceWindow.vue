@@ -18,6 +18,7 @@ import NewMode from "./modes/NewMode.vue";
 import ArchiveMode from "./modes/ArchiveMode.vue";
 import FolderMode from "./modes/FolderMode.vue";
 import OnlineMode from "./modes/OnlineMode.vue";
+import CloudMode from "./modes/CloudMode.vue";
 import { useAddVersions } from "./composables/useAddVersions";
 import { useLoaders, NO_VERSION_LOADERS } from "./composables/useLoaders";
 import { useFileTree } from "./composables/useFileTree";
@@ -42,7 +43,7 @@ import { t, tErr } from "../../lib/i18n";
 import { dropFromUrl, isTauri, multiWindow, openWindow, windowParams } from "../windowManager";
 import type { WindowDropParam } from "../windowManager";
 import { commands } from "../../lib/bindings";
-import type { FolderInstanceDto, GroupDto, PackProgressDto, ServerPackProbeDto } from "../../lib/bindings";
+import type { CloudRemoteInstanceDto, CloudServerDto, FolderInstanceDto, GroupDto, PackProgressDto, ServerPackProbeDto } from "../../lib/bindings";
 import { ADD_MODES, type AddMode } from "./types";
 import { isArchiveUrl, serverPackUrl } from "../../lib/onlineInstance";
 import { isArchivePath } from "../../lib/archiveFile";
@@ -57,12 +58,68 @@ const emit = defineEmits<{
 /** 页签 ID：「下载整合包」是入口，不是一种添加模式 */
 type AddTabId = AddMode | "modpack";
 
-/** 页签清单：四种模式 + 末尾的整合包下载入口 */
-const ADD_TABS: Array<{ id: AddTabId; labelKey: string; icon: string }> = [
-  ...ADD_MODES,
+const cloudServers = ref<CloudServerDto[]>([]);
+const cloudServerId = ref("");
+const cloudInstances = ref<CloudRemoteInstanceDto[]>([]);
+const cloudInstanceId = ref("");
+const cloudLoading = ref(false);
+const cloudError = ref("");
+
+/** 页签清单：四种模式 + 有云同步服务器时的云实例 + 末尾的整合包下载入口 */
+const ADD_TABS = computed<Array<{ id: AddTabId; labelKey: string; icon: string }>>(() => {
+  const tabs: Array<{ id: AddTabId; labelKey: string; icon: string }> = [...ADD_MODES];
+  if (cloudServers.value.length) {
+    tabs.push({ id: "cloud", labelKey: "add.modeCloud", icon: "server" });
+  }
   // 点它只开「下载整合包」窗口，所以永远不进入选中态
-  { id: "modpack", labelKey: "add.downloadModpack", icon: "download" },
-];
+  tabs.push({ id: "modpack", labelKey: "add.downloadModpack", icon: "download" });
+  return tabs;
+});
+
+/** 拉云同步服务器；添加过服务器才露出云实例页签 */
+async function loadCloudServers() {
+  try {
+    cloudServers.value = await commands.settings.cloudServers();
+  } catch {
+    cloudServers.value = [];
+  }
+  if (!cloudServerId.value && cloudServers.value.length) {
+    cloudServerId.value = cloudServers.value[0].id;
+  }
+}
+
+/** 拉当前服务器上的云端实例 */
+async function loadCloudInstances() {
+  if (!cloudServerId.value) {
+    cloudInstances.value = [];
+    cloudInstanceId.value = "";
+    return;
+  }
+  cloudLoading.value = true;
+  cloudError.value = "";
+  try {
+    cloudInstances.value = await api.addCloudInstances(cloudServerId.value);
+    const current = cloudInstances.value.find((item) => item.uuid === cloudInstanceId.value);
+    if (!current || current.downloaded) {
+      const first = cloudInstances.value.find((item) => !item.downloaded);
+      cloudInstanceId.value = first?.uuid ?? "";
+      if (first && !nameEdited) newName.value = first.name;
+    }
+  } catch (e) {
+    cloudInstances.value = [];
+    cloudInstanceId.value = "";
+    cloudError.value = tErr(e);
+  } finally {
+    cloudLoading.value = false;
+  }
+}
+
+/** 选中云端实例：名字没手填过就用云端实例名 */
+function selectCloudInstance(item: CloudRemoteInstanceDto) {
+  if (item.downloaded) return;
+  cloudInstanceId.value = item.uuid;
+  if (!nameEdited) newName.value = item.name;
+}
 
 /**
  * 切换页签
@@ -75,7 +132,14 @@ function onTabChange(id: AddTabId) {
     return;
   }
   addMode.value = id;
+  if (id === "cloud") {
+    void loadCloudServers().then(loadCloudInstances);
+  }
 }
+
+watch(cloudServerId, () => {
+  if (addMode.value === "cloud") void loadCloudInstances();
+});
 
 const addMode = ref<AddMode>("new");
 const newName = ref("");
@@ -99,6 +163,7 @@ const BUTTON_KEYS: Record<AddMode, string> = {
   archive: "add.btnArchive",
   folder: "add.btnFolder",
   online: "add.btnOnline",
+  cloud: "add.btnCloud",
 };
 const createLabel = computed(() => {
   if (creating.value) return t("add.creating");
@@ -815,6 +880,11 @@ async function create() {
   if (addMode.value === "online" && isArchiveUrl(addUrl.value)) {
     return failField("url", t("add.urlArchiveNotAllowed"));
   }
+  if (addMode.value === "cloud" && (!cloudServerId.value || !cloudInstanceId.value)) {
+    addErrorField.value = "";
+    addError.value = t("add.cloudPick");
+    return;
+  }
 
   // 文件夹里带 assets / libraries：导入前问一次，是否合并到启动器自己的目录
   if (addMode.value === "folder" && copyFolderData.value === null) {
@@ -896,6 +966,9 @@ async function create() {
           copyData,
         );
       }
+    } else if (addMode.value === "cloud") {
+      packTitleKey.value = "add.downloadingCloud";
+      uuid = await api.addCloudInstance(cloudServerId.value, cloudInstanceId.value, name, groupId);
     } else {
       // 在线实例：按服务器包清单（server.json）登记，压缩包地址已在上面拦掉
       const target = addUrl.value.trim();
@@ -930,7 +1003,7 @@ watch(
 );
 
 /** 进度弹窗的标题键：导入在线实例是「下载在线实例」，其余是「安装整合包」 */
-const packTitleKey = ref<"add.installing" | "add.importingArchive" | "add.downloadingOnline">(
+const packTitleKey = ref<"add.installing" | "add.importingArchive" | "add.downloadingOnline" | "add.downloadingCloud">(
   "add.installing",
 );
 
@@ -957,6 +1030,7 @@ function continueAdding() {
   folderFound.value = [];
   folderPicked.value = new Set();
   addUrl.value = "";
+  cloudInstanceId.value = "";
 }
 
 /** 不继续：丢掉本窗口的查询状态，即加载器支持列表与加载器版本，并直接关窗 */
@@ -1042,6 +1116,8 @@ onDeactivated(() => {
 
 onMounted(async () => {
   bindKeys();
+  // 云同步服务器决定是否露出云实例页签；失败不影响其它模式
+  await loadCloudServers();
   // 先把本页的模型准备好：创建 / 取消 / 关闭保护 / 重名确认都依赖它。
   // 多窗口模式下真实窗口由后端建窗时已经建好，这里是幂等的
   await api.ensureWindowModel("add").catch(() => { });
@@ -1149,9 +1225,13 @@ onUnmounted(() => {
           @rescan="scanFolder" @toggle-instance="toggleFoundInstance" @set-all-instances="setAllFoundInstances"
           @toggle-file="onFolderToggleFile" @toggle-dir="onFolderToggleDir" @toggle-expand="onFolderToggleExpand"
           @lazy-load="onFolderLazyLoad" @set-all="setAllFolder" />
-        <OnlineMode v-else :url="addUrl" :invalid="addErrorField === 'url'"
+        <OnlineMode v-else-if="addMode === 'online'" :url="addUrl" :invalid="addErrorField === 'url'"
           :error="addErrorField === 'url' ? addError : ''" :probe="onlineProbe" :probing="onlineProbing"
           :probe-error="onlineProbeError" @update:url="addUrl = $event" />
+        <CloudMode v-else :servers="cloudServers" :server-id="cloudServerId"
+          :instances="cloudInstances" :instance-id="cloudInstanceId" :loading="cloudLoading"
+          :error="cloudError" @update:server-id="cloudServerId = $event"
+          @select="selectCloudInstance" />
       </div>
 
       <!-- 不属于某个输入框的错误（创建失败、读包失败这类）落在这里 -->

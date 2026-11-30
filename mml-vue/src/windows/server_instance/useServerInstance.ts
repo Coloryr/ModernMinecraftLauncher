@@ -51,7 +51,7 @@ export type ConfigMode =
   | "filesSelf"
   | "delete";
 /** 左侧分页 */
-export type Section = "general" | "base" | "mods" | "packs" | "configs" | "start";
+export type Section = "general" | "base" | "mods" | "packs" | "configs" | "sync" | "start";
 /** 编号类型 */
 export type IdType = "online" | "custom";
 
@@ -120,6 +120,19 @@ const version = ref("1.0.0");
 const text = ref("");
 const url = ref("");
 const folder = ref("");
+
+// ---------------- 同步设置 ----------------
+
+/** 候选清单源，一行一个地址；空表示只写发布地址自动推出来的一条 */
+const sources = ref<string[]>([]);
+/** 下载镜像 */
+const mirrors = ref<Array<{ from: string; to: string }>>([]);
+/** 分片门限，单位 MiB；0 表示不分片 */
+const chunkThreshold = ref(0);
+/** 分片大小，单位 MiB；协议上限 8 */
+const chunkSize = ref(8);
+/** 一次更新条目 */
+const updateOnce = ref<Array<{ file: string; generation: number; enabled: boolean }>>([]);
 
 // ---------------- 勾选 ----------------
 
@@ -261,12 +274,13 @@ let unlistenFocus: UnlistenFn | null = null;
 const current = computed(() => instances.value.find((i) => i.uuid === currentUuid.value));
 
 /** 左侧分页 */
-const sections = computed<Array<{ id: Section; labelKey: string; icon: "gear" | "folder" | "cube" | "package" | "sliders" | "play" }>>(() => [
+const sections = computed<Array<{ id: Section; labelKey: string; icon: "gear" | "folder" | "cube" | "package" | "sliders" | "refresh" | "play" }>>(() => [
   { id: "general", labelKey: "serverInstance.tab.general", icon: "gear" },
   { id: "base", labelKey: "serverInstance.tab.base", icon: "folder" },
   { id: "mods", labelKey: "serverInstance.tab.mods", icon: "cube" },
   { id: "packs", labelKey: "serverInstance.tab.packs", icon: "package" },
   { id: "configs", labelKey: "serverInstance.tab.configs", icon: "sliders" },
+  { id: "sync", labelKey: "serverInstance.tab.sync", icon: "refresh" },
   { id: "start", labelKey: "serverInstance.tab.start", icon: "play" },
 ]);
 
@@ -1097,11 +1111,25 @@ async function loadInstance(uuid: string) {
     text.value = meta.text;
     url.value = meta.url;
     folder.value = meta.folder;
+    sources.value = [...(meta.sources ?? [])];
+    mirrors.value = (meta.mirrors ?? []).map((item) => ({ from: item.from, to: item.to }));
+    chunkThreshold.value = meta.chunkThreshold ?? 0;
+    chunkSize.value = meta.chunkSize || 8;
+    updateOnce.value = (meta.updateOnce ?? []).map((item) => ({
+      file: item.file,
+      generation: item.generation,
+      enabled: item.enabled,
+    }));
   } else {
     version.value = "1.0.0";
     text.value = "";
     url.value = "";
     folder.value = "";
+    sources.value = [];
+    mirrors.value = [];
+    chunkThreshold.value = 0;
+    chunkSize.value = 8;
+    updateOnce.value = [];
   }
 
   // 编号与快照都只读同一份小文件，先取完再开始慢的目录扫描
@@ -1589,6 +1617,36 @@ async function pickFolder() {
   }
 }
 
+/**
+ * 从实例的游戏目录里挑一个一次更新文件
+ *
+ * 选完把绝对路径转成相对游戏目录的写法；选在目录外的文件不认。
+ *
+ * - `index`: 一次更新条目的下标
+ */
+async function pickOnceFile(index: number) {
+  try {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const dir = await api.getServerInstanceGameDir(currentUuid.value);
+    const picked = await open({
+      title: t("serverInstance.oncePick"),
+      defaultPath: dir,
+      multiple: false,
+      directory: false,
+    });
+    if (typeof picked !== "string") return;
+    const root = dir.replace(/\\/g, "/").replace(/\/+$/, "") + "/";
+    const file = picked.replace(/\\/g, "/");
+    if (!file.toLocaleLowerCase().startsWith(root.toLocaleLowerCase())) {
+      showToast(t("serverInstance.onceOutside"));
+      return;
+    }
+    updateOnce.value[index].file = file.slice(root.length);
+  } catch (e) {
+    showToast(tErr(e));
+  }
+}
+
 /** 生成成功后重读已保存编号：新条目从这一轮开始锁项目编号 */
 async function refreshSavedIds() {
   if (!currentUuid.value) return;
@@ -1715,6 +1773,19 @@ function buildOptions(): ServerInstanceOptionsDto {
       content: item.content,
     })),
     baseFiles: [...pickedBase.value],
+    sources: sources.value.map((item) => item.trim()).filter(Boolean),
+    mirrors: mirrors.value
+      .map((item) => ({ from: item.from.trim(), to: item.to.trim() }))
+      .filter((item) => item.to),
+    chunkThreshold: chunkThreshold.value,
+    chunkSize: chunkSize.value > 0 ? Math.min(8, chunkSize.value) : 8,
+    updateOnce: updateOnce.value
+      .map((item) => ({
+        file: item.file.trim(),
+        generation: item.generation,
+        enabled: item.enabled,
+      }))
+      .filter((item) => item.file),
     resourcePacks: packs.value
       .filter((row) => pickedPacks.value.has(row.path))
       .map((row) => {
@@ -1840,6 +1911,7 @@ onBeforeUnmount(() => {
   return {
     instances, currentUuid, section, sections, busy, loading, refreshMods, refreshPacks,
     name, version, text, url, folder, pickFolder,
+    sources, mirrors, chunkThreshold, chunkSize, updateOnce, pickOnceFile,
     baseEntries, pickedBase, pickAllBase, toggleBase, refreshBase,
     mods, modsShown, modQuery, modView, modGroups, pickedMods, pickAllMods, toggled, modPidOf, modFidOf, setModId, baseName,
     modIdTypeOf, isCustomType, setModIdType,

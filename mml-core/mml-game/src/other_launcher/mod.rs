@@ -474,6 +474,7 @@ impl HMCLServerObj {
             online_list,
             archive_list: Vec::new(),
             base: None,
+            ..Default::default()
         }
     }
 }

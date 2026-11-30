@@ -14,6 +14,68 @@ pub struct CloudConfigDto {
     pub client_key: String,
     /// 云端实例 UUID，跨电脑使用相同值。
     pub remote_uuid: String,
+    /// 选中的云服务器 id，空串表示还没添加服务器。
+    pub server_id: String,
+}
+
+/// 云同步服务器条目。
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudServerDto {
+    /// 服务器 id，字符串形式的 UUID。
+    pub id: String,
+    /// 显示名。
+    pub name: String,
+    /// 服务器根地址。
+    pub server: String,
+    /// 服务器共享密钥。
+    pub server_key: String,
+    /// 客户端独立密钥。
+    pub client_key: String,
+}
+
+/// 启动时探测云同步服务器的结果。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudServerTestDto {
+    /// 服务器 id。
+    pub id: String,
+    /// 显示名。
+    pub name: String,
+    /// 是否连得上。
+    pub online: bool,
+    /// 失败原因键；成功时为空串。
+    pub error: String,
+}
+
+/// 添加实例窗口里可下载的云端实例。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudRemoteInstanceDto {
+    /// 云端实例 UUID。
+    pub uuid: String,
+    /// 云端实例名。
+    pub name: String,
+    /// 本机是否已经绑定这个云端实例。
+    pub downloaded: bool,
+    /// 已绑定的本地实例 uuid；未绑定时为空串。
+    pub local_uuid: String,
+    /// 已绑定的本地实例名；未绑定时为空串。
+    pub local_name: String,
+}
+
+/// 云端实例配置（实例同步）的状态。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudInstanceDto {
+    /// 云端是否已有配置快照。
+    pub exists: bool,
+    /// 最近上传时间，UTC；没有快照时为空串。
+    pub time: String,
+    /// 展开后的总字节数。
+    pub size: u64,
+    /// 文件数量。
+    pub files: u32,
 }
 
 /// 云端存档条目。
@@ -26,6 +88,30 @@ pub struct CloudWorldDto {
     pub time: String,
     /// 云端文件数量。
     pub files: u32,
+    /// 云端展开后的总字节数。
+    pub size: u64,
+    /// 已上传的备份份数。
+    pub backups: u32,
+    /// 存档图标 data URL，没有时为空串。
+    pub icon: String,
+}
+
+/// 某份云端存档的完整备份。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudBackupDto {
+    /// 备份 id。
+    pub id: String,
+    /// 上传时间，UTC。
+    pub time: String,
+    /// 用户备注。
+    pub note: String,
+    /// 展开后的总字节数。
+    pub size: u64,
+    /// 文件数量。
+    pub files: u32,
+    /// 备份里的存档图标 data URL，没有时为空串。
+    pub icon: String,
 }
 
 /// 云同步面板当前状态。
@@ -38,6 +124,8 @@ pub struct CloudStatusDto {
     pub used: u64,
     /// 当前客户端配额，单位字节。
     pub quota: u64,
+    /// 云端实例配置状态。
+    pub instance: CloudInstanceDto,
     /// 云端存档，停用时为空。
     pub worlds: Vec<CloudWorldDto>,
 }

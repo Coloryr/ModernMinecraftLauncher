@@ -118,9 +118,21 @@ export type InstancePatch = {
   pid?: string | null,
   fid?: string | null,
   serverUrl?: string | null,
+  serverSources?: string[] | null,
   lang?: string | null,
   renderer?: string | null,
   logEncoding?: string | null,
+};
+
+export type ServerPackSourcesDto = {
+  entry: string,
+  manifest: string[],
+  manual: string[],
+};
+
+export type ServerPackSourceTestDto = {
+  name: string,
+  version: string,
 };
 
 export type BlockGroupsDto = {

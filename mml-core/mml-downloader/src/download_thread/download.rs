@@ -1,9 +1,20 @@
 //! 单文件下载主流程
 //!
-//! 负责已存在文件的复用判断、分段下载与重试、临时文件落位，以及下载完成后的后处理；
-//! HTTP 响应与流式落盘的细节见 `transfer`。
+//! 负责已存在文件的复用判断、候选地址回落、分段下载与重试、临时文件落位，以及下载完成后的后处理；
+//! HTTP 响应与流式落盘的细节见 transfer，大文件分片见本文件的 download_chunks。
 
 use super::*;
+use crate::plan::{ChunkPlan, DownloadCandidate, DownloadPlan};
+
+/// 一次候选地址的下载结果
+enum Attempt {
+    /// 下好了，临时文件在这里
+    Done(PathBuf),
+    /// 任务被取消
+    Cancel,
+    /// 这个候选失败，换下一个
+    Fail,
+}
 
 /// 下载单个文件
 ///
@@ -49,25 +60,93 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
         }
     }
 
-    let mut times = 0;
-    let mut use_break = false;
-    let mut server_ranges = true;
-    // 重试次数耗尽后放弃此文件，不能把残缺的临时文件移到目标路径
-    let mut is_fail = false;
-    // 任务被取消：与失败分开，见循环末尾的收尾
+    let plan: Arc<DownloadPlan> = obj.item.plan.clone();
+    let candidates: Vec<DownloadCandidate> = plan.candidates_for(&obj.item.base.url);
     let mut is_cancel = false;
 
-    let temp_file = crate::gen_temp_file();
-
-    loop {
-        // 任务已被取消：立即放弃，不再重试；stop 时下载线程要 join，取消必须尽快打断在途下载
+    for candidate in candidates {
         if obj.task.is_cancelled() {
             is_cancel = true;
             break;
         }
+        // 这个源本轮已经连续失败太多次：不再为它等超时
+        if plan.source_disabled(&candidate.source) {
+            continue;
+        }
+
+        let attempt = match plan.chunk_for(&obj.item.base.url) {
+            Some(chunk) if !plan.is_whole_file(&candidate.url) => {
+                match download_chunks(index, &obj, &candidate.url, chunk) {
+                    // 分片不可用：同一个候选再试整件，别直接丢掉这个源
+                    Attempt::Fail => download_whole(index, &mut obj, &candidate.url),
+                    other => other,
+                }
+            }
+            _ => download_whole(index, &mut obj, &candidate.url),
+        };
+
+        match attempt {
+            Attempt::Done(temp) => {
+                plan.mark_ok(&candidate.source);
+                // 移动失败也必须记录任务终态，避免调用方一直等待完成。
+                if let Err(err) = path_helper::move_file(&temp, &obj.item.base.file) {
+                    mml_log::error_type(err);
+                    let _ = path_helper::delete(&temp);
+                    obj.item.set_state(DownloadItemState::Error);
+                    crate::update(index, &obj.item);
+                    obj.task.fail();
+                    return;
+                }
+                finish_download(index, &obj);
+                return;
+            }
+            Attempt::Cancel => {
+                is_cancel = true;
+                break;
+            }
+            Attempt::Fail => {
+                plan.mark_failure(&candidate.source);
+            }
+        }
+    }
+
+    if is_cancel || obj.task.is_cancelled() {
+        // 取消不是失败：状态记「已取消」、不计入任务失败数
+        obj.item.set_state(DownloadItemState::Cancel);
+        crate::update(index, &obj.item);
+        obj.task.mark_cancelled();
+        return;
+    }
+
+    // 所有候选都失败：不移动残缺的临时文件，按失败计入任务
+    obj.item.set_state(DownloadItemState::Error);
+    crate::update(index, &obj.item);
+    obj.task.fail();
+}
+
+/// 从一个地址整件下载
+///
+/// - `index`: 下载线程序号
+/// - `obj`: 下载项目
+/// - `url`: 本次尝试的地址
+///
+/// # 返回值
+///
+/// 见 [`Attempt`]
+fn download_whole(index: u32, obj: &mut DownloadObj, url: &str) -> Attempt {
+    let mut times = 0;
+    let mut use_break = false;
+    let mut server_ranges = true;
+    let temp_file = crate::gen_temp_file();
+
+    loop {
+        if obj.task.is_cancelled() {
+            let _ = path_helper::delete(&temp_file);
+            return Attempt::Cancel;
+        }
 
         // 发起 HTTP 请求，支持断点续传。客户端先落成局部变量：请求 Future 借用它，
-        // 写成 `get_work_client().get(..)` 的话临时 Arc 活不过这个 Future
+        // 写成 get_work_client().get(..) 的话临时 Arc 活不过这个 Future
         let client = mml_net::get_work_client();
         let offset = if use_break && server_ranges {
             std::fs::metadata(&temp_file)
@@ -77,25 +156,25 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
             0
         };
         let result = if offset > 0 {
-            block_on_cancellable(&obj.task, client.get_ranges(&obj.item.base.url, offset))
+            block_on_cancellable(&obj.task, client.get_ranges(url, offset))
         } else {
-            block_on_cancellable(&obj.task, client.get(&obj.item.base.url))
+            block_on_cancellable(&obj.task, client.get(url))
         };
         let Some(result) = result else {
-            is_cancel = true;
-            break;
+            let _ = path_helper::delete(&temp_file);
+            return Attempt::Cancel;
         };
         let mut resp = match result {
             Ok(resp) => resp,
             Err(err) => {
                 if obj.task.is_cancelled() {
-                    is_cancel = true;
-                    break;
+                    let _ = path_helper::delete(&temp_file);
+                    return Attempt::Cancel;
                 }
                 obj.item.add_error();
                 if is_need_err(&obj.item.base, err, &mut times) {
-                    is_fail = true;
-                    break;
+                    let _ = path_helper::delete(&temp_file);
+                    return Attempt::Fail;
                 }
                 continue;
             }
@@ -107,13 +186,13 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
             }
             obj.item.add_error();
             let err = ErrorType::HttpError(HttpErrorData {
-                url: obj.item.base.url.clone(),
+                url: url.to_string(),
                 error: resp.status().canonical_reason().unwrap_or_default().into(),
                 status: Some(resp.status().as_u16()),
             });
             if is_need_err(&obj.item.base, err, &mut times) {
-                is_fail = true;
-                break;
+                let _ = path_helper::delete(&temp_file);
+                return Attempt::Fail;
             }
             continue;
         }
@@ -124,11 +203,11 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
                 obj.item.add_error();
                 if is_need_err(
                     &obj.item.base,
-                    ErrorType::DownloadRangeError(obj.item.base.url.clone()),
+                    ErrorType::DownloadRangeError(url.to_string()),
                     &mut times,
                 ) {
-                    is_fail = true;
-                    break;
+                    let _ = path_helper::delete(&temp_file);
+                    return Attempt::Fail;
                 }
                 continue;
             };
@@ -159,8 +238,8 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
             Err(err) => {
                 obj.item.add_error();
                 if is_need_err(&obj.item.base, err, &mut times) {
-                    is_fail = true;
-                    break;
+                    let _ = path_helper::delete(&temp_file);
+                    return Attempt::Fail;
                 }
                 continue;
             }
@@ -176,7 +255,7 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
         obj.item.set_state(DownloadItemState::GetInfo);
         crate::update(index, &obj.item);
 
-        let result = block_on(write_file(index, &mut obj, &mut resp, &mut file));
+        let result = block_on(write_file(index, obj, &mut resp, &mut file));
         if let Err(err) = result {
             if matches!(
                 &err,
@@ -184,52 +263,117 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
             ) {
                 server_ranges = false;
             }
-            // 取消是 write_file 自己报出来的，优先于失败判定
             if obj.task.is_cancelled() {
-                is_cancel = true;
-                break;
+                let _ = path_helper::delete(&temp_file);
+                return Attempt::Cancel;
             }
             obj.item.add_error();
             if is_need_err(&obj.item.base, err, &mut times) {
-                is_fail = true;
-                break;
-            } else {
-                continue;
+                let _ = path_helper::delete(&temp_file);
+                return Attempt::Fail;
             }
+            continue;
         }
 
-        break;
+        return Attempt::Done(temp_file);
     }
+}
 
-    if is_cancel {
-        // 取消不是失败：状态记"已取消"、不计入任务失败数，残缺的临时文件也不留在缓存里
-        let _ = path_helper::delete(&temp_file);
-        obj.item.set_state(DownloadItemState::Cancel);
+/// 下载一个大文件的全部切片并拼成一个临时文件
+///
+/// 片地址按候选自己的发布根推导：发布根 + chunks/整件 SHA-256/片大小/片号.part。
+/// 同一片瞬时错误最多补试一次，哈希不符直接放弃这个候选。
+///
+/// - `index`: 下载线程序号
+/// - `obj`: 下载项目
+/// - `candidate`: 本次尝试的候选地址
+/// - `chunk`: 分片方案
+///
+/// # 返回值
+///
+/// 见 [`Attempt`]
+fn download_chunks(
+    index: u32,
+    obj: &DownloadObj,
+    candidate: &str,
+    chunk: &ChunkPlan,
+) -> Attempt {
+    let base = crate::plan::publish_base(candidate);
+    if base.is_empty() {
+        return Attempt::Fail;
+    }
+    let temp_file = crate::gen_temp_file();
+    let Ok(mut file) = path_helper::open_write(&temp_file) else {
+        return Attempt::Fail;
+    };
+    obj.item.set_all_size(chunk.size);
+    obj.item.set_now_size(0);
+    obj.item.set_state(DownloadItemState::Download);
+    crate::update(index, &obj.item);
+
+    let client = mml_net::get_work_client();
+    for (number, part) in chunk.parts.iter().enumerate() {
+        if obj.task.is_cancelled() {
+            drop(file);
+            let _ = path_helper::delete(&temp_file);
+            return Attempt::Cancel;
+        }
+        let url = format!(
+            "{}chunks/{}/{}/{:06}.part",
+            base,
+            chunk.sha256.to_ascii_lowercase(),
+            chunk.chunk_size,
+            number + 1
+        );
+        // 瞬时错误补试一次；长度或哈希不符直接换候选
+        let mut data = None;
+        for _ in 0..2 {
+            let Some(result) = block_on_cancellable(&obj.task, client.get_bytes(&url)) else {
+                drop(file);
+                let _ = path_helper::delete(&temp_file);
+                return Attempt::Cancel;
+            };
+            if let Ok(bytes) = result {
+                data = Some(bytes);
+                break;
+            }
+        }
+        let Some(bytes) = data else {
+            drop(file);
+            let _ = path_helper::delete(&temp_file);
+            return Attempt::Fail;
+        };
+        if bytes.len() as u64 != part.size
+            || !hash_helper::gen_hash(HashType::Sha256, &bytes).eq_ignore_ascii_case(&part.sha256)
+        {
+            drop(file);
+            let _ = path_helper::delete(&temp_file);
+            return Attempt::Fail;
+        }
+        if let Err(err) = file.write_all(&bytes) {
+            drop(file);
+            let _ = path_helper::delete(&temp_file);
+            mml_log::error_type(stream_err(err));
+            return Attempt::Fail;
+        }
+        obj.item.add_progress(part.size);
         crate::update(index, &obj.item);
-        obj.task.mark_cancelled();
-        return;
     }
+    drop(file);
 
-    if is_fail {
-        // 下载失败：不移动残缺的临时文件，删除后按失败计入任务
+    // 拼完再校验整件，通过才交给外层落位
+    let ok = std::fs::metadata(&temp_file)
+        .map(|meta| meta.len() == chunk.size)
+        .unwrap_or(false)
+        && matches!(
+            hash_helper::gen_hash_from_file(HashType::Sha256, &temp_file),
+            Ok(value) if value.eq_ignore_ascii_case(&chunk.sha256)
+        );
+    if !ok {
         let _ = path_helper::delete(&temp_file);
-        obj.item.set_state(DownloadItemState::Error);
-        crate::update(index, &obj.item);
-        obj.task.fail();
-        return;
+        return Attempt::Fail;
     }
-
-    // 移动失败也必须记录任务终态，避免调用方一直等待完成。
-    if let Err(err) = path_helper::move_file(&temp_file, &obj.item.base.file) {
-        mml_log::error_type(err);
-        let _ = path_helper::delete(&temp_file);
-        obj.item.set_state(DownloadItemState::Error);
-        crate::update(index, &obj.item);
-        obj.task.fail();
-        return;
-    }
-
-    finish_download(index, &obj);
+    Attempt::Done(temp_file)
 }
 
 /// 后处理成功才完成下载项，失败保留文件供下一次重试。

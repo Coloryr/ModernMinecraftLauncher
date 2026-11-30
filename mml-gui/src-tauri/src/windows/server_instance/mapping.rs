@@ -75,6 +75,38 @@ pub(super) struct Meta {
     pub(super) config_files: BTreeMap<String, String>,
     /// 上次生成的自定义条目
     pub(super) custom: Vec<MetaCustom>,
+    /// 候选清单源
+    pub(super) sources: Vec<String>,
+    /// 下载镜像
+    pub(super) mirrors: Vec<MetaMirror>,
+    /// 分片门限，单位 MiB；老数据为 0
+    pub(super) chunk_threshold: u32,
+    /// 分片大小，单位 MiB；老数据为 0，读取时按 8 补
+    pub(super) chunk_size: u32,
+    /// 一次更新条目
+    pub(super) update_once: Vec<MetaOnce>,
+}
+
+/// 上次生成的一条下载镜像
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct MetaMirror {
+    /// 原基址
+    pub(super) from: String,
+    /// 新基址
+    pub(super) to: String,
+}
+
+/// 上次生成的一条一次更新
+#[derive(Serialize, Deserialize, Default, Clone)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct MetaOnce {
+    /// 相对游戏目录的路径
+    pub(super) file: String,
+    /// 轮次
+    pub(super) generation: i64,
+    /// 是否启用
+    pub(super) enabled: bool,
 }
 
 /// 上次生成的一条自定义条目

@@ -36,6 +36,58 @@ pub struct ServerInstanceOptionsDto {
     /// 自定义条目：额外纳入同步的文件，或让客户端删掉的文件
     #[serde(default)]
     pub custom: Vec<ServerInstanceCustomDto>,
+    /// 候选清单源；空表示只写发布地址自动推出来的一条
+    #[serde(default)]
+    pub sources: Vec<String>,
+    /// 下载镜像
+    #[serde(default)]
+    pub mirrors: Vec<ServerInstanceMirrorDto>,
+    /// 分片门限，单位 MiB；0 表示不生成分片
+    #[serde(default)]
+    pub chunk_threshold: u32,
+    /// 分片大小，单位 MiB；最大 8，缺省按 8 处理
+    #[serde(default = "default_chunk_size")]
+    pub chunk_size: u32,
+    /// 一次更新条目
+    #[serde(default)]
+    pub update_once: Vec<ServerInstanceUpdateOnceDto>,
+}
+
+/// 一条下载镜像
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInstanceMirrorDto {
+    /// 原基址；空表示由发布地址推出
+    #[serde(default)]
+    pub from: String,
+    /// 新基址
+    #[serde(default)]
+    pub to: String,
+}
+
+/// 一条一次更新条目
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInstanceUpdateOnceDto {
+    /// 相对游戏目录的路径
+    #[serde(default)]
+    pub file: String,
+    /// 轮次，整数且不小于 1
+    #[serde(default)]
+    pub generation: i64,
+    /// 是否启用
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+/// 缺省启用
+fn default_true() -> bool {
+    true
+}
+
+/// 分片大小的缺省值，单位 MiB
+fn default_chunk_size() -> u32 {
+    8
 }
 
 /// 一条自定义同步项
@@ -170,6 +222,16 @@ pub struct ServerInstanceMetaDto {
     pub mod_texts: BTreeMap<String, String>,
     /// 上次生成的自定义条目；老数据为空表
     pub custom: Vec<ServerInstanceCustomDto>,
+    /// 候选清单源
+    pub sources: Vec<String>,
+    /// 下载镜像
+    pub mirrors: Vec<ServerInstanceMirrorDto>,
+    /// 分片门限，单位 MiB
+    pub chunk_threshold: u32,
+    /// 分片大小，单位 MiB
+    pub chunk_size: u32,
+    /// 一次更新条目
+    pub update_once: Vec<ServerInstanceUpdateOnceDto>,
 }
 
 /// 上次生成保存的模组 / 资源包快照

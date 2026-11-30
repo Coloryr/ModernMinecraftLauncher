@@ -54,6 +54,7 @@ pub fn main_get_instances() -> Vec<InstanceInfoDto> {
                 pid: inst.pid.clone(),
                 fid: inst.fid.clone(),
                 server_url: inst.server_url.clone(),
+                server_sources: inst.server_sources.clone(),
                 lang: options
                     .as_ref()
                     .and_then(|options| {

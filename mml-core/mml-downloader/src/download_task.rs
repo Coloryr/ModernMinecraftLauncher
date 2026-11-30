@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::TaskSnapshot;
 use crate::download_item::DownloadItem;
+use crate::plan::DownloadPlan;
 
 /// 下载任务的字节统计
 ///
@@ -101,11 +102,28 @@ impl DownloadTask {
     /// # 返回值
     ///
     /// 新建的任务，编号全局唯一，待下载队列即 `items`，各项计数从 0 起
+    #[cfg(test)]
     pub fn new(items: Vec<FileItemObj>) -> Self {
+        Self::new_with_plan(items, DownloadPlan::default())
+    }
+
+    /// 创建带附加计划的下载任务
+    ///
+    /// - `items`: 需要下载的文件信息列表
+    /// - `plan`: 本批的候选地址、分片与源健康度
+    ///
+    /// # 返回值
+    ///
+    /// 新建的任务，编号全局唯一，待下载队列即 `items`，各项计数从 0 起
+    pub fn new_with_plan(items: Vec<FileItemObj>, plan: DownloadPlan) -> Self {
         let vec = SegQueue::new();
+        let plan = Arc::new(plan);
 
         let mut all = Vec::with_capacity(items.len());
-        for item in items.into_iter().map(DownloadItem::new) {
+        for item in items
+            .into_iter()
+            .map(|file| DownloadItem::with_plan(file, plan.clone()))
+        {
             let item = Arc::new(item);
             vec.push(item.clone());
             all.push(item);

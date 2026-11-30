@@ -173,15 +173,22 @@ pub async fn resource_modpack_update(
 ///
 /// 见 [`ModPackUpdateDto`]；实例没填发布地址时返回 `err.notOnlineModpack`
 async fn check_server_pack(game: &InstanceSettingObj) -> Result<ModPackUpdateDto, String> {
-    let url = game
+    // 没有入口地址时仍可能靠本地清单的 Sources 同步，但按钮只在填了网址后给，
+    // 这里保持原来的提示：没填就当作不是在线整合包
+    if game
         .server_url
-        .clone()
-        .filter(|item| !item.trim().is_empty())
-        .ok_or_else(|| err_keys::NOT_ONLINE_MODPACK.to_string())?;
+        .as_deref()
+        .is_none_or(|item| item.trim().is_empty())
+    {
+        return Err(err_keys::NOT_ONLINE_MODPACK.to_string());
+    }
 
-    let (_, remote) = mml_game::add_game::fetch_server_pack(&url)
+    // 检查按钮是显式动作：强制刷新，不受 server_info 的快速判断影响
+    let fetched = game
+        .fetch_sync_pack(true)
         .await
         .map_err(|err| err.to_string())?;
+    let remote = fetched.pack;
     // 上一次同步半途失败时本地清单可能只剩 `.old`：先读它，别把这种情况当成"从没同步过"
     let local = read_pack_file(&game.get_server_pack_file())
         .or_else(|| read_pack_file(&game.get_server_pack_old_file()));
@@ -204,9 +211,12 @@ async fn check_server_pack(game: &InstanceSettingObj) -> Result<ModPackUpdateDto
         has_update,
         source: "serverpack".to_string(),
         project_id: String::new(),
-        file_id: local.map(|pack| pack.pack_version).unwrap_or_default(),
+        file_id: local
+            .as_ref()
+            .map(|pack| pack.display_version(None))
+            .unwrap_or_default(),
         new_file_id: String::new(),
-        new_version: remote.pack_version,
+        new_version: remote.display_version(fetched.info.as_ref()),
         new_file: mml_names::names::SERVER_FILE.to_string(),
         date: String::new(),
         instance_name: game.name.clone(),

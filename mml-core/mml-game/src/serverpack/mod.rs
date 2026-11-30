@@ -1,12 +1,16 @@
 //! 服务器整合包管理
 //!
-//! 清单的保存与版本判定在 `state`，升级同步在 `upgrade`，文件比对与下载在 `files`。
+//! 清单的保存与版本判定在 `state`，候选源与拉取在 `source`，下载计划与一次更新在 `sync_plan`，
+//! 升级同步在 `upgrade`，文件比对与下载在 `files`。
 
 mod files;
+pub mod source;
 mod state;
+pub mod sync_plan;
 mod upgrade;
 
 pub use self::files::{ServerPackPhase, ServerPackProgress};
+pub use self::source::FetchedPack;
 
 pub mod generate;
 mod paths;

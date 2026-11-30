@@ -7,6 +7,7 @@ import { t, tErr } from "../lib/i18n";
 import { api, modpackCheck, modpackUpdate, onAddLoaderProgress } from "../lib/api";
 import { showToast } from "../lib/toast";
 import BaseButton from "./ui/BaseButton.vue";
+import BaseModal from "./ui/BaseModal.vue";
 import BaseSwitch from "./ui/BaseSwitch.vue";
 import GlyphIcon from "./ui/GlyphIcon.vue";
 import ModPackUpdateModal from "./ModPackUpdateModal.vue";
@@ -90,6 +91,101 @@ const serverPack = computed(() => props.instance.modpackType === "serverpack");
 const packBusy = ref(false);
 /** 查到的新版本；null = 没在问 */
 const packResult = ref<ModPackUpdateDto | null>(null);
+
+// ================= 清单来源 =================
+
+/** 来源管理弹窗 */
+const sourcesOpen = ref(false);
+/** 打开弹窗期间置真 */
+const sourcesBusy = ref(false);
+/** 实例网址，只读 */
+const sourcesEntry = ref("");
+/** 本地清单自带的来源，只读 */
+const sourcesManifest = ref<string[]>([]);
+/** 手动追加的来源，可编辑 */
+const sourcesManual = ref<string[]>([]);
+/** 每个来源的测试结果：地址 → 是否可用与文案 */
+const sourceTests = ref(new Map<string, { ok: boolean; text: string }>());
+
+/** 打开来源管理，读实例当前的三份来源 */
+async function openSources() {
+  if (sourcesBusy.value) return;
+  sourcesBusy.value = true;
+  try {
+    const data = await api.getServerPackSources(props.instance.uuid);
+    sourcesEntry.value = data.entry;
+    sourcesManifest.value = data.manifest;
+    sourcesManual.value = [...data.manual];
+    sourceTests.value = new Map();
+    sourcesOpen.value = true;
+  } catch (e) {
+    showToast(tErr(e));
+  } finally {
+    sourcesBusy.value = false;
+  }
+}
+
+/** 追加一条手动来源 */
+function addSource() {
+  sourcesManual.value.push("");
+}
+
+/** 删除第 i 条手动来源 */
+function removeSource(index: number) {
+  sourcesManual.value.splice(index, 1);
+}
+
+/**
+ * 手动来源上下移
+ *
+ * - `index`: 当前下标
+ * - `delta`: -1 上移 / 1 下移
+ */
+function moveSource(index: number, delta: number) {
+  const next = index + delta;
+  if (next < 0 || next >= sourcesManual.value.length) return;
+  const [item] = sourcesManual.value.splice(index, 1);
+  sourcesManual.value.splice(next, 0, item);
+}
+
+/** 恢复默认：清空手动追加的来源，回到清单 Sources */
+function restoreSources() {
+  sourcesManual.value = [];
+}
+
+/**
+ * 测试一个来源
+ *
+ * - `value`: 清单地址或发布目录
+ */
+async function testSource(value: string) {
+  const url = value.trim();
+  if (!url) return;
+  sourceTests.value.set(url, { ok: true, text: t("meta.sourcesTesting") });
+  try {
+    const result = await api.testServerPackSource(url);
+    sourceTests.value.set(url, {
+      ok: true,
+      text: [result.name, result.version].filter(Boolean).join(" "),
+    });
+  } catch {
+    sourceTests.value.set(url, { ok: false, text: t("meta.sourcesFail") });
+  }
+}
+
+/** 保存手动来源并关窗 */
+function saveSources() {
+  change({
+    serverSources: sourcesManual.value.map((item) => item.trim()).filter(Boolean),
+  });
+  sourcesOpen.value = false;
+  showToast(t("meta.sourcesSaved"));
+}
+
+/** 取某个来源的测试结果 */
+function sourceTest(value: string) {
+  return sourceTests.value.get(value.trim());
+}
 
 /**
  * 查整合包 / 服务器包更新
@@ -618,6 +714,10 @@ function onPlatformChange(value: string) {
           <span v-if="packBusy" class="pack-spin" />
           <GlyphIcon v-else name="update" :size="14" />
         </button>
+        <button class="ui-btn-icon" :disabled="sourcesBusy"
+          v-tip="t('meta.sources')" :aria-label="t('meta.sources')" @click="openSources">
+          <GlyphIcon name="list" :size="14" />
+        </button>
       </div>
       <!-- ID 平台：项目 / 文件 ID 与"检查整合包更新"同一行。
            更新按钮只给从平台安装的整合包（本地导入的包没有项目号，问不了平台），
@@ -637,6 +737,61 @@ function onPlatformChange(value: string) {
         </button>
       </div>
       <!-- 整合包更新的确认窗：查到新版本才开 -->
+      <!-- 清单来源管理：清单自带的只读，手动追加的可增删排序 -->
+      <BaseModal v-if="sourcesOpen" :title="t('meta.sourcesTitle')" @close="sourcesOpen = false">
+        <p class="modal-text">{{ t("meta.sourcesHint") }}</p>
+        <div class="src-list">
+          <div class="src-item">
+            <span class="src-tag">{{ t("meta.sourcesEntry") }}</span>
+            <span class="src-url" :title="sourcesEntry">{{ sourcesEntry || "-" }}</span>
+            <BaseButton size="sm" :disabled="!sourcesEntry" @click="testSource(sourcesEntry)">
+              {{ t("meta.sourcesTest") }}
+            </BaseButton>
+            <span v-if="sourceTest(sourcesEntry)" class="src-test"
+              :class="{ 'is-ok': sourceTest(sourcesEntry)?.ok, 'is-fail': !sourceTest(sourcesEntry)?.ok }">
+              {{ sourceTest(sourcesEntry)?.text }}
+            </span>
+          </div>
+          <div v-for="url in sourcesManifest" :key="url" class="src-item">
+            <span class="src-tag">{{ t("meta.sourcesDefault") }}</span>
+            <span class="src-url" :title="url">{{ url }}</span>
+            <BaseButton size="sm" @click="testSource(url)">{{ t("meta.sourcesTest") }}</BaseButton>
+            <span v-if="sourceTest(url)" class="src-test"
+              :class="{ 'is-ok': sourceTest(url)?.ok, 'is-fail': !sourceTest(url)?.ok }">
+              {{ sourceTest(url)?.text }}
+            </span>
+          </div>
+          <div v-for="(url, index) in sourcesManual" :key="`manual-${index}`" class="src-item">
+            <span class="src-tag">{{ t("meta.sourcesManual") }}</span>
+            <input v-model="sourcesManual[index]" class="field-input src-input" spellcheck="false"
+              :placeholder="t('meta.sourcesPlaceholder')" />
+            <button class="ui-btn-icon" :disabled="index === 0" v-tip="t('meta.sourcesUp')"
+              :aria-label="t('meta.sourcesUp')" @click="moveSource(index, -1)">
+              <GlyphIcon name="arrow-up" :size="14" />
+            </button>
+            <button class="ui-btn-icon" :disabled="index === sourcesManual.length - 1" v-tip="t('meta.sourcesDown')"
+              :aria-label="t('meta.sourcesDown')" @click="moveSource(index, 1)">
+              <GlyphIcon name="arrow-down" :size="14" />
+            </button>
+            <BaseButton size="sm" :disabled="!url.trim()" @click="testSource(url)">
+              {{ t("meta.sourcesTest") }}
+            </BaseButton>
+            <button class="ui-btn-icon" v-tip="t('meta.sourcesRemove')" :aria-label="t('meta.sourcesRemove')"
+              @click="removeSource(index)">
+              <GlyphIcon name="trash" :size="14" />
+            </button>
+            <span v-if="sourceTest(url)" class="src-test"
+              :class="{ 'is-ok': sourceTest(url)?.ok, 'is-fail': !sourceTest(url)?.ok }">
+              {{ sourceTest(url)?.text }}
+            </span>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <BaseButton @click="restoreSources">{{ t("meta.sourcesRestore") }}</BaseButton>
+          <BaseButton @click="addSource">{{ t("meta.sourcesAdd") }}</BaseButton>
+          <BaseButton variant="primary" @click="saveSources">{{ t("actions.confirm") }}</BaseButton>
+        </div>
+      </BaseModal>
       <ModPackUpdateModal v-if="packResult" :result="packResult" @update="applyModpackUpdate"
         @close="packResult = null" />
     </template>
@@ -759,5 +914,61 @@ function onPlatformChange(value: string) {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* 清单来源弹窗：每行一条，地址占剩余宽度，测试结果跟在按钮后面 */
+.src-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 16px;
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.src-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.src-tag {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.src-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.src-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.src-test {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.src-test.is-ok {
+  color: var(--green);
+}
+
+.src-test.is-fail {
+  color: var(--red);
 }
 </style>

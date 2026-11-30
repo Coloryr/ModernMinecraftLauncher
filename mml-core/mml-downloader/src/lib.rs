@@ -44,8 +44,10 @@ pub mod download_task;
 
 mod download_thread;
 pub mod later_tasks;
+pub mod plan;
 
 pub use download_task::TaskOutcome;
+pub use plan::{ChunkPart, ChunkPlan, DownloadCandidate, DownloadPlan};
 
 use std::{
     path::{Path, PathBuf},
@@ -592,10 +594,30 @@ pub fn start_download_task_handle(
     items: Vec<FileItemObj>,
     cancel: CancellationToken,
 ) -> Option<DownloadHandle> {
+    start_download_task_handle_with_plan(items, cancel, DownloadPlan::default())
+}
+
+/// 创建带附加计划的下载任务并返回句柄
+///
+/// 计划里可以给单个文件登记候选地址与分片方案，用于服务器包同步；空计划与
+/// [`start_download_task_handle`] 完全一致。
+///
+/// - `items`: 需要下载的文件列表
+/// - `cancel`: 外部取消令牌
+/// - `plan`: 候选地址、分片与源健康度
+///
+/// # 返回值
+///
+/// 见 [`DownloadHandle`]；下载器已停止（进程正在退出）时返回 `None`
+pub fn start_download_task_handle_with_plan(
+    items: Vec<FileItemObj>,
+    cancel: CancellationToken,
+    plan: DownloadPlan,
+) -> Option<DownloadHandle> {
     if STOP.load(Ordering::SeqCst) {
         return None;
     }
-    let task = DownloadTask::new(items);
+    let task = DownloadTask::new_with_plan(items, plan);
     // 全局暂停期间新增的任务同样保持暂停
     if PAUSED.load(Ordering::SeqCst) {
         task.pause();

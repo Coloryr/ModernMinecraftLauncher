@@ -11,7 +11,9 @@ use mml_game::loader::LoaderType;
 use mml_game::mojang::VersionType;
 use mml_sys::open_helper;
 
-use crate::dtos::{InstanceArgsDto, InstanceInfoDto, InstancePatch};
+use crate::dtos::{
+    InstanceArgsDto, InstanceInfoDto, InstancePatch, ServerPackSourceTestDto, ServerPackSourcesDto,
+};
 use crate::err_keys;
 use crate::windows;
 
@@ -68,6 +70,7 @@ pub fn main_create_instance(
         pid: None,
         fid: None,
         server_url: None,
+        server_sources: Vec::new(),
         lang: None,
         renderer: None,
         log_encoding: None,
@@ -238,6 +241,9 @@ pub fn main_update_instance(
         if let Some(v) = patch.server_url.clone() {
             obj.server_url = v;
         }
+        if let Some(v) = patch.server_sources.clone() {
+            obj.server_sources = v;
+        }
         if let Some(v) = patch.auto_save.clone() {
             // 空串 / 只有空白都按取消处理，别把空目录名当成有效配置
             obj.auto_save = v.filter(|dir| !dir.trim().is_empty());
@@ -299,6 +305,9 @@ pub fn main_update_instance(
         if let Some(v) = patch.server_url {
             inst.server_url = v;
         }
+        if let Some(v) = patch.server_sources {
+            inst.server_sources = v;
+        }
         if let Some(v) = patch.auto_save {
             inst.auto_save = v.filter(|dir| !dir.trim().is_empty());
         }
@@ -347,4 +356,71 @@ pub fn main_open_instance_dir(uuid: String) -> Result<(), String> {
 
     open_helper::open_dir(&dir);
     Ok(())
+}
+
+/// 读取实例的清单来源：实例网址、本地清单自带的来源、手动追加的来源
+///
+/// - `uuid`: 实例 uuid
+///
+/// # 返回值
+///
+/// 见 [`ServerPackSourcesDto`]；实例不存在时返回 `err.gameNotFound`
+#[gui_macros::ipc_group("main")]
+#[gui_macros::command]
+pub fn main_get_server_pack_sources(uuid: String) -> Result<ServerPackSourcesDto, String> {
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let instance = mml_game::get_instance(&id).ok_or_else(|| err_keys::GAME_NOT_FOUND.to_string())?;
+    let game = instance.read().unwrap();
+
+    let mut manifest: Vec<String> = Vec::new();
+    for file in [
+        game.get_server_pack_file(),
+        game.get_server_pack_old_file(),
+    ] {
+        for item in read_manifest_sources(&file) {
+            if !manifest.contains(&item) {
+                manifest.push(item);
+            }
+        }
+    }
+
+    Ok(ServerPackSourcesDto {
+        entry: game.server_url.clone().unwrap_or_default(),
+        manifest,
+        manual: game.server_sources.clone(),
+    })
+}
+
+/// 测试一个清单来源：拉一次清单，带回包名与版本
+///
+/// - `url`: 清单地址或发布目录
+///
+/// # 返回值
+///
+/// 见 [`ServerPackSourceTestDto`]；地址不可用时返回错误文案
+#[gui_macros::ipc_group("main")]
+#[gui_macros::command]
+pub async fn main_test_server_pack_source(url: String) -> Result<ServerPackSourceTestDto, String> {
+    let fetched = mml_game::add_game::fetch_server_pack(&url)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(ServerPackSourceTestDto {
+        name: fetched.pack.display_name(fetched.info.as_ref()),
+        version: fetched.pack.display_version(fetched.info.as_ref()),
+    })
+}
+
+/// 读一份本地清单里的候选来源
+///
+/// - `file`: 清单路径
+///
+/// # 返回值
+///
+/// 来源地址；文件不存在或读不懂时为空表
+fn read_manifest_sources(file: &std::path::Path) -> Vec<String> {
+    mml_base::serialize_tools::json_from_file::<
+        mml_game::serverpack::serverpack_obj::ServerPackObj,
+    >(file)
+    .map(|pack| pack.sync_sources().to_vec())
+    .unwrap_or_default()
 }

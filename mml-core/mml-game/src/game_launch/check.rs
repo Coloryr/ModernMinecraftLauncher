@@ -8,15 +8,7 @@ use std::{
     time::Instant,
 };
 
-use mml_base::{
-    file_item::FileHash,
-    hash_helper::{self, HashType},
-    serialize_tools,
-};
-use mml_names::{
-    i18_items::error_type::{CoreResult, ErrorType},
-    names,
-};
+use mml_names::i18_items::error_type::{CoreResult, ErrorType};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -25,7 +17,6 @@ use crate::{
     gui_hook::{LaunchGui, LaunchState},
     launcher::{ModPackType, instance_setting_obj::InstanceSettingObj},
     launcher_path::libraries_path,
-    serverpack::serverpack_obj::ServerPackObj,
 };
 
 use super::types::GameLaunchArg;
@@ -308,7 +299,10 @@ impl InstanceSettingObj {
         // 别的整合包带一个残留地址不该把启动卡在网络上
         if self.is_modpack
             && self.modpack_type == ModPackType::ServerPack
-            && let Some(mut url) = self.server_url.clone()
+            && self
+                .server_url
+                .as_deref()
+                .is_some_and(|url| !url.trim().is_empty())
         {
             if let Some(gui) = &gui {
                 gui.update_state(self, LaunchState::CheckServerPack);
@@ -316,44 +310,20 @@ impl InstanceSettingObj {
 
             let start = Instant::now();
 
-            let file = self.get_server_pack_file();
-            let hash = if file.exists() {
-                FileHash::Sha1(hash_helper::gen_hash_from_file(HashType::Sha1, &file)?)
-            } else {
-                FileHash::None
-            };
-
-            if !url.ends_with('/') {
-                url.push('/');
-            }
-
             if sync_cancel.is_cancelled() {
                 return Err(ErrorType::TaskCancel);
             }
 
-            let client = mml_net::get_work_client();
-            let sha1 = client
-                .get_text(&format!(
-                    "{}{}{}",
-                    url,
-                    names::SERVER_FILE,
-                    names::SHA1_DOT_EXT
-                ))
-                .await?;
-
-            if matches!(hash, FileHash::None) || hash.get_sha1().unwrap() != sha1 {
-                let data = client
-                    .get_bytes(&format!("{}{}", url, names::SERVER_FILE))
-                    .await?;
-
+            // 候选源与 server_info 快速判断都在这一趟里；清单没变就不动本地文件
+            let fetched = self.fetch_sync_pack(false).await?;
+            if !fetched.unchanged {
                 if let Some(gui) = &gui {
                     gui.update_state(self, LaunchState::DownloadServerPack);
                 }
 
-                let obj = serialize_tools::json_from_bytes::<ServerPackObj>(&data)?;
                 self.move_serverpack_to_old()?;
                 if let Err(err) = self
-                    .upgrade_serverpack_with(obj, sync_cancel, None, None, skip)
+                    .upgrade_serverpack_with(fetched.pack, sync_cancel, None, None, skip)
                     .await
                 {
                     // 只为这次启动选了「跳过更新」：把旧清单挪回去，接着启动，下次再比对

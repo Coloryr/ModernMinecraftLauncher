@@ -33,6 +33,28 @@ struct Instance {
     time: String,
 }
 
+/// 实例配置快照的元数据。
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+struct ConfigMeta {
+    /// 最近上传时间，UTC。
+    time: String,
+    /// 文件清单，供差异同步与修订号使用。
+    files: Manifest,
+}
+
+/// 一份存档备份的元数据。
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+struct BackupMeta {
+    /// 上传时间，UTC。
+    time: String,
+    /// 用户备注。
+    note: String,
+    /// 文件清单。
+    files: Manifest,
+}
+
 /// 已绑定私有数据目录的存储。
 pub(super) struct Store {
     /// 数据根目录。
@@ -76,14 +98,31 @@ fn header(headers: &HeaderMap, key: &str) -> Result<String> {
         .to_string())
 }
 
-fn name(headers: &HeaderMap) -> Result<String> {
-    let encoded = format!("name={}", header(headers, "name")?);
-    let decoded = url::form_urlencoded::parse(encoded.as_bytes())
+/// 读取百分号编码的文本请求头，缺省值按空串处理。
+fn text(headers: &HeaderMap, key: &str) -> Result<String> {
+    let Some(value) = headers.get(key).and_then(|v| v.to_str().ok()) else {
+        return Ok(String::new());
+    };
+    let encoded = format!("{key}={value}");
+    Ok(url::form_urlencoded::parse(encoded.as_bytes())
         .next()
         .map(|v| v.1.to_string())
-        .ok_or_else(|| Error::new("err.cloudPath"))?;
+        .unwrap_or_default())
+}
+
+fn name(headers: &HeaderMap) -> Result<String> {
+    let decoded = text(headers, "name")?;
     archive::validate_name(&decoded)?;
     Ok(decoded)
+}
+
+/// 读取存档图标：存档根目录的 icon.png，超过 1 MiB 就不带。
+fn icon(files: &Path) -> Result<String> {
+    let path = files.join("icon.png");
+    if path.metadata().is_ok_and(|meta| meta.len() <= 1024 * 1024) {
+        return Ok(STANDARD.encode(fs::read(path)?));
+    }
+    Ok(String::new())
 }
 
 fn load<T: serde::de::DeserializeOwned + Default>(path: &Path) -> Result<T> {
@@ -137,7 +176,52 @@ impl Store {
             _lock: lock,
         };
         store.recover()?;
+        store.migrate_configs();
         Ok(store)
+    }
+
+    /// 把旧版单文件 config.zip 迁成可做差异更新的目录。
+    ///
+    /// 迁移失败时保留原压缩包，下一次启动再试，不影响其它实例。
+    fn migrate_configs(&self) {
+        let Ok(accounts) = fs::read_dir(self.root.join("accounts")) else {
+            return;
+        };
+        for account in accounts.flatten() {
+            if !account.file_type().is_ok_and(|kind| kind.is_dir()) {
+                continue;
+            }
+            let Ok(instances) = fs::read_dir(account.path()) else {
+                continue;
+            };
+            for instance in instances.flatten() {
+                if !instance.file_type().is_ok_and(|kind| kind.is_dir())
+                    || Uuid::parse_str(&instance.file_name().to_string_lossy()).is_err()
+                {
+                    continue;
+                }
+                let zip = instance.path().join("config.zip");
+                if !zip.is_file() {
+                    continue;
+                }
+                let dir = instance.path().join("config");
+                let files = dir.join("files");
+                let migrated = (|| -> Result<()> {
+                    fs::create_dir_all(&files)?;
+                    let bytes = fs::read(&zip)?;
+                    archive::apply(&files, &bytes, &instance.path().join("migrate-backup"))?;
+                    let meta = ConfigMeta {
+                        time: Utc::now().to_rfc3339(),
+                        files: archive::scan(&files)?,
+                    };
+                    fs::write(dir.join("config.json"), serde_json::to_vec(&meta)?)?;
+                    Ok(())
+                })();
+                if migrated.is_ok() {
+                    let _ = fs::remove_file(zip);
+                }
+            }
+        }
     }
 
     fn recover(&self) -> Result<()> {
@@ -163,12 +247,23 @@ impl Store {
         let relative = archive::relative_path(value)?;
         let parts: Vec<_> = value.split('/').collect();
         let digest = |s: &str| s.len() == 40 && s.bytes().all(|c| c.is_ascii_hexdigit());
+        let allowed = match parts.len() {
+            4 => parts[3] == "config" || parts[3] == "config.zip",
+            5 => parts[3] == "worlds" && digest(parts[4]),
+            6 => parts[3] == "backups" && digest(parts[4]) && Uuid::parse_str(parts[5]).is_ok(),
+            7 => {
+                parts[3] == "worlds"
+                    && digest(parts[4])
+                    && parts[5] == "backups"
+                    && Uuid::parse_str(parts[6]).is_ok()
+            }
+            _ => false,
+        };
         if parts.len() < 4
             || parts[0] != "accounts"
             || !digest(parts[1])
             || Uuid::parse_str(parts[2]).is_err()
-            || !(parts.len() == 4 && parts[3] == "config.zip"
-                || parts.len() == 5 && parts[3] == "worlds" && digest(parts[4]))
+            || !allowed
         {
             return Err(Error::new("err.cloudPath"));
         }
@@ -319,33 +414,78 @@ impl Store {
         if !meta.enabled {
             return Err(Error::new("err.cloudNotEnabled"));
         }
+        if action == "getconfiginfo" {
+            let dir = instance.join("config");
+            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
+            if !dir.join("files").is_dir() || config_meta.files.is_empty() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Json(json!({
+                "res": 100,
+                "time": config_meta.time,
+                "size": archive::disk_usage(&dir.join("files"))?,
+                "files": config_meta.files.len(),
+                "revision": revision(&config_meta.files),
+            })));
+        }
+        if action == "getconfigfiles" {
+            let dir = instance.join("config");
+            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
+            if config_meta.files.is_empty() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Json(json!({"res":100,"list":config_meta.files})));
+        }
         if action == "putconfig" {
+            let dir = instance.join("config");
+            let current: ConfigMeta = load(&dir.join("config.json"))?;
+            if let Some(expected) = headers.get("if-match").and_then(|v| v.to_str().ok())
+                && expected != revision(&current.files)
+            {
+                return Err(Error::new("err.cloudConflict"));
+            }
             let stage = self.staging()?;
-            let files = stage.0.join("files");
-            archive::apply(&files, body, &stage.0.join("backup"))?;
-            let manifest = archive::scan(&files)?;
-            let bytes = archive::delta(&files, &manifest, &Manifest::new())?
-                .ok_or_else(|| Error::new("err.cloudArchive"))?;
-            let target = instance.join("config.zip");
-            meta.time = Utc::now().to_rfc3339();
+            let files = stage.0.join("config/files");
+            if dir.join("files").is_dir() {
+                archive::copy_tree(&dir.join("files"), &files)?;
+            } else {
+                fs::create_dir_all(&files)?;
+            }
+            archive::apply(&files, body, &stage.0.join("apply-backup"))?;
+            let config_meta = ConfigMeta {
+                time: Utc::now().to_rfc3339(),
+                files: archive::scan(&files)?,
+            };
+            fs::write(
+                stage.0.join("config/config.json"),
+                serde_json::to_vec(&config_meta)?,
+            )?;
             self.check_quota(
                 &account,
                 quota,
-                target.metadata().map(|m| m.len()).unwrap_or(0)
-                    + meta_path.metadata().map(|m| m.len()).unwrap_or(0),
-                bytes.len() as u64 + serde_json::to_vec(&meta)?.len() as u64,
+                archive::disk_usage(&dir)?,
+                archive::disk_usage(&stage.0.join("config"))?,
             )?;
-            fs::write(stage.0.join("config.zip"), bytes)?;
-            self.replace(&stage, &stage.0.join("config.zip"), &target)?;
+            self.replace(&stage, &stage.0.join("config"), &dir)?;
+            meta.time = config_meta.time.clone();
             save(&meta_path, &meta)?;
-            return Ok(Reply::Json(json!({"res":100,"time":meta.time})));
+            return Ok(Reply::Json(json!({"res":100,"time":config_meta.time})));
         }
         if action == "pullconfig" {
-            let target = instance.join("config.zip");
-            if !target.is_file() {
+            let dir = instance.join("config");
+            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
+            if config_meta.files.is_empty() {
                 return Err(Error::new("err.cloudMissing"));
             }
-            return Ok(Reply::Zip(fs::read(target)?));
+            let local: Manifest = if body.is_empty() {
+                Manifest::new()
+            } else {
+                serde_json::from_slice(body)?
+            };
+            return match archive::delta(&dir.join("files"), &config_meta.files, &local)? {
+                Some(bytes) => Ok(Reply::Zip(bytes)),
+                None => Ok(Reply::Json(json!({"res":103}))),
+            };
         }
         let worlds = instance.join("worlds");
         fs::create_dir_all(&worlds)?;
@@ -354,15 +494,17 @@ impl Store {
             for entry in fs::read_dir(&worlds)? {
                 let entry = entry?;
                 if entry.file_type()?.is_dir() {
-                    list.push(self.world(&entry.path())?);
+                    list.push(self.world(&instance, &entry.path())?);
                 }
             }
             list.sort_by(|a, b| a.name.cmp(&b.name));
             return Ok(Reply::Json(json!({"res":100,"list":list})));
         }
         let name = name(headers)?;
-        let target = worlds.join(sha1(name.as_bytes()));
+        let world_key = sha1(name.as_bytes());
+        let target = worlds.join(&world_key);
         let files = target.join("files");
+        let backup_root = instance.join("backups").join(&world_key);
         match action {
             "getworldfiles" => {
                 if !target.is_dir() {
@@ -371,6 +513,59 @@ impl Store {
                 Ok(Reply::Json(
                     json!({"res":100,"list":archive::scan(&files)?}),
                 ))
+            }
+            "getworldbackups" => {
+                if !target.is_dir() {
+                    return Err(Error::new("err.cloudMissing"));
+                }
+                Ok(Reply::Json(json!({
+                    "res": 100,
+                    "list": self.backups(&backup_root)?,
+                })))
+            }
+            "putworldbackup" => {
+                if !target.is_dir() {
+                    return Err(Error::new("err.cloudMissing"));
+                }
+                let stage = self.staging()?;
+                let backup = stage.0.join("backup");
+                archive::apply(&backup.join("files"), body, &stage.0.join("apply-backup"))?;
+                let manifest = archive::scan(&backup.join("files"))?;
+                if manifest.is_empty() {
+                    return Err(Error::new("err.cloudArchive"));
+                }
+                let info = BackupMeta {
+                    time: Utc::now().to_rfc3339(),
+                    note: text(headers, "note")?,
+                    files: manifest,
+                };
+                fs::write(backup.join("backup.json"), serde_json::to_vec(&info)?)?;
+                self.check_quota(&account, quota, 0, archive::disk_usage(&backup)?)?;
+                let id = Uuid::new_v4();
+                let dest = backup_root.join(id.to_string());
+                fs::create_dir_all(&backup_root)?;
+                self.replace(&stage, &backup, &dest)?;
+                let saved = dest.join("files");
+                Ok(Reply::Json(json!({"res":100,"backup":{
+                    "Id": id.to_string(),
+                    "Time": info.time,
+                    "Note": info.note,
+                    "Size": archive::disk_usage(&saved)?,
+                    "Files": info.files.len(),
+                    "Icon": icon(&saved)?,
+                }})))
+            }
+            "pullworldbackup" => {
+                let (dir, info) = self.backup(&backup_root, &text(headers, "backup")?)?;
+                Ok(Reply::Zip(archive::zip_manifest(
+                    &dir.join("files"),
+                    &info.files,
+                )?))
+            }
+            "deleteworldbackup" => {
+                let (dir, _) = self.backup(&backup_root, &text(headers, "backup")?)?;
+                fs::remove_dir_all(dir)?;
+                Ok(ok())
             }
             "putworld" => {
                 let current = archive::scan(&files)?;
@@ -388,6 +583,8 @@ impl Store {
                     time: Utc::now().to_rfc3339(),
                     icon: String::new(),
                     files: Manifest::new(),
+                    size: 0,
+                    backups: 0,
                 };
                 fs::write(new_world.join("world.json"), serde_json::to_vec(&info)?)?;
                 self.check_quota(
@@ -415,6 +612,9 @@ impl Store {
                     return Err(Error::new("err.cloudMissing"));
                 }
                 fs::remove_dir_all(target)?;
+                if backup_root.is_dir() {
+                    fs::remove_dir_all(&backup_root)?;
+                }
                 Ok(ok())
             }
             _ => Err(Error::new("err.cloudProtocol")),
@@ -432,14 +632,71 @@ impl Store {
         Ok(())
     }
 
-    fn world(&self, path: &Path) -> Result<World> {
+    fn world(&self, instance: &Path, path: &Path) -> Result<World> {
         let mut world: World = serde_json::from_slice(&fs::read(path.join("world.json"))?)?;
-        world.files = archive::scan(&path.join("files"))?;
-        let icon = path.join("files/icon.png");
-        if icon.metadata().is_ok_and(|m| m.len() <= 1024 * 1024) {
-            world.icon = STANDARD.encode(fs::read(icon)?);
-        }
+        let files = path.join("files");
+        world.files = archive::scan(&files)?;
+        world.size = archive::disk_usage(&files)?;
+        let key = path.file_name().unwrap_or_default();
+        world.backups = Self::backup_count(&instance.join("backups").join(key));
+        world.icon = icon(&files)?;
         Ok(world)
+    }
+
+    fn backup_count(dir: &Path) -> u32 {
+        fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|entry| {
+                        entry.file_type().is_ok_and(|kind| kind.is_dir())
+                            && Uuid::parse_str(&entry.file_name().to_string_lossy()).is_ok()
+                    })
+                    .count() as u32
+            })
+            .unwrap_or(0)
+    }
+
+    fn backups(&self, dir: &Path) -> Result<Vec<Value>> {
+        let mut list = Vec::new();
+        if !dir.is_dir() {
+            return Ok(list);
+        }
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            if !entry.file_type()?.is_dir()
+                || Uuid::parse_str(&entry.file_name().to_string_lossy()).is_err()
+            {
+                continue;
+            }
+            let meta: BackupMeta = load(&entry.path().join("backup.json"))?;
+            let files = entry.path().join("files");
+            list.push(json!({
+                "Id": entry.file_name().to_string_lossy(),
+                "Time": meta.time,
+                "Note": meta.note,
+                "Size": archive::disk_usage(&files)?,
+                "Files": meta.files.len(),
+                "Icon": icon(&files)?,
+            }));
+        }
+        list.sort_by(|left, right| {
+            right["Time"]
+                .as_str()
+                .unwrap_or("")
+                .cmp(left["Time"].as_str().unwrap_or(""))
+        });
+        Ok(list)
+    }
+
+    fn backup(&self, root: &Path, id: &str) -> Result<(PathBuf, BackupMeta)> {
+        let id = Uuid::parse_str(id).map_err(|_| Error::new("err.cloudPath"))?;
+        let dir = root.join(id.to_string());
+        if !dir.is_dir() {
+            return Err(Error::new("err.cloudMissing"));
+        }
+        let meta: BackupMeta = load(&dir.join("backup.json"))?;
+        Ok((dir, meta))
     }
 }
 

@@ -26,9 +26,9 @@ use crate::{
 use super::files::{
     ServerPackPhase, ServerPackProgress, archive_has_no_files, archive_unchanged,
     delete_with_disabled, download_all, existing_file, extract_base, matches_hash,
-    resolve_download_urls, skipped_markers, under,
+    resolve_download_urls, server_metadata, skipped_markers, under,
 };
-use super::{paths, plan};
+use super::{paths, plan, sync_plan};
 
 impl InstanceSettingObj {
     /// 执行升级操作
@@ -75,6 +75,12 @@ impl InstanceSettingObj {
             phase(AddModPackState::CheckFile);
         }
         let old = self.get_old_serverpack()?;
+        // 一次更新接管过的路径：删除比对不能因为旧有新无把它们删掉
+        let mut once_packs: Vec<&ServerPackObj> = vec![&new_pack];
+        if let Some(old) = &old {
+            once_packs.push(old);
+        }
+        let once_paths = sync_plan::update_once_paths(&once_packs);
         // 上次跳过更新留下的本地旧文件，存在实例的 gui_setting.json 里
         let previous_skips = self.skipped_state();
 
@@ -131,6 +137,10 @@ impl InstanceSettingObj {
                 }
                 // 这次不更新的条目：旧文件留着，别删完又不装新的
                 if skipped_keys.contains(&plan::mod_key(item)) {
+                    continue;
+                }
+                // 一次更新的路径不参与普通差异删除
+                if once_paths.contains(&item.file) {
                     continue;
                 }
                 let target = paths::file_path(&game_path, &item.file)?;
@@ -306,13 +316,52 @@ impl InstanceSettingObj {
             archives.push((item, Some(temp)));
         }
 
+        // 一次更新：路径不在 Files 里，按轮次单独下发；Optional 装成禁用副本
+        for rule in sync_plan::pending_update_once(old.as_ref(), &new_pack) {
+            if new_pack
+                .online_list
+                .iter()
+                .any(|item| item.file == rule.file)
+            {
+                continue;
+            }
+            // 不许覆盖同步元数据
+            if std::path::Path::new(&rule.file)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(server_metadata)
+            {
+                continue;
+            }
+            let target = paths::file_path(&game_path, &rule.file)?;
+            let existing = existing_file(&target);
+            let file = plan::install_path(
+                &target,
+                existing.as_ref().map(|(path, _)| path.as_path()),
+                rule.optional,
+            );
+            downloads.push(FileItemObj {
+                url: rule.url.clone(),
+                name: rule.file.clone(),
+                file,
+                hash: plan::make_hash(&rule.sha1, &rule.sha256),
+                later: LaterRun::None,
+            });
+        }
+
+        // 候选地址与分片都从清单来；空计划就是原来的单地址下载
+        let download_plan = sync_plan::plan_for(
+            &new_pack,
+            downloads.iter().map(|item| item.url.as_str()),
+        );
+
         // 真要下载时才切「下载缺失文件」：只删不增的更新没有待下载项，别让界面停在下载上
         if !downloads.is_empty()
             && let Some(phase) = phase
         {
             phase(AddModPackState::DownloadFile);
         }
-        download_all(downloads, &cancel, progress).await?;
+        download_all(downloads, download_plan, &cancel, progress).await?;
 
         // 基础包解压到实例根目录（.minecraft 所在的那一级），只解这一次
         if let Some((_, temp)) = &base_task {

@@ -34,6 +34,7 @@ import type {
   FileItemDto,
   FolderInstanceDto,
   ClientConfigDto,
+  CloudRemoteInstanceDto,
   ExportConfigDto,
   ExportEntryDto,
   ExportInfoDto,
@@ -86,6 +87,8 @@ import type {
   ScreenshotItemDto,
   ServerPackProbeDto,
   ServerInstanceIdDto,
+  ServerPackSourceTestDto,
+  ServerPackSourcesDto,
   ServerInstanceConfigDiffDto,
   ServerInstanceMetaDto,
   ServerInstanceSnapshotDto,
@@ -416,6 +419,40 @@ export const api = {
    */
   async addProbeServerPack(url: string): Promise<ServerPackProbeDto> {
     return commands.add.probeServerPack(url);
+  },
+
+  /**
+   * 列出某台云同步服务器上可下载的实例
+   *
+   * - `serverId`: 云同步服务器 id
+   *
+   * # 返回值
+   *
+   * 云端实例列表，已在本机绑定的会标记 downloaded
+   */
+  async addCloudInstances(serverId: string): Promise<CloudRemoteInstanceDto[]> {
+    return commands.add.cloudInstances(serverId);
+  },
+
+  /**
+   * 从云同步服务器下载一个实例
+   *
+   * - `serverId`: 云同步服务器 id
+   * - `remoteUuid`: 云端实例 UUID
+   * - `name`: 新实例名
+   * - `group`: 目标分组 uuid，空串表示默认分组
+   *
+   * # 返回值
+   *
+   * 新实例 uuid
+   */
+  async addCloudInstance(
+    serverId: string,
+    remoteUuid: string,
+    name: string,
+    group: string | null,
+  ): Promise<string> {
+    return commands.add.cloudInstance(serverId, remoteUuid, name, group || null);
   },
 
   // ---------------- 在线整合包 ----------------
@@ -1013,6 +1050,32 @@ export const api = {
    */
   async updateInstance(uuid: string, patch: Partial<InstanceInfoDto>): Promise<boolean> {
     return commands.main.updateInstance(uuid, patch);
+  },
+
+  /**
+   * 读取实例的清单来源
+   *
+   * - `uuid`: 实例 uuid
+   *
+   * # 返回值
+   *
+   * 实例网址、本地清单自带的来源与手动追加的来源
+   */
+  async getServerPackSources(uuid: string): Promise<ServerPackSourcesDto> {
+    return commands.main.getServerPackSources(uuid);
+  },
+
+  /**
+   * 测试一个清单来源
+   *
+   * - `url`: 清单地址或发布目录
+   *
+   * # 返回值
+   *
+   * 包名与版本；地址不可用时抛出错误
+   */
+  async testServerPackSource(url: string): Promise<ServerPackSourceTestDto> {
+    return commands.main.testServerPackSource(url);
   },
 
   /**
@@ -1632,6 +1695,19 @@ export const api = {
    */
   async getServerInstanceMeta(uuid: string): Promise<ServerInstanceMetaDto | null> {
     return commands.serverInstance.getMeta(uuid);
+  },
+
+  /**
+   * 取实例的游戏目录
+   *
+   * - `uuid`: 实例 uuid
+   *
+   * # 返回值
+   *
+   * 游戏目录的绝对路径
+   */
+  async getServerInstanceGameDir(uuid: string): Promise<string> {
+    return commands.serverInstance.gameDir(uuid);
   },
 
   /**

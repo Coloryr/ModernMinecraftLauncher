@@ -7,10 +7,11 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     fs,
+    io::Read,
     path::{Path, PathBuf},
 };
 
-use mml_base::hash_helper::{HashType, gen_hash};
+use mml_base::hash_helper::{HashType, gen_hash, gen_hash_from_file};
 use mml_game::{
     launcher::{
         ModPackType, file_online_info_obj::OnlineInfoObj, instance_setting_obj::InstanceSettingObj,
@@ -18,7 +19,9 @@ use mml_game::{
     serverpack::{
         generate,
         serverpack_obj::{
-            ServerArchiveAction, ServerArchiveItemObj, ServerBaseObj, ServerItemObj,
+            ServerArchiveAction, ServerArchiveItemObj, ServerBaseObj, ServerChunkFileObj,
+            ServerChunkIndexObj, ServerChunkPartObj, ServerDownloadSourceObj, ServerInfoObj,
+            ServerItemObj, ServerUpdateOnceObj,
         },
     },
 };
@@ -42,6 +45,9 @@ use crate::{
 
 /// 进度回调：已处理项数、总项数、当前处理的文件
 pub(super) type Progress<'a> = &'a dyn Fn(usize, usize, String);
+
+/// 分片大小的协议上限，单位 MiB
+const MAX_CHUNK_SIZE_MIB: u32 = 8;
 
 /// 生成入口：校验参数 → 展开勾选 → 写 MML 清单
 ///
@@ -305,7 +311,7 @@ pub(super) fn generate_mml(
         let mut item = if online_download {
             source_item(&wire, pid, fid, &download, base, &entry.path, custom)?
         } else {
-            written.insert(top_of(&wire));
+
             hosted_item(
                 base,
                 out,
@@ -411,7 +417,7 @@ pub(super) fn generate_mml(
                 changed.insert(dir.clone());
             }
             items.push(item);
-            written.insert(top_of(&wire));
+
         }
     }
 
@@ -467,7 +473,7 @@ pub(super) fn generate_mml(
         let mut item = if online_download {
             source_item(&wire, pid, fid, &download, base, rel, custom)?
         } else {
-            written.insert(top_of(&wire));
+
             hosted_item(base, out, rel, url, custom, &pack.pid, &pack.fid)?
         };
         let sha1 = item.sha1.clone().unwrap_or_default();
@@ -508,7 +514,7 @@ pub(super) fn generate_mml(
                 }
                 let mut item = match &pick.content {
                     Some(text) => {
-                        files::write_into(out, &pick.path, text)?;
+                        files::write_into(&out.join("files"), &pick.path, text)?;
                         content_item(out, &pick.path, url)?
                     }
                     None => hosted_item(base, out, &pick.path, url, true, "", "")?,
@@ -524,7 +530,7 @@ pub(super) fn generate_mml(
                     changed.insert(wire.clone());
                 }
                 items.push(item);
-                written.insert(top_of(&wire));
+    
             }
             CustomAction::Delete => {
                 if deletions.iter().any(|rel| files::wire_path(rel) == wire)
@@ -546,27 +552,151 @@ pub(super) fn generate_mml(
         }
     }
 
+    // 托管文件都在 files/ 下：按 URL 认哪些条目是本轮发布会托管的
+    let files_root = out.join("files");
+    let files_url = format!("{url}/files/");
+    let mut hosted: Vec<String> = Vec::new();
+    for item in &items {
+        if item
+            .url
+            .as_deref()
+            .is_some_and(|value| value.starts_with(&files_url))
+            && files_root.join(&item.file).is_file()
+        {
+            hosted.push(item.file.clone());
+        }
+    }
+    if !hosted.is_empty() {
+        written.insert("files".to_string());
+    }
+
+    // 一次更新：从实例里取文件、复制进 files/，Url 与哈希都按实际内容现算
+    let mut rules: Vec<ServerUpdateOnceObj> = Vec::new();
+    for entry in &options.update_once {
+        let wire = files::wire_path(Path::new(entry.file.trim()));
+        if wire.is_empty() || entry.generation < 1 || rules.iter().any(|rule| rule.file == wire) {
+            continue;
+        }
+        let rel = Path::new(&wire);
+        let source = base.join(rel);
+        if !source.is_file() {
+            continue;
+        }
+        files::copy_into(base, &files_root, rel)?;
+        let sha1 = files::sha1(&source)?;
+        let sha256 = gen_hash_from_file(HashType::Sha256, &source).map_err(|e| e.to_string())?;
+        rules.push(ServerUpdateOnceObj {
+            file: wire.clone(),
+            generation: entry.generation,
+            enabled: entry.enabled,
+            url: format!("{url}/files/{}", files::encode_url_path(&wire)),
+            sha1: Some(sha1),
+            sha256: Some(sha256),
+            optional: false,
+        });
+    }
+    if !rules.is_empty() {
+        written.insert("files".to_string());
+    }
+
+    // 分片：只给超过门限的托管文件写索引与片文件；片大小由界面指定，最大 8 MiB
+    let chunk_threshold = options.chunk_threshold as u64 * 1024 * 1024;
+    let chunk_bytes = (options.chunk_size.clamp(1, MAX_CHUNK_SIZE_MIB) as u64) * 1024 * 1024;
+    let mut chunk_files = BTreeMap::new();
+    if chunk_threshold > 0 {
+        for wire in &hosted {
+            let path = files_root.join(wire);
+            let Ok(meta) = fs::metadata(&path) else { continue };
+            if !meta.is_file() || meta.len() <= chunk_threshold {
+                continue;
+            }
+            let size = meta.len();
+            let sha256 = gen_hash_from_file(HashType::Sha256, &path).map_err(|e| e.to_string())?;
+            let parts = write_chunks(out, &path, &sha256, chunk_bytes)?;
+            chunk_files.insert(
+                wire.clone(),
+                ServerChunkFileObj {
+                    size,
+                    sha256,
+                    chunk_size: chunk_bytes,
+                    parts,
+                },
+            );
+        }
+        if !chunk_files.is_empty() {
+            written.insert("chunks".to_string());
+        }
+    }
+
+    // 候选清单源：玩家没填时只写发布地址推出来的主站
+    let mut sources: Vec<String> = Vec::new();
+    for item in &options.sources {
+        let text = item.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let normalized = mml_game::add_game::normalize_server_pack_url(text)
+            .map_err(|_| err_keys::SERVER_INSTANCE_URL.to_string())?;
+        if !sources.contains(&normalized) {
+            sources.push(normalized);
+        }
+    }
+    if sources.is_empty() {
+        sources.push(format!("{url}/{}", names::SERVER_FILE));
+    }
+    let mut mirrors: Vec<ServerDownloadSourceObj> = Vec::new();
+    for item in &options.mirrors {
+        let to = item.to.trim();
+        if to.is_empty() {
+            continue;
+        }
+        if !(to.starts_with("http://") || to.starts_with("https://")) {
+            return Err(err_keys::SERVER_INSTANCE_URL.to_string());
+        }
+        mirrors.push(ServerDownloadSourceObj {
+            from: item.from.trim().to_string(),
+            to: if to.ends_with('/') {
+                to.to_string()
+            } else {
+                format!("{to}/")
+            },
+        });
+    }
+
     let count = items.len() + archived + base_count;
-    let mut pack = generate::build_server_pack(
-        game,
-        &options.name,
-        &options.version,
-        &options.text,
-        items,
-        archives,
-    );
+    // 包名与版本只在 server_info.json 里，清单不再写
+    let mut pack = generate::build_server_pack(game, "", "", &options.text, items, archives);
     pack.icon = icon;
     pack.base = base_item;
+    pack.sources = sources;
+    pack.download_sources = mirrors;
+    pack.update_once = rules;
+    if !chunk_files.is_empty() {
+        pack.chunks = Some(ServerChunkIndexObj {
+            version: 1,
+            whole_file_sources: Vec::new(),
+            files: chunk_files,
+        });
+    }
+
     // 清单是给客户端读的，压缩成紧凑 JSON，别为可读性多占几倍体积
     let bytes = serde_json::to_vec(&pack).map_err(|e| e.to_string())?;
-    // 客户端拿本地 server.json 的 SHA1 与 server.json.sha1 逐字比对，这里不能带换行
     let sha1 = gen_hash(HashType::Sha1, &bytes);
     write(out, names::SERVER_FILE, &bytes)?;
-    write(
-        out,
-        &format!("{}{}", names::SERVER_FILE, names::SHA1_DOT_EXT),
-        sha1.as_bytes(),
-    )?;
+    // server_info.json 的 Sha1 必须由写完清单之后算，两个文件同批次
+    let info = ServerInfoObj {
+        version: 1,
+        pack_version: options.version.clone(),
+        name: options.name.clone(),
+        updated_at: chrono::Local::now().to_rfc3339(),
+        sha1,
+        notes: (!options.text.trim().is_empty())
+            .then(|| vec![options.text.trim().to_string()])
+            .unwrap_or_default(),
+    };
+    let info_bytes = serde_json::to_vec(&info).map_err(|e| e.to_string())?;
+    write(out, names::SERVER_INFO_FILE, &info_bytes)?;
+    written.insert(names::SERVER_INFO_FILE.to_string());
     ids.set_meta(mapping::Meta {
         name: options.name.clone(),
         version: options.version.clone(),
@@ -601,6 +731,26 @@ pub(super) fn generate_mml(
                 path: item.path.trim().to_string(),
                 action: item.action.trim().to_string(),
                 content: item.content.clone(),
+            })
+            .collect(),
+        sources: options.sources.clone(),
+        mirrors: options
+            .mirrors
+            .iter()
+            .map(|item| mapping::MetaMirror {
+                from: item.from.clone(),
+                to: item.to.clone(),
+            })
+            .collect(),
+        chunk_threshold: options.chunk_threshold,
+        chunk_size: options.chunk_size,
+        update_once: options
+            .update_once
+            .iter()
+            .map(|item| mapping::MetaOnce {
+                file: item.file.clone(),
+                generation: item.generation,
+                enabled: item.enabled,
             })
             .collect(),
     });
@@ -827,14 +977,15 @@ fn hosted_item(
     pid: &str,
     fid: &str,
 ) -> Result<ServerItemObj, String> {
-    files::copy_into(base, out, rel)?;
+    // 托管文件统一放进 files/：客户端的候选下载源与分片都按这个布局推发布根
+    files::copy_into(base, &out.join("files"), rel)?;
     let wire = files::wire_path(rel);
     let (pid, fid, custom) = resolve_ids(&wire, pid, fid, custom);
     Ok(manifest_item(
         wire.clone(),
         pid,
         fid,
-        Some(format!("{url}/{}", files::encode_url_path(&wire))),
+        Some(format!("{url}/files/{}", files::encode_url_path(&wire))),
         files::sha1(&base.join(rel))?,
         custom,
     ))
@@ -857,21 +1008,10 @@ fn content_item(out: &Path, rel: &Path, url: &str) -> Result<ServerItemObj, Stri
         wire,
         Some(pid),
         Some(fid),
-        Some(format!("{url}/{encoded}")),
-        files::sha1(&out.join(rel))?,
+        Some(format!("{url}/files/{encoded}")),
+        files::sha1(&out.join("files").join(rel))?,
         true,
     ))
-}
-
-/// 取相对路径的第一段，用来汇报写出了哪些顶层条目
-///
-/// - `wire`: 已经转成正斜杠的相对路径
-///
-/// # 返回值
-///
-/// 形如 `config`；一层都没有时是空串
-fn top_of(wire: &str) -> String {
-    wire.split('/').next().unwrap_or_default().to_string()
 }
 
 /// 实例记录的在线来源，键是文件名
@@ -939,4 +1079,48 @@ pub(super) fn copy_icon(game: &InstanceSettingObj, out: &Path) -> Result<Option<
 /// 写盘成功返回 `Ok(())`，失败返回错误文案
 fn write(out: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     fs::write(out.join(name), bytes).map_err(|e| e.to_string())
+}
+
+/// 把一个托管文件切成片写进 chunks/，返回分片清单
+///
+/// 片路径是 chunks/整件 SHA-256/片大小/补零六位.part，客户端按同一口径拼地址。
+///
+/// - `out`: 输出文件夹
+/// - `path`: 托管文件
+/// - `sha256`: 整件 SHA-256，用作目录名
+///
+/// # 返回值
+///
+/// 分片清单；读文件或写盘失败返回错误文案
+fn write_chunks(
+    out: &Path,
+    path: &Path,
+    sha256: &str,
+    chunk_size: u64,
+) -> Result<Vec<ServerChunkPartObj>, String> {
+    let mut reader = fs::File::open(path).map_err(|e| e.to_string())?;
+    let dir = out
+        .join("chunks")
+        .join(sha256)
+        .join(chunk_size.to_string());
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let mut buffer = vec![0u8; chunk_size as usize];
+    let mut parts = Vec::new();
+    let mut number = 1u32;
+    loop {
+        let size = reader.read(&mut buffer).map_err(|e| e.to_string())?;
+        if size == 0 {
+            break;
+        }
+        let data = &buffer[..size];
+        let part_sha = gen_hash(HashType::Sha256, data);
+        fs::write(dir.join(format!("{number:06}.part")), data).map_err(|e| e.to_string())?;
+        parts.push(ServerChunkPartObj {
+            size: size as u64,
+            sha256: part_sha,
+        });
+        number += 1;
+    }
+    Ok(parts)
 }

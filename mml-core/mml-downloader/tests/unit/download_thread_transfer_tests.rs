@@ -128,9 +128,10 @@ fn http_error_bodies_never_complete_a_download() {
     for status in ["404 Not Found", "500 Internal Server Error"] {
         let response =
             format!("HTTP/1.1 {status}\r\nContent-Length: 5\r\nConnection: close\r\n\r\nerror");
-        let (url, handle) = server(vec![response; 6]);
+        // 单个文件最多尝试 3 次（首次加两次重试），见 retry::MAX_ATTEMPTS
+        let (url, handle) = server(vec![response; 3]);
         let (target, task, item) = run_download(url, "http-error", FileHash::None, LaterRun::None);
-        assert_eq!(handle.join().unwrap().len(), 6);
+        assert_eq!(handle.join().unwrap().len(), 3);
         assert_eq!(item.get_state(), DownloadItemState::Error);
         assert_eq!(task.failed_count.load(Ordering::SeqCst), 1);
         assert_eq!(task.completed_count.load(Ordering::SeqCst), 0);
@@ -246,4 +247,132 @@ fn postprocessing_unreadable_cached_file_fails_without_panicking() {
     assert_eq!(item.get_state(), DownloadItemState::Error);
     assert_eq!(task.failed_count.load(Ordering::SeqCst), 1);
     assert_eq!(task.completed_count.load(Ordering::SeqCst), 0);
+}
+
+/// 分片下载：逐片取回、按序拼接，最后校验整件
+#[test]
+fn chunk_plan_assembles_parts() {
+    setup();
+    let data = b"abcdefghij";
+    let parts = [&data[..4], &data[4..8], &data[8..]];
+    let responses: Vec<String> = parts
+        .iter()
+        .map(|part| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                part.len(),
+                String::from_utf8_lossy(part)
+            )
+        })
+        .collect();
+    let (url, handle) = server(responses);
+    let base = url.trim_end_matches("/file").to_string();
+    let candidate = format!("{base}/files/a.bin");
+
+    let mut plan = crate::plan::DownloadPlan::new();
+    plan.add_candidates(
+        &candidate,
+        vec![crate::plan::DownloadCandidate {
+            url: candidate.clone(),
+            source: format!("{base}/"),
+        }],
+    );
+    plan.add_chunk(
+        &candidate,
+        crate::plan::ChunkPlan {
+            size: data.len() as u64,
+            sha256: hash_helper::gen_hash(HashType::Sha256, data),
+            chunk_size: 4,
+            parts: parts
+                .iter()
+                .map(|part| crate::plan::ChunkPart {
+                    size: part.len() as u64,
+                    sha256: hash_helper::gen_hash(HashType::Sha256, part),
+                })
+                .collect(),
+        },
+    );
+
+    let target = crate::test_util::make_temp_dir("chunk-plan").join("a.bin");
+    let task = Arc::new(DownloadTask::new_with_plan(
+        vec![FileItemObj {
+            name: "a.bin".into(),
+            file: target.clone(),
+            url: candidate.clone(),
+            hash: FileHash::Sha256(hash_helper::gen_hash(HashType::Sha256, data)),
+            later: LaterRun::None,
+        }],
+        plan,
+    ));
+    let item = task.get_item().unwrap();
+    download(
+        0,
+        DownloadObj {
+            task: task.clone(),
+            item: item.clone(),
+        },
+    );
+
+    assert_eq!(handle.join().unwrap().len(), 3);
+    assert_eq!(item.get_state(), DownloadItemState::Done);
+    assert_eq!(fs::read(target).unwrap(), data);
+}
+
+/// 候选回落：第一个地址一直 404，换第二个地址成功
+#[test]
+fn candidate_falls_back_to_next_source() {
+    setup();
+    let body = b"mirror-body";
+    let mut responses = vec![
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string();
+        3
+    ];
+    responses.push(format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        String::from_utf8_lossy(body)
+    ));
+    let (url, handle) = server(responses);
+    let base = url.trim_end_matches("/file").to_string();
+    let first = format!("{base}/files/a.bin");
+    let second = format!("{base}/mirror/files/a.bin");
+
+    let mut plan = crate::plan::DownloadPlan::new();
+    plan.add_candidates(
+        &first,
+        vec![
+            crate::plan::DownloadCandidate {
+                url: first.clone(),
+                source: format!("{base}/files/"),
+            },
+            crate::plan::DownloadCandidate {
+                url: second.clone(),
+                source: format!("{base}/mirror/"),
+            },
+        ],
+    );
+
+    let target = crate::test_util::make_temp_dir("candidate-fallback").join("a.bin");
+    let task = Arc::new(DownloadTask::new_with_plan(
+        vec![FileItemObj {
+            name: "a.bin".into(),
+            file: target.clone(),
+            url: first,
+            hash: FileHash::Sha256(hash_helper::gen_hash(HashType::Sha256, body)),
+            later: LaterRun::None,
+        }],
+        plan,
+    ));
+    let item = task.get_item().unwrap();
+    download(
+        0,
+        DownloadObj {
+            task: task.clone(),
+            item: item.clone(),
+        },
+    );
+
+    assert_eq!(handle.join().unwrap().len(), 4);
+    assert_eq!(item.get_state(), DownloadItemState::Done);
+    assert_eq!(fs::read(target).unwrap(), body);
 }

@@ -25,7 +25,9 @@ export type WindowKind =
   | "export"
   | "config"
   | "server_pack"
-  | "server_instance";
+  | "server_instance"
+  | "cloud"
+  | "openlist";
 
 export interface WindowInfo {
   /** 窗口标识，与后端注册表、URL 上的 `window` 参数一致 */
@@ -56,6 +58,8 @@ export const WINDOW_REGISTRY: WindowInfo[] = [
   { kind: "config", titleKey: "winTitle.config" },
   { kind: "server_pack", titleKey: "winTitle.serverPack" },
   { kind: "server_instance", titleKey: "winTitle.serverInstance" },
+  { kind: "cloud", titleKey: "winTitle.cloud" },
+  { kind: "openlist", titleKey: "winTitle.openlist" },
 ];
 
 /**

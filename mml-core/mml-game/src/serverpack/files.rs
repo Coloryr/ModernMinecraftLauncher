@@ -96,6 +96,7 @@ pub type ServerPackPhase<'a> = &'a (dyn Fn(AddModPackState) + Sync);
 /// （[`mml_downloader::get_tasks`]），不把一次同步拆成一串小任务。
 ///
 /// - `downloads`: 要下的文件
+/// - `plan`: 候选地址、分片与源健康度，见 `sync_plan::plan_for`
 /// - `cancel`: 取消令牌
 /// - `progress`: 进度回调；`Some` 时每 200ms 把任务表里的完成数报一次
 ///
@@ -104,6 +105,7 @@ pub type ServerPackPhase<'a> = &'a (dyn Fn(AddModPackState) + Sync);
 /// 全部下完返回 `Ok(())`；被取消返回 `TaskCancel`，有文件失败返回 `DownloadFileFail`
 pub(super) async fn download_all(
     downloads: Vec<FileItemObj>,
+    plan: mml_downloader::DownloadPlan,
     cancel: &CancellationToken,
     progress: Option<ServerPackProgress<'_>>,
 ) -> CoreResult<()> {
@@ -112,26 +114,26 @@ pub(super) async fn download_all(
     }
     let total = downloads.len();
 
-    let Some(report) = progress else {
-        if !mml_downloader::start_download_task(downloads).await {
-            return Err(ErrorType::DownloadFileFail);
-        }
-        return Ok(());
-    };
-
-    report(0, total);
-    let Some(handle) = mml_downloader::start_download_task_handle(downloads, cancel.clone()) else {
+    let Some(handle) =
+        mml_downloader::start_download_task_handle_with_plan(downloads, cancel.clone(), plan)
+    else {
         return Err(ErrorType::DownloadFileFail);
     };
-    let done = handle.wait();
-    tokio::pin!(done);
 
-    let outcome = loop {
-        tokio::select! {
-            outcome = &mut done => break outcome,
-            _ = tokio::time::sleep(Duration::from_millis(200)) => {
-                let status = handle.status();
-                report(status.completed, status.total);
+    let outcome = match progress {
+        None => handle.wait().await,
+        Some(report) => {
+            report(0, total);
+            let done = handle.wait();
+            tokio::pin!(done);
+            loop {
+                tokio::select! {
+                    outcome = &mut done => break outcome,
+                    _ = tokio::time::sleep(Duration::from_millis(200)) => {
+                        let status = handle.status();
+                        report(status.completed, status.total);
+                    }
+                }
             }
         }
     };
@@ -143,7 +145,9 @@ pub(super) async fn download_all(
             ErrorType::DownloadFileFail
         });
     }
-    report(total, total);
+    if let Some(report) = progress {
+        report(total, total);
+    }
     Ok(())
 }
 
@@ -230,6 +234,7 @@ pub(super) fn extract_base(base: &Path, file: &Path) -> CoreResult<()> {
             names::GAME_FILE,
             names::ICON_FILE,
             names::SERVER_FILE,
+            names::SERVER_INFO_FILE,
             names::SERVER_INSTANCE_ID_FILE,
         ];
         if blocked
@@ -266,6 +271,7 @@ pub(super) fn extract_base(base: &Path, file: &Path) -> CoreResult<()> {
 /// server.json、server.json.sha1、server.json.old 返回 `true`
 pub(super) fn server_metadata(name: &str) -> bool {
     name.eq_ignore_ascii_case(names::SERVER_FILE)
+        || name.eq_ignore_ascii_case(names::SERVER_INFO_FILE)
         || name.eq_ignore_ascii_case(&format!("{}.sha1", names::SERVER_FILE))
         || name.eq_ignore_ascii_case(&format!("{}.old", names::SERVER_FILE))
 }

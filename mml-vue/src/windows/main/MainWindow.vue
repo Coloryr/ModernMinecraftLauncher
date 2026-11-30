@@ -1019,8 +1019,7 @@ function onInstMenuAction(id: InstMenuAction) {
       }
       break;
     case "cloudSave":
-      // 还没做：给一条「制作中」提示，别让菜单点了没反应
-      showToast(t("actions.comingSoon", { name: t("actions.cloudSync") }));
+      if (target) openWindow("cloud", { uuid: target.uuid });
       break;
     case "shortcut":
       if (target) void createShortcutOf(target);

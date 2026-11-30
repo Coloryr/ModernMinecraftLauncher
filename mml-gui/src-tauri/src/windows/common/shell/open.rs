@@ -127,8 +127,10 @@ pub async fn window_open_window(
 ///
 /// 校验不通过返回 `err_keys` 里的键：kind 不匹配为 `err.windowQuery`，非法 uuid 为 `err.uuid`
 fn kind_parse_check(kind: &str, instance: &Option<String>) -> Result<(), String> {
-    let accepts_instance = matches!(kind, "export" | "server_pack" | "server_instance")
-        || family_of_kind(kind).is_some();
+    let accepts_instance = matches!(
+        kind,
+        "export" | "server_pack" | "server_instance" | "cloud"
+    ) || family_of_kind(kind).is_some();
     if !accepts_instance && instance.is_some() {
         return Err(err_keys::WINDOW_QUERY.to_string());
     }

@@ -22,6 +22,7 @@ use mml_config::config_save;
 use mml_game::launcher::instance_setting_obj::InstanceSettingObj;
 use mml_game::serverpack::ServerPackSkippedObj;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 /// 游戏日志窗口设置，字段与 ColorMC 的 `GameLogSettingObj` 同名
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -205,6 +206,21 @@ pub struct GameGuiSettingObj {
     /// 服务器包同步状态，见 [`GameServerPackSettingObj`]
     #[serde(rename = "ServerPack")]
     pub server_pack: GameServerPackSettingObj,
+    /// 云同步绑定，见 [`GameCloudSettingObj`]
+    #[serde(rename = "Cloud")]
+    pub cloud: GameCloudSettingObj,
+}
+
+/// 实例的云同步绑定，跟着实例走
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(default)]
+pub struct GameCloudSettingObj {
+    /// 云同步服务器 id；没有绑定时为空
+    #[serde(rename = "Server")]
+    pub server: Option<Uuid>,
+    /// 云端实例 UUID；没有绑定时为空
+    #[serde(rename = "RemoteUuid")]
+    pub remote_uuid: Option<Uuid>,
 }
 
 /// 读取某实例的 GUI 设置

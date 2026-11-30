@@ -1,32 +1,123 @@
 //! 存档云同步只在实例停止时运行，窗口关闭时取消网络请求。
+//!
+//! 同步顺序：先实例配置与模组，再存档。实例配置只覆盖固定路径，不碰存档与日志。
 
 use super::{model, parse_instance};
 use crate::{
-    dtos::integration_dto::{CloudConfigDto, CloudStatusDto, CloudWorldDto},
-    err_keys, integrations,
+    config::integrations::CloudServer,
+    dtos::integration_dto::{
+        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudStatusDto,
+        CloudWorldDto,
+    },
+    err_keys,
+    gui_setting::{self, GameCloudSettingObj},
+    integrations,
     windows::{instance_task, main::launch_gate},
 };
-use mml_cloud::client::{Client, Settings};
+use mml_cloud::{
+    archive,
+    client::{Client, Settings},
+};
 use uuid::Uuid;
+
+/// 实例同步的文件范围：模组、模组配置与游戏选项，存档单独同步。
+fn instance_paths() -> Vec<String> {
+    let game = mml_names::names::GAME_DIR;
+    // game.json 也上传：换电脑后要按它重建 game version / loader
+    let mut paths = vec!["game.json".to_string()];
+    paths.extend(
+        [
+            "config",
+            "defaultconfigs",
+            "kubejs",
+            "scripts",
+            "mods",
+            "resourcepacks",
+            "options.txt",
+            "optionsof.txt",
+            "servers.dat",
+        ]
+        .into_iter()
+        .map(|item| format!("{game}/{item}")),
+    );
+    paths
+}
+
+/// 服务端只回原始 Base64 PNG，界面要 data URL。
+/// 把云同步绑定写进实例自己的 gui_setting.json。
+fn bind_instance(instance: &mml_game::GameInstance, server: Uuid, remote: Uuid) {
+    let game = instance.read().unwrap();
+    let mut settings = gui_setting::load(&game);
+    settings.cloud = GameCloudSettingObj {
+        server: Some(server),
+        remote_uuid: Some(remote),
+    };
+    gui_setting::save(&game, &settings);
+}
+
+fn icon_url(icon: &str) -> String {
+    if icon.is_empty() {
+        String::new()
+    } else {
+        format!("data:image/png;base64,{icon}")
+    }
+}
 
 /// 组装当前实例的云连接参数
 ///
-/// 远端绑定优先取 `cloud_instances` 里记的那份，没有就按本地实例 uuid 当远端 uuid。
+/// 绑定优先取实例 `gui_setting.json` 的 `Cloud` 段，旧版全局绑定只作迁移兜底。
 ///
 /// - `uuid`: 本地实例 uuid，只用来校验与查绑定
 ///
 /// # 返回值
 ///
 /// 见 [`CloudConfigDto`]；uuid 非法返回 `err.uuid`，实例不存在返回 `err.gameNotFound`
-fn connection(uuid: &str) -> Result<CloudConfigDto, String> {
+fn connection(uuid: &str, server_id: Option<&str>) -> Result<CloudConfigDto, String> {
     let id = Uuid::parse_str(uuid).map_err(|_| err_keys::UUID.to_string())?;
-    parse_instance(uuid)?;
+    let instance = parse_instance(uuid)?;
     let config = integrations::get();
+    // 绑定存在实例自己的 gui_setting.json；旧版 integrations.json 绑定在这里迁移
+    let mut settings = gui_setting::load(&instance.read().unwrap());
+    if (settings.cloud.server.is_none() || settings.cloud.remote_uuid.is_none())
+        && let Some(binding) = config.cloud_bindings.get(&id)
+    {
+        settings.cloud = GameCloudSettingObj {
+            server: Some(binding.server),
+            remote_uuid: Some(binding.remote_uuid),
+        };
+        gui_setting::save(&instance.read().unwrap(), &settings);
+    }
+    let (bound_server, bound_remote) = match (settings.cloud.server, settings.cloud.remote_uuid) {
+        (Some(server), Some(remote)) => (Some(server), Some(remote)),
+        _ => config
+            .cloud_bindings
+            .get(&id)
+            .map(|binding| (Some(binding.server), Some(binding.remote_uuid)))
+            .unwrap_or((None, None)),
+    };
+    let server = match server_id {
+        Some(text) => {
+            let server_id = Uuid::parse_str(text).map_err(|_| err_keys::UUID.to_string())?;
+            config
+                .server(server_id)
+                .cloned()
+                .ok_or_else(|| "err.cloudNoServer".to_string())?
+        }
+        None => bound_server
+            .and_then(|server| config.server(server))
+            .or_else(|| config.cloud_servers.first())
+            .cloned()
+            .ok_or_else(|| "err.cloudNoServer".to_string())?,
+    };
+    let remote = bound_remote
+        .filter(|_| bound_server == Some(server.id))
+        .unwrap_or(id);
     Ok(CloudConfigDto {
-        server: config.cloud.server,
-        server_key: config.cloud.server_key,
-        client_key: config.cloud.client_key,
-        remote_uuid: config.cloud_instances.get(&id).unwrap_or(&id).to_string(),
+        server: server.server,
+        server_key: server.server_key,
+        client_key: server.client_key,
+        remote_uuid: remote.to_string(),
+        server_id: server.id.to_string(),
     })
 }
 
@@ -61,6 +152,16 @@ fn client(config: &CloudConfigDto) -> Result<Client, String> {
     .map_err(|error| error.key.to_string())
 }
 
+/// 取本地存档目录与下载前备份目录。
+fn save_dirs(uuid: &str, name: &str) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let instance = parse_instance(uuid)?;
+    let game = instance.read().unwrap();
+    Ok((
+        game.get_saves_path().join(name),
+        game.get_backup_path().join("cloud").join(name),
+    ))
+}
+
 /// 获取当前实例的云连接和远端绑定。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -70,40 +171,293 @@ fn client(config: &CloudConfigDto) -> Result<Client, String> {
 /// 连接参数；首次使用时以本地 UUID 作为远端 UUID。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
-pub fn resource_cloud_get_config(uuid: String) -> Result<CloudConfigDto, String> {
-    connection(&uuid)
+pub fn resource_cloud_get_config(
+    uuid: String,
+    server_id: Option<String>,
+) -> Result<CloudConfigDto, String> {
+    connection(&uuid, server_id.as_deref())
 }
 
-/// 校验并保存云连接，不依赖前端本地缓存。
-///
-/// - `uuid`: 本地实例 UUID
-/// - `config`: 连接参数与云端 UUID
+/// 启动时探测所有云同步服务器，供主窗口提示离线。
 ///
 /// # 返回值
 ///
-/// 参数非法或实例占用时返回错误键。
+/// 每台服务器的连通状态；没有服务器时为空表。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
+    let mut results = Vec::new();
+    for server in integrations::get().cloud_servers {
+        let config = CloudConfigDto {
+            server: server.server.clone(),
+            server_key: server.server_key,
+            client_key: server.client_key,
+            remote_uuid: String::new(),
+            server_id: server.id.to_string(),
+        };
+        let (online, error) = match client(&config) {
+            Ok(api) => match api.storage().await {
+                Ok(_) => (true, String::new()),
+                Err(reason) => (false, reason.key.to_string()),
+            },
+            Err(reason) => (false, reason),
+        };
+        results.push(CloudServerTestDto {
+            id: server.id.to_string(),
+            name: server.name,
+            online,
+            error,
+        });
+    }
+    results
+}
+
+/// 读取某台云服务器下这个实例的连接参数，不写绑定。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `server_id`: 服务器 id
+///
+/// # 返回值
+///
+/// 连接参数；还没绑定云端实例时远端 UUID 用本机 UUID 占位。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
-pub fn resource_cloud_save_config(uuid: String, config: CloudConfigDto) -> Result<(), String> {
+pub fn resource_cloud_select_server(
+    uuid: String,
+    server_id: String,
+) -> Result<CloudConfigDto, String> {
+    parse_instance(&uuid)?;
+    let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
+    if integrations::get().server(server).is_none() {
+        return Err("err.cloudNoServer".into());
+    }
+    connection(&uuid, Some(&server_id))
+}
+
+/// 在云端新建一个实例，并把本地实例绑定到它。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `server_id`: 服务器 id
+///
+/// # 返回值
+///
+/// 新云端实例的连接参数；远端 UUID 是新生成的，不会复用本地 UUID。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_new_instance(
+    uuid: String,
+    server_id: String,
+) -> Result<CloudConfigDto, String> {
+    let instance = parse_instance(&uuid)?;
+    let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
+    let remote = Uuid::new_v4();
+    let name = instance.read().unwrap().name.clone();
+    let current = connection(&uuid, Some(&server_id))?;
+    let client = client(&current)?;
+    client
+        .set_enabled(&remote.to_string(), &name, true)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    bind_instance(&instance, server, remote);
+    connection(&uuid, Some(&server_id))
+}
+
+/// 把一个已有云端实例绑定到本地实例。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `server_id`: 服务器 id
+/// - `remote_uuid`: 另一台电脑创建时用的云端实例 UUID
+///
+/// # 返回值
+///
+/// 绑定后的连接参数；云端实例不存在或未启用时返回服务端错误。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_bind_instance(
+    uuid: String,
+    server_id: String,
+    remote_uuid: String,
+) -> Result<CloudConfigDto, String> {
+    let instance = parse_instance(&uuid)?;
+    let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
+    let remote = Uuid::parse_str(&remote_uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let name = instance.read().unwrap().name.clone();
+    let current = connection(&uuid, Some(&server_id))?;
+    let client = client(&current)?;
+    client
+        .set_enabled(&remote.to_string(), &name, true)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    bind_instance(&instance, server, remote);
+    connection(&uuid, Some(&server_id))
+}
+
+/// 解析服务器生成的连接链接。
+///
+/// - `uuid`: 本地实例 UUID，链接没带云端实例时用它补默认值
+/// - `link`: 粘贴进来的链接
+///
+/// # 返回值
+///
+/// 可直接填进连接表单的参数；链接损坏时返回 `err.cloudSettings`。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub fn resource_cloud_parse_link(uuid: String, link: String) -> Result<CloudConfigDto, String> {
     parse_instance(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let link = mml_cloud::link::decode(&link).map_err(|error| error.key.to_string())?;
+    let remote_uuid = if link.remote_uuid.is_empty() {
+        id
+    } else {
+        Uuid::parse_str(&link.remote_uuid).map_err(|_| "err.cloudSettings".to_string())?
+    };
+    Ok(CloudConfigDto {
+        server: link.settings.server,
+        server_key: link.settings.server_key,
+        client_key: link.settings.client_key,
+        remote_uuid: remote_uuid.to_string(),
+        server_id: String::new(),
+    })
+}
+
+/// 生成分享给另一台电脑的实例链接，带上当前云端实例 UUID。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+///
+/// # 返回值
+///
+/// 可粘贴的链接；参数非法时返回错误键。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub fn resource_cloud_make_link(uuid: String, config: CloudConfigDto) -> Result<String, String> {
+    parse_instance(&uuid)?;
     let config = normalize(config)?;
-    let remote =
-        Uuid::parse_str(&config.remote_uuid).map_err(|_| "err.cloudSettings".to_string())?;
-    let _sync = launch_gate::begin_sync(id)?;
-    client(&config)?;
-    integrations::update(|value| {
-        value.cloud = Settings {
+    Ok(mml_cloud::link::encode(
+        &Settings {
             server: config.server,
             server_key: config.server_key,
             client_key: config.client_key,
-        };
-        value.cloud_instances.insert(id, remote);
-    });
-    Ok(())
+        },
+        &config.remote_uuid,
+        "",
+    ))
 }
 
-/// 查询云空间、实例开关及云端存档。
+fn server_dto(server: &CloudServer) -> CloudServerDto {
+    CloudServerDto {
+        id: server.id.to_string(),
+        name: server.name.clone(),
+        server: server.server.clone(),
+        server_key: server.server_key.clone(),
+        client_key: server.client_key.clone(),
+    }
+}
+
+/// 列出设置里添加的云同步服务器。
+///
+/// # 返回值
+///
+/// 按添加顺序排列的服务器；没有服务器时为空表。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_cloud_servers() -> Vec<CloudServerDto> {
+    integrations::get()
+        .cloud_servers
+        .iter()
+        .map(server_dto)
+        .collect()
+}
+
+/// 解析连接链接，供设置页预览服务器地址与密钥。
+///
+/// - `link`: 服务器生成的 `mmlcloud://` 链接
+///
+/// # 返回值
+///
+/// 链接里的连接参数；链接损坏时返回 `err.cloudSettings`。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_cloud_parse_link(link: String) -> Result<CloudConfigDto, String> {
+    let link = mml_cloud::link::decode(&link).map_err(|error| error.key.to_string())?;
+    Ok(CloudConfigDto {
+        server: link.settings.server,
+        server_key: link.settings.server_key,
+        client_key: link.settings.client_key,
+        remote_uuid: link.remote_uuid,
+        server_id: String::new(),
+    })
+}
+
+/// 添加一台云同步服务器。
+///
+/// - `name`: 显示名；空串时用服务器主机名
+/// - `link`: 服务器生成的 `mmlcloud://` 链接
+///
+/// # 返回值
+///
+/// 新服务器；链接损坏或地址密钥不被接受时返回错误键。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServerDto, String> {
+    let parsed = settings_cloud_parse_link(link)?;
+    let _ = client(&parsed)?;
+    let host = parsed
+        .server
+        .split("://")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or("MML Cloud")
+        .to_string();
+    let name = name.trim();
+    let name = if name.is_empty() { host } else { name.to_string() };
+    let mut added = None;
+    integrations::update(|value| {
+        if let Some(existing) = value.cloud_servers.iter().find(|server| {
+            server.server == parsed.server && server.client_key == parsed.client_key
+        }) {
+            added = Some(server_dto(existing));
+            return;
+        }
+        let server = CloudServer {
+            id: Uuid::new_v4(),
+            name,
+            server: parsed.server,
+            server_key: parsed.server_key,
+            client_key: parsed.client_key,
+        };
+        added = Some(server_dto(&server));
+        value.cloud_servers.push(server);
+    });
+    added.ok_or_else(|| "err.cloudIo".to_string())
+}
+
+/// 删除一台云同步服务器，并清掉指向它的实例绑定。
+///
+/// - `id`: 服务器 id
+///
+/// # 返回值
+///
+/// 删除成功时返回空结果；id 非法或不存在返回 `err.cloudNoServer`。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_cloud_remove_server(id: String) -> Result<(), String> {
+    let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
+    let mut removed = false;
+    integrations::update(|value| {
+        let before = value.cloud_servers.len();
+        value.cloud_servers.retain(|server| server.id != id);
+        value.cloud_bindings.retain(|_, binding| binding.server != id);
+        removed = value.cloud_servers.len() != before;
+    });
+    if removed {
+        Ok(())
+    } else {
+        Err("err.cloudNoServer".into())
+    }
+}
+
+/// 查询云空间、实例开关、实例配置与云端存档。
 ///
 /// - `uuid`: 本地实例 UUID
 /// - `config`: 界面已确认的连接快照
@@ -126,6 +480,30 @@ pub async fn resource_cloud_status(
     let request = async {
         let storage = client.storage().await?;
         let state = client.state(&config.remote_uuid).await?;
+        let instance = if state.have {
+            match client.config_info(&config.remote_uuid).await {
+                Ok(info) => CloudInstanceDto {
+                    exists: true,
+                    time: info.time,
+                    size: info.size,
+                    files: info.files,
+                },
+                Err(error) if error.key == "err.cloudMissing" => CloudInstanceDto {
+                    exists: false,
+                    time: String::new(),
+                    size: 0,
+                    files: 0,
+                },
+                Err(error) => return Err(error),
+            }
+        } else {
+            CloudInstanceDto {
+                exists: false,
+                time: String::new(),
+                size: 0,
+                files: 0,
+            }
+        };
         let worlds = if state.have {
             client.worlds(&config.remote_uuid).await?
         } else {
@@ -135,12 +513,16 @@ pub async fn resource_cloud_status(
             enabled: state.have,
             used: storage.used,
             quota: storage.size,
+            instance,
             worlds: worlds
                 .into_iter()
                 .map(|world| CloudWorldDto {
                     name: world.name,
                     time: world.time,
                     files: world.files.len() as u32,
+                    size: world.size,
+                    backups: world.backups,
+                    icon: icon_url(&world.icon),
                 })
                 .collect(),
         })
@@ -149,6 +531,72 @@ pub async fn resource_cloud_status(
         _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
         result = request => result.map_err(|error| error.key.to_string()),
     }
+}
+
+/// 上传或下载实例配置与模组，不触碰存档。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `direction`: upload 上传本地，download 用云端覆盖本地
+///
+/// # 返回值
+///
+/// true 表示有内容变化；被覆盖的本地文件保留在实例备份目录。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_sync_instance(
+    uuid: String,
+    config: CloudConfigDto,
+    direction: String,
+) -> Result<bool, String> {
+    let config = normalize(config)?;
+    if !matches!(direction.as_str(), "upload" | "download") {
+        return Err("err.cloudProtocol".into());
+    }
+    let task = instance_task::begin(&uuid)?;
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let sync = launch_gate::begin_sync(id)?;
+    let instance = parse_instance(&uuid)?;
+    let (root, backups) = {
+        let game = instance.read().unwrap();
+        (
+            game.get_base_path(),
+            game.get_backup_path().join("cloud").join("instance"),
+        )
+    };
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _sync, _op) = (task, sync, op);
+        runtime.block_on(async move {
+            let request = async {
+                if direction == "upload" {
+                    let paths = instance_paths();
+                    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+                    let manifest = archive::scan_paths(&root, &refs)?;
+                    client
+                        .upload_config(&config.remote_uuid, &root, &manifest)
+                        .await
+                } else {
+                    let paths = instance_paths();
+                    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+                    let manifest = archive::scan_paths(&root, &refs)?;
+                    client
+                        .download_config(&config.remote_uuid, &root, &backups, &manifest)
+                        .await
+                }
+            };
+            tokio::select! {
+                _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                result = request => result.map_err(|error| error.key.to_string()),
+            }
+        })
+    })
+    .await
+    .map_err(|_| "err.cloudIo".to_string())?
 }
 
 /// 开启或暂停云端实例，暂停保留云端存档。
@@ -210,14 +658,7 @@ pub async fn resource_cloud_transfer(
     let task = instance_task::begin(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
-    let instance = parse_instance(&uuid)?;
-    let (root, backups) = {
-        let game = instance.read().unwrap();
-        (
-            game.get_saves_path().join(&name),
-            game.get_backup_path().join("cloud").join(&name),
-        )
-    };
+    let (root, backups) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
     let model = model::window_model(&uuid)?;
     let op = model.begin();
@@ -249,6 +690,177 @@ pub async fn resource_cloud_transfer(
     })
     .await
     .map_err(|_| "err.cloudIo".to_string())?
+}
+
+/// 列出某个云端存档的完整备份。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+///
+/// # 返回值
+///
+/// 按上传时间倒序的备份。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_list_backups(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+) -> Result<Vec<CloudBackupDto>, String> {
+    parse_instance(&uuid)?;
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let token = op.token();
+    let request = client.world_backups(&config.remote_uuid, &name);
+    tokio::select! {
+        _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
+        result = request => result
+            .map(|list| {
+                list.into_iter()
+                    .map(|backup| CloudBackupDto {
+                        id: backup.id,
+                        time: backup.time,
+                        note: backup.note,
+                        size: backup.size,
+                        files: backup.files,
+                        icon: icon_url(&backup.icon),
+                    })
+                    .collect()
+            })
+            .map_err(|error| error.key.to_string()),
+    }
+}
+
+/// 把本地存档当前内容作为一份完整备份上传。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+/// - `note`: 用户备注，空串表示不写
+///
+/// # 返回值
+///
+/// 服务端生成的备份元数据。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_upload_backup(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+    note: String,
+) -> Result<CloudBackupDto, String> {
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    let task = instance_task::begin(&uuid)?;
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let sync = launch_gate::begin_sync(id)?;
+    let (root, _) = save_dirs(&uuid, &name)?;
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _sync, _op) = (task, sync, op);
+        runtime.block_on(async move {
+            let request = client.upload_world_backup(&config.remote_uuid, &name, &root, &note);
+            tokio::select! {
+                _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                result = request => result
+                    .map(|backup| CloudBackupDto {
+                        id: backup.id,
+                        time: backup.time,
+                        note: backup.note,
+                        size: backup.size,
+                        files: backup.files,
+                        icon: icon_url(&backup.icon),
+                    })
+                    .map_err(|error| error.key.to_string()),
+            }
+        })
+    })
+    .await
+    .map_err(|_| "err.cloudIo".to_string())?
+}
+
+/// 下载一份云端备份并还原到本地存档目录。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+/// - `id`: 备份 id
+///
+/// # 返回值
+///
+/// 还原成功时返回空结果；旧文件保留在下载前备份目录。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_download_backup(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+    id: String,
+) -> Result<(), String> {
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    let task = instance_task::begin(&uuid)?;
+    let sync_id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let sync = launch_gate::begin_sync(sync_id)?;
+    let (root, backups) = save_dirs(&uuid, &name)?;
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _sync, _op) = (task, sync, op);
+        runtime.block_on(async move {
+            let request =
+                client.download_world_backup(&config.remote_uuid, &name, &id, &root, &backups);
+            tokio::select! {
+                _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                result = request => result.map_err(|error| error.key.to_string()),
+            }
+        })
+    })
+    .await
+    .map_err(|_| "err.cloudIo".to_string())?
+}
+
+/// 删除一份云端备份。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+/// - `id`: 备份 id
+///
+/// # 返回值
+///
+/// 删除成功时返回空结果。
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_delete_backup(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+    id: String,
+) -> Result<(), String> {
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    parse_instance(&uuid)?;
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let token = op.token();
+    tokio::select! {
+        _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
+        result = client.delete_world_backup(&config.remote_uuid, &name, &id) =>
+            result.map_err(|error| error.key.to_string()),
+    }
 }
 
 /// 打开云下载前保留的本地存档备份目录。

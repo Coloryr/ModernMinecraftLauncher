@@ -3464,6 +3464,7 @@ dependencies = [
 name = "mml-cloud"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "flate2",
  "mml-testutil",
  "reqwest",
@@ -3486,6 +3487,7 @@ dependencies = [
  "mml-cloud",
  "mml-names",
  "mml-testutil",
+ "rand_core 0.6.4",
  "reqwest",
  "serde",
  "serde_json",
@@ -3551,6 +3553,7 @@ dependencies = [
  "serde_repr",
  "tokio",
  "tokio-util",
+ "url",
  "uuid",
  "zip",
 ]

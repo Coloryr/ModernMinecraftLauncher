@@ -17,6 +17,7 @@ export type InstanceInfoDto = {
   pid: string | null,
   fid: string | null,
   serverUrl: string | null,
+  serverSources: string[],
   lang: string | null,
   renderer: string | null,
   logEncoding: string | null,

@@ -1,0 +1,207 @@
+//! OneDrive 文件源：微软设备码登录、账户管理与 /mml 文件操作。
+//!
+//! 目录浏览、下载与实例列表的 wire 形态复用 OpenList 的 DTO。
+
+use mml_cloud::onedrive::{Account, Client, LoginPoll};
+use uuid::Uuid;
+
+use crate::{
+    dtos::{
+        onedrive_dto::{OneDriveAccountDto, OneDriveLoginDto, OneDrivePollDto},
+        openlist_dto::{OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto},
+    },
+    err_keys, integrations,
+};
+
+fn account_of(id: &str) -> Result<Account, String> {
+    let id = Uuid::parse_str(id).map_err(|_| err_keys::UUID.to_string())?;
+    integrations::get()
+        .onedrive_accounts
+        .into_iter()
+        .find(|account| account.id == id)
+        .ok_or_else(|| "err.onedriveAccount".to_string())
+}
+
+fn account_dto(account: &Account) -> OneDriveAccountDto {
+    OneDriveAccountDto {
+        id: account.id.to_string(),
+        name: account.name.clone(),
+        email: account.email.clone(),
+    }
+}
+
+/// 列出已登录的 OneDrive 账户。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_onedrive_accounts() -> Vec<OneDriveAccountDto> {
+    integrations::get()
+        .onedrive_accounts
+        .iter()
+        .map(account_dto)
+        .collect()
+}
+
+/// 移除一个 OneDrive 账户。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_onedrive_remove(id: String) -> Result<(), String> {
+    let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
+    let mut removed = false;
+    integrations::update(|value| {
+        let before = value.onedrive_accounts.len();
+        value.onedrive_accounts.retain(|account| account.id != id);
+        removed = value.onedrive_accounts.len() != before;
+    });
+    if removed {
+        Ok(())
+    } else {
+        Err("err.onedriveAccount".into())
+    }
+}
+
+/// 发起微软设备码登录。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_begin_login() -> Result<OneDriveLoginDto, String> {
+    let start = mml_cloud::onedrive::begin_login()
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(OneDriveLoginDto {
+        flow: start.flow.to_string(),
+        code: start.code,
+        url: start.url,
+        message: start.message,
+        interval: start.interval,
+    })
+}
+
+/// 轮询设备码登录；完成后自动保存账户。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_poll_login(flow: String) -> Result<OneDrivePollDto, String> {
+    let flow = Uuid::parse_str(&flow).map_err(|_| err_keys::UUID.to_string())?;
+    let poll = mml_cloud::onedrive::poll_login(flow)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(match poll {
+        LoginPoll::Pending => OneDrivePollDto {
+            status: "pending".into(),
+            account: None,
+        },
+        LoginPoll::SlowDown => OneDrivePollDto {
+            status: "slow".into(),
+            account: None,
+        },
+        LoginPoll::Expired => OneDrivePollDto {
+            status: "expired".into(),
+            account: None,
+        },
+        LoginPoll::Done(account) => {
+            let dto = account_dto(&account);
+            integrations::update(|value| value.onedrive_accounts.push(account));
+            OneDrivePollDto {
+                status: "done".into(),
+                account: Some(dto),
+            }
+        }
+    })
+}
+
+/// 确保 OneDrive 根目录有 /mml 文件夹。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_ensure_root(id: String) -> Result<bool, String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    client
+        .ensure_mml_root()
+        .await
+        .map_err(|error| error.key.to_string())
+}
+
+/// 读取一个 OneDrive 目录。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_list(id: String, path: String) -> Result<OpenListListDto, String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    let listing = client
+        .list(&path)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(OpenListListDto {
+        write: listing.write,
+        nodes: listing
+            .nodes
+            .into_iter()
+            .map(|node| OpenListNodeDto {
+                name: node.name,
+                path: node.path,
+                is_dir: node.is_dir,
+                size: node.size,
+                modified: node.modified,
+                thumb: node.thumb,
+            })
+            .collect(),
+    })
+}
+
+/// 下载一个 OneDrive 文件。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_download(id: String, path: String) -> Result<OpenListDownloadDto, String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    let root = std::env::temp_dir().join("mml-onedrive");
+    let file = client
+        .download(&path, &root)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(OpenListDownloadDto {
+        path: file.path.to_string_lossy().to_string(),
+        name: file.name,
+        archive: file.archive,
+    })
+}
+
+/// 读取 /mml/instances.json。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_instances(id: String) -> Result<Vec<OpenListRecordDto>, String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    let list = client
+        .instances()
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(list
+        .into_iter()
+        .map(|record| OpenListRecordDto {
+            uuid: record.uuid,
+            name: record.name,
+            path: "/mml/instances.json".into(),
+            created: record.created,
+        })
+        .collect())
+}
+
+/// 往 /mml/instances.json 追加一条记录。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_create_instance(
+    id: String,
+    name: String,
+) -> Result<OpenListRecordDto, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("err.onedriveAccount".into());
+    }
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    let created = chrono::Utc::now().to_rfc3339();
+    let record = client
+        .add_instance(name, &created)
+        .await
+        .map_err(|error| error.key.to_string())?;
+    Ok(OpenListRecordDto {
+        uuid: record.uuid,
+        name: record.name,
+        path: "/mml/instances.json".into(),
+        created: record.created,
+    })
+}
