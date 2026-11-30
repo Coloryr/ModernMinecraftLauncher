@@ -16,6 +16,13 @@ export type CloudServerDto = {
   clientKey: string,
 };
 
+export type CloudServerTestDto = {
+  id: string,
+  name: string,
+  online: boolean,
+  error: string,
+};
+
 export type CloudRemoteInstanceDto = {
   uuid: string,
   name: string,

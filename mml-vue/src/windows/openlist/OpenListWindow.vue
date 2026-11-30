@@ -5,7 +5,7 @@ import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
-import { commands, type OpenListNodeDto, type OpenListRecordDto, type OpenListServerDto } from "../../lib/bindings";
+import { commands, type OneDriveAccountDto, type OpenListNodeDto, type OpenListRecordDto, type OpenListServerDto } from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { showToast } from "../../lib/toast";
@@ -15,7 +15,23 @@ import { useWindowRefresh } from "../../composables/useWindowRefresh";
 defineEmits<{ (e: "close"): void }>();
 
 const servers = ref<OpenListServerDto[]>([]);
+const accounts = ref<OneDriveAccountDto[]>([]);
 const serverId = ref("");
+
+/** 服务器与 OneDrive 账户并列成一个来源列表，id 带前缀区分协议。 */
+const sources = computed(() => [
+  ...servers.value.map((item) => ({
+    id: `ol:${item.id}`,
+    kind: "openlist" as const,
+    name: item.name,
+  })),
+  ...accounts.value.map((item) => ({
+    id: `od:${item.id}`,
+    kind: "onedrive" as const,
+    name: item.name || item.email,
+  })),
+]);
+const source = computed(() => sources.value.find((item) => item.id === serverId.value));
 const path = ref("/");
 const nodes = ref<OpenListNodeDto[]>([]);
 const busy = ref(false);
@@ -36,13 +52,21 @@ const parentPath = computed(() => {
 
 async function loadServers() {
   try {
-    servers.value = await commands.settings.openlistServers();
+    [servers.value, accounts.value] = await Promise.all([
+      commands.settings.openlistServers(),
+      commands.settings.onedriveAccounts(),
+    ]);
   } catch (reason) {
     error.value = tErr(reason);
   }
-  if (!servers.value.some((item) => item.id === serverId.value)) {
-    serverId.value = servers.value[0]?.id ?? "";
+  if (!sources.value.some((item) => item.id === serverId.value)) {
+    serverId.value = sources.value[0]?.id ?? "";
   }
+}
+
+/** 当前来源的原始 id，去掉 ol:/od: 前缀。 */
+function rawId() {
+  return serverId.value.slice(3);
 }
 
 /** 首次进入时建好 /mml，并默认落在它里面；只读账号回落到根目录。 */
@@ -52,7 +76,10 @@ async function ensureRoot() {
     return;
   }
   try {
-    path.value = (await commands.openlist.ensureRoot(serverId.value)) ? "/mml" : "/";
+    const ok = source.value?.kind === "onedrive"
+      ? await commands.onedrive.ensureRoot(rawId())
+      : await commands.openlist.ensureRoot(rawId());
+    path.value = ok ? "/mml" : "/";
   } catch {
     path.value = "/";
   }
@@ -66,7 +93,9 @@ async function loadPath() {
   loading.value = true;
   error.value = "";
   try {
-    const result = await commands.openlist.list(serverId.value, path.value, "");
+    const result = source.value?.kind === "onedrive"
+      ? await commands.onedrive.list(rawId(), path.value)
+      : await commands.openlist.list(rawId(), path.value, "");
     nodes.value = result.nodes;
   } catch (reason) {
     nodes.value = [];
@@ -90,7 +119,9 @@ async function download(node: OpenListNodeDto) {
   busy.value = true;
   error.value = "";
   try {
-    const file = await commands.openlist.download(serverId.value, node.path, "");
+    const file = source.value?.kind === "onedrive"
+      ? await commands.onedrive.download(rawId(), node.path)
+      : await commands.openlist.download(rawId(), node.path, "");
     if (file.archive) {
       openWindow("add", { drop: { path: file.path, kind: "archive" } });
     } else {
@@ -109,7 +140,9 @@ async function createRecord() {
   recordBusy.value = true;
   error.value = "";
   try {
-    const record = await commands.openlist.createInstance(serverId.value, recordName.value.trim());
+    const record = source.value?.kind === "onedrive"
+      ? await commands.onedrive.createInstance(rawId(), recordName.value.trim())
+      : await commands.openlist.createInstance(rawId(), recordName.value.trim());
     recordOpen.value = false;
     recordName.value = "";
     showToast(t("openlist.instanceCreated", { name: record.name }));
@@ -127,7 +160,9 @@ async function showRecords() {
   recordsLoading.value = true;
   error.value = "";
   try {
-    records.value = await commands.openlist.instances(serverId.value);
+    records.value = source.value?.kind === "onedrive"
+      ? await commands.onedrive.instances(rawId())
+      : await commands.openlist.instances(rawId());
   } catch (reason) {
     records.value = [];
     error.value = tErr(reason);
@@ -161,14 +196,16 @@ onMounted(async () => {
 <template>
   <WindowFrame :title="t('winTitle.openlist')" body-fill @close="$emit('close')">
     <template #head-right>
-      <select v-if="servers.length" v-model="serverId" class="field-select head-select" :disabled="busy || loading"
-        :aria-label="t('openlist.server')">
-        <option v-for="item in servers" :key="item.id" :value="item.id">{{ item.name }}</option>
+      <select v-if="sources.length" v-model="serverId" class="field-select head-select" :disabled="busy || loading"
+        :aria-label="t('openlist.source')">
+        <option v-for="item in sources" :key="item.id" :value="item.id">
+          {{ item.name }}{{ item.kind === "onedrive" ? " · OneDrive" : "" }}
+        </option>
       </select>
     </template>
 
     <div class="openlist-window flex min-h-0 flex-1 flex-col gap-3">
-      <div v-if="!servers.length" class="flex flex-col items-start gap-2">
+      <div v-if="!sources.length" class="flex flex-col items-start gap-2">
         <p class="empty-tip">{{ t("openlist.noServer") }}</p>
         <BaseButton size="sm" @click="openWindow('settings', { tab: 'openlist' })">
           {{ t("openlist.openSettings") }}

@@ -1958,6 +1958,8 @@ async function doInit() {
     await langReady;
     await oldDataReady;
     closeSplash();
+    // 启动后异步探测云同步服务器，离线只提示，不挡启动
+    void testCloudServers();
     // 启动参数（命令行 / 协议）留到实例表就绪之后再执行
     void handleStartArg();
     loadVersions();
@@ -1965,6 +1967,19 @@ async function doInit() {
   } catch (e) {
     // 初始化失败：关闭启动页并显示错误页
     closeSplash(String(e));
+  }
+}
+
+/** 启动时探测云同步服务器，失败的服务器用一条提示汇总 */
+async function testCloudServers() {
+  try {
+    const list = await commands.settings.cloudTestServers();
+    const offline = list.filter((item) => !item.online).map((item) => item.name);
+    if (offline.length) {
+      showToast(t("cloud.startupOffline", { names: offline.join("、") }));
+    }
+  } catch {
+    // 没配置服务器或后端未就绪时不打扰用户
   }
 }
 

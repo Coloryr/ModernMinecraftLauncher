@@ -22,7 +22,7 @@ use uuid::Uuid;
 pub const CLIENT_ID: &str = "aa0dd576-d717-4950-b257-a478d2c20968";
 const AUTH: &str = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH: &str = "https://graph.microsoft.com/v1.0";
-const SCOPE: &str = "Files.ReadWrite offline_access";
+const SCOPE: &str = "Files.ReadWrite User.Read offline_access";
 
 /// 一份 OneDrive 账户。
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -433,6 +433,7 @@ impl Client {
                 encode_path(path.trim_start_matches('/'))
             ))
             .bearer_auth(token)
+            .header("Content-Type", "application/json")
             .body(data)
             .send()
             .await

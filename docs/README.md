@@ -11,6 +11,7 @@ M²L（Modern Minecraft Launcher）是一个 Minecraft 启动器。它把“一�
 
 - 存档云同步（服务端 + 启动器）：见[存档云同步使用说明](cloud-sync.md)。
 - OpenList 下载源：见[OpenList 下载源使用说明](openlist.md)。
+- OneDrive 云盘：见[OneDrive 云盘使用说明](onedrive.md)。
 - 想参与开发或自行构建：见[开发与构建](development.md)。
 - 开源许可与第三方组件：见[开源许可](licensing.md)。
 - 服务器实例怎么生成、发布、更新：见[服务器实例操作指导](server-instance.md)。
@@ -484,6 +485,9 @@ Windows 会把它下到启动器目录的 `tools/python`（整个启动器一份
 
 OpenList 窗口工具栏还有「新建实例记录」：往根目录的 `/mml/instances.json` 追加实例名与
 创建时间；「实例列表」读取的也是这份 JSON。当前只维护列表，不上传实例文件。
+
+同一窗口的标题栏也会列出已登录的 OneDrive 账户；OneDrive 同样在根目录建 /mml，
+使用同一套浏览、下载与实例列表逻辑。登录与限制见[OneDrive 云盘使用说明](onedrive.md)。
 
 当前只支持浏览、单文件下载与实例记录；2FA、路径密码、实例文件上传尚未接入。详见
 [OpenList 下载源使用说明](openlist.md)。

@@ -6,8 +6,8 @@ use super::{model, parse_instance};
 use crate::{
     config::integrations::CloudServer,
     dtos::integration_dto::{
-        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudStatusDto,
-        CloudWorldDto,
+        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudServerTestDto,
+        CloudStatusDto, CloudWorldDto,
     },
     err_keys,
     gui_setting::{self, GameCloudSettingObj},
