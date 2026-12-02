@@ -4,7 +4,7 @@
 //! refresh token 由调用方持久化到本机配置。
 
 use crate::{
-    Error, Result,
+    Error, Quota, Result,
     openlist::{Downloaded, InstanceRecord, Listing, Node, encode_path, is_archive},
 };
 use reqwest::{Client as HttpClient, Method, StatusCode};
@@ -371,6 +371,28 @@ impl Client {
                 .then_with(|| left.name.to_lowercase().cmp(&right.name.to_lowercase()))
         });
         Ok(Listing { write: true, nodes })
+    }
+
+    /// 读取网盘容量。
+    ///
+    /// # 返回值
+    ///
+    /// 见 [`Quota`]；账户没有配额信息时返回 `None`
+    pub async fn quota(&self) -> Result<Option<Quota>> {
+        let value: Value = self
+            .request(Method::GET, "/me/drive?$select=quota", None)
+            .await?
+            .json()
+            .await
+            .map_err(network)?;
+        let total = value["quota"]["total"].as_u64().unwrap_or(0);
+        if total == 0 {
+            return Ok(None);
+        }
+        Ok(Some(Quota {
+            used: value["quota"]["used"].as_u64().unwrap_or(0),
+            total,
+        }))
     }
 
     /// 下载一个文件到 root 下的新目录。

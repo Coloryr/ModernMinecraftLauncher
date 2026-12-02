@@ -41,6 +41,12 @@ export type CloudInstanceDto = {
   files: number,
 };
 
+export type CloudConfigFileDto = {
+  path: string,
+  size: number,
+  modified: string,
+};
+
 export type CloudWorldDto = {
   name: string,
   time: string,

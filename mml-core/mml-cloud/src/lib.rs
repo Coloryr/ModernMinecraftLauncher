@@ -23,6 +23,15 @@ pub const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;
 /// 单个快照文件数上限。
 pub const MAX_FILES: usize = 100_000;
 
+/// 网盘容量
+#[derive(Clone, Copy, Debug)]
+pub struct Quota {
+    /// 已用字节
+    pub used: u64,
+    /// 总容量字节
+    pub total: u64,
+}
+
 /// 云同步错误，key 由调用界面翻译，detail 保留原始异常。
 #[derive(Debug)]
 pub struct Error {

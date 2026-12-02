@@ -2,7 +2,7 @@
 // 云同步窗口的内容区：当前服务器 + 当前实例的实例同步、存档镜像与备份。
 // 连接参数由设置里的服务器条目提供，这里不再编辑地址与密钥。
 import { computed, ref, watch } from "vue";
-import { commands, type CloudBackupDto, type CloudConfigDto, type CloudStatusDto, type SaveItemDto } from "../../lib/bindings";
+import { commands, type CloudBackupDto, type CloudConfigDto, type CloudConfigFileDto, type CloudStatusDto, type SaveItemDto } from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { stripFormatting } from "../../lib/formatting";
@@ -41,6 +41,18 @@ const bindUuid = ref("");
 const expanded = ref("");
 const backups = ref<CloudBackupDto[]>([]);
 const backupNote = ref("");
+const configFiles = ref<CloudConfigFileDto[]>([]);
+const checkedPaths = ref<string[]>([]);
+
+/** 配置文件是否全选 */
+const allChecked = computed(
+  () => configFiles.value.length > 0 && checkedPaths.value.length === configFiles.value.length,
+);
+
+/** 全选 / 取消全选配置文件 */
+function toggleAll() {
+  checkedPaths.value = allChecked.value ? [] : configFiles.value.map((file) => file.path);
+}
 
 const rows = computed(() => {
   const names = new Set([...saves.value.map((save) => save.dir), ...(status.value?.worlds.map((world) => world.name) ?? [])]);
@@ -92,6 +104,7 @@ async function reload() {
     config.value = snapshotConfig;
     saves.value = await commands.resource.listSaves(props.uuid);
     status.value = await commands.resource.cloudStatus(props.uuid, snapshotConfig);
+    await syncConfigFiles();
   });
 }
 
@@ -99,7 +112,55 @@ async function refresh() {
   await run(async () => {
     saves.value = await commands.resource.listSaves(props.uuid);
     status.value = await commands.resource.cloudStatus(props.uuid, snapshot());
+    await syncConfigFiles();
     if (expanded.value) await loadBackups(expanded.value);
+  });
+}
+
+/** 启用时加载配置文件清单，停用时清空 */
+async function syncConfigFiles() {
+  if (!status.value?.enabled) {
+    configFiles.value = [];
+    checkedPaths.value = [];
+    return;
+  }
+  await loadConfigFiles();
+}
+
+/** 读取本地参与同步的配置文件，默认全选 */
+async function loadConfigFiles() {
+  configFiles.value = await commands.resource.cloudConfigFiles(props.uuid);
+  checkedPaths.value = configFiles.value.map((file) => file.path);
+}
+
+/** 勾选 / 取消一个文件 */
+function togglePath(path: string) {
+  checkedPaths.value = checkedPaths.value.includes(path)
+    ? checkedPaths.value.filter((item) => item !== path)
+    : [...checkedPaths.value, path];
+}
+
+/** 只上传勾选的配置文件，云端多出来的内容不动 */
+async function uploadSelected() {
+  if (!checkedPaths.value.length) return;
+  await run(async () => {
+    const current = snapshot();
+    const changed = await commands.resource.cloudUploadConfig(props.uuid, current, [...checkedPaths.value]);
+    showToast(t(changed ? "cloud.configUploaded" : "cloud.instanceUnchanged"));
+    await loadConfigFiles();
+    status.value = await commands.resource.cloudStatus(props.uuid, current);
+  });
+}
+
+/** 应用云端的整份配置 */
+async function downloadConfig() {
+  await run(async () => {
+    const current = snapshot();
+    const changed = await commands.resource.cloudSyncInstance(props.uuid, current, "download");
+    showToast(t(changed ? "cloud.configDownloaded" : "cloud.instanceUnchanged"));
+    saves.value = await commands.resource.listSaves(props.uuid);
+    await loadConfigFiles();
+    status.value = await commands.resource.cloudStatus(props.uuid, current);
   });
 }
 
@@ -116,6 +177,7 @@ async function createInstance() {
   await run(async () => {
     config.value = await commands.resource.cloudNewInstance(props.uuid, props.serverId);
     status.value = await commands.resource.cloudStatus(props.uuid, snapshot());
+    await syncConfigFiles();
     showToast(t("cloud.created"));
   });
 }
@@ -127,6 +189,7 @@ async function bindExisting() {
   await run(async () => {
     config.value = await commands.resource.cloudBindInstance(props.uuid, props.serverId, remote);
     status.value = await commands.resource.cloudStatus(props.uuid, snapshot());
+    await syncConfigFiles();
     bindOpen.value = false;
     bindUuid.value = "";
     showToast(t("cloud.bound"));
@@ -236,6 +299,34 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         </BaseButton>
         <BaseButton size="sm" :disabled="busy" @click="requestInstance('download')">{{ t("cloud.instanceDownload") }}
         </BaseButton>
+      </div>
+    </div>
+
+    <div v-if="status && status.enabled" class="cloud-config flex flex-col gap-2 rounded-card border border-border p-3">
+      <div class="flex items-center justify-between gap-2">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" :checked="allChecked" @change="toggleAll"
+            :aria-label="t('cloud.selectAll')" />
+          <strong>{{ t("cloud.configFiles") }}</strong>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <BaseButton size="sm" :disabled="busy || !checkedPaths.length" @click="uploadSelected">
+            {{ t("cloud.uploadSelected", { count: checkedPaths.length }) }}
+          </BaseButton>
+          <BaseButton size="sm" :disabled="busy" @click="downloadConfig">
+            {{ t("cloud.downloadConfig") }}
+          </BaseButton>
+        </div>
+      </div>
+      <p class="field-hint">{{ t("cloud.configHint") }}</p>
+      <p v-if="!configFiles.length" class="empty-tip">{{ t("cloud.configEmpty") }}</p>
+      <div v-else class="cloud-config-list">
+        <label v-for="file in configFiles" :key="file.path" class="cloud-config-row">
+          <input type="checkbox" :checked="checkedPaths.includes(file.path)" @change="togglePath(file.path)" />
+          <span class="cloud-config-path" :title="file.path">{{ file.path }}</span>
+          <span class="cloud-config-meta">{{ formatSize(file.size) }}</span>
+          <span class="cloud-config-meta">{{ file.modified ? formatTime(Date.parse(file.modified)) : "" }}</span>
+        </label>
       </div>
     </div>
 
@@ -372,6 +463,42 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* 配置文件清单：超长自己滚，路径单独省略，大小与时间右对齐 */
+.cloud-config-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cloud-config-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font-size: 11.5px;
+}
+
+.cloud-config-row:hover {
+  background: var(--bg-hover);
+}
+
+.cloud-config-path {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-config-meta {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .cloud-panel h4 {

@@ -111,7 +111,7 @@ import type {
   ViewMode,
   MenuActionEvent,
 } from "./bindings";
-import { AddLoaderProgress, AddModpackStatus, AddNameConflict, AddPackProgress, AddResourceStatus, BlockRender, ClientConfigChange, CloseBlocked, CollectChange, ColormcProgress, CustomHomeChange, CustomUiChange, DownloadItem, DownloadTask, ExportFocus, ExportProgress, GameExit, GameLog, GuiSidebarSideChange, GuiThemeChange, GuiViewModeChange, InstanceChange, JavaChange, JavaInstallStatus, JavaMissing, LaunchError, LaunchState, MenuAction, MinecraftProgress, PrepareError, ResourceListModsProgress, ResourceModsAutoMarkProgress, ResourceModsDuplicate, ResourceModsUpdateDone, ResourceModsUpdateProgress, ServerInstanceFocus, ServerInstanceProgress, StartArg } from "./listens";
+import { AddLoaderProgress, AddModpackStatus, AddNameConflict, AddPackProgress, AddResourceStatus, BlockRender, ClientConfigChange, CloseBlocked, CloudServerChange, CollectChange, ColormcProgress, CustomHomeChange, CustomUiChange, DownloadItem, DownloadTask, ExportFocus, ExportProgress, GameExit, GameLog, GuiSidebarSideChange, GuiThemeChange, GuiViewModeChange, InstanceChange, JavaChange, JavaInstallStatus, JavaMissing, LaunchError, LaunchState, MenuAction, MinecraftProgress, PrepareError, ResourceListModsProgress, ResourceModsAutoMarkProgress, ResourceModsDuplicate, ResourceModsUpdateDone, ResourceModsUpdateProgress, ServerInstanceFocus, ServerInstanceProgress, StartArg } from "./listens";
 
 export interface CreateInstanceOpts {
   /** 加载器 ID，缺省为 `normal` */
@@ -2246,6 +2246,21 @@ export function onStartArg(cb: () => void): Promise<UnlistenFn> {
  */
 export function onInstanceChange(cb: (type: string) => void): Promise<UnlistenFn> {
   return listen<{ type: string }>(InstanceChange, (e) => cb(e.payload.type));
+}
+
+/**
+ * 云同步服务器列表变更
+ *
+ * 设置窗口添加或删除 MML 云同步服务器后触发；各窗口重拉服务器列表。
+ *
+ * - `cb`: 变更时回调
+ *
+ * # 返回值
+ *
+ * 取消监听的函数
+ */
+export function onCloudServerChange(cb: () => void): Promise<UnlistenFn> {
+  return listen(CloudServerChange, () => cb());
 }
 
 /**

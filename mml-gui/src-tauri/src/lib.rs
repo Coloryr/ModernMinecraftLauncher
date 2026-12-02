@@ -228,6 +228,9 @@ pub fn run() {
             if let Err(err) = integrations::load() {
                 mml_log::error_type(err);
             }
+            if let Err(err) = cloud::load() {
+                mml_log::error_type(err);
+            }
 
             // 自定义主页面：把压缩包打开成常驻句柄，不落盘解压，请求时按条目现读
             windows::custom_home::reload();

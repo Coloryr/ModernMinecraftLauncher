@@ -14,6 +14,7 @@ export const BgChange = "bg-change"
 export const BlockRender = "block-render"
 export const ClientConfigChange = "client-config-change"
 export const CloseBlocked = "close-blocked"
+export const CloudServerChange = "cloud-server-change"
 export const CollectChange = "collect-change"
 export const ColormcProgress = "colormc-progress"
 export const CustomHomeChange = "custom-home-change"
@@ -67,6 +68,7 @@ export interface EventPayloads {
   [BlockRender]: BlockStatusDto;
   [ClientConfigChange]: ClientConfigDto;
   [CloseBlocked]: string;
+  [CloudServerChange]: void;
   [CollectChange]: void;
   [ColormcProgress]: ColorMcProgressDto;
   [CustomHomeChange]: void;
@@ -134,6 +136,7 @@ export function createEvents(on: EventOn) {
     onBlockRender: (cb: (payload: BlockStatusDto) => void) => on(BlockRender, cb),
     onClientConfigChange: (cb: (payload: ClientConfigDto) => void) => on(ClientConfigChange, cb),
     onCloseBlocked: (cb: (payload: string) => void) => on(CloseBlocked, cb),
+    onCloudServerChange: (cb: () => void) => on(CloudServerChange, cb),
     onCollectChange: (cb: () => void) => on(CollectChange, cb),
     onColormcProgress: (cb: (payload: ColorMcProgressDto) => void) => on(ColormcProgress, cb),
     onCustomHomeChange: (cb: () => void) => on(CustomHomeChange, cb),

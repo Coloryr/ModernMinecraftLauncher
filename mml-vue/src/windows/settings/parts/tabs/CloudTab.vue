@@ -6,9 +6,12 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
+import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
+import type { GlyphName } from "../../../../components/ui/glyphs";
 import { commands, type CloudServerDto, type CloudServerStatusDto, type OneDriveLoginDto } from "../../../../lib/bindings";
 import { formatSize } from "../../../../lib/format";
 import { api } from "../../../../lib/api";
+import { copyText } from "../../../../lib/clipboard";
 import { t, tErr } from "../../../../lib/i18n";
 import { showToast } from "../../../../lib/toast";
 import { openWindow } from "../../../windowManager";
@@ -51,25 +54,34 @@ const kinds = computed(() => [
   { value: "onedrive" as const, label: t("winSettings.cloudKindOnedrive") },
 ]);
 
-async function load() {
+/**
+ * 读取服务器列表与状态
+ *
+ * - `force`: 重新检测容量与连接；false 时只补还没结果的服务器
+ */
+async function load(force = false) {
   try {
     servers.value = await commands.settings.cloudServers();
   } catch (reason) {
     error.value = tErr(reason);
     return;
   }
-  await loadStatuses();
+  await loadStatuses(force);
 }
 
-/** 逐台检查连接状态与容量；列表为空时直接清掉旧结果 */
-async function loadStatuses() {
+/**
+ * 逐台检查连接状态与容量
+ *
+ * - `force`: 重新检测；false 时后端只检测还没有结果的服务器
+ */
+async function loadStatuses(force = false) {
   if (!servers.value.length) {
     statuses.value = new Map();
     return;
   }
   checking.value = true;
   try {
-    const list = await commands.settings.cloudServerStatuses();
+    const list = await commands.settings.cloudServerStatuses(force);
     statuses.value = new Map(list.map((item) => [item.id, item]));
   } catch (reason) {
     error.value = tErr(reason);
@@ -170,6 +182,16 @@ async function submit() {
   }
 }
 
+/** 打开微软登录页；先复制设备码，登录页里粘贴即可 */
+async function openLoginPage() {
+  const current = login.value;
+  if (!current) return;
+  if (current.code && (await copyText(current.code))) {
+    showToast(t("winSettings.onedriveCodeCopied"));
+  }
+  await api.openUrl(current.url);
+}
+
 /** 发起微软设备码登录，然后按微软给的间隔轮询 */
 async function beginLogin() {
   login.value = await commands.onedrive.beginLogin();
@@ -219,6 +241,11 @@ async function remove() {
   }
 }
 
+/** 类型图标：MML 云同步 / OpenList / OneDrive */
+function kindIcon(value: string): GlyphName {
+  return value === "openlist" ? "folder" : value === "onedrive" ? "cloud" : "server";
+}
+
 /** 类型标签 */
 function kindLabel(value: string): string {
   return value === "openlist"
@@ -240,18 +267,24 @@ onUnmounted(stopLogin);
 
 <template>
   <SettingsGroup id="cloud" title-key="winSettings.secCloud" :flash="flashGroup === 'cloud'">
-    <div class="flex items-start justify-between gap-3">
-      <p class="field-hint">{{ t("winSettings.cloudHint") }}</p>
-      <BaseButton size="sm" class="shrink-0" :disabled="busy" @click="openAdd">
+    <template #action>
+      <button class="ui-btn-icon" :disabled="checking" v-tip="t('winSettings.cloudRefresh')"
+        :aria-label="t('winSettings.cloudRefresh')" @click="load(true)">
+        <GlyphIcon name="refresh" :size="15" />
+      </button>
+      <BaseButton size="sm" :disabled="busy" @click="openAdd">
         {{ t("winSettings.cloudAddServer") }}
       </BaseButton>
-    </div>
+    </template>
 
-    <div class="cloud-list mt-3 flex flex-col gap-2">
+    <div class="cloud-list flex flex-col gap-2">
       <p v-if="!servers.length" class="empty-tip">{{ t("winSettings.cloudEmpty") }}</p>
       <article v-for="server in servers" :key="server.id"
         class="cloud-server flex items-center gap-3 rounded-card border border-border p-3">
-        <span class="cloud-kind shrink-0">{{ kindLabel(server.kind) }}</span>
+        <span class="cloud-kind shrink-0" role="img" :aria-label="kindLabel(server.kind)"
+          v-tip="kindLabel(server.kind)">
+          <GlyphIcon :name="kindIcon(server.kind)" :size="15" />
+        </span>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <strong class="truncate">{{ server.name }}</strong>
@@ -274,20 +307,22 @@ onUnmounted(stopLogin);
             </div>
           </dl>
         </div>
-        <BaseButton v-if="server.kind !== 'mml'" size="sm" :disabled="busy"
+        <button v-if="server.kind !== 'mml'" class="ui-btn-icon" :disabled="busy"
+          v-tip="t('winSettings.openlistBrowse')" :aria-label="t('winSettings.openlistBrowse')"
           @click="openWindow('openlist')">
-          {{ t("winSettings.openlistBrowse") }}
-        </BaseButton>
-        <BaseButton size="sm" variant="danger" :disabled="busy" @click="removing = server">
-          {{ t("winSettings.cloudRemove") }}
-        </BaseButton>
+          <GlyphIcon name="folder" :size="15" />
+        </button>
+        <button class="ui-btn-icon" :disabled="busy" v-tip="t('winSettings.cloudRemove')"
+          :aria-label="t('winSettings.cloudRemove')" @click="removing = server">
+          <GlyphIcon name="trash" :size="15" />
+        </button>
       </article>
     </div>
 
     <p v-if="error && !addOpen" class="error-text mt-3" role="alert">{{ error }}</p>
   </SettingsGroup>
 
-  <BaseModal v-if="addOpen" :title="t('winSettings.cloudAddServer')" :close-disabled="busy"
+  <BaseModal v-if="addOpen" :title="t('winSettings.cloudAddServer')" :closable="false"
     @close="closeAdd">
     <div class="flex flex-col gap-2">
       <label class="field-label" for="cloud-kind">{{ t("winSettings.cloudKind") }}</label>
@@ -302,7 +337,6 @@ onUnmounted(stopLogin);
         <label class="field-label" for="cloud-mml-key">{{ t("winSettings.cloudMmlKey") }}</label>
         <input id="cloud-mml-key" v-model="mmlKey" class="field-input" :disabled="busy" spellcheck="false"
           :placeholder="t('winSettings.cloudMmlKeyPlaceholder')" />
-        <p class="field-hint">{{ t("winSettings.cloudMmlKeyHint") }}</p>
       </template>
 
       <template v-else-if="kind === 'openlist'">
@@ -348,7 +382,7 @@ onUnmounted(stopLogin);
     <p class="modal-text">{{ t("winSettings.onedriveLoginText") }}</p>
     <p class="onedrive-code">{{ login.code }}</p>
     <div class="modal-actions">
-      <BaseButton :disabled="busy" @click="api.openUrl(login.url)">
+      <BaseButton :disabled="busy" @click="openLoginPage">
         {{ t("winSettings.onedriveOpen") }}
       </BaseButton>
       <BaseButton :disabled="busy" @click="stopLogin">{{ t("actions.cancel") }}</BaseButton>
@@ -372,10 +406,13 @@ onUnmounted(stopLogin);
 }
 
 .cloud-kind {
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 10.5px;
+  border-radius: 8px;
   color: var(--text-dim);
 }
 
@@ -419,6 +456,10 @@ onUnmounted(stopLogin);
 }
 
 .onedrive-code {
+  /* 全局禁用了选中，设备码要能手动拖选复制 */
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
   margin: 12px 0;
   padding: 10px 12px;
   border: 1px solid var(--border);

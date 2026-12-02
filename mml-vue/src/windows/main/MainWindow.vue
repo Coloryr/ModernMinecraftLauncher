@@ -9,6 +9,7 @@ import {
   getBlockStatus,
   getLoadState,
   onClientConfigChange,
+  onCloudServerChange,
   onCustomHomeChange,
   onGameExit,
   onGuiSidebarSideChange,
@@ -640,6 +641,12 @@ const ACTION_LABELS: Record<ActionId, string> = {
 function openExportWindow() {
   if (!selected.value) return;
   openWindow("export", { uuid: selected.value.uuid });
+}
+
+/** 打开当前实例的云同步窗口 */
+function openCloudWindow() {
+  if (!selected.value) return;
+  openWindow("cloud", { uuid: selected.value.uuid });
 }
 
 // ================= 元信息：版本 / 加载器 / 整合包 / 语言，合并进实例设置 =================
@@ -1775,6 +1782,10 @@ async function subscribeEvents() {
       loadInstances();
       loadGroups();
     }),
+    // 设置里增删云同步服务器：重新探测，主窗口的云同步入口跟着显隐
+    onCloudServerChange(() => {
+      void testCloudServers();
+    }),
     // 自定义主页面导入 / 删除：该动作不改 gui_config，client-config-change 不会发
     onCustomHomeChange(() => {
       void loadCustomHome();
@@ -1970,16 +1981,21 @@ async function doInit() {
   }
 }
 
+/** 是否存在可用的云同步服务器；启动探测与服务器增删时更新 */
+const cloudReady = ref(false);
+
 /** 启动时探测云同步服务器，失败的服务器用一条提示汇总 */
 async function testCloudServers() {
   try {
     const list = await commands.settings.cloudTestServers();
+    cloudReady.value = list.some((item) => item.online);
     const offline = list.filter((item) => !item.online).map((item) => item.name);
     if (offline.length) {
       showToast(t("cloud.startupOffline", { names: offline.join("、") }));
     }
   } catch {
     // 没配置服务器或后端未就绪时不打扰用户
+    cloudReady.value = false;
   }
 }
 
@@ -2867,6 +2883,11 @@ onMounted(async () => {
                       :aria-label="t('actions.export')" :disabled="!selected" @click="openExportWindow">
                       <GlyphIcon name="export" :size="15" />
                     </BaseButton>
+                    <!-- 实例云同步：有可用云同步服务器时才出现 -->
+                    <BaseButton v-if="cloudReady" size="sm" class="icon-btn-head" v-tip="t('actions.cloudSync')"
+                      :aria-label="t('actions.cloudSync')" :disabled="!selected" @click="openCloudWindow">
+                      <GlyphIcon name="cloud" :size="15" />
+                    </BaseButton>
                   </div>
                 </div>
               </div>
@@ -3003,6 +3024,11 @@ onMounted(async () => {
                         <button class="icon-btn" v-tip="t('actions.export')" @click="openExportWindow">
                                                     <GlyphIcon name="export" :size="15" />
                         </button>
+                        <!-- 实例云同步：有可用云服务器时才出现 -->
+                        <button v-if="cloudReady" class="icon-btn" v-tip="t('actions.cloudSync')"
+                          @click="openCloudWindow">
+                          <GlyphIcon name="cloud" :size="15" />
+                        </button>
                         <!-- 实例日志窗口：与列表模式的「日志」按钮同一个图标，两种模式里认得出来 -->
                         <button class="icon-btn" v-tip="t('actions.viewLog')" @click="onAction('viewLog')">
                           <GlyphIcon name="log" :size="15" />
@@ -3138,7 +3164,8 @@ onMounted(async () => {
 
 
       <!-- ===== 右键菜单（MainCtxMenu 组件） ===== -->
-      <MainCtxMenu :menu="ctxMenu" :groups="groups" :renderdoc-available="renderdocSupported" @close="closeCtxMenu" @select-all="onGroupSelectAll"
+      <MainCtxMenu :menu="ctxMenu" :groups="groups" :cloud-ready="cloudReady"
+    :renderdoc-available="renderdocSupported" @close="closeCtxMenu" @select-all="onGroupSelectAll"
         @launch-group="launchGroupAll" @move-group="onMoveGroupClick" @delete-group="onDeleteGroup"
         @inst-action="onInstMenuAction" @multi-move="openMoveGroupPicker(null)" @multi-delete="onMultiDelete"
         @multi-launch="multiLaunch" />

@@ -84,6 +84,18 @@ pub struct CloudInstanceDto {
     pub files: u32,
 }
 
+/// 本地实例里参与云同步的配置文件。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudConfigFileDto {
+    /// 相对实例根目录的路径，统一用斜杠。
+    pub path: String,
+    /// 本地字节数。
+    pub size: u64,
+    /// 本地修改时间，UTC RFC3339；取不到时为空串。
+    pub modified: String,
+}
+
 /// 云端存档条目。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -137,7 +149,7 @@ pub struct CloudStatusDto {
 }
 
 /// 云服务器条目的容量与连接状态
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudServerStatusDto {
     /// 服务器 id。
@@ -150,6 +162,6 @@ pub struct CloudServerStatusDto {
     pub used: u64,
     /// 总配额，单位字节；没有容量信息时为 0。
     pub quota: u64,
-    /// 是否有容量信息（目前只有 MML 服务器有）。
+    /// 是否有容量信息；视类型与服务端设置而定，OpenList 需要服务端允许展示存储详情。
     pub has_capacity: bool,
 }

@@ -166,6 +166,32 @@ fn insert_file(root: &Path, path: &Path, files: &mut Manifest, total: &mut u64) 
     Ok(())
 }
 
+/// 计算单个文件的 SHA1，供按文件上传使用。
+///
+/// - `path`: 本地文件
+///
+/// # 返回值
+///
+/// 40 位十六进制 SHA1；文件超过单次解包上限时返回 `err.cloudLimit`
+pub fn hash_file(path: &Path) -> Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha1::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        if total > MAX_UNPACKED {
+            return Err(Error::new("err.cloudLimit"));
+        }
+        hasher.update(&buffer[..n]);
+    }
+    Ok(crate::hex(&hasher.finalize()))
+}
+
 /// 只扫描指定的相对路径，用于实例配置同步。
 ///
 /// - `root`: 实例根目录

@@ -17,6 +17,8 @@ const props = defineProps<{
   groups: GroupView[];
   /** 当前平台能不能用图形调试器启动 */
   renderdocAvailable: boolean;
+  /** 是否有可用的云同步服务器；没有时不显示实例云同步 */
+  cloudReady: boolean;
 }>();
 
 /** 当前右键的分组；空分组时"全选 / 启动全部"置灰 */
@@ -83,7 +85,9 @@ const items = computed<RowMenuItem[]>(() => {
       { id: "shortcut", label: t("actions.shortcut") },
       { id: "copy", label: t("actions.copyInstance") },
     ];
-    list.push({ id: "cloudSave", label: t("actions.cloudSync") });
+    if (props.cloudReady) {
+      list.push({ id: "cloudSave", label: t("actions.cloudSync") });
+    }
     list.push({ id: "delete", label: t("actions.delete"), danger: true, separated: true });
     return list;
   }

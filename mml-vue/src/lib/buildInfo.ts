@@ -15,7 +15,7 @@ export const isTestBuild = computed(() => buildChannel.value !== "release");
 /**
  * 是否源码启动，也就是 debug 构建（界面上的「测试版」）
  *
- * 还没上线的东西只用这一档：联机大厅、存档云同步、设置里的手柄栏。
+ * 还没上线的东西只用这一档：联机大厅、实例云同步、设置里的手柄栏。
  * 预发布版与前端调试版是给用户试的，不该露出这些半成品，所以判据比 isTestBuild 更严。
  */
 export const isSourceBuild = computed(() => buildChannel.value === "debug");

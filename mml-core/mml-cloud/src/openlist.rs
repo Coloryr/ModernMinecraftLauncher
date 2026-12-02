@@ -3,7 +3,7 @@
 //! 只依赖 OpenList 的 HTTP API，不引入它的源码；token 默认 48 小时，
 //! 401 时清缓存重登一次。
 
-use crate::{Error, Result, archive};
+use crate::{Error, Quota, Result, archive};
 use reqwest::{Client as HttpClient, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -124,6 +124,28 @@ fn protocol(value: &Value) -> Error {
         429 => "err.openlistBusy",
         _ => "err.openlistProtocol",
     })
+}
+
+/// 从挂载详情里读容量；服务端没给总容量时返回 None
+fn details_quota(details: &Value) -> Option<Quota> {
+    let total = details["total_space"].as_u64().unwrap_or(0);
+    if total == 0 {
+        return None;
+    }
+    Some(Quota {
+        used: details["used_space"].as_u64().unwrap_or(0),
+        total,
+    })
+}
+
+/// 从存储列表里取根挂载的容量
+fn storage_quota(content: &Value) -> Option<Quota> {
+    let items = content.as_array()?;
+    let picked = items
+        .iter()
+        .find(|item| item["mount_path"].as_str() == Some("/"))
+        .or_else(|| items.iter().find(|item| item["mount_details"].is_object()))?;
+    details_quota(&picked["mount_details"])
 }
 
 fn join_path(parent: &str, name: &str) -> String {
@@ -293,6 +315,22 @@ impl Client {
         Err(protocol(&value))
     }
 
+    /// 发一个需要登录的 GET 请求。
+    async fn get_value(&self, action: &str) -> Result<Value> {
+        let token = self.auth_token().await?;
+        let mut request = self.http.get(format!("{}/api/{action}", self.server.server));
+        if let Some(token) = &token {
+            request = request.header("Authorization", token);
+        }
+        let response = request.send().await.map_err(network)?;
+        let value: Value = response.json().await.map_err(network)?;
+        if value["code"].as_i64() == Some(200) {
+            Ok(value)
+        } else {
+            Err(protocol(&value))
+        }
+    }
+
     /// 检查服务器是否可访问。
     ///
     /// # 返回值
@@ -311,6 +349,27 @@ impl Client {
         } else {
             Err(protocol(&value))
         }
+    }
+
+    /// 读取根目录所在存储的容量。
+    ///
+    /// 存储详情默认关闭：管理员看 `hide_storage_details_in_manage_page`，
+    /// 普通账号看 `hide_storage_details`；任一没开都读不到，按没有容量处理。
+    ///
+    /// # 返回值
+    ///
+    /// 见 [`Quota`]；账号不是管理员或服务端不展示存储详情时是 `None`
+    pub async fn quota(&self) -> Result<Option<Quota>> {
+        // 管理员接口能拿到挂载详情；普通账号会 403，退回 fs/get 的挂载信息
+        if let Ok(value) = self.get_value("admin/storage/list?page=1&per_page=100").await
+            && let Some(quota) = storage_quota(&value["data"]["content"])
+        {
+            return Ok(Some(quota));
+        }
+        let value = self
+            .call("fs/get", json!({"path": "/", "password": ""}))
+            .await?;
+        Ok(details_quota(&value["data"]["mount_details"]))
     }
 
     /// 确保服务器根目录下有 `/mml` 文件夹，没有就创建。

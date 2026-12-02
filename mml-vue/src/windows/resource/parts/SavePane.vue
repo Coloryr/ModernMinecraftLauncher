@@ -501,7 +501,7 @@ function saveTip(item: SaveItemDto): string {
        有选中项时顶栏换成批量操作条，与模组列表同一口径。
        这一条与右键的批量菜单**动作一致**，都只有「删除」：批量备份用户不要 -->
   <Teleport to="#resource-saves-actions">
-    <!-- 存档云同步：独立窗口，标题栏里选服务器与实例 -->
+    <!-- 实例云同步：独立窗口，标题栏里选服务器与实例 -->
     <BaseButton size="sm" :disabled="busy" @click="openWindow('cloud', { uuid: instanceUuid })">
       {{ t("cloud.title") }}
     </BaseButton>

@@ -13,6 +13,7 @@ export { default as WinAccountViewsAccountGrid } from "../windows/account/views/
 export { default as WinAccountViewsAccountList } from "../windows/account/views/AccountList.vue";
 export { default as AddInstanceWindow } from "../windows/add/AddInstanceWindow.vue";
 export { default as WinAddModesArchiveMode } from "../windows/add/modes/ArchiveMode.vue";
+export { default as WinAddModesCloudMode } from "../windows/add/modes/CloudMode.vue";
 export { default as WinAddModesFolderMode } from "../windows/add/modes/FolderMode.vue";
 export { default as WinAddModesNewMode } from "../windows/add/modes/NewMode.vue";
 export { default as WinAddModesOnlineMode } from "../windows/add/modes/OnlineMode.vue";
@@ -30,6 +31,8 @@ export { default as WinBlockPartsBlockDetailModal } from "../windows/block/parts
 export { default as WinBlockPartsBlockGrid } from "../windows/block/parts/BlockGrid.vue";
 export { default as WinBlockPartsInstancePickModal } from "../windows/block/parts/InstancePickModal.vue";
 export { default as WinBlockPartsSkinAddModal } from "../windows/block/parts/SkinAddModal.vue";
+export { default as WinCloudCloudPanel } from "../windows/cloud/CloudPanel.vue";
+export { default as CloudWindow } from "../windows/cloud/CloudWindow.vue";
 export { default as CollectWindow } from "../windows/collect/CollectWindow.vue";
 export { default as WinCollectPartsInstallModal } from "../windows/collect/parts/InstallModal.vue";
 export { default as ConfigWindow } from "../windows/config/ConfigWindow.vue";
@@ -63,9 +66,9 @@ export { default as WinMainCtxmenuMainCtxMenu } from "../windows/main/ctxmenu/Ma
 export { default as WinMainSidebarMainSidebar } from "../windows/main/sidebar/MainSidebar.vue";
 export { default as WinMainTopbarMainBrand } from "../windows/main/topbar/MainBrand.vue";
 export { default as WinMainTopbarMainTopbar } from "../windows/main/topbar/MainTopbar.vue";
+export { default as OpenListWindow } from "../windows/openlist/OpenListWindow.vue";
 export { default as ResourceWindow } from "../windows/resource/ResourceWindow.vue";
 export { default as WinResourcePartsCategoryRail } from "../windows/resource/parts/CategoryRail.vue";
-export { default as WinResourcePartsCloudSavePane } from "../windows/resource/parts/CloudSavePane.vue";
 export { default as WinResourcePartsConfirmModal } from "../windows/resource/parts/ConfirmModal.vue";
 export { default as WinResourcePartsContentHead } from "../windows/resource/parts/ContentHead.vue";
 export { default as WinResourcePartsDatapackPane } from "../windows/resource/parts/DatapackPane.vue";
@@ -98,6 +101,7 @@ export { default as WinServerInstancePartsBasePanel } from "../windows/server_in
 export { default as WinServerInstancePartsConfigsPanel } from "../windows/server_instance/parts/ConfigsPanel.vue";
 export { default as WinServerInstancePartsGeneralPanel } from "../windows/server_instance/parts/GeneralPanel.vue";
 export { default as WinServerInstancePartsModsPanel } from "../windows/server_instance/parts/ModsPanel.vue";
+export { default as WinServerInstancePartsOncePanel } from "../windows/server_instance/parts/OncePanel.vue";
 export { default as WinServerInstancePartsPacksPanel } from "../windows/server_instance/parts/PacksPanel.vue";
 export { default as WinServerInstancePartsStartPanel } from "../windows/server_instance/parts/StartPanel.vue";
 export { default as SettingsWindow } from "../windows/settings/SettingsWindow.vue";
@@ -110,6 +114,7 @@ export { default as WinSettingsPartsSaveStateText } from "../windows/settings/pa
 export { default as WinSettingsPartsSettingsGroup } from "../windows/settings/parts/SettingsGroup.vue";
 export { default as WinSettingsPartsSettingsSearch } from "../windows/settings/parts/SettingsSearch.vue";
 export { default as WinSettingsPartsTabsClientTab } from "../windows/settings/parts/tabs/ClientTab.vue";
+export { default as WinSettingsPartsTabsCloudTab } from "../windows/settings/parts/tabs/CloudTab.vue";
 export { default as WinSettingsPartsTabsExperimentalTab } from "../windows/settings/parts/tabs/ExperimentalTab.vue";
 export { default as WinSettingsPartsTabsGamepadTab } from "../windows/settings/parts/tabs/GamepadTab.vue";
 export { default as WinSettingsPartsTabsJavaTab } from "../windows/settings/parts/tabs/JavaTab.vue";

@@ -4,7 +4,7 @@ use crate::{Backup, Error, MAX_ARCHIVE, Manifest, Result, World, archive, revisi
 use reqwest::{Client as HttpClient, RequestBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{path::Path, time::Duration};
+use std::{fs, path::Path, time::Duration};
 use url::Url;
 
 /// 客户端连接设置，由启动器持久化。
@@ -258,6 +258,53 @@ impl Client {
             Err(err) => return Err(err),
         };
         let Some(bytes) = archive::delta(root, local, &remote)? else {
+            return Ok(false);
+        };
+        Self::response(
+            self.request("putconfig", uuid, "")
+                .header("if-match", revision(&remote))
+                .header("content-type", "application/zip")
+                .body(bytes),
+        )
+        .await?;
+        Ok(true)
+    }
+
+    /// 只上传选中的本地配置，未选中的保持云端版本。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    /// - `selected`: 选中的相对路径，来自界面里的配置文件列表
+    ///
+    /// # 返回值
+    ///
+    /// true 表示传输了差异，false 表示内容相同。
+    pub async fn upload_config_selected(
+        &self,
+        uuid: &str,
+        root: &Path,
+        selected: &[String],
+    ) -> Result<bool> {
+        let remote = match self.config_files(uuid).await {
+            Ok(manifest) => manifest,
+            Err(err) if err.key == "err.cloudMissing" => Manifest::new(),
+            Err(err) => return Err(err),
+        };
+        // 未选中的路径保留云端版本；云端独有的文件也保留，按文件上传不删除云端内容
+        let mut effective = remote.clone();
+        for name in selected {
+            let relative = archive::relative_path(name)?;
+            let path = root.join(relative);
+            let meta = fs::symlink_metadata(&path)?;
+            if meta.file_type().is_symlink() {
+                return Err(Error::new("err.cloudPath"));
+            }
+            if !meta.is_file() {
+                continue;
+            }
+            effective.insert(name.clone(), archive::hash_file(&path)?);
+        }
+        let Some(bytes) = archive::delta(root, &effective, &remote)? else {
             return Ok(false);
         };
         Self::response(

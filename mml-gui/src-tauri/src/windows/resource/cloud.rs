@@ -9,9 +9,8 @@ use crate::{
         integrations,
     },
     dtos::integration_dto::{
-        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudServerStatusDto,
-        CloudServerTestDto,
-        CloudStatusDto, CloudWorldDto,
+        CloudBackupDto, CloudConfigDto, CloudConfigFileDto, CloudInstanceDto, CloudServerDto,
+        CloudServerStatusDto, CloudServerTestDto, CloudStatusDto, CloudWorldDto,
     },
     err_keys,
     gui_setting::{self, GameCloudSettingObj},
@@ -21,7 +20,28 @@ use mml_cloud::{
     archive,
     client::{Client, Settings},
 };
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+    sync::{LazyLock, Mutex},
+};
+use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
+
+use crate::listens;
+
+/// 云服务器列表变更后通知各窗口重拉
+///
+/// - `app`: 应用句柄，事件发往所有窗口
+#[gui_macros::emit]
+pub(super) fn emit_cloud_server_change(app: &AppHandle) {
+    let _ = app.emit(listens::CLOUD_SERVER_CHANGE, ());
+}
+
+/// 上次检测结果，按服务器 id 缓存
+static STATUS_CACHE: LazyLock<Mutex<HashMap<Uuid, CloudServerStatusDto>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 实例同步的文件范围：模组、模组配置与游戏选项，存档单独同步。
 fn instance_paths() -> Vec<String> {
@@ -44,6 +64,43 @@ fn instance_paths() -> Vec<String> {
         .map(|item| format!("{game}/{item}")),
     );
     paths
+}
+
+/// 递归收集一个同步路径下的普通文件，不算哈希。
+///
+/// - `root`: 实例根目录
+/// - `rel`: 相对路径，形如 `game/mods`；目录会继续展开
+/// - `out`: 收集结果
+fn collect_config_files(root: &Path, rel: &str, out: &mut Vec<CloudConfigFileDto>) -> std::io::Result<()> {
+    let path = root.join(rel);
+    let Ok(meta) = fs::symlink_metadata(&path) else {
+        return Ok(());
+    };
+    if meta.file_type().is_symlink() {
+        return Ok(());
+    }
+    if meta.is_dir() {
+        for entry in fs::read_dir(&path)? {
+            let name = entry?.file_name();
+            let child = format!("{rel}/{}", name.to_string_lossy());
+            collect_config_files(root, &child, out)?;
+        }
+        return Ok(());
+    }
+    if !meta.is_file() || rel.ends_with("session.lock") {
+        return Ok(());
+    }
+    let modified = meta
+        .modified()
+        .ok()
+        .map(|time| chrono::DateTime::<chrono::Utc>::from(time).to_rfc3339())
+        .unwrap_or_default();
+    out.push(CloudConfigFileDto {
+        path: rel.to_string(),
+        size: meta.len(),
+        modified,
+    });
+    Ok(())
 }
 
 /// 服务端只回原始 Base64 PNG，界面要 data URL。
@@ -166,6 +223,28 @@ fn save_dirs(uuid: &str, name: &str) -> Result<(std::path::PathBuf, std::path::P
     ))
 }
 
+/// 读取实例已绑定的云同步服务器 id。
+///
+/// - `uuid`: 本地实例 UUID
+///
+/// # 返回值
+///
+/// 已绑定的服务器 id；没有绑定时为空
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub fn resource_cloud_bound_server(uuid: String) -> Result<Option<String>, String> {
+    let instance = parse_instance(&uuid)?;
+    let settings = gui_setting::load(&instance.read().unwrap());
+    if let Some(server) = settings.cloud.server {
+        return Ok(Some(server.to_string()));
+    }
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    Ok(integrations::get()
+        .cloud_bindings
+        .get(&id)
+        .map(|binding| binding.server.to_string()))
+}
+
 /// 获取当前实例的云连接和远端绑定。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -221,14 +300,30 @@ pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
 
 /// 逐台检查云服务器：连接状态与容量占用。
 ///
+/// - `force`: 是否重新检测；false 时已检测过的服务器直接返回缓存
+///
 /// # 返回值
 ///
-/// 每台服务器的状态；MML 带 used / quota，OpenList 与 OneDrive 只检查连接。
+/// 每台服务器的状态；三类都可能带 used / quota，OpenList 需要服务端允许展示存储详情。
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
-pub async fn settings_cloud_server_statuses() -> Vec<CloudServerStatusDto> {
+pub async fn settings_cloud_server_statuses(force: bool) -> Vec<CloudServerStatusDto> {
+    let entries = cloud::get().servers;
+    // 列表变了就丢掉已删除的缓存，避免缓存越攒越多
+    let ids: HashSet<Uuid> = entries.iter().map(|entry| entry.id).collect();
+    STATUS_CACHE.lock().unwrap().retain(|id, _| ids.contains(id));
+
     let mut results = Vec::new();
-    for entry in cloud::get().servers {
+    for entry in entries {
+        let cached = if force {
+            None
+        } else {
+            STATUS_CACHE.lock().unwrap().get(&entry.id).cloned()
+        };
+        if let Some(status) = cached {
+            results.push(status);
+            continue;
+        }
         let mut status = CloudServerStatusDto {
             id: entry.id.to_string(),
             online: false,
@@ -265,7 +360,14 @@ pub async fn settings_cloud_server_statuses() -> Vec<CloudServerStatusDto> {
                 if let Some(server) = entry.openlist() {
                     match mml_cloud::openlist::Client::new(server) {
                         Ok(api) => match api.test().await {
-                            Ok(()) => status.online = true,
+                            Ok(()) => {
+                                status.online = true;
+                                if let Ok(Some(quota)) = api.quota().await {
+                                    status.used = quota.used;
+                                    status.quota = quota.total;
+                                    status.has_capacity = true;
+                                }
+                            }
                             Err(error) => status.error = error.key.to_string(),
                         },
                         Err(error) => status.error = error.key.to_string(),
@@ -276,7 +378,14 @@ pub async fn settings_cloud_server_statuses() -> Vec<CloudServerStatusDto> {
                 if let Some(account) = entry.onedrive() {
                     match mml_cloud::onedrive::Client::new(account) {
                         Ok(api) => match api.list("/").await {
-                            Ok(_) => status.online = true,
+                            Ok(_) => {
+                                status.online = true;
+                                if let Ok(Some(quota)) = api.quota().await {
+                                    status.used = quota.used;
+                                    status.quota = quota.total;
+                                    status.has_capacity = true;
+                                }
+                            }
                             Err(error) => status.error = error.key.to_string(),
                         },
                         Err(error) => status.error = error.key.to_string(),
@@ -284,6 +393,7 @@ pub async fn settings_cloud_server_statuses() -> Vec<CloudServerStatusDto> {
                 }
             }
         }
+        STATUS_CACHE.lock().unwrap().insert(entry.id, status.clone());
         results.push(status);
     }
     results
@@ -475,6 +585,7 @@ pub fn settings_cloud_parse_link(link: String) -> Result<CloudConfigDto, String>
 
 /// 添加一台 MML 云同步服务器。
 ///
+/// - `app`: 应用句柄，添加后广播列表变更
 /// - `name`: 显示名；空串时用服务器主机名
 /// - `link`: 服务器生成的 `mmlcloud://` 链接
 ///
@@ -483,7 +594,11 @@ pub fn settings_cloud_parse_link(link: String) -> Result<CloudConfigDto, String>
 /// 新服务器；链接损坏或地址密钥不被接受时返回错误键。
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
-pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServerDto, String> {
+pub fn settings_cloud_add_server(
+    app: AppHandle,
+    name: String,
+    link: String,
+) -> Result<CloudServerDto, String> {
     let parsed = settings_cloud_parse_link(link)?;
     let _ = client(&parsed)?;
     let host = parsed
@@ -515,11 +630,14 @@ pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServ
         added = Some(server_dto(&entry));
         value.servers.push(entry);
     });
-    added.ok_or_else(|| "err.cloudIo".to_string())
+    let added = added.ok_or_else(|| "err.cloudIo".to_string())?;
+    emit_cloud_server_change(&app);
+    Ok(added)
 }
 
 /// 删除一台云服务器，并清掉指向它的实例绑定。
 ///
+/// - `app`: 应用句柄，删除后广播列表变更
 /// - `id`: 服务器 id
 ///
 /// # 返回值
@@ -527,7 +645,7 @@ pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServ
 /// 删除成功时返回空结果；id 非法或不存在返回 `err.cloudNoServer`。
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
-pub fn settings_cloud_remove_server(id: String) -> Result<(), String> {
+pub fn settings_cloud_remove_server(app: AppHandle, id: String) -> Result<(), String> {
     let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
     let mut removed = false;
     cloud::update(|value| {
@@ -541,6 +659,7 @@ pub fn settings_cloud_remove_server(id: String) -> Result<(), String> {
     integrations::update(|value| {
         value.cloud_bindings.retain(|_, binding| binding.server != id);
     });
+    emit_cloud_server_change(&app);
     Ok(())
 }
 
@@ -676,6 +795,70 @@ pub async fn resource_cloud_sync_instance(
                         .await
                 }
             };
+            tokio::select! {
+                _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                result = request => result.map_err(|error| error.key.to_string()),
+            }
+        })
+    })
+    .await
+    .map_err(|_| "err.cloudIo".to_string())?
+}
+
+/// 列出本地实例里参与云同步的配置文件。
+///
+/// - `uuid`: 本地实例 UUID
+///
+/// # 返回值
+///
+/// 按路径排序的本地文件；只读目录与大小，不算哈希
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDto>, String> {
+    let instance = parse_instance(&uuid)?;
+    let root = instance.read().unwrap().get_base_path();
+    let mut files = Vec::new();
+    for rel in instance_paths() {
+        collect_config_files(&root, &rel, &mut files).map_err(|_| "err.cloudIo".to_string())?;
+    }
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    Ok(files)
+}
+
+/// 上传选中的配置文件和模组。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `paths`: 选中的相对路径，来自配置文件列表
+///
+/// # 返回值
+///
+/// true 表示有内容变化；未选中的路径保持云端版本，不会删除云端文件
+#[gui_macros::ipc_group("resource")]
+#[gui_macros::command]
+pub async fn resource_cloud_upload_config(
+    uuid: String,
+    config: CloudConfigDto,
+    paths: Vec<String>,
+) -> Result<bool, String> {
+    let config = normalize(config)?;
+    if paths.is_empty() {
+        return Ok(false);
+    }
+    let task = instance_task::begin(&uuid)?;
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let sync = launch_gate::begin_sync(id)?;
+    let instance = parse_instance(&uuid)?;
+    let root = instance.read().unwrap().get_base_path();
+    let client = client(&config)?;
+    let model = model::window_model(&uuid)?;
+    let op = model.begin();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _sync, _op) = (task, sync, op);
+        runtime.block_on(async move {
+            let request = client.upload_config_selected(&config.remote_uuid, &root, &paths);
             tokio::select! {
                 _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
                 result = request => result.map_err(|error| error.key.to_string()),

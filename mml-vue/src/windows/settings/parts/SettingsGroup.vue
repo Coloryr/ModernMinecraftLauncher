@@ -13,11 +13,22 @@ defineProps<{
   /** 高亮脉冲（设置项搜索命中后跳过来时用） */
   flash?: boolean;
 }>();
+
+/**
+ * 具名插槽
+ *
+ * - `action`: 标题行右侧的操作按钮，如云同步的「添加云同步服务器」；不传就不占位
+ */
 </script>
 
 <template>
   <section :id="`set-${id}`" class="setting-group" :class="{ flash }">
-    <h3 v-if="titleKey" class="group-title flex items-center gap-2 text-[13.5px] font-bold mt-6 mb-3 pb-[9px] border-b border-border">{{ t(titleKey) }}</h3>
+    <div v-if="titleKey" class="group-head">
+      <h3 class="group-title flex min-w-0 items-center gap-2 text-[13.5px] font-bold">{{ t(titleKey) }}</h3>
+      <div v-if="$slots.action" class="flex shrink-0 items-center gap-2">
+        <slot name="action" />
+      </div>
+    </div>
     <slot />
   </section>
 </template>

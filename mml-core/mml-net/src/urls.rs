@@ -149,6 +149,17 @@ pub const MODRINTH_API: &str = "https://api.modrinth.com/v2/";
 pub const MODRINTH_DOWNLOAD: &str = "https://cdn.modrinth.com/";
 
 // ============================================================================
+// MC 百科接口（ColoRyMod）
+// ============================================================================
+
+/// MC 百科搜索与项目 ID 反查接口
+pub const COLORYR_FINDMOD: &str = "https://api.coloryr.com/findmod";
+/// MC 百科支持的游戏版本列表接口
+pub const COLORYR_GROUPMOD: &str = "https://api.coloryr.com/getmcmodgroup";
+/// MC 百科条目页面前缀，后接 `<条目 ID>.html`
+pub const MCMOD_CLASS: &str = "https://www.mcmod.cn/class/";
+
+// ============================================================================
 // chunkbase API
 // ============================================================================
 

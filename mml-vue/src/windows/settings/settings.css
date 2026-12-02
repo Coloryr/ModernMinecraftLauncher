@@ -19,7 +19,7 @@
  *   紧贴：标签 ↔ 它的控件        8px
  *        说明 ↔ 它解释的块       上 6px / 下 8px（说明永远贴着被解释的那一块）
  *   块 ↔ 块（行与行、标签之前）  16px
- *   分组之间                    24px；标题分隔线到首行内容 12px，即 .group-title 的上下边距
+ *   分组之间                    24px；标题分隔线到首行内容 16px（块间距）
  * 例外只有两条，都是"附着在上面那一行"的状态文字：提示 .hint 8px、校验红字 6px。
  * 需要新的例外就加在本节里并写清原因，别回模板写 margin。
  */
@@ -31,10 +31,17 @@
   margin-top: 16px;
 }
 
-/* 标题是"分组之间"的间隔，24px，不跟块间距的 16px 走。
+/* 标题行是"分组之间"的间隔，24px，不跟块间距的 16px 走；
+   分隔线画在整行上，右侧操作（如「添加服务器」）与标题同高。
    这条必须留无层：工具类在 @layer utilities，压不过上面那两条无层规则 */
-.settings-layout .setting-group>.group-title {
+.settings-layout .setting-group>.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 24px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
 }
 
 /* 标签只管"贴住自己的控件"（下边距由下面那条给 8px）；
@@ -200,7 +207,7 @@
 }
 
 /* 每个标签的第一个分组不额外留上边距 */
-.settings-layout .setting-group:first-child>.group-title {
+.settings-layout .setting-group:first-child>.group-head {
   margin-top: 10px;
 }
 

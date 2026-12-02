@@ -27,6 +27,7 @@
 //! | [`liteloader_api`] | LiteLoader API |
 //! | [`openfrp_api`] / [`sakurafrp_api`] | 联机平台 OpenFrp / SakuraFrp 的隧道与客户端信息 |
 //! | [`chunkbase_api`] | Chunkbase 相关接口 |
+//! | [`coloryrapi`] | MC 百科搜索与项目 ID 反查 |
 //! | [`urls`] | URL 常量定义 |
 //! | [`url_helper`] | URL 构建辅助函数 |
 //! | [`maven_utils`] | Maven 坐标工具 |
@@ -37,6 +38,7 @@ use mml_names::i18_items::error_type::ErrorType;
 pub mod adoptium_api;
 pub mod authlib_api;
 pub mod chunkbase_api;
+pub mod coloryrapi;
 pub mod curseforge_api;
 pub mod fabric_api;
 pub mod foojay_api;
