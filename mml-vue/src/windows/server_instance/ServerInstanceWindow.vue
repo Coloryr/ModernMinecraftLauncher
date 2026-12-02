@@ -11,7 +11,7 @@ import BasePanel from "./parts/BasePanel.vue";
 import ModsPanel from "./parts/ModsPanel.vue";
 import PacksPanel from "./parts/PacksPanel.vue";
 import ConfigsPanel from "./parts/ConfigsPanel.vue";
-import SyncPanel from "./parts/SyncPanel.vue";
+import OncePanel from "./parts/OncePanel.vue";
 import StartPanel from "./parts/StartPanel.vue";
 import { useServerInstance } from "./useServerInstance";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
@@ -92,7 +92,7 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *"
               <ModsPanel v-else-if="section === 'mods'" />
               <PacksPanel v-else-if="section === 'packs'" />
               <ConfigsPanel v-else-if="section === 'configs'" />
-              <SyncPanel v-else-if="section === 'sync'" />
+              <OncePanel v-else-if="section === 'once'" />
               <StartPanel v-else />
             </div>
           </Transition>

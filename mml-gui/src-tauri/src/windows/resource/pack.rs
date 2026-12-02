@@ -193,11 +193,19 @@ async fn check_server_pack(game: &InstanceSettingObj) -> Result<ModPackUpdateDto
     let local = read_pack_file(&game.get_server_pack_file())
         .or_else(|| read_pack_file(&game.get_server_pack_old_file()));
 
-    let has_update = match &local {
-        Some(local) => !same_pack(local, &remote),
-        // 本地没有清单，说明上次没同步成：按有新版处理，升一次就好了
-        None => true,
-    };
+    // 包版本换了也算有更新：一次更新要按版本重新生效一次
+    let version_changed = fetched
+        .info
+        .as_ref()
+        .map(|info| info.pack_version.trim())
+        .filter(|version| !version.is_empty())
+        .is_some_and(|version| !version.eq_ignore_ascii_case(game.applied_pack_version().trim()));
+    let has_update = version_changed
+        || match &local {
+            Some(local) => !same_pack(local, &remote),
+            // 本地没有清单，说明上次没同步成：按有新版处理，升一次就好了
+            None => true,
+        };
     // 清单差异就是这次升级要做的事，确认窗里直接摆出来
     let plan = match &local {
         Some(local) => pack_diff(local, &remote),

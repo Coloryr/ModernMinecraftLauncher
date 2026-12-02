@@ -99,7 +99,7 @@ html.has-material .si-content {
   gap: 10px;
 }
 
-/* 同步设置里的多输入行：两个地址框平分，按钮不缩 */
+/* 总体设定里的多输入行：两个地址框平分，按钮不缩 */
 .si-mirror-row .field-input {
   flex: 1;
   min-width: 0;

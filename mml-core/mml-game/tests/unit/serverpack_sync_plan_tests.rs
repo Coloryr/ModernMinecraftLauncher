@@ -103,16 +103,16 @@ fn chunk_of_rejects_broken_index() {
 fn update_once_first_round_applies_and_same_round_skips() {
     let mut new = pack();
     new.update_once = vec![rule("config/a.cfg", 2)];
-    let pending = sync_plan::pending_update_once(None, &new);
+    let pending = sync_plan::pending_update_once(None, &new, "");
     assert_eq!(pending.len(), 1);
 
     let mut old = pack();
     old.update_once = vec![rule("config/a.cfg", 2)];
-    assert!(sync_plan::pending_update_once(Some(&old), &new).is_empty());
+    assert!(sync_plan::pending_update_once(Some(&old), &new, "").is_empty());
 
     let mut higher = new.clone();
     higher.update_once = vec![rule("config/a.cfg", 3)];
-    assert_eq!(sync_plan::pending_update_once(Some(&old), &higher).len(), 1);
+    assert_eq!(sync_plan::pending_update_once(Some(&old), &higher, "").len(), 1);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn update_once_disabled_and_invalid_are_skipped() {
     let mut bad = rule("config/b.cfg", 0);
     bad.url.clear();
     new.update_once = vec![off, bad];
-    assert!(sync_plan::pending_update_once(None, &new).is_empty());
+    assert!(sync_plan::pending_update_once(None, &new, "").is_empty());
 }
 
 #[test]
@@ -182,4 +182,24 @@ fn info_notes_accepts_string_and_array() {
     )
     .unwrap();
     assert_eq!(list.notes, ["A", "B"]);
+}
+
+#[test]
+fn update_once_reapplies_when_pack_version_changes() {
+    let mut new = pack();
+    new.pack_version_info = "1.1.0".to_string();
+    new.update_once = vec![rule("config/a.cfg", 2)];
+    let mut old = pack();
+    old.update_once = vec![rule("config/a.cfg", 2)];
+
+    // 轮次没变，但包版本换了：重新生效一次
+    assert_eq!(
+        sync_plan::pending_update_once(Some(&old), &new, "1.0.0").len(),
+        1
+    );
+    // 同一版本不再重复
+    assert!(sync_plan::pending_update_once(Some(&old), &new, "1.1.0").is_empty());
+    // 没有版本信息时退回轮次判断
+    new.pack_version_info.clear();
+    assert!(sync_plan::pending_update_once(Some(&old), &new, "1.0.0").is_empty());
 }

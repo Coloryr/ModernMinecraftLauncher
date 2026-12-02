@@ -107,6 +107,8 @@ pub const GAMEPAD_DIR: &str = "gamepad";
 pub const GAMEPAD_DEFAULT_MAP_FILE: &str = "default.json";
 pub const COLLECT_FILE: &str = "collect.json";
 pub const INTEGRATIONS_FILE: &str = "integrations.json";
+/// 云服务器列表，放在账户目录（auth.json 同级），不走运行根目录
+pub const CLOUD_FILE: &str = "cloud.json";
 pub const BLOCK_GROUPS_FILE: &str = "block_groups.json";
 pub const COLORMC_MIGRATE_FILE: &str = "colormc_migrate.json";
 pub const MINECRAFT_MIGRATE_FILE: &str = "minecraft_migrate.json";

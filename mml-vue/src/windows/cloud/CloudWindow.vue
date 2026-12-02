@@ -30,7 +30,8 @@ async function load() {
     console.error("[CloudWindow] 读取实例失败", reason);
   }
   try {
-    servers.value = await commands.settings.cloudServers();
+    // 云同步目前只接 MML 服务器；OpenList / OneDrive 条目留给文件源窗口
+    servers.value = (await commands.settings.cloudServers()).filter((item) => item.kind === "mml");
   } catch (reason) {
     error.value = tErr(reason);
   }

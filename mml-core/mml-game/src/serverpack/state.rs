@@ -20,7 +20,9 @@ use crate::{
 };
 
 use super::files::{dir_of, existing_file, file_name_of, local_file, trimmed};
-use super::{GUI_SERVER_PACK_KEY, GUI_SKIPPED_KEY, ServerPackSkippedObj, paths};
+use super::{
+    GUI_APPLIED_VERSION_KEY, GUI_SERVER_PACK_KEY, GUI_SKIPPED_KEY, ServerPackSkippedObj, paths,
+};
 
 impl InstanceSettingObj {
     /// 将服务器实例信息标记为旧版
@@ -181,6 +183,65 @@ impl InstanceSettingObj {
             return;
         };
         section.insert(GUI_SKIPPED_KEY.to_string(), records);
+        let Ok(text) = serde_json::to_string(&value) else {
+            return;
+        };
+        let _ = path_helper::write_text(&file, &text);
+    }
+
+    /// 上次成功同步的包版本
+    ///
+    /// 一次更新按它判断是否换版本：换版本后所有启用的条目会再下发一次。
+    ///
+    /// # 返回值
+    ///
+    /// 上次记下的包版本；没有记录时是空串
+    pub fn applied_pack_version(&self) -> String {
+        let Some(value) = self.gui_setting_json() else {
+            return String::new();
+        };
+        value
+            .get(GUI_SERVER_PACK_KEY)
+            .and_then(|section| section.get(GUI_APPLIED_VERSION_KEY))
+            .and_then(|item| item.as_str())
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    }
+
+    /// 记下本轮成功同步的包版本
+    ///
+    /// - `version`: 本轮 `server_info.json` 的 `PackVersion`；空串不写
+    pub(super) fn save_applied_pack_version(&self, version: &str) {
+        let version = version.trim();
+        if version.is_empty() {
+            return;
+        }
+        let file = self.get_gui_setting_file();
+        let mut value = if file.exists() {
+            let Some(value) = self.gui_setting_json() else {
+                return;
+            };
+            value
+        } else {
+            serde_json::json!({})
+        };
+        let Some(root) = value.as_object_mut() else {
+            return;
+        };
+        let section = root
+            .entry(GUI_SERVER_PACK_KEY)
+            .or_insert_with(|| serde_json::json!({}));
+        if !section.is_object() {
+            *section = serde_json::json!({});
+        }
+        let Some(section) = section.as_object_mut() else {
+            return;
+        };
+        section.insert(
+            GUI_APPLIED_VERSION_KEY.to_string(),
+            serde_json::Value::String(version.to_string()),
+        );
         let Ok(text) = serde_json::to_string(&value) else {
             return;
         };

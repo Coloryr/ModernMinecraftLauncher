@@ -6,3 +6,5 @@
 /target
 # 发布产物：build-release 按 build/version 重命名后集中到这里
 /build_out
+/mml-cloud-server/data
+mml-cloud-server/cloud-server.json

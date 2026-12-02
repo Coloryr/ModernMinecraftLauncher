@@ -21,6 +21,8 @@ pub mod serverpack_obj;
 pub(super) const GUI_SERVER_PACK_KEY: &str = "ServerPack";
 /// 服务器包状态里跳过记录的键
 pub(super) const GUI_SKIPPED_KEY: &str = "Skipped";
+/// 服务器包状态里上次成功同步的包版本键
+pub(super) const GUI_APPLIED_VERSION_KEY: &str = "AppliedVersion";
 
 /// 玩家上次跳过更新时本地留下的旧文件
 ///

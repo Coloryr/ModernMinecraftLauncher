@@ -1,7 +1,7 @@
-//! 云连接与跨电脑实例绑定由 Rust 持久化，文件 integrations.json。
+//! 本地实例到云端实例的绑定，文件 integrations.json。
 //!
-//! 与 [`crate::collect_utils`] 同一套路：内存一份、改动后异步落盘。
-//! 服务器可以有多台；每个本地实例绑定其中一台，并记录云端实例 UUID。
+//! 云服务器本身在 cloud.json（见 [`crate::config::cloud`]）；
+//! 这里只留每个实例绑定的服务器 id 与云端实例 UUID，旧版连接参数与服务器列表不再读取。
 
 use mml_base::serialize_tools;
 use mml_config::config_save;
@@ -13,25 +13,6 @@ use std::{
     sync::{LazyLock, OnceLock, RwLock},
 };
 use uuid::Uuid;
-
-/// 一台云同步服务器。
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
-pub struct CloudServer {
-    /// 本地生成的稳定 id，重命名或改地址都不变。
-    pub id: Uuid,
-    /// 界面显示名。
-    pub name: String,
-    /// 服务器根地址。
-    pub server: String,
-    /// 服务器共享密钥。
-    pub server_key: String,
-    /// 客户端独立密钥。
-    pub client_key: String,
-}
-
-/// OpenList 服务器由 mml-cloud 统一建模。
-pub use mml_cloud::openlist::Server as OpenListServer;
 
 /// 一个本地实例绑定的服务器与云端实例 UUID。
 #[derive(Clone, Serialize, Deserialize)]
@@ -47,73 +28,8 @@ pub struct CloudBinding {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Config {
-    /// 旧版单服务器连接参数，迁移后清空。
-    pub cloud: mml_cloud::client::Settings,
-    /// 旧版本地实例到云端实例 UUID 的绑定，迁移后清空。
-    pub cloud_instances: HashMap<Uuid, Uuid>,
-    /// 已添加的云同步服务器。
-    pub cloud_servers: Vec<CloudServer>,
-    /// 已添加的 OpenList 下载源。
-    pub openlist_servers: Vec<OpenListServer>,
-    /// 已登录的 OneDrive 账户，可多份。
-    pub onedrive_accounts: Vec<mml_cloud::onedrive::Account>,
     /// 本地实例到服务器与云端 UUID 的绑定。
     pub cloud_bindings: HashMap<Uuid, CloudBinding>,
-}
-
-impl Config {
-    /// 按 id 查服务器。
-    ///
-    /// - `id`: 服务器 id
-    ///
-    /// # 返回值
-    ///
-    /// 不存在时返回 `None`。
-    pub fn server(&self, id: Uuid) -> Option<&CloudServer> {
-        self.cloud_servers.iter().find(|server| server.id == id)
-    }
-
-    /// 把旧版单服务器配置迁到服务器列表与绑定表。
-    ///
-    /// # 返回值
-    ///
-    /// 有改动时返回 `true`，调用方据此落盘。
-    fn migrate(&mut self) -> bool {
-        let mut changed = false;
-        if self.cloud_servers.is_empty() && !self.cloud.server.trim().is_empty() {
-            let id = Uuid::new_v4();
-            self.cloud_servers.push(CloudServer {
-                id,
-                name: "MML Cloud".into(),
-                server: self.cloud.server.clone(),
-                server_key: self.cloud.server_key.clone(),
-                client_key: self.cloud.client_key.clone(),
-            });
-            for (local, remote) in self.cloud_instances.drain() {
-                self.cloud_bindings.insert(
-                    local,
-                    CloudBinding {
-                        server: id,
-                        remote_uuid: remote,
-                    },
-                );
-            }
-            self.cloud = Default::default();
-            changed = true;
-        } else if !self.cloud_instances.is_empty() {
-            // 服务器列表已经在，只是旧绑定没迁：统统挂到第一台
-            if let Some(id) = self.cloud_servers.first().map(|server| server.id) {
-                for (local, remote) in self.cloud_instances.drain() {
-                    self.cloud_bindings.entry(local).or_insert(CloudBinding {
-                        server: id,
-                        remote_uuid: remote,
-                    });
-                }
-            }
-            changed = true;
-        }
-        changed
-    }
 }
 
 /// 配置文件路径，init 时设置
@@ -136,11 +52,7 @@ pub fn init(path: &Path) {
 pub fn load() -> CoreResult<()> {
     let path = FILE.get().unwrap();
     if path.exists() {
-        let mut config: Config = serialize_tools::json_from_file(path)?;
-        if config.migrate() {
-            // 迁移结果立刻落盘，避免每次启动都换一个新服务器 id
-            config_save::save_compact(uuids::INTEGRATIONS_UUID, &config, path);
-        }
+        let config: Config = serialize_tools::json_from_file(path)?;
         *CONFIG.write().unwrap() = config;
     }
     Ok(())
@@ -162,35 +74,4 @@ pub fn update(update: impl FnOnce(&mut Config)) {
     let mut config = CONFIG.write().unwrap();
     update(&mut config);
     config_save::save_compact(uuids::INTEGRATIONS_UUID, &*config, FILE.get().unwrap());
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn migrates_legacy_single_server() {
-        let local = Uuid::new_v4();
-        let remote = Uuid::new_v4();
-        let mut config = Config {
-            cloud: mml_cloud::client::Settings {
-                server: "https://cloud.example.com".into(),
-                server_key: "server-secret-123456789".into(),
-                client_key: "client-secret-123456789".into(),
-            },
-            cloud_instances: HashMap::from([(local, remote)]),
-            ..Config::default()
-        };
-        assert!(config.migrate());
-        assert_eq!(config.cloud_servers.len(), 1);
-        let server = &config.cloud_servers[0];
-        assert_eq!(server.server, "https://cloud.example.com");
-        let binding = config.cloud_bindings.get(&local).unwrap();
-        assert_eq!(binding.server, server.id);
-        assert_eq!(binding.remote_uuid, remote);
-        assert!(config.cloud.server.is_empty());
-        assert!(config.cloud_instances.is_empty());
-        // 已经迁移过就不会每次启动再换一个新服务器 id
-        assert!(!config.migrate());
-    }
 }

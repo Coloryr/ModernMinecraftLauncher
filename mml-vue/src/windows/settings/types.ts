@@ -13,7 +13,6 @@ export type SettingsTab =
   | "files"
   | "experimental"
   | "cloud"
-  | "openlist";
 
 export type SettingsTabIcon =
   | "palette"
@@ -25,8 +24,7 @@ export type SettingsTabIcon =
   | "gear"
   | "folder"
   | "flask"
-  | "server"
-  | "globe";
+  | "server";
 
 /** 左侧导航的一项 */
 export interface SettingsTabItem {
@@ -47,7 +45,6 @@ export const SETTINGS_TABS: SettingsTabItem[] = [
   { id: "client", icon: "gear" },
   { id: "files", icon: "folder" },
   { id: "cloud", icon: "server" },
-  { id: "openlist", icon: "globe" },
   { id: "experimental", icon: "flask" },
 ];
 

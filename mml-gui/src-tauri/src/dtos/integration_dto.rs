@@ -1,4 +1,4 @@
-//! 云同步界面契约，持久化格式由 integrations 管理。
+//! 云同步界面契约，服务器列表由 config/cloud 的 cloud.json 管理。
 
 use serde::{Deserialize, Serialize};
 
@@ -24,14 +24,20 @@ pub struct CloudConfigDto {
 pub struct CloudServerDto {
     /// 服务器 id，字符串形式的 UUID。
     pub id: String,
+    /// 类型：mml / openlist / onedrive。
+    pub kind: String,
     /// 显示名。
     pub name: String,
-    /// 服务器根地址。
+    /// 服务器根地址；OneDrive 为空。
     pub server: String,
-    /// 服务器共享密钥。
+    /// 服务器共享密钥；只有 mml 有。
     pub server_key: String,
-    /// 客户端独立密钥。
+    /// 客户端独立密钥；只有 mml 有。
     pub client_key: String,
+    /// OpenList 用户名；其它类型为空。
+    pub username: String,
+    /// OneDrive 邮箱；其它类型为空。
+    pub email: String,
 }
 
 /// 启动时探测云同步服务器的结果。
@@ -128,4 +134,22 @@ pub struct CloudStatusDto {
     pub instance: CloudInstanceDto,
     /// 云端存档，停用时为空。
     pub worlds: Vec<CloudWorldDto>,
+}
+
+/// 云服务器条目的容量与连接状态
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudServerStatusDto {
+    /// 服务器 id。
+    pub id: String,
+    /// 是否连得上。
+    pub online: bool,
+    /// 失败原因键；成功时为空串。
+    pub error: String,
+    /// 已用字节；没有容量信息时为 0。
+    pub used: u64,
+    /// 总配额，单位字节；没有容量信息时为 0。
+    pub quota: u64,
+    /// 是否有容量信息（目前只有 MML 服务器有）。
+    pub has_capacity: bool,
 }

@@ -4,14 +4,17 @@
 
 use super::{model, parse_instance};
 use crate::{
-    config::integrations::CloudServer,
+    config::{
+        cloud::{self, CloudServer},
+        integrations,
+    },
     dtos::integration_dto::{
-        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudServerTestDto,
+        CloudBackupDto, CloudConfigDto, CloudInstanceDto, CloudServerDto, CloudServerStatusDto,
+        CloudServerTestDto,
         CloudStatusDto, CloudWorldDto,
     },
     err_keys,
     gui_setting::{self, GameCloudSettingObj},
-    integrations,
     windows::{instance_task, main::launch_gate},
 };
 use mml_cloud::{
@@ -75,11 +78,12 @@ fn icon_url(icon: &str) -> String {
 fn connection(uuid: &str, server_id: Option<&str>) -> Result<CloudConfigDto, String> {
     let id = Uuid::parse_str(uuid).map_err(|_| err_keys::UUID.to_string())?;
     let instance = parse_instance(uuid)?;
-    let config = integrations::get();
+    let bindings = integrations::get();
+    let list = cloud::get();
     // 绑定存在实例自己的 gui_setting.json；旧版 integrations.json 绑定在这里迁移
     let mut settings = gui_setting::load(&instance.read().unwrap());
     if (settings.cloud.server.is_none() || settings.cloud.remote_uuid.is_none())
-        && let Some(binding) = config.cloud_bindings.get(&id)
+        && let Some(binding) = bindings.cloud_bindings.get(&id)
     {
         settings.cloud = GameCloudSettingObj {
             server: Some(binding.server),
@@ -89,24 +93,24 @@ fn connection(uuid: &str, server_id: Option<&str>) -> Result<CloudConfigDto, Str
     }
     let (bound_server, bound_remote) = match (settings.cloud.server, settings.cloud.remote_uuid) {
         (Some(server), Some(remote)) => (Some(server), Some(remote)),
-        _ => config
+        _ => bindings
             .cloud_bindings
             .get(&id)
             .map(|binding| (Some(binding.server), Some(binding.remote_uuid)))
             .unwrap_or((None, None)),
     };
+    let find = |server: Uuid| list
+        .mml_servers()
+        .find(|item| item.id == server)
+        .and_then(|item| item.mml());
     let server = match server_id {
         Some(text) => {
             let server_id = Uuid::parse_str(text).map_err(|_| err_keys::UUID.to_string())?;
-            config
-                .server(server_id)
-                .cloned()
-                .ok_or_else(|| "err.cloudNoServer".to_string())?
+            find(server_id).ok_or_else(|| "err.cloudNoServer".to_string())?
         }
         None => bound_server
-            .and_then(|server| config.server(server))
-            .or_else(|| config.cloud_servers.first())
-            .cloned()
+            .and_then(find)
+            .or_else(|| list.mml_servers().next().and_then(|item| item.mml()))
             .ok_or_else(|| "err.cloudNoServer".to_string())?,
     };
     let remote = bound_remote
@@ -187,7 +191,10 @@ pub fn resource_cloud_get_config(
 #[gui_macros::command]
 pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
     let mut results = Vec::new();
-    for server in integrations::get().cloud_servers {
+    for item in cloud::get().mml_servers() {
+        let Some(server) = item.mml() else {
+            continue;
+        };
         let config = CloudConfigDto {
             server: server.server.clone(),
             server_key: server.server_key,
@@ -212,6 +219,76 @@ pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
     results
 }
 
+/// 逐台检查云服务器：连接状态与容量占用。
+///
+/// # 返回值
+///
+/// 每台服务器的状态；MML 带 used / quota，OpenList 与 OneDrive 只检查连接。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub async fn settings_cloud_server_statuses() -> Vec<CloudServerStatusDto> {
+    let mut results = Vec::new();
+    for entry in cloud::get().servers {
+        let mut status = CloudServerStatusDto {
+            id: entry.id.to_string(),
+            online: false,
+            error: String::new(),
+            used: 0,
+            quota: 0,
+            has_capacity: false,
+        };
+        match entry.kind {
+            cloud::Kind::Mml => {
+                if let Some(server) = entry.mml() {
+                    let config = CloudConfigDto {
+                        server: server.server.clone(),
+                        server_key: server.server_key,
+                        client_key: server.client_key,
+                        remote_uuid: String::new(),
+                        server_id: server.id.to_string(),
+                    };
+                    match client(&config) {
+                        Ok(api) => match api.storage().await {
+                            Ok(storage) => {
+                                status.online = true;
+                                status.used = storage.used;
+                                status.quota = storage.size;
+                                status.has_capacity = true;
+                            }
+                            Err(error) => status.error = error.key.to_string(),
+                        },
+                        Err(error) => status.error = error,
+                    }
+                }
+            }
+            cloud::Kind::Openlist => {
+                if let Some(server) = entry.openlist() {
+                    match mml_cloud::openlist::Client::new(server) {
+                        Ok(api) => match api.test().await {
+                            Ok(()) => status.online = true,
+                            Err(error) => status.error = error.key.to_string(),
+                        },
+                        Err(error) => status.error = error.key.to_string(),
+                    }
+                }
+            }
+            cloud::Kind::Onedrive => {
+                if let Some(account) = entry.onedrive() {
+                    match mml_cloud::onedrive::Client::new(account) {
+                        Ok(api) => match api.list("/").await {
+                            Ok(_) => status.online = true,
+                            Err(error) => status.error = error.key.to_string(),
+                        },
+                        Err(error) => status.error = error.key.to_string(),
+                    }
+                }
+            }
+        }
+        results.push(status);
+    }
+    results
+}
+
 /// 读取某台云服务器下这个实例的连接参数，不写绑定。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -228,7 +305,10 @@ pub fn resource_cloud_select_server(
 ) -> Result<CloudConfigDto, String> {
     parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
-    if integrations::get().server(server).is_none() {
+    if !cloud::get()
+        .mml_servers()
+        .any(|item| item.id == server)
+    {
         return Err("err.cloudNoServer".into());
     }
     connection(&uuid, Some(&server_id))
@@ -344,17 +424,25 @@ pub fn resource_cloud_make_link(uuid: String, config: CloudConfigDto) -> Result<
     ))
 }
 
-fn server_dto(server: &CloudServer) -> CloudServerDto {
+fn server_dto(server: &cloud::Server) -> CloudServerDto {
     CloudServerDto {
         id: server.id.to_string(),
+        kind: match server.kind {
+            cloud::Kind::Mml => "mml",
+            cloud::Kind::Openlist => "openlist",
+            cloud::Kind::Onedrive => "onedrive",
+        }
+        .to_string(),
         name: server.name.clone(),
         server: server.server.clone(),
         server_key: server.server_key.clone(),
         client_key: server.client_key.clone(),
+        username: server.username.clone(),
+        email: server.email.clone(),
     }
 }
 
-/// 列出设置里添加的云同步服务器。
+/// 列出设置里添加的云服务器（三类共用一份列表）。
 ///
 /// # 返回值
 ///
@@ -362,11 +450,7 @@ fn server_dto(server: &CloudServer) -> CloudServerDto {
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_cloud_servers() -> Vec<CloudServerDto> {
-    integrations::get()
-        .cloud_servers
-        .iter()
-        .map(server_dto)
-        .collect()
+    cloud::get().servers.iter().map(server_dto).collect()
 }
 
 /// 解析连接链接，供设置页预览服务器地址与密钥。
@@ -389,7 +473,7 @@ pub fn settings_cloud_parse_link(link: String) -> Result<CloudConfigDto, String>
     })
 }
 
-/// 添加一台云同步服务器。
+/// 添加一台 MML 云同步服务器。
 ///
 /// - `name`: 显示名；空串时用服务器主机名
 /// - `link`: 服务器生成的 `mmlcloud://` 链接
@@ -411,28 +495,30 @@ pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServ
         .to_string();
     let name = name.trim();
     let name = if name.is_empty() { host } else { name.to_string() };
+    let entry = cloud::Server::from_mml(CloudServer {
+        id: Uuid::new_v4(),
+        name,
+        server: parsed.server,
+        server_key: parsed.server_key,
+        client_key: parsed.client_key,
+    });
     let mut added = None;
-    integrations::update(|value| {
-        if let Some(existing) = value.cloud_servers.iter().find(|server| {
-            server.server == parsed.server && server.client_key == parsed.client_key
+    cloud::update(|value| {
+        if let Some(existing) = value.servers.iter().find(|server| {
+            server.kind == cloud::Kind::Mml
+                && server.server == entry.server
+                && server.client_key == entry.client_key
         }) {
             added = Some(server_dto(existing));
             return;
         }
-        let server = CloudServer {
-            id: Uuid::new_v4(),
-            name,
-            server: parsed.server,
-            server_key: parsed.server_key,
-            client_key: parsed.client_key,
-        };
-        added = Some(server_dto(&server));
-        value.cloud_servers.push(server);
+        added = Some(server_dto(&entry));
+        value.servers.push(entry);
     });
     added.ok_or_else(|| "err.cloudIo".to_string())
 }
 
-/// 删除一台云同步服务器，并清掉指向它的实例绑定。
+/// 删除一台云服务器，并清掉指向它的实例绑定。
 ///
 /// - `id`: 服务器 id
 ///
@@ -444,17 +530,18 @@ pub fn settings_cloud_add_server(name: String, link: String) -> Result<CloudServ
 pub fn settings_cloud_remove_server(id: String) -> Result<(), String> {
     let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
     let mut removed = false;
-    integrations::update(|value| {
-        let before = value.cloud_servers.len();
-        value.cloud_servers.retain(|server| server.id != id);
-        value.cloud_bindings.retain(|_, binding| binding.server != id);
-        removed = value.cloud_servers.len() != before;
+    cloud::update(|value| {
+        let before = value.servers.len();
+        value.servers.retain(|server| server.id != id);
+        removed = value.servers.len() != before;
     });
-    if removed {
-        Ok(())
-    } else {
-        Err("err.cloudNoServer".into())
+    if !removed {
+        return Err("err.cloudNoServer".into());
     }
+    integrations::update(|value| {
+        value.cloud_bindings.retain(|_, binding| binding.server != id);
+    });
+    Ok(())
 }
 
 /// 查询云空间、实例开关、实例配置与云端存档。

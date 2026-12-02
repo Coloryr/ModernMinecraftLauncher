@@ -10,10 +10,13 @@ export type CloudConfigDto = {
 
 export type CloudServerDto = {
   id: string,
+  kind: string,
   name: string,
   server: string,
   serverKey: string,
   clientKey: string,
+  username: string,
+  email: string,
 };
 
 export type CloudServerTestDto = {
@@ -62,5 +65,14 @@ export type CloudStatusDto = {
   quota: number,
   instance: CloudInstanceDto,
   worlds: CloudWorldDto[],
+};
+
+export type CloudServerStatusDto = {
+  id: string,
+  online: boolean,
+  error: string,
+  used: number,
+  quota: number,
+  hasCapacity: boolean,
 };
 

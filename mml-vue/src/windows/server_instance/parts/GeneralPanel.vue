@@ -1,11 +1,38 @@
 <script setup lang="ts">
 import { inject } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
+import BaseSwitch from "../../../components/ui/BaseSwitch.vue";
+import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
+import NumberStepper from "../../../components/ui/NumberStepper.vue";
 import { t } from "../../../lib/i18n";
 import { ServerInstanceKey } from "../context";
 const ctx = inject(ServerInstanceKey);
 if (!ctx) throw new Error("server instance context missing");
-const { busy, name, version, text, url, folder, pickFolder } = ctx;
+const {
+  busy, name, version, text, url, folder, pickFolder,
+  sources, mirrors, chunkOn, chunkThreshold, chunkSize,
+} = ctx;
+
+/** 追加一条空白清单源 */
+function addSource() {
+  sources.value.push("");
+}
+
+/** 删除第 i 条清单源 */
+function removeSource(index: number) {
+  sources.value.splice(index, 1);
+}
+
+/** 追加一条空白镜像 */
+function addMirror() {
+  mirrors.value.push({ from: "", to: "" });
+}
+
+/** 删除第 i 条镜像 */
+function removeMirror(index: number) {
+  mirrors.value.splice(index, 1);
+}
+
 </script>
 
 <template>
@@ -30,13 +57,65 @@ const { busy, name, version, text, url, folder, pickFolder } = ctx;
       </div>
     </section>
 
+    <!-- 发布地址：地址、清单源、镜像与切片都属于发布侧配置 -->
     <section class="page-group">
       <h3 class="page-group-title">{{ t("serverInstance.secPublish") }}</h3>
       <div class="si-field">
-        <label class="field-label" for="si-url">{{ t("serverInstance.url") }}</label>
         <input id="si-url" v-model="url" class="field-input" :disabled="busy" spellcheck="false"
+          :aria-label="t('serverInstance.url')"
           :placeholder="t('serverInstance.urlPlaceholder')" />
         <p class="field-hint">{{ t("serverInstance.urlHint") }}</p>
+      </div>
+
+      <div class="si-field">
+        <span class="field-label">{{ t("serverInstance.secSources") }}</span>
+        <p class="field-hint">{{ t("serverInstance.secSourcesHint") }}</p>
+        <div v-for="(_, index) in sources" :key="index" class="si-row">
+          <input v-model="sources[index]" class="field-input" spellcheck="false"
+            :placeholder="t('serverInstance.sourcePlaceholder')" :disabled="busy" />
+          <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
+            :aria-label="t('serverInstance.remove')" @click="removeSource(index)">
+            <GlyphIcon name="trash" :size="14" />
+          </button>
+        </div>
+        <BaseButton size="sm" :disabled="busy" @click="addSource">
+          {{ t("serverInstance.addSource") }}
+        </BaseButton>
+      </div>
+
+      <div class="si-field">
+        <span class="field-label">{{ t("serverInstance.secMirrors") }}</span>
+        <p class="field-hint">{{ t("serverInstance.secMirrorsHint") }}</p>
+        <div v-for="(_, index) in mirrors" :key="index" class="si-row si-mirror-row">
+          <input v-model="mirrors[index].from" class="field-input" spellcheck="false"
+            :placeholder="t('serverInstance.mirrorFrom')" :disabled="busy" />
+          <input v-model="mirrors[index].to" class="field-input" spellcheck="false"
+            :placeholder="t('serverInstance.mirrorTo')" :disabled="busy" />
+          <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
+            :aria-label="t('serverInstance.remove')" @click="removeMirror(index)">
+            <GlyphIcon name="trash" :size="14" />
+          </button>
+        </div>
+        <BaseButton size="sm" :disabled="busy" @click="addMirror">
+          {{ t("serverInstance.addMirror") }}
+        </BaseButton>
+      </div>
+
+      <div class="si-field">
+        <div class="si-row">
+          <span class="field-label">{{ t("serverInstance.secChunks") }}</span>
+          <BaseSwitch v-model="chunkOn" :disabled="busy" />
+          <span class="si-meta-label">{{ t("serverInstance.chunkEnable") }}</span>
+        </div>
+        <template v-if="chunkOn">
+          <div class="si-row">
+            <span class="field-label">{{ t("serverInstance.chunkThreshold") }}</span>
+            <NumberStepper v-model="chunkThreshold" :min="1" :max="4096" :disabled="busy" />
+            <span class="field-label">{{ t("serverInstance.chunkSize") }}</span>
+            <NumberStepper v-model="chunkSize" :min="1" :max="8" :disabled="busy" />
+          </div>
+          <p class="field-hint">{{ t("serverInstance.chunkThresholdHint") }}</p>
+        </template>
       </div>
     </section>
 
@@ -52,5 +131,6 @@ const { busy, name, version, text, url, folder, pickFolder } = ctx;
         <p class="field-hint">{{ t("serverInstance.folderHint") }}</p>
       </div>
     </section>
+
   </section>
 </template>

@@ -207,7 +207,7 @@ onMounted(async () => {
     <div class="openlist-window flex min-h-0 flex-1 flex-col gap-3">
       <div v-if="!sources.length" class="flex flex-col items-start gap-2">
         <p class="empty-tip">{{ t("openlist.noServer") }}</p>
-        <BaseButton size="sm" @click="openWindow('settings', { tab: 'openlist' })">
+        <BaseButton size="sm" @click="openWindow('settings', { tab: 'cloud' })">
           {{ t("openlist.openSettings") }}
         </BaseButton>
       </div>

@@ -5,6 +5,7 @@
 //! 前端只经 IPC 整份读写，不把永久数据放进 localStorage。
 
 pub mod block_groups;
+pub mod cloud;
 pub(crate) mod client_lock;
 pub mod collect_utils;
 pub mod gui_config;

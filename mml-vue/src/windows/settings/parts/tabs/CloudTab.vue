@@ -1,14 +1,17 @@
 <script setup lang="ts">
-// 设置窗口 · 云同步：管理已添加的云同步服务器
+// 设置窗口 · 云同步：管理已添加的云服务器（MML / OpenList / OneDrive）
 //
-// 服务器由服务端生成的连接链接添加，链接里带地址与两把密钥；
-// 添加后存档云同步窗口就能在标题栏选中它。
-import { onMounted, ref } from "vue";
+// 三类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
+// OneDrive 直接在弹窗里走微软设备码登录，登录成功由后端写入列表。
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
-import { commands, type CloudServerDto } from "../../../../lib/bindings";
+import { commands, type CloudServerDto, type CloudServerStatusDto, type OneDriveLoginDto } from "../../../../lib/bindings";
+import { formatSize } from "../../../../lib/format";
+import { api } from "../../../../lib/api";
 import { t, tErr } from "../../../../lib/i18n";
 import { showToast } from "../../../../lib/toast";
+import { openWindow } from "../../../windowManager";
 import SettingsGroup from "../SettingsGroup.vue";
 
 defineProps<{
@@ -16,35 +19,186 @@ defineProps<{
   flashGroup?: string;
 }>();
 
+type Kind = "mml" | "openlist" | "onedrive";
+
 const servers = ref<CloudServerDto[]>([]);
-const name = ref("");
-const link = ref("");
+const statuses = ref(new Map<string, CloudServerStatusDto>());
+const checking = ref(false);
+const addOpen = ref(false);
+const kind = ref<Kind>("mml");
 const busy = ref(false);
 const error = ref("");
 const removing = ref<CloudServerDto | null>(null);
+
+// MML：名称可选，key 是 mmlcloud:// 连接链接
+const mmlName = ref("");
+const mmlKey = ref("");
+
+// OpenList：地址与登录凭据
+const olName = ref("");
+const olServer = ref("");
+const olToken = ref("");
+const olUser = ref("");
+const olPass = ref("");
+
+// OneDrive：设备码登录
+const login = ref<OneDriveLoginDto | null>(null);
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const kinds = computed(() => [
+  { value: "mml" as const, label: t("winSettings.cloudKindMml") },
+  { value: "openlist" as const, label: t("winSettings.cloudKindOpenlist") },
+  { value: "onedrive" as const, label: t("winSettings.cloudKindOnedrive") },
+]);
 
 async function load() {
   try {
     servers.value = await commands.settings.cloudServers();
   } catch (reason) {
     error.value = tErr(reason);
+    return;
+  }
+  await loadStatuses();
+}
+
+/** 逐台检查连接状态与容量；列表为空时直接清掉旧结果 */
+async function loadStatuses() {
+  if (!servers.value.length) {
+    statuses.value = new Map();
+    return;
+  }
+  checking.value = true;
+  try {
+    const list = await commands.settings.cloudServerStatuses();
+    statuses.value = new Map(list.map((item) => [item.id, item]));
+  } catch (reason) {
+    error.value = tErr(reason);
+  } finally {
+    checking.value = false;
   }
 }
 
-async function add() {
-  if (!link.value.trim() || busy.value) return;
+/** 取某台服务器本轮检查结果 */
+function statusOf(id: string): CloudServerStatusDto | undefined {
+  return statuses.value.get(id);
+}
+
+/** 容量占用；OpenList / OneDrive 没有配额接口时显示破折号 */
+function capacityOf(server: CloudServerDto): string {
+  const status = statusOf(server.id);
+  if (!status?.hasCapacity || !status.quota) return "—";
+  return `${formatSize(status.used)} / ${formatSize(status.quota)}`;
+}
+
+/** 可用状态：连不上、空间已满、正常 */
+function availableOf(server: CloudServerDto): { text: string; tone: string } {
+  const status = statusOf(server.id);
+  if (checking.value || !status) return { text: t("winSettings.cloudChecking"), tone: "" };
+  if (!status.online) return { text: t("winSettings.cloudUnavailable"), tone: "is-fail" };
+  if (status.hasCapacity && status.quota > 0 && status.used >= status.quota) {
+    return { text: t("winSettings.cloudFull"), tone: "is-warn" };
+  }
+  return { text: t("winSettings.cloudAvailable"), tone: "is-ok" };
+}
+
+/** 链接状态：连得上 / 连不上 */
+function linkOf(server: CloudServerDto): { text: string; tone: string } {
+  const status = statusOf(server.id);
+  if (checking.value || !status) return { text: t("winSettings.cloudChecking"), tone: "" };
+  return status.online
+    ? { text: t("winSettings.cloudLinked"), tone: "is-ok" }
+    : { text: t("winSettings.cloudLinkFailed"), tone: "is-fail" };
+}
+
+/** 打开添加弹窗，清掉上一次的输入 */
+function openAdd() {
+  kind.value = "mml";
+  mmlName.value = "";
+  mmlKey.value = "";
+  olName.value = "";
+  olServer.value = "";
+  olToken.value = "";
+  olUser.value = "";
+  olPass.value = "";
+  error.value = "";
+  addOpen.value = true;
+}
+
+/** 关掉添加弹窗并停掉登录轮询 */
+function closeAdd() {
+  addOpen.value = false;
+  stopLogin();
+}
+
+function stopLogin() {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
+  login.value = null;
+}
+
+/** 按当前类型提交；OneDrive 走登录 */
+async function submit() {
+  if (busy.value) return;
   busy.value = true;
   error.value = "";
   try {
-    await commands.settings.cloudAddServer(name.value.trim(), link.value.trim());
-    name.value = "";
-    link.value = "";
+    if (kind.value === "mml") {
+      if (!mmlKey.value.trim()) return;
+      await commands.settings.cloudAddServer(mmlName.value.trim(), mmlKey.value.trim());
+    } else if (kind.value === "openlist") {
+      if (!olServer.value.trim()) return;
+      await commands.settings.openlistAddServer(
+        olName.value.trim(),
+        olServer.value.trim(),
+        olUser.value.trim(),
+        olPass.value,
+        olToken.value.trim(),
+      );
+    } else {
+      await beginLogin();
+      return;
+    }
     await load();
+    addOpen.value = false;
     showToast(t("winSettings.cloudAdded"));
   } catch (reason) {
     error.value = tErr(reason);
   } finally {
     busy.value = false;
+  }
+}
+
+/** 发起微软设备码登录，然后按微软给的间隔轮询 */
+async function beginLogin() {
+  login.value = await commands.onedrive.beginLogin();
+  addOpen.value = false;
+  schedulePoll(login.value.interval);
+}
+
+function schedulePoll(seconds: number) {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => void pollLogin(seconds), Math.max(1, seconds) * 1000);
+}
+
+async function pollLogin(interval: number) {
+  const current = login.value;
+  if (!current) return;
+  try {
+    const result = await commands.onedrive.pollLogin(current.flow);
+    if (result.status === "done") {
+      stopLogin();
+      await load();
+      showToast(t("winSettings.cloudAdded"));
+    } else if (result.status === "expired") {
+      stopLogin();
+      error.value = t("winSettings.onedriveExpired");
+    } else {
+      schedulePoll(result.status === "slow" ? interval + 5 : interval);
+    }
+  } catch (reason) {
+    error.value = tErr(reason);
   }
 }
 
@@ -65,46 +219,142 @@ async function remove() {
   }
 }
 
-/** 密钥只露前几位；完整值在配置里，界面不展开。 */
-function mask(key: string): string {
-  return key.length > 12 ? key.slice(0, 8) + "…" + key.slice(-4) : key;
+/** 类型标签 */
+function kindLabel(value: string): string {
+  return value === "openlist"
+    ? t("winSettings.cloudKindOpenlist")
+    : value === "onedrive"
+      ? t("winSettings.cloudKindOnedrive")
+      : t("winSettings.cloudKindMml");
+}
+
+/** 列表第二行：MML / OpenList 显示地址，OneDrive 显示邮箱 */
+function detailOf(server: CloudServerDto): string {
+  if (server.kind === "onedrive") return server.email;
+  return server.server;
 }
 
 onMounted(load);
+onUnmounted(stopLogin);
 </script>
 
 <template>
   <SettingsGroup id="cloud" title-key="winSettings.secCloud" :flash="flashGroup === 'cloud'">
-    <p class="field-hint mb-3">{{ t("winSettings.cloudHint") }}</p>
-    <div class="cloud-form flex max-w-[560px] flex-col gap-2">
-      <label class="field-label" for="cloud-name">{{ t("winSettings.cloudName") }}</label>
-      <input id="cloud-name" v-model="name" class="field-input" :disabled="busy" maxlength="40"
-        :placeholder="t('winSettings.cloudNamePlaceholder')" />
-      <label class="field-label" for="cloud-link">{{ t("winSettings.cloudLink") }}</label>
-      <input id="cloud-link" v-model="link" class="field-input" :disabled="busy" spellcheck="false"
-        :placeholder="t('winSettings.cloudLinkPlaceholder')" />
-      <BaseButton class="self-start" :disabled="busy || !link.trim()" @click="add">
-        {{ t("winSettings.cloudAdd") }}
+    <div class="flex items-start justify-between gap-3">
+      <p class="field-hint">{{ t("winSettings.cloudHint") }}</p>
+      <BaseButton size="sm" class="shrink-0" :disabled="busy" @click="openAdd">
+        {{ t("winSettings.cloudAddServer") }}
       </BaseButton>
     </div>
 
-    <div class="cloud-list mt-4 flex flex-col gap-2">
+    <div class="cloud-list mt-3 flex flex-col gap-2">
       <p v-if="!servers.length" class="empty-tip">{{ t("winSettings.cloudEmpty") }}</p>
       <article v-for="server in servers" :key="server.id"
         class="cloud-server flex items-center gap-3 rounded-card border border-border p-3">
+        <span class="cloud-kind shrink-0">{{ kindLabel(server.kind) }}</span>
         <div class="min-w-0 flex-1">
-          <strong class="block truncate">{{ server.name }}</strong>
-          <p class="field-hint [overflow-wrap:anywhere]">{{ server.server }}</p>
-          <p class="field-hint">{{ t("winSettings.cloudClientKey") }}：{{ mask(server.clientKey) }}</p>
+          <div class="flex items-center gap-2">
+            <strong class="truncate">{{ server.name }}</strong>
+            <span class="cloud-address truncate" :title="detailOf(server)">{{ detailOf(server) }}</span>
+          </div>
+          <dl class="cloud-stats">
+            <div>
+              <dt>{{ t("winSettings.cloudCapacity") }}</dt>
+              <dd>{{ capacityOf(server) }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("winSettings.cloudAvailableLabel") }}</dt>
+              <dd :class="availableOf(server).tone">{{ availableOf(server).text }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("winSettings.cloudLinkLabel") }}</dt>
+              <dd :class="linkOf(server).tone" :title="statusOf(server.id)?.error || ''">
+                {{ linkOf(server).text }}
+              </dd>
+            </div>
+          </dl>
         </div>
+        <BaseButton v-if="server.kind !== 'mml'" size="sm" :disabled="busy"
+          @click="openWindow('openlist')">
+          {{ t("winSettings.openlistBrowse") }}
+        </BaseButton>
         <BaseButton size="sm" variant="danger" :disabled="busy" @click="removing = server">
           {{ t("winSettings.cloudRemove") }}
         </BaseButton>
       </article>
     </div>
 
-    <p v-if="error" class="error-text mt-3" role="alert">{{ error }}</p>
+    <p v-if="error && !addOpen" class="error-text mt-3" role="alert">{{ error }}</p>
   </SettingsGroup>
+
+  <BaseModal v-if="addOpen" :title="t('winSettings.cloudAddServer')" :close-disabled="busy"
+    @close="closeAdd">
+    <div class="flex flex-col gap-2">
+      <label class="field-label" for="cloud-kind">{{ t("winSettings.cloudKind") }}</label>
+      <select id="cloud-kind" v-model="kind" class="field-select" :disabled="busy">
+        <option v-for="item in kinds" :key="item.value" :value="item.value">{{ item.label }}</option>
+      </select>
+
+      <template v-if="kind === 'mml'">
+        <label class="field-label" for="cloud-mml-name">{{ t("winSettings.cloudName") }}</label>
+        <input id="cloud-mml-name" v-model="mmlName" class="field-input" :disabled="busy" maxlength="40"
+          :placeholder="t('winSettings.cloudNamePlaceholder')" />
+        <label class="field-label" for="cloud-mml-key">{{ t("winSettings.cloudMmlKey") }}</label>
+        <input id="cloud-mml-key" v-model="mmlKey" class="field-input" :disabled="busy" spellcheck="false"
+          :placeholder="t('winSettings.cloudMmlKeyPlaceholder')" />
+        <p class="field-hint">{{ t("winSettings.cloudMmlKeyHint") }}</p>
+      </template>
+
+      <template v-else-if="kind === 'openlist'">
+        <label class="field-label" for="cloud-ol-name">{{ t("winSettings.cloudName") }}</label>
+        <input id="cloud-ol-name" v-model="olName" class="field-input" :disabled="busy" maxlength="40"
+          :placeholder="t('winSettings.cloudNamePlaceholder')" />
+        <label class="field-label" for="cloud-ol-server">{{ t("winSettings.openlistServer") }}</label>
+        <input id="cloud-ol-server" v-model="olServer" class="field-input" :disabled="busy" spellcheck="false"
+          placeholder="https://openlist.example.com" />
+        <label class="field-label" for="cloud-ol-token">{{ t("winSettings.openlistToken") }}</label>
+        <input id="cloud-ol-token" v-model="olToken" class="field-input" :disabled="busy" spellcheck="false"
+          autocomplete="off" :placeholder="t('winSettings.openlistTokenHint')" />
+        <div class="grid-2">
+          <div class="flex flex-col gap-2">
+            <label class="field-label" for="cloud-ol-user">{{ t("winSettings.openlistUser") }}</label>
+            <input id="cloud-ol-user" v-model="olUser" class="field-input" :disabled="busy" autocomplete="off"
+              :placeholder="t('winSettings.openlistGuest')" />
+          </div>
+          <div class="flex flex-col gap-2">
+            <label class="field-label" for="cloud-ol-pass">{{ t("winSettings.openlistPassword") }}</label>
+            <input id="cloud-ol-pass" v-model="olPass" class="field-input" :disabled="busy" type="password"
+              autocomplete="off" />
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+        <p class="modal-text">{{ t("winSettings.cloudOnedriveHint") }}</p>
+      </template>
+
+      <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+    </div>
+    <div class="modal-actions">
+      <BaseButton :disabled="busy" @click="closeAdd">{{ t("actions.cancel") }}</BaseButton>
+      <BaseButton variant="primary" :disabled="busy" @click="submit">
+        {{ kind === "onedrive" ? t("winSettings.cloudOnedriveLogin") : t("winSettings.cloudAdd") }}
+      </BaseButton>
+    </div>
+  </BaseModal>
+
+  <BaseModal v-if="login" :title="t('winSettings.onedriveLoginTitle')" :close-disabled="busy"
+    @close="stopLogin">
+    <p class="modal-text">{{ t("winSettings.onedriveLoginText") }}</p>
+    <p class="onedrive-code">{{ login.code }}</p>
+    <div class="modal-actions">
+      <BaseButton :disabled="busy" @click="api.openUrl(login.url)">
+        {{ t("winSettings.onedriveOpen") }}
+      </BaseButton>
+      <BaseButton :disabled="busy" @click="stopLogin">{{ t("actions.cancel") }}</BaseButton>
+    </div>
+    <p class="field-hint mt-3">{{ t("winSettings.onedriveWaiting") }}</p>
+  </BaseModal>
 
   <BaseModal v-if="removing" :title="t('winSettings.cloudRemoveTitle')" :close-disabled="busy"
     @close="removing = null">
@@ -119,5 +369,64 @@ onMounted(load);
 <style scoped>
 .cloud-server {
   background: var(--bg-side);
+}
+
+.cloud-kind {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.cloud-address {
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.cloud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+  font-size: 11.5px;
+}
+
+.cloud-stats div {
+  display: flex;
+  gap: 6px;
+}
+
+.cloud-stats dt {
+  color: var(--text-dim);
+}
+
+.cloud-stats dd {
+  margin: 0;
+}
+
+.cloud-stats dd.is-ok {
+  color: var(--green);
+}
+
+.cloud-stats dd.is-warn {
+  color: var(--yellow);
+}
+
+.cloud-stats dd.is-fail {
+  color: var(--red);
+}
+
+.onedrive-code {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--accent);
+  font-size: 18px;
+  letter-spacing: 3px;
+  text-align: center;
 }
 </style>

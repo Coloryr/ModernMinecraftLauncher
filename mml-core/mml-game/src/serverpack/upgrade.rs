@@ -75,6 +75,8 @@ impl InstanceSettingObj {
             phase(AddModPackState::CheckFile);
         }
         let old = self.get_old_serverpack()?;
+        // 上次成功同步的包版本：一次更新换版本后要重新生效
+        let previous_version = self.applied_pack_version();
         // 一次更新接管过的路径：删除比对不能因为旧有新无把它们删掉
         let mut once_packs: Vec<&ServerPackObj> = vec![&new_pack];
         if let Some(old) = &old {
@@ -317,7 +319,7 @@ impl InstanceSettingObj {
         }
 
         // 一次更新：路径不在 Files 里，按轮次单独下发；Optional 装成禁用副本
-        for rule in sync_plan::pending_update_once(old.as_ref(), &new_pack) {
+        for rule in sync_plan::pending_update_once(old.as_ref(), &new_pack, &previous_version) {
             if new_pack
                 .online_list
                 .iter()
@@ -416,6 +418,7 @@ impl InstanceSettingObj {
 
         // 保存新版本信息，清理旧文件
         self.save_serverpack(&new_pack);
+        self.save_applied_pack_version(&new_pack.pack_version_info);
         path_helper::delete(self.get_server_pack_old_file())?;
 
         // 清单里带项目号的文件回写在线信息，导入后才能当平台来源用

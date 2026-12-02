@@ -21,7 +21,6 @@ import SkinTab from "./parts/tabs/SkinTab.vue";
 import ClientTab from "./parts/tabs/ClientTab.vue";
 import LocalFilesTab from "./parts/tabs/LocalFilesTab.vue";
 import CloudTab from "./parts/tabs/CloudTab.vue";
-import OpenListTab from "./parts/tabs/OpenListTab.vue";
 import ExperimentalTab from "./parts/tabs/ExperimentalTab.vue";
 import { loadBuildInfo } from "../../lib/buildInfo";
 import { t } from "../../lib/i18n";
@@ -124,7 +123,7 @@ const clientLocked = computed(() => client.client.value.lockClient);
 
 /** 锁定时要隐藏的设置分组：服主定制内容 + 高级 / 危险项，见 docs 的锁定说明 */
 const LOCKED_GROUPS = [
-  "servers", "cloud", "openlist", "loginLock", "instanceLock", "customHome",
+  "servers", "cloud", "loginLock", "instanceLock", "customHome",
   "customUi", "music", "gameTitle", "serverPack",
   "theme", "bgImage", "jvm", "launchCmd", "experimental",
 ];
@@ -158,7 +157,7 @@ function isLockedGroup(id: string): boolean {
 const visibleTabs = computed(() =>
   SETTINGS_TABS.filter(
     (item) =>
-      (item.id !== "client" && item.id !== "cloud" && item.id !== "openlist") ||
+      (item.id !== "client" && item.id !== "cloud") ||
       !clientLocked.value ||
       clientUnlocked.value,
   ),
@@ -413,7 +412,6 @@ function onKeyDown(e: KeyboardEvent) {
             v-model:win="launchWin" :flash-group="flashGroup" />
           <LocalFilesTab v-else-if="tab === 'files'" :files="files" :flash-group="flashGroup" />
           <CloudTab v-else-if="tab === 'cloud'" :flash-group="flashGroup" />
-          <OpenListTab v-else-if="tab === 'openlist'" :flash-group="flashGroup" />
           <ExperimentalTab v-else :settings="client" :client-unlocked="clientUnlocked" :flash-group="flashGroup"
             @unlock="openUnlock()" />
         </section>

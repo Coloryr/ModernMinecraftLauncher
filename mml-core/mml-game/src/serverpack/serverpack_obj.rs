@@ -75,6 +75,10 @@ pub struct ServerPackObj {
     /// 本轮清单的发布目录，末尾不带斜杠；不写盘，拉取时填，下载镜像的 From 缺省靠它
     #[serde(skip)]
     pub source_base: String,
+
+    /// 本轮 server_info.json 里的包版本；不写盘，拉取时填，一次更新按它判断是否换版本
+    #[serde(skip)]
+    pub pack_version_info: String,
 }
 
 impl ServerPackObj {

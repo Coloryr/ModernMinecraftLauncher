@@ -18,10 +18,9 @@ use tauri::{AppHandle, WebviewWindow};
 use uuid::Uuid;
 
 use crate::{
-    config::integrations::CloudServer,
+    config::cloud::{self, CloudServer},
     dtos::integration_dto::CloudRemoteInstanceDto,
     gui_setting::{self, GameCloudSettingObj},
-    integrations,
     windows::{add::instance_gui, parse_group_id},
 };
 
@@ -39,9 +38,10 @@ impl Drop for TempDir {
 /// 按 id 取云服务器配置。
 fn server_of(server_id: &str) -> Result<CloudServer, String> {
     let id = Uuid::parse_str(server_id).map_err(|_| "err.uuid".to_string())?;
-    integrations::get()
-        .server(id)
-        .cloned()
+    cloud::get()
+        .mml_servers()
+        .find(|server| server.id == id)
+        .and_then(|server| server.mml())
         .ok_or_else(|| "err.cloudNoServer".to_string())
 }
 

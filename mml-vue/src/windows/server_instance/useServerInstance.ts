@@ -51,7 +51,7 @@ export type ConfigMode =
   | "filesSelf"
   | "delete";
 /** 左侧分页 */
-export type Section = "general" | "base" | "mods" | "packs" | "configs" | "sync" | "start";
+export type Section = "general" | "base" | "mods" | "packs" | "configs" | "once" | "start";
 /** 编号类型 */
 export type IdType = "online" | "custom";
 
@@ -121,7 +121,7 @@ const text = ref("");
 const url = ref("");
 const folder = ref("");
 
-// ---------------- 同步设置 ----------------
+// ---------------- 发布与同步字段 ----------------
 
 /** 候选清单源，一行一个地址；空表示只写发布地址自动推出来的一条 */
 const sources = ref<string[]>([]);
@@ -131,6 +131,20 @@ const mirrors = ref<Array<{ from: string; to: string }>>([]);
 const chunkThreshold = ref(0);
 /** 分片大小，单位 MiB；协议上限 8 */
 const chunkSize = ref(8);
+/** 关掉切片时记住上次门限，重新打开能接着用 */
+const lastChunkThreshold = ref(8);
+/** 大文件切片开关：门限为 0 即关闭 */
+const chunkOn = computed({
+  get: () => chunkThreshold.value > 0,
+  set: (on: boolean) => {
+    if (on) {
+      chunkThreshold.value = lastChunkThreshold.value > 0 ? lastChunkThreshold.value : 8;
+    } else {
+      lastChunkThreshold.value = chunkThreshold.value;
+      chunkThreshold.value = 0;
+    }
+  },
+});
 /** 一次更新条目 */
 const updateOnce = ref<Array<{ file: string; generation: number; enabled: boolean }>>([]);
 
@@ -274,13 +288,13 @@ let unlistenFocus: UnlistenFn | null = null;
 const current = computed(() => instances.value.find((i) => i.uuid === currentUuid.value));
 
 /** 左侧分页 */
-const sections = computed<Array<{ id: Section; labelKey: string; icon: "gear" | "folder" | "cube" | "package" | "sliders" | "refresh" | "play" }>>(() => [
+const sections = computed<Array<{ id: Section; labelKey: string; icon: "gear" | "folder" | "cube" | "package" | "sliders" | "update" | "play" }>>(() => [
   { id: "general", labelKey: "serverInstance.tab.general", icon: "gear" },
   { id: "base", labelKey: "serverInstance.tab.base", icon: "folder" },
   { id: "mods", labelKey: "serverInstance.tab.mods", icon: "cube" },
   { id: "packs", labelKey: "serverInstance.tab.packs", icon: "package" },
   { id: "configs", labelKey: "serverInstance.tab.configs", icon: "sliders" },
-  { id: "sync", labelKey: "serverInstance.tab.sync", icon: "refresh" },
+  { id: "once", labelKey: "serverInstance.tab.once", icon: "update" },
   { id: "start", labelKey: "serverInstance.tab.start", icon: "play" },
 ]);
 
@@ -1114,6 +1128,7 @@ async function loadInstance(uuid: string) {
     sources.value = [...(meta.sources ?? [])];
     mirrors.value = (meta.mirrors ?? []).map((item) => ({ from: item.from, to: item.to }));
     chunkThreshold.value = meta.chunkThreshold ?? 0;
+    lastChunkThreshold.value = chunkThreshold.value > 0 ? chunkThreshold.value : 8;
     chunkSize.value = meta.chunkSize || 8;
     updateOnce.value = (meta.updateOnce ?? []).map((item) => ({
       file: item.file,
@@ -1129,6 +1144,7 @@ async function loadInstance(uuid: string) {
     mirrors.value = [];
     chunkThreshold.value = 0;
     chunkSize.value = 8;
+    lastChunkThreshold.value = 8;
     updateOnce.value = [];
   }
 
@@ -1911,7 +1927,7 @@ onBeforeUnmount(() => {
   return {
     instances, currentUuid, section, sections, busy, loading, refreshMods, refreshPacks,
     name, version, text, url, folder, pickFolder,
-    sources, mirrors, chunkThreshold, chunkSize, updateOnce, pickOnceFile,
+    sources, mirrors, chunkOn, chunkThreshold, chunkSize, updateOnce, pickOnceFile,
     baseEntries, pickedBase, pickAllBase, toggleBase, refreshBase,
     mods, modsShown, modQuery, modView, modGroups, pickedMods, pickAllMods, toggled, modPidOf, modFidOf, setModId, baseName,
     modIdTypeOf, isCustomType, setModIdType,

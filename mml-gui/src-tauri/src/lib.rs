@@ -31,7 +31,7 @@ pub mod sys;
 pub mod windows;
 
 // 旧路径兼容：模块已按 config / sys 分组，业务代码仍按 crate::<模块> 引用
-pub use self::config::{block_groups, collect_utils, gui_config, gui_setting, integrations};
+pub use self::config::{block_groups, cloud, collect_utils, gui_config, gui_setting, integrations};
 pub(crate) use self::config::client_lock;
 pub use self::sys::{
     build_info, err_box, music, notify, single_instance, start_arg, tray,

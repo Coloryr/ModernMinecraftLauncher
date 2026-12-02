@@ -151,6 +151,7 @@ pub async fn fetch_pack_from(url: &str) -> CoreResult<FetchedPack> {
     let (mut pack, info) = fetch_manifest(&manifest_url).await?;
     let base_url = server_pack_base_url(&manifest_url);
     pack.source_base = base_url.clone();
+    pack.pack_version_info = pack.display_version(info.as_ref());
     Ok(FetchedPack {
         base_url,
         manifest_url,
@@ -187,6 +188,11 @@ impl InstanceSettingObj {
             .map(|bytes| gen_hash(HashType::Sha1, bytes));
         let client = mml_net::get_work_client();
         let mut last: Option<ErrorType> = None;
+        // 清单字节没变、但包版本换了：仍要跑一次同步，让一次更新按版本重新生效
+        let version_changed = |pack: &ServerPackObj| {
+            let version = pack.pack_version_info.trim();
+            !version.is_empty() && !version.eq_ignore_ascii_case(self.applied_pack_version().trim())
+        };
 
         for url in candidates {
             let info = fetch_info(&url).await;
@@ -196,12 +202,14 @@ impl InstanceSettingObj {
                 && let Some(mut pack) = local_pack.clone()
             {
                 pack.source_base = server_pack_base_url(&url);
+                pack.pack_version_info = pack.display_version(info.as_ref());
+                let unchanged = !version_changed(&pack);
                 return Ok(FetchedPack {
                     base_url: pack.source_base.clone(),
                     manifest_url: url,
                     pack,
                     info,
-                    unchanged: true,
+                    unchanged,
                 });
             }
 
@@ -211,17 +219,20 @@ impl InstanceSettingObj {
                         && let Some(mut pack) = local_pack.clone()
                     {
                         pack.source_base = server_pack_base_url(&url);
+                        pack.pack_version_info = pack.display_version(info.as_ref());
+                        let unchanged = !version_changed(&pack);
                         return Ok(FetchedPack {
                             base_url: pack.source_base.clone(),
                             manifest_url: url,
                             pack,
                             info,
-                            unchanged: true,
+                            unchanged,
                         });
                     }
                     let mut pack = serialize_tools::json_from_bytes::<ServerPackObj>(&data)?;
                     resolve_pack_urls(&mut pack, &url);
                     pack.source_base = server_pack_base_url(&url);
+                    pack.pack_version_info = pack.display_version(info.as_ref());
                     return Ok(FetchedPack {
                         base_url: pack.source_base.clone(),
                         manifest_url: url,

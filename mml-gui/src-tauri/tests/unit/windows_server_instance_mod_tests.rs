@@ -1806,7 +1806,7 @@ fn mod_text_goes_to_manifest_and_meta() {
     crate::test_support::cleanup(&[&instance, &out]);
 }
 
-/// 同步设置：来源、镜像、分片与一次更新都写进清单，文件按约定落盘
+/// 总体设定里的同步字段：来源、镜像、分片与一次更新都写进清单，文件按约定落盘
 #[test]
 fn mml_sync_settings_write_sources_chunks_and_once() {
     use crate::dtos::server_instance_dto::{ServerInstanceMirrorDto, ServerInstanceUpdateOnceDto};

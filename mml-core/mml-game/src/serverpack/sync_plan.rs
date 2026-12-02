@@ -164,10 +164,13 @@ pub fn chunk_of(entry: &ServerChunkFileObj) -> Option<ChunkPlan> {
 
 /// 这一轮要下发的一次更新条目
 ///
-/// 同一路径取 Generation 最大的一条；只保留启用的、且轮次比本地旧清单大的。
+/// 同一路径取 Generation 最大的一条；只保留启用的，并在下面任一条件成立时下发：
+/// - 包版本与上次同步的不同：换版本后重新生效一次；
+/// - 轮次比本地旧清单大：同一版本内手动重发。
 ///
 /// - old: 本地旧清单，没有时按轮次 0 处理
 /// - new: 本轮清单
+/// - previous_version: 上次成功同步时记下的包版本；没有时传空串
 ///
 /// # 返回值
 ///
@@ -175,8 +178,13 @@ pub fn chunk_of(entry: &ServerChunkFileObj) -> Option<ChunkPlan> {
 pub fn pending_update_once<'a>(
     old: Option<&ServerPackObj>,
     new: &'a ServerPackObj,
+    previous_version: &str,
 ) -> Vec<&'a ServerUpdateOnceObj> {
     let applied = applied_generations(old);
+    let and_reapply = {
+        let version = new.pack_version_info.trim();
+        !version.is_empty() && !version.eq_ignore_ascii_case(previous_version.trim())
+    };
     let mut best: HashMap<&str, &ServerUpdateOnceObj> = HashMap::new();
     for rule in new.sync_update_once() {
         if !rule_valid(rule) {
@@ -194,7 +202,8 @@ pub fn pending_update_once<'a>(
     let mut out: Vec<&ServerUpdateOnceObj> = best
         .into_values()
         .filter(|rule| {
-            rule.enabled && rule.generation > applied.get(&rule.file).copied().unwrap_or(0)
+            rule.enabled
+                && (and_reapply || rule.generation > applied.get(&rule.file).copied().unwrap_or(0))
         })
         .collect();
     out.sort_by(|a, b| a.file.cmp(&b.file));

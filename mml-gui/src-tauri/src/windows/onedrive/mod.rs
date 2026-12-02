@@ -10,15 +10,15 @@ use crate::{
         onedrive_dto::{OneDriveAccountDto, OneDriveLoginDto, OneDrivePollDto},
         openlist_dto::{OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto},
     },
-    err_keys, integrations,
+    config::cloud,
+    err_keys,
 };
 
 fn account_of(id: &str) -> Result<Account, String> {
     let id = Uuid::parse_str(id).map_err(|_| err_keys::UUID.to_string())?;
-    integrations::get()
-        .onedrive_accounts
-        .into_iter()
-        .find(|account| account.id == id)
+    cloud::get()
+        .entry(id)
+        .and_then(|account| account.onedrive())
         .ok_or_else(|| "err.onedriveAccount".to_string())
 }
 
@@ -34,10 +34,11 @@ fn account_dto(account: &Account) -> OneDriveAccountDto {
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_onedrive_accounts() -> Vec<OneDriveAccountDto> {
-    integrations::get()
-        .onedrive_accounts
+    cloud::get()
+        .servers
         .iter()
-        .map(account_dto)
+        .filter_map(|account| account.onedrive())
+        .map(|account| account_dto(&account))
         .collect()
 }
 
@@ -47,10 +48,10 @@ pub fn settings_onedrive_accounts() -> Vec<OneDriveAccountDto> {
 pub fn settings_onedrive_remove(id: String) -> Result<(), String> {
     let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
     let mut removed = false;
-    integrations::update(|value| {
-        let before = value.onedrive_accounts.len();
-        value.onedrive_accounts.retain(|account| account.id != id);
-        removed = value.onedrive_accounts.len() != before;
+    cloud::update(|value| {
+        let before = value.servers.len();
+        value.servers.retain(|account| account.id != id);
+        removed = value.servers.len() != before;
     });
     if removed {
         Ok(())
@@ -98,7 +99,21 @@ pub async fn onedrive_poll_login(flow: String) -> Result<OneDrivePollDto, String
         },
         LoginPoll::Done(account) => {
             let dto = account_dto(&account);
-            integrations::update(|value| value.onedrive_accounts.push(account));
+            cloud::update(|value| {
+                // 同一个微软账户重复登录时只更新令牌，不重复占一行
+                if let Some(existing) = value
+                    .servers
+                    .iter_mut()
+                    .find(|item| item.kind == cloud::Kind::Onedrive && item.email == account.email)
+                {
+                    existing.name = account.name;
+                    existing.refresh_token = account.refresh_token;
+                    existing.access_token = account.access_token;
+                    existing.expires_at = account.expires_at;
+                } else {
+                    value.servers.push(cloud::Server::from_onedrive(account));
+                }
+            });
             OneDrivePollDto {
                 status: "done".into(),
                 account: Some(dto),

@@ -102,6 +102,7 @@ fn file_constants_have_no_separators() {
         ITEM_FILE,
         GUI_CONFIG_FILE,
         INTEGRATIONS_FILE,
+        CLOUD_FILE,
         GAMEPAD_DIR,
         GAMEPAD_DEFAULT_MAP_FILE,
         BLOCK_GROUPS_FILE,

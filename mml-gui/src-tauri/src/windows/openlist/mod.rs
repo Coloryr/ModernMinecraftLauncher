@@ -6,7 +6,7 @@ use mml_cloud::openlist::{Client, Server};
 use uuid::Uuid;
 
 use crate::{
-    config::integrations,
+    config::cloud,
     dtos::openlist_dto::{
         OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto,
         OpenListServerDto,
@@ -16,10 +16,9 @@ use crate::{
 
 fn server_of(id: &str) -> Result<Server, String> {
     let id = Uuid::parse_str(id).map_err(|_| err_keys::UUID.to_string())?;
-    integrations::get()
-        .openlist_servers
-        .into_iter()
-        .find(|server| server.id == id)
+    cloud::get()
+        .entry(id)
+        .and_then(|server| server.openlist())
         .ok_or_else(|| "err.openlistMissing".to_string())
 }
 
@@ -47,10 +46,11 @@ fn server_dto(server: &Server) -> OpenListServerDto {
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_openlist_servers() -> Vec<OpenListServerDto> {
-    integrations::get()
-        .openlist_servers
+    cloud::get()
+        .servers
         .iter()
-        .map(server_dto)
+        .filter_map(|server| server.openlist())
+        .map(|server| server_dto(&server))
         .collect()
 }
 
@@ -94,7 +94,7 @@ pub async fn settings_openlist_add_server(
     // 只读账号建不了目录时不阻止添加，仍然可以浏览公开文件
     let _ = api.ensure_mml_root().await;
     let dto = server_dto(&item);
-    integrations::update(|value| value.openlist_servers.push(item));
+    cloud::update(|value| value.servers.push(cloud::Server::from_openlist(item)));
     Ok(dto)
 }
 
@@ -110,10 +110,10 @@ pub async fn settings_openlist_add_server(
 pub fn settings_openlist_remove_server(id: String) -> Result<(), String> {
     let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
     let mut removed = false;
-    integrations::update(|value| {
-        let before = value.openlist_servers.len();
-        value.openlist_servers.retain(|server| server.id != id);
-        removed = value.openlist_servers.len() != before;
+    cloud::update(|value| {
+        let before = value.servers.len();
+        value.servers.retain(|server| server.id != id);
+        removed = value.servers.len() != before;
     });
     if removed {
         Ok(())
