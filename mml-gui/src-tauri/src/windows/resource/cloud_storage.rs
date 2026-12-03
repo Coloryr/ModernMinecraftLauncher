@@ -43,6 +43,83 @@ fn store(entry: &cloud::Server, remote: &str) -> Result<SyncStore, String> {
     }
 }
 
+/// 上传文件清单
+pub(super) async fn put_files(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    files: &mml_cloud::files::CloudFiles,
+) -> Result<(), String> {
+    store(entry, &config.remote_uuid)?
+        .put_files(files)
+        .await
+        .map_err(key)
+}
+
+/// 读取文件清单
+pub(super) async fn read_files(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<Option<mml_cloud::files::CloudFiles>, String> {
+    store(entry, &config.remote_uuid)?
+        .read_files()
+        .await
+        .map_err(key)
+}
+
+/// 上传在线信息
+pub(super) async fn put_modinfo(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    store(entry, &config.remote_uuid)?
+        .put_modinfo(bytes)
+        .await
+        .map_err(key)
+}
+
+/// 读取在线信息
+pub(super) async fn read_modinfo(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<Option<Vec<u8>>, String> {
+    store(entry, &config.remote_uuid)?
+        .read_modinfo()
+        .await
+        .map_err(key)
+}
+
+/// 上传一个没有在线来源的文件
+pub(super) async fn put_stored_file(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    relative: &str,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    store(entry, &config.remote_uuid)?
+        .put_stored_file(relative, bytes)
+        .await
+        .map_err(key)
+}
+
+/// 读取一个已上传的文件
+pub(super) async fn read_stored_file(
+    _uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    relative: &str,
+) -> Result<Option<Vec<u8>>, String> {
+    store(entry, &config.remote_uuid)?
+        .read_stored_file(relative)
+        .await
+        .map_err(key)
+}
+
 /// 与实例相关的本地目录
 struct Dirs {
     /// 实例根目录
@@ -193,8 +270,9 @@ pub(super) async fn upload_config_selected(
     let dirs = dirs(uuid)?;
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     let name = instance_name(uuid)?;
+    // 只传选中的文件：网盘那边会把它们合并进现有 config.zip，未选中的云端文件不动
     store(entry, &config.remote_uuid)?
-        .upload_config(&dirs.base, &refs, &name)
+        .upload_config_selected(&dirs.base, &refs, &name)
         .await
         .map_err(key)
 }

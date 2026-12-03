@@ -20,11 +20,16 @@
 
 ## 3. 构建与运行
 
-- **禁止过度检查 / 过度编译测试**：只跑与本次改动直接相关的最小验证——改动所在 crate 的
-  `cargo check -p <crate>`、相关的那几个测试（`cargo test -p <crate> --lib`、
-  `... --test <name>`，必要时加 `单个用例名` 过滤）。不要动辄
-  `cargo check --workspace --all-targets` / `cargo test --workspace` / 整仓全量测试；
-  同一结论不要重复跑第二遍（改了代码再验一次除外）。
+- **禁止过度检查 / 过度编译**：只跑与本次改动直接相关的最小验证——改动所在 crate 的
+  `cargo check -p <crate>`，必要时加一次 `cargo check -p mml-gui`。不要动辄
+  `cargo check --workspace --all-targets`；同一结论不要重复跑第二遍（改了代码再验一次除外）。
+- **禁止全量测试（硬性）**：需要跑测试时，只测与本次改动相关的项目，不跑整仓。
+  - Rust：只测改动落到的 crate，`cargo test -p <crate> --lib` 或
+    `cargo test -p <crate> --test <name>`；能定位到单个用例就再加用例名过滤。
+    不许 `cargo test --workspace` / `--all` / `--all-targets`，也不许把没改到的 crate
+    顺带跑一遍。
+  - 前端：只跑改动落到的那个包 / 那份检查（如 `mml-vue` 的 `npm run lint`），不跑无关包。
+  - 不相关的用例失败与本轮改动无关，交给 CI；本地只保证改到的地方能过。
 - 整仓检查：先跑 `build/vendor/tauri-plugin-decoration/prepare.*` 与 `build/vendor/sdl3-src/prepare.mjs` 还原 vendor 里的两份源码，
   再 `cargo check --workspace`；Cargo 没有可用的构建前钩子，别指望它自己准备。
 - 桌面壳：`cd mml-gui && .\tauri.ps1 dev`（Linux / macOS 用 `bash tauri.sh dev`；会先还原 vendor 里的

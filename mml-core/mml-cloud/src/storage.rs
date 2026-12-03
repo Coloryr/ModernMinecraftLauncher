@@ -26,7 +26,12 @@ pub const SYNC_ROOT: &str = "/mml/sync";
 pub fn config_paths() -> Vec<String> {
     let game = mml_names::names::GAME_DIR;
     // game.json 也上传：换电脑后要按它重建 game version / loader
-    let mut paths = vec!["game.json".to_string()];
+    // 实例元数据也跟配置一起走：换电脑后要按它重建版本、加载器、界面设置与图标
+    let mut paths = vec![
+        "game.json".to_string(),
+        "gui_setting.json".to_string(),
+        "icon.png".to_string(),
+    ];
     paths.extend(
         [
             "config",
@@ -219,8 +224,16 @@ impl SyncStore {
     }
 
     /// 读取同步状态与云端文件列表
+    ///
+    /// 根目录、`saves`、容量三个请求并发发出：网盘一次往返几百毫秒，串行会拖到几秒。
     pub async fn status(&self) -> Result<Status> {
-        let listing = match self.backend.list(&self.root).await {
+        let saves = format!("{}/saves", self.root);
+        let (root, list, quota) = tokio::join!(
+            self.backend.list(&self.root),
+            self.backend.list(&saves),
+            self.backend.quota()
+        );
+        let listing = match root {
             Ok(list) => Some(list),
             Err(error) if self.backend.is_missing(&error) => None,
             Err(error) => return Err(error),
@@ -228,13 +241,8 @@ impl SyncStore {
         let enabled = listing.is_some();
         let mut config = None;
         let mut used = 0u64;
-        // 待统计的子目录，saves 随后单独读一次，那里还要拿存档名
-        let mut pending = Vec::new();
         for node in listing.into_iter().flatten() {
             if node.dir {
-                if node.name != "saves" {
-                    pending.push(format!("{}/{}", self.root, node.name));
-                }
                 continue;
             }
             used = used.saturating_add(node.size);
@@ -249,12 +257,10 @@ impl SyncStore {
         let mut worlds = Vec::new();
         if enabled {
             // 只有目录不存在才算没有存档，网络与权限错误必须交给调用方
-            let saves = format!("{}/saves", self.root);
-            match self.backend.list(&saves).await {
+            match list {
                 Ok(list) => {
                     for node in list {
                         if node.dir {
-                            pending.push(format!("{saves}/{}", node.name));
                             continue;
                         }
                         used = used.saturating_add(node.size);
@@ -271,51 +277,17 @@ impl SyncStore {
                 Err(error) if self.backend.is_missing(&error) => {}
                 Err(error) => return Err(error),
             }
-            used = used.saturating_add(self.dir_bytes(pending).await?);
         }
         worlds.sort_by(|left, right| left.name.cmp(&right.name));
         Ok(Status {
             enabled,
             used,
-            quota: self
-                .backend
-                .quota()
-                .await
-                .ok()
-                .flatten()
-                .map(|item| item.total)
-                .unwrap_or(0),
+            quota: quota.ok().flatten().map(|item| item.total).unwrap_or(0),
             config,
             worlds,
         })
     }
 
-    /// 递归统计网盘目录里所有文件的字节数
-    ///
-    /// - `dirs`: 起始目录的完整路径
-    ///
-    /// # 返回值
-    ///
-    /// 这些目录及其子目录的文件大小之和，单位字节；目录在统计途中消失时按空目录计。
-    async fn dir_bytes(&self, dirs: Vec<String>) -> Result<u64> {
-        let mut total = 0u64;
-        let mut pending = dirs;
-        while let Some(dir) = pending.pop() {
-            let listing = match self.backend.list(&dir).await {
-                Ok(list) => list,
-                Err(error) if self.backend.is_missing(&error) => continue,
-                Err(error) => return Err(error),
-            };
-            for node in listing {
-                if node.dir {
-                    pending.push(format!("{dir}/{}", node.name));
-                } else {
-                    total = total.saturating_add(node.size);
-                }
-            }
-        }
-        Ok(total)
-    }
 
     /// 网盘上是否已经有这份实例的目录
     pub async fn exists(&self) -> Result<bool> {
@@ -324,6 +296,88 @@ impl SyncStore {
             Err(error) if self.backend.is_missing(&error) => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// 上传模组 / 资源包的在线信息
+    ///
+    /// - `bytes`: 实例在线信息文件的原始内容
+    pub async fn put_modinfo(&self, bytes: Vec<u8>) -> Result<()> {
+        self.backend.ensure_dir(&self.root).await?;
+        self.backend
+            .put(&format!("{}/modfileinfo.json", self.root), bytes)
+            .await
+    }
+
+    /// 读取模组 / 资源包的在线信息
+    ///
+    /// # 返回值
+    ///
+    /// 在线信息原文；还没上传过时返回 `None`
+    pub async fn read_modinfo(&self) -> Result<Option<Vec<u8>>> {
+        self.backend
+            .read(&format!("{}/modfileinfo.json", self.root))
+            .await
+    }
+
+    /// 上传文件清单
+    ///
+    /// - `files`: 模组与资源包的来源清单
+    pub async fn put_files(&self, files: &crate::files::CloudFiles) -> Result<()> {
+        self.backend.ensure_dir(&self.root).await?;
+        self.backend
+            .put(&format!("{}/manifest.json", self.root), files.to_bytes()?)
+            .await
+    }
+
+    /// 读取文件清单
+    ///
+    /// # 返回值
+    ///
+    /// 清单；还没上传过时返回 `None`
+    pub async fn read_files(&self) -> Result<Option<crate::files::CloudFiles>> {
+        match self
+            .backend
+            .read(&format!("{}/manifest.json", self.root))
+            .await?
+        {
+            Some(bytes) => Ok(Some(crate::files::CloudFiles::from_bytes(&bytes)?)),
+            None => Ok(None),
+        }
+    }
+
+    /// 上传一个没有在线来源的文件
+    ///
+    /// - `relative`: 相对实例根目录的路径
+    /// - `data`: 文件内容
+    pub async fn put_stored_file(&self, relative: &str, data: Vec<u8>) -> Result<()> {
+        archive::relative_path(relative)?;
+        let parent = relative.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
+        if !parent.is_empty() {
+            self.backend
+                .ensure_dir(&format!("{}/files/{parent}", self.root))
+                .await?;
+        } else {
+            self.backend
+                .ensure_dir(&format!("{}/files", self.root))
+                .await?;
+        }
+        self.backend
+            .put(&format!("{}/files/{relative}", self.root), data)
+            .await
+    }
+
+    /// 读取一个已上传的文件
+    ///
+    /// - `relative`: 相对实例根目录的路径
+    ///
+    /// # 返回值
+    ///
+    /// 文件内容；不存在时返回 `None`
+    pub async fn read_stored_file(&self, relative: &str) -> Result<Option<Vec<u8>>> {
+        archive::relative_path(relative)?;
+        self.backend
+            .read(&format!("{}/files/{relative}", self.root))
+            .await
     }
 
     /// 建立实例目录并写入元数据
@@ -354,6 +408,61 @@ impl SyncStore {
             .await?;
         self.backend
             .put(&format!("{}/config.zip", self.root), bytes)
+            .await?;
+        self.put_meta(name).await?;
+        Ok(true)
+    }
+
+    /// 只上传选中的文件，云端其它文件保持原样
+    ///
+    /// 网盘只有整包：先取回现有 `config.zip` 展开，把选中的本地文件覆盖进去，
+    /// 再整包上传；云端还没有配置时按选中内容新建。
+    ///
+    /// - `root`: 本地实例根目录
+    /// - `paths`: 选中的相对路径
+    /// - `name`: 实例名，写进 `meta.json`
+    pub async fn upload_config_selected(
+        &self,
+        root: &Path,
+        paths: &[&str],
+        name: &str,
+    ) -> Result<bool> {
+        if paths.is_empty() {
+            return Ok(false);
+        }
+        let selected = archive::scan_paths(root, paths)?;
+        if selected.is_empty() {
+            return Err(Error::new("err.cloudMissing"));
+        }
+        let package = match self.backend.read(&format!("{}/config.zip", self.root)).await? {
+            Some(bytes) => {
+                // 云端那份要先落成文件才能合并；两个目录分开，扫描时不带备份
+                let staged = std::env::temp_dir().join(format!("mml-cloud-{}", uuid::Uuid::new_v4()));
+                let backup = std::env::temp_dir().join(format!("mml-cloud-backup-{}", uuid::Uuid::new_v4()));
+                let result = (|| -> Result<Vec<u8>> {
+                    archive::apply_scoped(&staged, &bytes, &backup)?;
+                    for (relative, _) in &selected {
+                        let target = staged.join(archive::relative_path(relative)?);
+                        if let Some(parent) = target.parent() {
+                            std::fs::create_dir_all(parent)?;
+                        }
+                        std::fs::copy(root.join(archive::relative_path(relative)?), &target)?;
+                    }
+                    let manifest = archive::scan(&staged)?;
+                    archive::zip_manifest(&staged, &manifest)
+                })();
+                let _ = std::fs::remove_dir_all(&staged);
+                let _ = std::fs::remove_dir_all(&backup);
+                result?
+            }
+            None => archive::zip_manifest(root, &selected)?,
+        };
+        self.backend.ensure_dir(&self.root).await?;
+        self.backend
+            .ensure_dir(&format!("{}/saves", self.root))
+            .await?;
+        self.backend
+            .put(&format!("{}/config.zip", self.root), package)
             .await?;
         self.put_meta(name).await?;
         Ok(true)

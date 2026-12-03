@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 云同步窗口的内容区：当前服务器 + 当前实例的实例同步、存档镜像与备份。
 // 连接参数由设置里的服务器条目提供，这里不再编辑地址与密钥。
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import {
   commands,
   type CloudBackupDto,
@@ -36,12 +36,12 @@ type PendingKind =
   | "upload"
   | "download"
   | "delete"
-  | "instanceUpload"
-  | "instanceDownload"
   | "restore"
   | "deleteBackup";
 
 const busy = ref(false);
+/** 正在读云端状态：换服务器时面板会重建，这段时间要给出提示而不是"还没有连接" */
+const loading = ref(true);
 const error = ref("");
 const config = ref<CloudConfigDto | null>(null);
 const status = ref<CloudStatusDto | null>(null);
@@ -57,11 +57,13 @@ const expanded = ref("");
 const backups = ref<CloudBackupDto[]>([]);
 const backupNote = ref("");
 const configFiles = ref<CloudConfigFileDto[]>([]);
-const checkedPaths = ref<string[]>([]);
 
-type CloudTab = "instance" | "config" | "worlds";
 
-/** 左侧标签：实例状态 / 配置文件 / 存档 */
+type CloudTab = "instance" | "config" | "mods" | "packs" | "worlds";
+/** 按文件勾选上传的三种分类 */
+type FileCategory = "config" | "mods" | "packs";
+
+/** 左侧标签：实例状态 / 配置文件 / 模组 / 资源包 / 存档 */
 const tab = ref<CloudTab>("instance");
 const railItems = computed(() => [
   {
@@ -77,6 +79,18 @@ const railItems = computed(() => [
     desc: t("cloud.tabConfigDesc"),
   },
   {
+    id: "mods" as const,
+    icon: "package" as const,
+    label: t("cloud.tabMods"),
+    desc: t("cloud.tabModsDesc"),
+  },
+  {
+    id: "packs" as const,
+    icon: "palette" as const,
+    label: t("cloud.tabPacks"),
+    desc: t("cloud.tabPacksDesc"),
+  },
+  {
     id: "worlds" as const,
     icon: "archive" as const,
     label: t("cloud.tabWorlds"),
@@ -84,14 +98,53 @@ const railItems = computed(() => [
   },
 ]);
 
-/** 配置文件是否全选 */
-const allChecked = computed(
-  () => configFiles.value.length > 0 && checkedPaths.value.length === configFiles.value.length,
+/** 配置文件 / 模组 / 资源包三个页共用一套列表，只是分类不同 */
+const isFileTab = computed(
+  () => tab.value === "config" || tab.value === "mods" || tab.value === "packs",
+);
+const activeCategory = computed<FileCategory>(() => {
+  if (tab.value === "mods") return "mods";
+  if (tab.value === "packs") return "packs";
+  return "config";
+});
+
+/** 当前分类的标题与说明 */
+const fileTitleKey = computed(() =>
+  activeCategory.value === "mods"
+    ? "cloud.modFiles"
+    : activeCategory.value === "packs"
+      ? "cloud.packFiles"
+      : "cloud.configFiles",
+);
+const fileHintKey = computed(() =>
+  activeCategory.value === "mods"
+    ? "cloud.modHint"
+    : activeCategory.value === "packs"
+      ? "cloud.packHint"
+      : "cloud.configHint",
 );
 
-/** 全选 / 取消全选配置文件 */
-function toggleAll() {
-  checkedPaths.value = allChecked.value ? [] : configFiles.value.map((file) => file.path);
+/** 文件归类：模组与资源包各占一档，其余都算配置文件 */
+function categoryOf(path: string): FileCategory {
+  // 首个目录是游戏目录名（当前是 .minecraft），别写死它
+  const parts = path.split("/");
+  if (parts[1] === "mods") return "mods";
+  if (parts[1] === "resourcepacks") return "packs";
+  return "config";
+}
+
+const filesIn = (category: FileCategory) =>
+  configFiles.value.filter((file) => categoryOf(file.path) === category);
+
+/** 三个分类各自的勾选状态 */
+const checked = reactive<Record<FileCategory, string[]>>({ config: [], mods: [], packs: [] });
+
+const allCheckedOf = (category: FileCategory) =>
+  filesIn(category).length > 0 && checked[category].length === filesIn(category).length;
+
+/** 全选 / 取消全选当前分类 */
+function toggleAll(category: FileCategory) {
+  checked[category] = allCheckedOf(category) ? [] : filesIn(category).map((file) => file.path);
 }
 
 const rows = computed(() => {
@@ -106,21 +159,6 @@ const rows = computed(() => {
 const pausedBound = computed(
   () => props.kind === "mml" && !status.value?.enabled && bound.value,
 );
-const instanceText = computed(() => {
-  const info = status.value?.instance;
-  if (!info?.exists) return "";
-  // 网盘同步只有整包、没有文件数：files 为 0 表示未知，不显示这一段
-  return info.files === 0
-    ? t("cloud.instanceInfoSize", {
-        time: formatTime(Date.parse(info.time)),
-        size: formatSize(info.size),
-      })
-    : t("cloud.instanceInfo", {
-        time: formatTime(Date.parse(info.time)),
-        size: formatSize(info.size),
-        files: info.files,
-      });
-});
 const confirmText = computed(() => {
   const action = pending.value;
   if (!action) return "";
@@ -149,15 +187,20 @@ async function run(action: () => Promise<void>) {
 
 async function reload() {
   if (!props.uuid || !props.serverId) return;
-  await run(async () => {
-    const snapshotConfig = await commands.resource.cloudGetConfig(props.uuid, props.serverId);
-    config.value = snapshotConfig;
-    saves.value = await commands.resource.listSaves(props.uuid);
-    // 暂停与「还没绑定过」都返回 enabled=false，只能靠本地绑定区分这两种状态
-    bound.value = (await commands.resource.cloudBoundServer(props.uuid)) === props.serverId;
-    status.value = await commands.resource.cloudStatus(props.uuid, snapshotConfig);
-    await syncConfigFiles();
-  });
+  loading.value = true;
+  try {
+    await run(async () => {
+      const snapshotConfig = await commands.resource.cloudGetConfig(props.uuid, props.serverId);
+      config.value = snapshotConfig;
+      saves.value = await commands.resource.listSaves(props.uuid);
+      // 暂停与「还没绑定过」都返回 enabled=false，只能靠本地绑定区分这两种状态
+      bound.value = (await commands.resource.cloudBoundServer(props.uuid)) === props.serverId;
+      status.value = await commands.resource.cloudStatus(props.uuid, snapshotConfig);
+      await syncConfigFiles();
+    });
+  } finally {
+    loading.value = false;
+  }
 }
 
 async function refresh() {
@@ -169,35 +212,39 @@ async function refresh() {
   });
 }
 
-/** 启用时加载配置文件清单，停用时清空 */
+/** 启用时加载文件清单，停用时清空 */
 async function syncConfigFiles() {
   if (!status.value?.enabled) {
     configFiles.value = [];
-    checkedPaths.value = [];
+    checked.config = [];
+    checked.mods = [];
+    checked.packs = [];
     return;
   }
   await loadConfigFiles();
 }
 
-/** 读取本地参与同步的配置文件，默认全选 */
+/** 读取本地参与同步的文件，三类各自默认全选 */
 async function loadConfigFiles() {
   configFiles.value = await commands.resource.cloudConfigFiles(props.uuid);
-  checkedPaths.value = configFiles.value.map((file) => file.path);
+  checked.config = filesIn("config").map((file) => file.path);
+  checked.mods = filesIn("mods").map((file) => file.path);
+  checked.packs = filesIn("packs").map((file) => file.path);
 }
 
-/** 勾选 / 取消一个文件 */
-function togglePath(path: string) {
-  checkedPaths.value = checkedPaths.value.includes(path)
-    ? checkedPaths.value.filter((item) => item !== path)
-    : [...checkedPaths.value, path];
+/** 勾选 / 取消当前分类里的一个文件 */
+function togglePath(category: FileCategory, path: string) {
+  checked[category] = checked[category].includes(path)
+    ? checked[category].filter((item) => item !== path)
+    : [...checked[category], path];
 }
 
-/** 只上传勾选的配置文件，云端多出来的内容不动 */
-async function uploadSelected() {
-  if (!checkedPaths.value.length) return;
+/** 只上传当前分类里勾选的文件，云端多出来的内容不动 */
+async function uploadSelected(category: FileCategory) {
+  if (!checked[category].length) return;
   await run(async () => {
     const current = snapshot();
-    const changed = await commands.resource.cloudUploadConfig(props.uuid, current, [...checkedPaths.value]);
+    const changed = await commands.resource.cloudUploadConfig(props.uuid, current, [...checked[category]]);
     showToast(t(changed ? "cloud.configUploaded" : "cloud.instanceUnchanged"));
     await loadConfigFiles();
     status.value = await commands.resource.cloudStatus(props.uuid, current);
@@ -277,13 +324,6 @@ async function bindExisting() {
   });
 }
 
-function requestInstance(direction: "upload" | "download") {
-  pending.value = {
-    kind: direction === "upload" ? "instanceUpload" : "instanceDownload",
-    name: "",
-  };
-}
-
 function request(name: string, kind: "upload" | "download" | "delete" | "restore" | "deleteBackup", id?: string) {
   pending.value = { kind, name, id };
 }
@@ -320,12 +360,7 @@ async function execute() {
   if (!action) return;
   await run(async () => {
     const current = snapshot();
-    if (action.kind === "instanceUpload" || action.kind === "instanceDownload") {
-      const direction = action.kind === "instanceUpload" ? "upload" : "download";
-      const changed = await commands.resource.cloudSyncInstance(props.uuid, current, direction);
-      pending.value = null;
-      showToast(t(changed ? "cloud.instanceDone" : "cloud.instanceUnchanged"));
-    } else if (action.kind === "restore") {
+    if (action.kind === "restore") {
       await commands.resource.cloudDownloadBackup(props.uuid, current, action.name, action.id ?? "");
       pending.value = null;
       showToast(t("cloud.backupRestored"));
@@ -361,9 +396,12 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
     <TabRail v-model="tab" :items="railItems" />
     <div class="cloud-body flex flex-1 min-w-0 flex-col gap-3 overflow-y-auto">
       <template v-if="tab === 'instance'">
-        <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+        <p v-if="!status" class="empty-tip cloud-loading">
+          <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+          {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
+        </p>
         <template v-else>
-    <div class="cloud-status flex items-center justify-between gap-3 rounded-card bg-accent-soft p-3">
+    <div v-if="status.enabled || bound" class="cloud-status flex items-center justify-between gap-3 rounded-card bg-accent-soft p-3">
       <div>
         <strong>{{ t(status.enabled ? "cloud.enabled" : "cloud.paused") }}</strong>
         <p class="field-hint">{{ t("cloud.storage", {
@@ -378,22 +416,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       </BaseButton>
     </div>
 
-    <div v-if="status && status.enabled" class="cloud-instance flex flex-col gap-2 rounded-card border border-border p-3">
-      <div class="flex items-baseline justify-between gap-2">
-        <strong>{{ t("cloud.instance") }}</strong>
-        <span class="field-hint">{{ status.instance.exists ? instanceText : t("cloud.instanceMissing") }}</span>
-      </div>
-      <p class="field-hint">{{ t("cloud.instanceScope") }}</p>
-      <p v-if="config" class="field-hint">{{ t("cloud.boundUuid", { uuid: config.remoteUuid }) }}</p>
-      <div class="cloud-actions flex flex-wrap gap-2">
-        <BaseButton size="sm" :disabled="busy" @click="requestInstance('upload')">{{ t("cloud.instanceUpload") }}
-        </BaseButton>
-        <BaseButton size="sm" :disabled="busy" @click="requestInstance('download')">{{ t("cloud.instanceDownload") }}
-        </BaseButton>
-      </div>
-    </div>
-
-          <div v-else-if="!pausedBound" class="cloud-create flex flex-col gap-2 rounded-card border border-border p-3">
+          <div v-if="!status.enabled && !pausedBound" class="cloud-create flex flex-col gap-2 rounded-card border border-border p-3">
             <strong>{{ t("cloud.cloudInstance") }}</strong>
             <p class="field-hint">{{ t("cloud.bindHint") }}</p>
             <div class="cloud-actions flex flex-wrap gap-2">
@@ -404,36 +427,41 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         </template>
       </template>
 
-      <template v-else-if="tab === 'config'">
-        <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+      <template v-else-if="isFileTab">
+        <p v-if="!status" class="empty-tip cloud-loading">
+          <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+          {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
+        </p>
         <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
-    <div v-else class="cloud-config flex flex-col gap-2 rounded-card border border-border p-3">
-      <div class="flex items-center justify-between gap-2">
-        <label class="flex items-center gap-2">
-          <input type="checkbox" :checked="allChecked" @change="toggleAll"
-            :aria-label="t('cloud.selectAll')" />
-          <strong>{{ t("cloud.configFiles") }}</strong>
-        </label>
-        <div class="flex flex-wrap gap-2">
-          <BaseButton size="sm" :disabled="busy || !checkedPaths.length" @click="uploadSelected">
-            {{ t("cloud.uploadSelected", { count: checkedPaths.length }) }}
-          </BaseButton>
-          <BaseButton size="sm" :disabled="busy" @click="downloadConfig">
-            {{ t("cloud.downloadConfig") }}
-          </BaseButton>
+        <div v-else class="cloud-config flex flex-col gap-2 rounded-card border border-border p-3">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2">
+              <input type="checkbox" :checked="allCheckedOf(activeCategory)" @change="toggleAll(activeCategory)"
+                :aria-label="t('cloud.selectAll')" />
+              <strong>{{ t(fileTitleKey) }}</strong>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <BaseButton size="sm" :disabled="busy || !checked[activeCategory].length"
+                @click="uploadSelected(activeCategory)">
+                {{ t("cloud.uploadSelected", { count: checked[activeCategory].length }) }}
+              </BaseButton>
+              <BaseButton v-if="tab === 'config'" size="sm" :disabled="busy" @click="downloadConfig">
+                {{ t("cloud.downloadConfig") }}
+              </BaseButton>
+            </div>
+          </div>
+          <p class="field-hint">{{ t(fileHintKey) }}</p>
+          <p v-if="!filesIn(activeCategory).length" class="empty-tip">{{ t("cloud.emptyCategory") }}</p>
+          <div v-else class="cloud-config-list">
+            <label v-for="file in filesIn(activeCategory)" :key="file.path" class="cloud-config-row">
+              <input type="checkbox" :checked="checked[activeCategory].includes(file.path)"
+                @change="togglePath(activeCategory, file.path)" />
+              <span class="cloud-config-path" :title="file.path">{{ file.path }}</span>
+              <span class="cloud-config-meta">{{ formatSize(file.size) }}</span>
+              <span class="cloud-config-meta">{{ file.modified ? formatTime(Date.parse(file.modified)) : "" }}</span>
+            </label>
+          </div>
         </div>
-      </div>
-      <p class="field-hint">{{ t("cloud.configHint") }}</p>
-      <p v-if="!configFiles.length" class="empty-tip">{{ t("cloud.configEmpty") }}</p>
-      <div v-else class="cloud-config-list">
-        <label v-for="file in configFiles" :key="file.path" class="cloud-config-row">
-          <input type="checkbox" :checked="checkedPaths.includes(file.path)" @change="togglePath(file.path)" />
-          <span class="cloud-config-path" :title="file.path">{{ file.path }}</span>
-          <span class="cloud-config-meta">{{ formatSize(file.size) }}</span>
-          <span class="cloud-config-meta">{{ file.modified ? formatTime(Date.parse(file.modified)) : "" }}</span>
-        </label>
-      </div>
-    </div>
       </template>
 
       <template v-else>
@@ -449,7 +477,10 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         </BaseButton>
       </div>
     </div>
-    <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+    <p v-if="!status" class="empty-tip cloud-loading">
+        <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+        {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
+      </p>
     <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
     <div v-else class="cloud-list flex flex-col gap-2.5">
       <p v-if="!rows.length" class="empty-tip">{{ t("cloud.empty") }}</p>
@@ -560,6 +591,13 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 </template>
 
 <style scoped>
+/* 读取云端时的行内转圈：外观复用控制件的 .ui-btn-spinner，这里只管排版 */
+.cloud-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 卡片统一给表面底色：背景图模式下只描边会变成一圈几乎看不见的淡框 */
 .cloud-create,
 .cloud-instance,

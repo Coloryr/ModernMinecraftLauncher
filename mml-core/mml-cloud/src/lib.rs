@@ -7,9 +7,11 @@ use std::{collections::BTreeMap, fmt, io};
 
 pub mod archive;
 pub mod client;
+pub mod files;
 pub mod link;
 pub mod onedrive;
 pub mod openlist;
+pub mod saves;
 pub mod storage;
 
 /// 相对文件名到 SHA1 的映射，排序保证修订号稳定。

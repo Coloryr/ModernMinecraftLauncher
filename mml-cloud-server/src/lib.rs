@@ -131,6 +131,11 @@ async fn dispatch(
             bytes,
         )
             .into_response(),
+        Ok(Ok(store::Reply::Bytes(bytes))) => (
+            [(axum::http::header::CONTENT_TYPE, "application/octet-stream")],
+            bytes,
+        )
+            .into_response(),
         Ok(Err(err)) => {
             // 客户端按 res 码显示错误文案，状态码只用于区分客户端/服务端故障；
             // 106-108 是 M²L 扩展码，客户端 Error::protocol 与此处配对

@@ -248,17 +248,20 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     pub async fn snapshot(&self, uuid: &str) -> Result<Snapshot> {
-        let storage = self.storage().await?;
-        let state = self.state(uuid).await?;
+        // 状态页一次要问服务端好几件事，并发的部分别串行等
+        let (storage, state) = tokio::join!(self.storage(), self.state(uuid));
+        let storage = storage?;
+        let state = state?;
         let mut config = None;
         let mut worlds = Vec::new();
         if state.have {
-            config = match self.config_info(uuid).await {
+            let (info, list) = tokio::join!(self.config_info(uuid), self.worlds(uuid));
+            config = match info {
                 Ok(info) => Some(info),
                 Err(error) if error.key == "err.cloudMissing" => None,
                 Err(error) => return Err(error),
             };
-            worlds = self.worlds(uuid).await?;
+            worlds = list?;
         }
         Ok(Snapshot {
             used: storage.used,
@@ -466,6 +469,103 @@ impl Client {
         }
         archive::apply(root, &bytes, backups)?;
         Ok(true)
+    }
+
+    /// 上传模组 / 资源包的在线信息
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `bytes`: 实例在线信息文件的原始内容
+    pub async fn put_modinfo(&self, uuid: &str, bytes: Vec<u8>) -> Result<()> {
+        Self::response(
+            self.request("putmodinfo", uuid, "")
+                .header("content-type", "application/json")
+                .body(bytes),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// 读取模组 / 资源包的在线信息
+    ///
+    /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 在线信息原文；还没上传过时返回 `None`
+    pub async fn get_modinfo(&self, uuid: &str) -> Result<Option<Vec<u8>>> {
+        match Self::response(self.request("getmodinfo", uuid, "")).await {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.key == "err.cloudMissing" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// 上传实例的文件清单
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `files`: 模组与资源包的来源清单，在线来源的文件不会真的上传
+    pub async fn put_files(&self, uuid: &str, files: &crate::files::CloudFiles) -> Result<()> {
+        Self::response(self.request("putfiles", uuid, "").json(files)).await?;
+        Ok(())
+    }
+
+    /// 读取实例的文件清单
+    ///
+    /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 清单；云端还没有上传过时返回 `None`
+    pub async fn get_files(&self, uuid: &str) -> Result<Option<crate::files::CloudFiles>> {
+        match Self::response(self.request("getfiles", uuid, "")).await {
+            Ok(bytes) => Ok(Some(crate::files::CloudFiles::from_bytes(&bytes)?)),
+            Err(error) if error.key == "err.cloudMissing" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// 上传一个没有在线来源的文件
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `path`: 相对实例根目录的路径
+    /// - `data`: 文件内容
+    pub async fn put_file(&self, uuid: &str, path: &str, data: Vec<u8>) -> Result<()> {
+        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        Self::response(
+            self.request("putfile", uuid, "")
+                .header("path", encoded)
+                .header("content-type", "application/octet-stream")
+                .body(data),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// 读取一个文件
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `path`: 相对实例根目录的路径
+    ///
+    /// # 返回值
+    ///
+    /// 文件内容；不存在时返回 `None`
+    pub async fn get_file(&self, uuid: &str, path: &str) -> Result<Option<Vec<u8>>> {
+        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        match Self::response(self.request("getfile", uuid, "").header("path", encoded)).await {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.key == "err.cloudMissing" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// 删除一个文件
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `path`: 相对实例根目录的路径
+    pub async fn delete_file(&self, uuid: &str, path: &str) -> Result<()> {
+        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        Self::response(self.request("deletefile", uuid, "").header("path", encoded)).await?;
+        Ok(())
     }
 
     /// 列出某个云端存档已上传的完整备份。

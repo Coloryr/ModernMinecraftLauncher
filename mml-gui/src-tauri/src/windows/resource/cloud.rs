@@ -5,7 +5,7 @@
 //! 取消令牌登记在本模块（cancel_ops），不挂资源窗口的模型：云窗口是静态窗口，
 //! 挂到资源窗口上会变成「关资源窗口掐断云同步、关云窗口反而取消不了」。
 
-use super::{cloud_storage, parse_instance};
+use super::{cloud_files, cloud_storage, parse_instance};
 use crate::{
     config::{
         cloud::{self, CloudServer},
@@ -250,7 +250,7 @@ fn normalize(mut config: CloudConfigDto) -> Result<CloudConfigDto, String> {
 /// # 返回值
 ///
 /// 见 [`Client`]；服务器地址或密钥不被接受时返回错误键
-fn client(config: &CloudConfigDto) -> Result<Client, String> {
+pub(super) fn client(config: &CloudConfigDto) -> Result<Client, String> {
     Client::new(Settings {
         server: config.server.clone(),
         server_key: config.server_key.clone(),
@@ -587,7 +587,10 @@ pub async fn resource_cloud_new_instance(
         cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
         let instance = parse_instance(&uuid)?;
         bind_instance(&instance, id, remote);
-        return resource_cloud_get_config(uuid, Some(server_id));
+        let config = resource_cloud_get_config(uuid.clone(), Some(server_id))?;
+        // 新建后先把实例元数据传上去，换电脑时才有版本、加载器、界面设置与图标
+        cloud_files::upload_meta(&uuid, &config, &entry).await?;
+        return Ok(config);
     }
     let instance = parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
@@ -600,7 +603,9 @@ pub async fn resource_cloud_new_instance(
         .await
         .map_err(|error| error.key.to_string())?;
     bind_instance(&instance, server, remote);
-    connection(&uuid, Some(&server_id))
+    let config = connection(&uuid, Some(&server_id))?;
+    cloud_files::upload_meta(&uuid, &config, &entry).await?;
+    Ok(config)
 }
 
 /// 把一个已有云端实例绑定到本地实例。
@@ -851,7 +856,15 @@ pub async fn resource_cloud_status(
     let config = normalize(config)?;
     let entry = server_entry(&config)?;
     if is_storage(&entry) {
-        return cloud_storage::status(&config, &entry).await;
+        // 网盘状态要连发几个请求：关云窗口时能取消，别让它在后台一直等
+        let op = begin_op();
+        let cancel = op.token();
+        let result = tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = cloud_storage::status(&config, &entry) => result,
+        };
+        drop(op);
+        return result;
     }
     let client = client(&config)?;
     let op = begin_op();
@@ -929,7 +942,10 @@ pub async fn resource_cloud_sync_instance(
                 if direction == "upload" {
                     cloud_storage::upload_config(&uuid, &config, &entry).await
                 } else {
-                    cloud_storage::download_config(&uuid, &config, &entry).await
+                    let changed = cloud_storage::download_config(&uuid, &config, &entry).await?;
+                    // 模组与资源包按清单补齐：在线来源下载，其余取回存的文件
+                    let files = cloud_files::download(&uuid, &config, &entry).await?;
+                    Ok(changed || files)
                 }
             } => result,
         };
@@ -958,21 +974,26 @@ pub async fn resource_cloud_sync_instance(
         runtime.block_on(async move {
             let request = async {
                 if direction == "upload" {
-                    client.upload_instance(&config.remote_uuid, &root).await
-                } else {
-                    let changed = client
-                        .download_instance(&config.remote_uuid, &root, &backups)
-                        .await?;
-                    if changed {
-                        // game.json 也会同步；身份沿用云端会让重启后的分组、选中项与实例锁全部对不上
-                        archive::restore_instance_identity(&root, &uuid, &name, &dir)?;
-                    }
-                    Ok(changed)
+                    return client
+                        .upload_instance(&config.remote_uuid, &root)
+                        .await
+                        .map_err(|error| error.key.to_string());
                 }
+                let changed = client
+                    .download_instance(&config.remote_uuid, &root, &backups)
+                    .await
+                    .map_err(|error| error.key.to_string())?;
+                if changed {
+                    // game.json 也会同步；身份沿用云端会让重启后的分组、选中项与实例锁全部对不上
+                    archive::restore_instance_identity(&root, &uuid, &name, &dir)
+                        .map_err(|error| error.key.to_string())?;
+                }
+                let files = cloud_files::download(&uuid, &config, &entry).await?;
+                Ok(changed || files)
             };
             tokio::select! {
                 _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-                result = request => result.map_err(|error| error.key.to_string()),
+                result = request => result,
             }
         })
     })
@@ -1021,7 +1042,15 @@ pub async fn resource_cloud_upload_config(
         return Ok(false);
     }
     let entry = server_entry(&config)?;
-    if is_storage(&entry) {
+    // 模组与资源包按文件处理：有在线信息只记清单，其余传文件；配置文件仍走配置同步
+    let (files, plain): (Vec<String>, Vec<String>) =
+        paths.into_iter().partition(|path| cloud_files::is_scope(path));
+
+    let mut changed = false;
+    if !plain.is_empty() {
+        changed = upload_plain(&uuid, &config, &entry, &plain).await?;
+    }
+    if !files.is_empty() {
         let task = instance_task::begin(&uuid)?;
         let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
         let sync = launch_gate::begin_sync(id)?;
@@ -1029,24 +1058,49 @@ pub async fn resource_cloud_upload_config(
         let cancel = op.token();
         let result = tokio::select! {
             _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-            result = cloud_storage::upload_config_selected(&uuid, &config, &entry, &paths) => result,
+            result = cloud_files::upload(&uuid, &config, &entry, &files) => result,
+        };
+        drop((task, sync, op));
+        changed |= result?;
+    }
+    Ok(changed)
+}
+
+/// 上传配置文件与模组目录之外的固定路径，两种协议各走自己的通道
+async fn upload_plain(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    paths: &[String],
+) -> Result<bool, String> {
+    if is_storage(entry) {
+        let task = instance_task::begin(uuid)?;
+        let id = Uuid::parse_str(uuid).map_err(|_| err_keys::UUID.to_string())?;
+        let sync = launch_gate::begin_sync(id)?;
+        let op = begin_op();
+        let cancel = op.token();
+        let result = tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = cloud_storage::upload_config_selected(uuid, config, entry, paths) => result,
         };
         drop((task, sync, op));
         return result;
     }
-    let task = instance_task::begin(&uuid)?;
-    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    let task = instance_task::begin(uuid)?;
+    let id = Uuid::parse_str(uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
-    let instance = parse_instance(&uuid)?;
+    let instance = parse_instance(uuid)?;
     let root = instance.read().unwrap().get_base_path();
-    let client = client(&config)?;
+    let client = client(config)?;
     let op = begin_op();
     let cancel = op.token();
+    let paths = paths.to_vec();
+    let remote = config.remote_uuid.clone();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
         let (_task, _sync, _op) = (task, sync, op);
         runtime.block_on(async move {
-            let request = client.upload_config_selected(&config.remote_uuid, &root, &paths);
+            let request = client.upload_config_selected(&remote, &root, &paths);
             tokio::select! {
                 _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
                 result = request => result.map_err(|error| error.key.to_string()),
@@ -1056,6 +1110,7 @@ pub async fn resource_cloud_upload_config(
     .await
     .map_err(|_| "err.cloudIo".to_string())?
 }
+
 
 /// 开启或暂停云端实例，暂停保留云端存档。
 ///

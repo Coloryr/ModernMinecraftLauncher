@@ -21,6 +21,8 @@ pub(super) enum Reply {
     Json(Value),
     /// 成功下载时的 ZIP。
     Zip(Vec<u8>),
+    /// 原样返回的字节；模组 / 资源包单文件用。
+    Bytes(Vec<u8>),
 }
 
 /// 一个实例的持久化元数据。
@@ -455,6 +457,73 @@ impl Store {
         }
         if !meta.enabled {
             return Err(Error::new("err.cloudNotEnabled"));
+        }
+        // 模组 / 资源包：在线来源只记清单，其余文件存到 files/ 下
+        if action == "putfiles" {
+            let list = mml_cloud::files::CloudFiles::from_bytes(body)?;
+            let dir = instance.join("files-meta");
+            fs::create_dir_all(&dir)?;
+            let path = dir.join("manifest.json");
+            let old = path.metadata().map(|meta| meta.len()).unwrap_or(0);
+            let bytes = list.to_bytes()?;
+            self.check_quota(&account, quota, old, bytes.len() as u64)?;
+            save(&path, &list)?;
+            return Ok(ok());
+        }
+        if action == "getfiles" {
+            let path = instance.join("files-meta/manifest.json");
+            if !path.is_file() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Bytes(fs::read(path)?));
+        }
+        if action == "putmodinfo" {
+            let dir = instance.join("files-meta");
+            fs::create_dir_all(&dir)?;
+            let path = dir.join("modfileinfo.json");
+            let old = path.metadata().map(|meta| meta.len()).unwrap_or(0);
+            serde_json::from_slice::<serde_json::Value>(body)?;
+            self.check_quota(&account, quota, old, body.len() as u64)?;
+            let temp = path.with_extension("json.new");
+            fs::write(&temp, body)?;
+            fs::rename(&temp, &path)?;
+            return Ok(ok());
+        }
+        if action == "getmodinfo" {
+            let path = instance.join("files-meta/modfileinfo.json");
+            if !path.is_file() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Bytes(fs::read(path)?));
+        }
+        if action == "putfile" {
+            let relative = archive::relative_path(&text(headers, "path")?)?;
+            let target = instance.join("files").join(&relative);
+            let old = target.metadata().map(|meta| meta.len()).unwrap_or(0);
+            self.check_quota(&account, quota, old, body.len() as u64)?;
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let temp = target.with_extension("cloud-tmp");
+            fs::write(&temp, body)?;
+            fs::rename(&temp, &target)?;
+            return Ok(ok());
+        }
+        if action == "getfile" {
+            let relative = archive::relative_path(&text(headers, "path")?)?;
+            let target = instance.join("files").join(&relative);
+            if !target.is_file() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Bytes(fs::read(target)?));
+        }
+        if action == "deletefile" {
+            let relative = archive::relative_path(&text(headers, "path")?)?;
+            let target = instance.join("files").join(&relative);
+            if target.is_file() {
+                fs::remove_file(target)?;
+            }
+            return Ok(ok());
         }
         if action == "getconfiginfo" {
             let dir = instance.join("config");
