@@ -17,8 +17,8 @@ defineEmits<{ (e: "close"): void }>();
 
 const instances = ref<InstanceInfoDto[]>([]);
 const servers = ref<CloudServerDto[]>([]);
-/** 能跑实例同步的服务器：MML 与 OpenList；OneDrive 目前只做文件源 */
-const syncServers = computed(() => servers.value.filter((server) => server.kind !== "onedrive"));
+/** 能跑实例同步的服务器：MML、OpenList 与 OneDrive */
+const syncServers = computed(() => servers.value);
 /** 当前选中服务器的类型，给面板决定要不要显示暂停、备份这些 MML 专属操作 */
 const selectedKind = computed(
   () => servers.value.find((server) => server.id === serverId.value)?.kind ?? "mml",
@@ -38,7 +38,6 @@ async function load() {
     console.error("[CloudWindow] 读取实例失败", reason);
   }
   try {
-    // 全部服务器都列出来：非 MML 的是文件源，下拉里置灰；只有 MML 能跑实例同步
     servers.value = await commands.settings.cloudServers();
   } catch (reason) {
     error.value = tErr(reason);
@@ -46,7 +45,7 @@ async function load() {
   if (!uuid.value || !instances.value.some((item) => item.uuid === uuid.value)) {
     uuid.value = instances.value[0]?.uuid ?? "";
   }
-  // 选中的服务器被删掉、或指向不可同步的 OneDrive 时先清空，交给下面按绑定补回来
+  // 选中的服务器被删掉时先清空，交给下面按绑定补回来
   if (!syncServers.value.some((server) => server.id === serverId.value)) {
     serverId.value = "";
   }
@@ -109,8 +108,7 @@ onMounted(() => {
       <select v-if="servers.length" v-model="serverId" class="field-select head-select" :disabled="busy"
         :aria-label="t('cloud.serverSelect')">
         <option v-if="!serverId" value="" disabled>{{ t("cloud.serverPlaceholder") }}</option>
-        <option v-for="server in servers" :key="server.id" :value="server.id"
-          :disabled="server.kind === 'onedrive'">
+        <option v-for="server in servers" :key="server.id" :value="server.id">
           {{ server.name }}
         </option>
       </select>

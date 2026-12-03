@@ -91,7 +91,7 @@ pub async fn add_cloud_instances(server_id: String) -> Result<Vec<CloudRemoteIns
         .entry(id)
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
-    if entry.kind == cloud::Kind::Openlist {
+    if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
         return cloud_storage::list_instances(&entry).await;
     }
     let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
@@ -146,7 +146,7 @@ pub async fn add_cloud_instance(
         .entry(id)
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
-    let bound = if entry.kind == cloud::Kind::Openlist {
+    let bound = if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
         cloud_storage::is_downloaded(&entry, &remote.to_string())
     } else {
         local_bindings(entry.id).contains_key(&remote.to_string())
@@ -160,7 +160,7 @@ pub async fn add_cloud_instance(
     let source = temp.0.join("instance");
     let backups = temp.0.join("backups");
     std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
-    if entry.kind == cloud::Kind::Openlist {
+    if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
         cloud_storage::download_instance(&entry, &remote.to_string(), &source, &backups).await?;
     } else {
         let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;

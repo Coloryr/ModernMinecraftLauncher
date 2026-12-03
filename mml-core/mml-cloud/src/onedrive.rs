@@ -251,6 +251,30 @@ async fn graph_get(http: &HttpClient, token: &str, path: &str) -> Result<Value> 
     response.json().await.map_err(network)
 }
 
+/// 单请求上传的上限，单位字节；超过它改走分片会话
+const SIMPLE_UPLOAD_MAX: usize = 4 * 1024 * 1024;
+
+/// 分片大小，单位字节；Graph 要求是 320 KiB 的整数倍
+const UPLOAD_CHUNK: usize = 10 * 1024 * 1024;
+
+/// 把文件切成上传分片
+///
+/// - `total`: 文件总字节数
+///
+/// # 返回值
+///
+/// 每片的 `(start, end)`，`end` 不含；`total` 为 0 时返回空表
+fn upload_ranges(total: usize) -> Vec<(usize, usize)> {
+    let mut ranges = Vec::new();
+    let mut start = 0usize;
+    while start < total {
+        let end = (start + UPLOAD_CHUNK).min(total);
+        ranges.push((start, end));
+        start = end;
+    }
+    ranges
+}
+
 /// 绑定一份 OneDrive 账户的 Graph 客户端。
 pub struct Client {
     account: Account,
@@ -518,6 +542,15 @@ impl Client {
     /// 上传成功返回空结果；父目录不存在时返回 `err.onedriveMissing`
     pub async fn put(&self, path: &str, data: Vec<u8>) -> Result<()> {
         let path = normalize(path);
+        // 简单上传单请求上限 250 MiB，小文件直接一次发完，大包走分片会话
+        if data.len() <= SIMPLE_UPLOAD_MAX {
+            return self.put_simple(&path, data).await;
+        }
+        self.put_session(&path, data).await
+    }
+
+    /// 单请求上传，只用于小文件
+    async fn put_simple(&self, path: &str, data: Vec<u8>) -> Result<()> {
         let url = self.endpoint(&format!(
             "/me/drive/root:/{}:/content",
             encode_path(path.trim_start_matches('/'))
@@ -533,6 +566,53 @@ impl Client {
             .await?;
         if !response.status().is_success() {
             return Err(status_error(response.status()));
+        }
+        Ok(())
+    }
+
+    /// 分片上传：先建上传会话，再逐片 PUT，最后一片返回文件信息
+    ///
+    /// 每片必须是 320 KiB 的整数倍，末片可以短；分片地址自带鉴权，不带 Bearer。
+    async fn put_session(&self, path: &str, data: Vec<u8>) -> Result<()> {
+        let target = format!(
+            "/me/drive/root:/{}:/createUploadSession",
+            encode_path(path.trim_start_matches('/'))
+        );
+        let response = self
+            .request(
+                Method::POST,
+                &target,
+                Some(json!({"item": {"@microsoft.graph.conflictBehavior": "replace"}})),
+            )
+            .await?;
+        if !response.status().is_success() {
+            return Err(status_error(response.status()));
+        }
+        let value: Value = response.json().await.map_err(network)?;
+        let url = value["uploadUrl"]
+            .as_str()
+            .filter(|item| !item.is_empty())
+            .ok_or_else(protocol)?
+            .to_string();
+        let total = data.len();
+        for (start, end) in upload_ranges(total) {
+            let chunk = data[start..end].to_vec();
+            let range = format!("bytes {}-{}/{}", start, end - 1, total);
+            let response = self
+                .http
+                .put(&url)
+                .header("Content-Range", range)
+                .header("Content-Type", "application/octet-stream")
+                .body(chunk)
+                .send()
+                .await
+                .map_err(network)?;
+            let status = response.status();
+            if !status.is_success() {
+                // 会话失败就取消，免得云端留一份没传完的占位
+                let _ = self.http.delete(&url).send().await;
+                return Err(status_error(status));
+            }
         }
         Ok(())
     }
@@ -705,5 +785,24 @@ fn join(parent: &str, name: &str) -> String {
         format!("/{name}")
     } else {
         format!("{parent}/{name}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upload_ranges_cover_file_in_aligned_chunks() {
+        assert!(upload_ranges(0).is_empty());
+        assert_eq!(UPLOAD_CHUNK % (320 * 1024), 0, "分片必须是 320 KiB 的整数倍");
+
+        let total = UPLOAD_CHUNK * 2 + 100;
+        let ranges = upload_ranges(total);
+        assert_eq!(ranges.len(), 3);
+        assert_eq!(ranges[0], (0, UPLOAD_CHUNK));
+        assert_eq!(ranges[1], (UPLOAD_CHUNK, UPLOAD_CHUNK * 2));
+        assert_eq!(ranges[2], (UPLOAD_CHUNK * 2, total));
+        assert_eq!(ranges.last().unwrap().1, total);
     }
 }

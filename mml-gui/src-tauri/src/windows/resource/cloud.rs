@@ -315,7 +315,7 @@ pub fn resource_cloud_get_config(
 ) -> Result<CloudConfigDto, String> {
     if let Some(id) = server_id.as_deref()
         && let Ok(id) = Uuid::parse_str(id)
-        && cloud::get().entry(id).map(|entry| entry.kind) == Some(cloud::Kind::Openlist)
+        && cloud::get().entry(id).is_some_and(is_storage)
     {
         // 存储型同步没有服务端实例注册：远端 UUID 取实例自己的绑定，没有就用本地 UUID
         let instance = parse_instance(&uuid)?;
@@ -335,9 +335,7 @@ pub fn resource_cloud_get_config(
     connection(&uuid, server_id.as_deref())
 }
 
-/// 启动时探测可参与实例同步的云服务器（MML 与 OpenList），供主窗口提示离线。
-///
-/// OneDrive 只是文件源、不参与实例同步，这里不探测，免得主窗口给一个点不进去的入口。
+/// 启动时探测可参与实例同步的云服务器（MML、OpenList 与 OneDrive），供主窗口提示离线。
 ///
 /// # 返回值
 ///
@@ -379,7 +377,18 @@ pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
                     Err(reason) => (false, reason.key.to_string()),
                 }
             }
-            cloud::Kind::Onedrive => continue,
+            cloud::Kind::Onedrive => {
+                let Some(account) = item.onedrive() else {
+                    continue;
+                };
+                match mml_cloud::onedrive::Client::new(account) {
+                    Ok(api) => match api.list("/").await {
+                        Ok(_) => (true, String::new()),
+                        Err(reason) => (false, reason.key.to_string()),
+                    },
+                    Err(reason) => (false, reason.key.to_string()),
+                }
+            }
         };
         results.push(CloudServerTestDto {
             id: item.id.to_string(),
@@ -543,7 +552,7 @@ pub fn resource_cloud_select_server(
         .entry(server)
         .cloned()
         .ok_or_else(|| err_keys::CLOUD_SERVER_GONE.to_string())?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         // 存储型同步没有服务端实例注册：只读连接参数。
         // 换下拉不该改绑定，绑定只由「新建云端实例」「绑定已有实例」写。
         return resource_cloud_get_config(uuid, Some(server_id));
@@ -573,7 +582,7 @@ pub async fn resource_cloud_new_instance(
         .entry(id)
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         let remote = Uuid::new_v4();
         cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
         let instance = parse_instance(&uuid)?;
@@ -615,7 +624,7 @@ pub async fn resource_cloud_bind_instance(
         .entry(id)
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         let remote = Uuid::parse_str(&remote_uuid).map_err(|_| err_keys::UUID.to_string())?;
         if !cloud_storage::exists(&entry, &remote.to_string()).await? {
             return Err("err.cloudMissing".into());
@@ -688,6 +697,11 @@ pub fn resource_cloud_make_link(uuid: String, config: CloudConfigDto) -> Result<
         &config.remote_uuid,
         "",
     ))
+}
+
+/// 走存储协议的网盘：OpenList 与 OneDrive
+fn is_storage(entry: &cloud::Server) -> bool {
+    matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive)
 }
 
 fn server_dto(server: &cloud::Server) -> CloudServerDto {
@@ -836,7 +850,7 @@ pub async fn resource_cloud_status(
     parse_instance(&uuid)?;
     let config = normalize(config)?;
     let entry = server_entry(&config)?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         return cloud_storage::status(&config, &entry).await;
     }
     let client = client(&config)?;
@@ -903,7 +917,7 @@ pub async fn resource_cloud_sync_instance(
         return Err("err.cloudProtocol".into());
     }
     let entry = server_entry(&config)?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         let task = instance_task::begin(&uuid)?;
         let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
         let sync = launch_gate::begin_sync(id)?;
@@ -1007,7 +1021,7 @@ pub async fn resource_cloud_upload_config(
         return Ok(false);
     }
     let entry = server_entry(&config)?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         let task = instance_task::begin(&uuid)?;
         let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
         let sync = launch_gate::begin_sync(id)?;
@@ -1060,7 +1074,7 @@ pub async fn resource_cloud_set_enabled(
     enabled: bool,
 ) -> Result<(), String> {
     let config = normalize(config)?;
-    if server_entry(&config)?.kind == cloud::Kind::Openlist {
+    if is_storage(&server_entry(&config)?) {
         // 存储型同步没有"暂停"：目录在就同步，直接当成功
         return Ok(());
     }
@@ -1103,7 +1117,7 @@ pub async fn resource_cloud_transfer(
     }
     mml_cloud::archive::validate_name(&name).map_err(|error| error.key.to_string())?;
     let entry = server_entry(&config)?;
-    if entry.kind == cloud::Kind::Openlist {
+    if is_storage(&entry) {
         let task = instance_task::begin(&uuid)?;
         let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
         let sync = launch_gate::begin_sync(id)?;
