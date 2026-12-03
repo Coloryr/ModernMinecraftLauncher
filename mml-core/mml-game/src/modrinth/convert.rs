@@ -30,12 +30,15 @@ pub fn to_loader_id(loader: &LoaderType) -> Option<String> {
 ///
 /// 返回主文件下载项
 pub fn make_download_obj<P: AsRef<Path>>(obj: &ModrinthVersionObj, path: P) -> FileItemObj {
-    let file = obj
+    // 条目里没有文件时返回空下载项，交给下载器报错，不要在这里越界
+    let Some(file) = obj
         .files
         .iter()
-        .filter(|item| item.primary)
-        .next()
-        .unwrap_or(&obj.files[0]);
+        .find(|item| item.primary)
+        .or_else(|| obj.files.first())
+    else {
+        return FileItemObj::default();
+    };
     FileItemObj {
         name: obj.name.clone(),
         file: path.as_ref().join(sanitize_file_name(&file.filename)),
@@ -55,7 +58,8 @@ pub fn make_download_obj<P: AsRef<Path>>(obj: &ModrinthVersionObj, path: P) -> F
 /// 返回下载项
 pub fn make_pack_download_obj<P: AsRef<Path>>(obj: &ModrinthPackFileObj, path: P) -> FileItemObj {
     FileItemObj {
-        url: obj.downloads[0].clone(),
+        // 条目里没有下载地址时留空，由下载器报错，不要在这里 panic
+        url: obj.downloads.first().cloned().unwrap_or_default(),
         name: obj.path.clone(),
         file: path.as_ref().join(&obj.path),
         hash: FileHash::Sha1Sha512(obj.hashes.sha1.clone(), obj.hashes.sha512.clone()),
@@ -72,12 +76,22 @@ pub fn make_pack_download_obj<P: AsRef<Path>>(obj: &ModrinthPackFileObj, path: P
 ///
 /// 返回在线文件信息
 pub fn make_file_online_obj(obj: &ModrinthVersionObj, path: &str) -> OnlineInfoObj {
-    let file = obj
+    let Some(file) = obj
         .files
         .iter()
-        .filter(|item| item.primary)
-        .next()
-        .unwrap_or(&obj.files[0]);
+        .find(|item| item.primary)
+        .or_else(|| obj.files.first())
+    else {
+        return OnlineInfoObj {
+            path: path.to_string(),
+            name: obj.name.clone(),
+            file: String::new(),
+            sha1: String::new(),
+            url: String::new(),
+            modid: obj.project_id.clone(),
+            fileid: obj.id.clone(),
+        };
+    };
     OnlineInfoObj {
         path: path.to_string(),
         name: obj.name.clone(),

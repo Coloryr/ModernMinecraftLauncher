@@ -3466,6 +3466,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
+ "mml-names",
  "mml-testutil",
  "reqwest",
  "serde",
@@ -3485,6 +3486,7 @@ dependencies = [
  "base64 0.23.1",
  "chrono",
  "mml-cloud",
+ "mml-log",
  "mml-names",
  "mml-testutil",
  "rand_core 0.6.4",

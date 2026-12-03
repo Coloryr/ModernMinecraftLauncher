@@ -311,9 +311,11 @@ const DEFAULT_THREADS: u32 = 5;
 /// 缩容会停掉多余线程并等它们退出，调用前应先用 [`cancel_all`] 取消在途任务，
 /// 否则要等当前文件收尾。
 pub fn start() {
+    // 并发数来自配置文件，也可能被界面上手填得很大：按上限收敛，别真去开十万个线程
+    const MAX_THREADS: u32 = 32;
     let want = match mml_config::read_config().http.download_thread {
         0 => DEFAULT_THREADS,
-        n => n,
+        n => n.min(MAX_THREADS),
     } as usize;
 
     // 多余的线程先摘出来再停：`stop` 会 join，线程收尾时可能回调界面，

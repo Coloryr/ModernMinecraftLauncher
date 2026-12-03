@@ -117,23 +117,29 @@ impl Client {
             HeaderValue::try_from(DEFAULT_USER_AGENT).unwrap(),
         );
 
-        let proxy = match ptype {
-            ProxyType::Http => Proxy::all(format!("http://{}:{}", ip, port)).unwrap(),
-            ProxyType::Sock4 => Proxy::all(format!("socks4://{}:{}", ip, port)).unwrap(),
-            ProxyType::Sock5 => Proxy::all(format!("socks5://{}:{}", ip, port)).unwrap(),
+        let scheme = match ptype {
+            ProxyType::Http => "http",
+            ProxyType::Sock4 => "socks4",
+            ProxyType::Sock5 => "socks5",
         };
+        // 地址是用户手填的，解析不了就退回系统代理：这里 panic 等于"保存网络设置"必崩
+        let proxy = Proxy::all(format!("{scheme}://{}:{}", ip, port))
+            .ok()
+            .map(|proxy| {
+                if user.is_empty() {
+                    proxy
+                } else {
+                    proxy.basic_auth(user, pass)
+                }
+            });
 
-        let proxy = if !user.is_empty() {
-            proxy.basic_auth(user, pass)
-        } else {
-            proxy
-        };
-
-        let builder = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .read_timeout(Duration::from_secs(DEFAULT_TIMEOUT))
             .connect_timeout(Duration::from_secs(DEFAULT_TIMEOUT))
-            .default_headers(headers)
-            .proxy(proxy);
+            .default_headers(headers);
+        if let Some(proxy) = proxy {
+            builder = builder.proxy(proxy);
+        }
 
         Client {
             inner: builder.build().unwrap(),

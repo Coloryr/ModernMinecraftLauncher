@@ -76,8 +76,10 @@ impl InstanceSettingObj {
     ///
     /// 运行库下载项列表；本地已有版本 JSON 时直接读取，否则走网络
     pub async fn get_fabric_libs(&self) -> CoreResult<Vec<FileItemObj>> {
-        let fabric =
-            version_path::get_fabric(&self.version, &self.loader_version.as_ref().unwrap());
+        let Some(loader_version) = self.loader_version.as_ref() else {
+            return Err(ErrorType::InstanceLoaderVersionMissing);
+        };
+        let fabric = version_path::get_fabric(&self.version, loader_version);
         match fabric {
             Some(fabric) => Ok(fabric.make_libs()),
             None => {

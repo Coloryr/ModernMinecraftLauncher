@@ -492,8 +492,9 @@ async fn read_authlib_injector() -> CoreResult<Option<FileItemObj>> {
 ///
 /// 返回需要下载的下载项；已就绪返回 `None`
 pub async fn ready_authlib_injector() -> CoreResult<Option<FileItemObj>> {
-    let guard = AUTHLIB_FILE.read().unwrap();
-    match guard.as_ref() {
+    // 先克隆出缓存再放锁：None 分支要调 read_authlib_injector，它会取同一把写锁
+    let cached = AUTHLIB_FILE.read().unwrap().clone();
+    match cached.as_ref() {
         Some(obj) => {
             let path = &obj.file;
             if !path.exists() {
@@ -565,8 +566,9 @@ async fn read_nide8() -> CoreResult<Option<FileItemObj>> {
 ///
 /// 返回需要下载的下载项；已就绪返回 `None`
 pub async fn ready_nide8() -> CoreResult<Option<FileItemObj>> {
-    let guard = NIDE8_FILE.read().unwrap();
-    match guard.as_ref() {
+    // 同 ready_authlib_injector：持读锁进 read_nide8 会在写锁上自死锁
+    let cached = NIDE8_FILE.read().unwrap().clone();
+    match cached.as_ref() {
         Some(obj) => {
             let path = &obj.file;
             if !path.exists() {

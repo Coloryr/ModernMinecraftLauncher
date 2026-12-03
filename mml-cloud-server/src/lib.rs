@@ -132,15 +132,20 @@ async fn dispatch(
         )
             .into_response(),
         Ok(Err(err)) => {
-            let code = match err.key {
-                "err.cloudNotEnabled" => 101,
-                "err.cloudMissing" => 102,
-                "err.cloudQuota" | "err.cloudLimit" => 104,
-                "err.cloudConflict" => 105,
-                "err.cloudIo" => 500,
-                _ => 400,
+            // 客户端按 res 码显示错误文案，状态码只用于区分客户端/服务端故障；
+            // 106-108 是 M²L 扩展码，客户端 Error::protocol 与此处配对
+            let (code, status) = match err.key {
+                "err.cloudNotEnabled" => (101, StatusCode::BAD_REQUEST),
+                "err.cloudMissing" => (102, StatusCode::BAD_REQUEST),
+                "err.cloudQuota" | "err.cloudLimit" => (104, StatusCode::BAD_REQUEST),
+                "err.cloudConflict" => (105, StatusCode::BAD_REQUEST),
+                "err.cloudPath" => (106, StatusCode::BAD_REQUEST),
+                "err.cloudArchive" => (107, StatusCode::BAD_REQUEST),
+                "err.cloudBusy" => (108, StatusCode::SERVICE_UNAVAILABLE),
+                "err.cloudIo" => (500, StatusCode::INTERNAL_SERVER_ERROR),
+                _ => (400, StatusCode::BAD_REQUEST),
             };
-            (StatusCode::BAD_REQUEST, Json(json!({"res":code}))).into_response()
+            (status, Json(json!({"res":code}))).into_response()
         }
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"res":500}))).into_response(),
     }

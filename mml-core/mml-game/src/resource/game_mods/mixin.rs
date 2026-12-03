@@ -205,7 +205,8 @@ fn read_text(archive: &mut ZipArchive<impl Read + Seek>, name: &str) -> Option<S
 /// 读一个条目成字节
 fn read_bytes(archive: &mut ZipArchive<impl Read + Seek>, name: &str) -> Option<Vec<u8>> {
     let mut entry = archive.by_name(name).ok()?;
-    let mut bytes = Vec::with_capacity(entry.size() as usize);
+    // 长度取自 zip 中央目录，不可信；交给 read_to_end 自己增长
+    let mut bytes = Vec::new();
     entry.read_to_end(&mut bytes).ok()?;
     Some(bytes)
 }

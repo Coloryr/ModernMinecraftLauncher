@@ -29,7 +29,7 @@ impl InstanceSettingObj {
                 "{}-{}-{}",
                 self.loader.id(),
                 self.version,
-                self.loader_version.as_ref().unwrap()
+                self.loader_version.as_deref().unwrap_or_default()
             ),
         };
 

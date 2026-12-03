@@ -439,7 +439,25 @@ pub fn copy_tree(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-/// 在临时副本应用差异包，完整成功后替换；原目录保留为备份。
+/// 删除备份目录里上一次中断的下载留下的中转目录
+///
+/// - `backup_root`: 备份父目录
+fn clear_staging(backup_root: &Path) {
+    let Ok(entries) = fs::read_dir(backup_root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".cloud-stage-")
+        {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// 在备份目录的中转副本上应用差异包，完整成功后整体替换；原目录保留为备份。
 ///
 /// - `target`: 目标存档或配置目录
 /// - `bytes`: ZIP 差异包
@@ -453,7 +471,9 @@ pub fn apply(target: &Path, bytes: &[u8], backup_root: &Path) -> Result<Option<P
     let parent = target.parent().ok_or_else(|| Error::new("err.cloudPath"))?;
     fs::create_dir_all(parent)?;
     fs::create_dir_all(backup_root)?;
-    let staging = parent.join(format!(".cloud-stage-{}", Uuid::new_v4()));
+    // 中转目录放备份目录：建在存档目录里的话，中断留下的目录会被存档列表当成一个存档
+    clear_staging(backup_root);
+    let staging = backup_root.join(format!(".cloud-stage-{}", Uuid::new_v4()));
     let result = (|| {
         copy_tree(target, &staging)?;
         for name in patch.deleted {
@@ -501,6 +521,44 @@ pub fn apply(target: &Path, bytes: &[u8], backup_root: &Path) -> Result<Option<P
 /// ZIP 字节；清单为空时返回缺失错误。
 pub fn zip_manifest(root: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
     delta(root, manifest, &Manifest::new())?.ok_or_else(|| Error::new("err.cloudMissing"))
+}
+
+/// 下载应用后把实例身份改回本机
+///
+/// `game.json` 会跟着云同步走，但里面的 UUID / Name / DirName 属于**本机**：
+/// 直接采用云端那份会让实例在重启后换掉 uuid，分组、选中项、实例锁全部对不上。
+///
+/// - `root`: 实例根目录
+/// - `uuid`: 本地实例 UUID
+/// - `name`: 本地实例名
+/// - `dir`: 本地实例目录名
+///
+/// # 返回值
+///
+/// 没有 `game.json` 或字段本来就一致时返回 `Ok(())`
+pub fn restore_instance_identity(root: &Path, uuid: &str, name: &str, dir: &str) -> Result<()> {
+    let file = root.join(mml_names::names::GAME_FILE);
+    if !file.is_file() {
+        return Ok(());
+    }
+    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&file)?)?;
+    let Some(map) = value.as_object_mut() else {
+        return Ok(());
+    };
+    let mut changed = false;
+    for (key, want) in [("UUID", uuid), ("Name", name), ("DirName", dir)] {
+        if map.get(key).and_then(|item| item.as_str()) != Some(want) {
+            map.insert(key.to_string(), serde_json::Value::String(want.to_string()));
+            changed = true;
+        }
+    }
+    if !changed {
+        return Ok(());
+    }
+    let temporary = file.with_extension("identity.tmp");
+    fs::write(&temporary, serde_json::to_vec(&value)?)?;
+    fs::rename(&temporary, &file)?;
+    Ok(())
 }
 
 /// 把差异包直接应用到已有目录，只触碰包里列出的文件。

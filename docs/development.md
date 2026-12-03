@@ -88,7 +88,7 @@ mml-gui/src-tauri/src/            ipc-gen/                 mml-ipc/src/
 | `build/build-frontend-debug.ps1` | 前端调试版（前端不压缩 + source map，F12 可开 DevTools；thin LTO，产物收进 `build_out/`，文件名带 `-frontend-debug`） |
 | `bash build/package-flatpak.sh` | 用已构建的二进制打 `.flatpak`，需要 `flatpak`，不重新编译 |
 | `bash build/package-arch.sh` | 用已构建的二进制打 `.pkg.tar.zst`，不依赖 `makepkg`，任一 Linux 可跑 |
-| `.\check.ps1 --all` | 根目录整仓检查，先还原 vendor 插件再 `cargo check`（bash 版 `bash check.sh --all`） |
+| `cargo check --workspace` | 整仓检查；先跑 `build/vendor/tauri-plugin-decoration/prepare.*` 与 `build/vendor/sdl3-src/prepare.mjs` 还原 vendor 源码 |
 | `cd mml-gui && cargo check --manifest-path src-tauri/Cargo.toml` | 改过 Rust 侧命令 / DTO 后重新生成 `mml-ipc` 契约 |
 | `cd mml-vue && npm run build` | 只构建前端到 `mml-vue/dist/` |
 | `cd mml-vue && npm run lint` | 前端 lint，必须 0 error |

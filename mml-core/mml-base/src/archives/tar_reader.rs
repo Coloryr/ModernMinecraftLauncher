@@ -345,7 +345,8 @@ impl ArchiveHandle for TarReader {
                 if header.entry_type() == tar::EntryType::Directory {
                     return Err(read_error(name));
                 }
-                let mut buf = Vec::with_capacity(header.size().unwrap_or(0) as usize);
+                // 同 zip：头部声明的长度不可信，交给 read_to_end 自己长
+                let mut buf = Vec::new();
                 entry.read_to_end(&mut buf).map_err(read_error)?;
                 return Ok(buf);
             }

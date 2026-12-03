@@ -1,8 +1,11 @@
 //! 存档云同步只在实例停止时运行，窗口关闭时取消网络请求。
 //!
 //! 同步顺序：先实例配置与模组，再存档。实例配置只覆盖固定路径，不碰存档与日志。
+//!
+//! 取消令牌登记在本模块（cancel_ops），不挂资源窗口的模型：云窗口是静态窗口，
+//! 挂到资源窗口上会变成「关资源窗口掐断云同步、关云窗口反而取消不了」。
 
-use super::{model, parse_instance};
+use super::{cloud_storage, parse_instance};
 use crate::{
     config::{
         cloud::{self, CloudServer},
@@ -24,9 +27,14 @@ use std::{
     collections::{HashMap, HashSet},
     fs,
     path::Path,
-    sync::{LazyLock, Mutex},
+    sync::{
+        LazyLock, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::listens;
@@ -39,31 +47,69 @@ pub(super) fn emit_cloud_server_change(app: &AppHandle) {
     let _ = app.emit(listens::CLOUD_SERVER_CHANGE, ());
 }
 
-/// 上次检测结果，按服务器 id 缓存
-static STATUS_CACHE: LazyLock<Mutex<HashMap<Uuid, CloudServerStatusDto>>> =
+/// 状态缓存有效期；过期后下次读取会重新检测
+const STATUS_TTL: Duration = Duration::from_secs(300);
+
+/// 上次检测结果，按服务器 id 缓存，带检测时刻
+///
+/// 只做"少打一次网络"的短时缓存：过了 [`STATUS_TTL`] 就当没有，
+/// 否则设置页整场会话都显示启动那一刻的结果。
+static STATUS_CACHE: LazyLock<Mutex<HashMap<Uuid, (Instant, CloudServerStatusDto)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// 实例同步的文件范围：模组、模组配置与游戏选项，存档单独同步。
-fn instance_paths() -> Vec<String> {
-    let game = mml_names::names::GAME_DIR;
-    // game.json 也上传：换电脑后要按它重建 game version / loader
-    let mut paths = vec!["game.json".to_string()];
-    paths.extend(
-        [
-            "config",
-            "defaultconfigs",
-            "kubejs",
-            "scripts",
-            "mods",
-            "resourcepacks",
-            "options.txt",
-            "optionsof.txt",
-            "servers.dat",
-        ]
-        .into_iter()
-        .map(|item| format!("{game}/{item}")),
-    );
-    paths
+/// 云同步窗口里正在跑的请求，关窗时统一取消
+///
+/// 取消令牌**不能**挂资源窗口的模型：那个模型属于资源管理窗口，关它会把云同步掐断，
+/// 而关云窗口反倒取消不了。
+static CLOUD_OPS: LazyLock<Mutex<HashMap<u64, CancellationToken>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// 下一个请求的序号
+static NEXT_OP: AtomicU64 = AtomicU64::new(0);
+
+/// 一次云同步请求的守卫，Drop 时把令牌摘掉
+struct OpGuard {
+    /// 本请求的序号
+    id: u64,
+    /// 本请求的取消令牌
+    token: CancellationToken,
+}
+
+impl OpGuard {
+    /// 本请求的取消令牌，交给 tokio::select! 用
+    ///
+    /// # 返回值
+    ///
+    /// 与本请求共享取消状态的一份令牌
+    fn token(&self) -> CancellationToken {
+        self.token.clone()
+    }
+}
+
+impl Drop for OpGuard {
+    /// 请求结束或被打断时把令牌从表里摘掉
+    fn drop(&mut self) {
+        CLOUD_OPS.lock().unwrap().remove(&self.id);
+    }
+}
+
+/// 登记一个在跑的请求
+///
+/// # 返回值
+///
+/// 见 [`OpGuard`]
+fn begin_op() -> OpGuard {
+    let id = NEXT_OP.fetch_add(1, Ordering::Relaxed);
+    let token = CancellationToken::new();
+    CLOUD_OPS.lock().unwrap().insert(id, token.clone());
+    OpGuard { id, token }
+}
+
+/// 取消云同步窗口里全部在跑的请求，关窗前调用
+pub(crate) fn cancel_ops() {
+    for (_, token) in CLOUD_OPS.lock().unwrap().iter() {
+        token.cancel();
+    }
 }
 
 /// 递归收集一个同步路径下的普通文件，不算哈希。
@@ -213,6 +259,15 @@ fn client(config: &CloudConfigDto) -> Result<Client, String> {
     .map_err(|error| error.key.to_string())
 }
 
+/// 按连接参数里的服务器 id 取服务器条目
+fn server_entry(config: &CloudConfigDto) -> Result<cloud::Server, String> {
+    let id = Uuid::parse_str(&config.server_id).map_err(|_| err_keys::UUID.to_string())?;
+    cloud::get()
+        .entry(id)
+        .cloned()
+        .ok_or_else(|| "err.cloudNoServer".to_string())
+}
+
 /// 取本地存档目录与下载前备份目录。
 fn save_dirs(uuid: &str, name: &str) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let instance = parse_instance(uuid)?;
@@ -258,10 +313,31 @@ pub fn resource_cloud_get_config(
     uuid: String,
     server_id: Option<String>,
 ) -> Result<CloudConfigDto, String> {
+    if let Some(id) = server_id.as_deref()
+        && let Ok(id) = Uuid::parse_str(id)
+        && cloud::get().entry(id).map(|entry| entry.kind) == Some(cloud::Kind::Openlist)
+    {
+        // 存储型同步没有服务端实例注册：远端 UUID 取实例自己的绑定，没有就用本地 UUID
+        let instance = parse_instance(&uuid)?;
+        let settings = gui_setting::load(&instance.read().unwrap());
+        let remote = match (settings.cloud.server, settings.cloud.remote_uuid) {
+            (Some(server), Some(remote)) if server == id => remote,
+            _ => Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?,
+        };
+        return Ok(CloudConfigDto {
+            server: String::new(),
+            server_key: String::new(),
+            client_key: String::new(),
+            remote_uuid: remote.to_string(),
+            server_id: id.to_string(),
+        });
+    }
     connection(&uuid, server_id.as_deref())
 }
 
-/// 启动时探测所有云同步服务器，供主窗口提示离线。
+/// 启动时探测可参与实例同步的云服务器（MML 与 OpenList），供主窗口提示离线。
+///
+/// OneDrive 只是文件源、不参与实例同步，这里不探测，免得主窗口给一个点不进去的入口。
 ///
 /// # 返回值
 ///
@@ -270,32 +346,129 @@ pub fn resource_cloud_get_config(
 #[gui_macros::command]
 pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
     let mut results = Vec::new();
-    for item in cloud::get().mml_servers() {
-        let Some(server) = item.mml() else {
-            continue;
-        };
-        let config = CloudConfigDto {
-            server: server.server.clone(),
-            server_key: server.server_key,
-            client_key: server.client_key,
-            remote_uuid: String::new(),
-            server_id: server.id.to_string(),
-        };
-        let (online, error) = match client(&config) {
-            Ok(api) => match api.storage().await {
-                Ok(_) => (true, String::new()),
-                Err(reason) => (false, reason.key.to_string()),
-            },
-            Err(reason) => (false, reason),
+    for item in cloud::get().servers.iter() {
+        let (online, error) = match item.kind {
+            cloud::Kind::Mml => {
+                let Some(server) = item.mml() else {
+                    continue;
+                };
+                let config = CloudConfigDto {
+                    server: server.server.clone(),
+                    server_key: server.server_key.clone(),
+                    client_key: server.client_key.clone(),
+                    remote_uuid: String::new(),
+                    server_id: server.id.to_string(),
+                };
+                match client(&config) {
+                    Ok(api) => match api.storage().await {
+                        Ok(_) => (true, String::new()),
+                        Err(reason) => (false, reason.key.to_string()),
+                    },
+                    Err(reason) => (false, reason),
+                }
+            }
+            cloud::Kind::Openlist => {
+                let Some(server) = item.openlist() else {
+                    continue;
+                };
+                match mml_cloud::openlist::Client::new(server) {
+                    Ok(api) => match api.test().await {
+                        Ok(()) => (true, String::new()),
+                        Err(reason) => (false, reason.key.to_string()),
+                    },
+                    Err(reason) => (false, reason.key.to_string()),
+                }
+            }
+            cloud::Kind::Onedrive => continue,
         };
         results.push(CloudServerTestDto {
-            id: server.id.to_string(),
-            name: server.name,
+            id: item.id.to_string(),
+            name: item.name.clone(),
             online,
             error,
         });
     }
     results
+}
+
+/// 检测一台云服务器
+///
+/// - `entry`: 云服务器条目
+///
+/// # 返回值
+///
+/// 连接状态与容量；失败时 `error` 是错误键
+async fn check_status(entry: cloud::Server) -> CloudServerStatusDto {
+    let mut status = CloudServerStatusDto {
+        id: entry.id.to_string(),
+        online: false,
+        error: String::new(),
+        used: 0,
+        quota: 0,
+        has_capacity: false,
+    };
+    match entry.kind {
+        cloud::Kind::Mml => {
+            if let Some(server) = entry.mml() {
+                let config = CloudConfigDto {
+                    server: server.server.clone(),
+                    server_key: server.server_key,
+                    client_key: server.client_key,
+                    remote_uuid: String::new(),
+                    server_id: server.id.to_string(),
+                };
+                match client(&config) {
+                    Ok(api) => match api.storage().await {
+                        Ok(storage) => {
+                            status.online = true;
+                            status.used = storage.used;
+                            status.quota = storage.size;
+                            status.has_capacity = true;
+                        }
+                        Err(error) => status.error = error.key.to_string(),
+                    },
+                    Err(error) => status.error = error,
+                }
+            }
+        }
+        cloud::Kind::Openlist => {
+            if let Some(server) = entry.openlist() {
+                match mml_cloud::openlist::Client::new(server) {
+                    Ok(api) => match api.test().await {
+                        Ok(()) => {
+                            status.online = true;
+                            if let Ok(Some(quota)) = api.quota().await {
+                                status.used = quota.used;
+                                status.quota = quota.total;
+                                status.has_capacity = true;
+                            }
+                        }
+                        Err(error) => status.error = error.key.to_string(),
+                    },
+                    Err(error) => status.error = error.key.to_string(),
+                }
+            }
+        }
+        cloud::Kind::Onedrive => {
+            if let Some(account) = entry.onedrive() {
+                match mml_cloud::onedrive::Client::new(account) {
+                    Ok(api) => match api.list("/").await {
+                        Ok(_) => {
+                            status.online = true;
+                            if let Ok(Some(quota)) = api.quota().await {
+                                status.used = quota.used;
+                                status.quota = quota.total;
+                                status.has_capacity = true;
+                            }
+                        }
+                        Err(error) => status.error = error.key.to_string(),
+                    },
+                    Err(error) => status.error = error.key.to_string(),
+                }
+            }
+        }
+    }
+    status
 }
 
 /// 逐台检查云服务器：连接状态与容量占用。
@@ -313,90 +486,41 @@ pub async fn settings_cloud_server_statuses(force: bool) -> Vec<CloudServerStatu
     let ids: HashSet<Uuid> = entries.iter().map(|entry| entry.id).collect();
     STATUS_CACHE.lock().unwrap().retain(|id, _| ids.contains(id));
 
-    let mut results = Vec::new();
-    for entry in entries {
+    // 缓存命中的直接返回，其余并发检测：一台服务器慢不会把整页拖在「检测中」
+    let mut results: Vec<(usize, CloudServerStatusDto)> = Vec::new();
+    let mut pending = Vec::new();
+    for (index, entry) in entries.into_iter().enumerate() {
         let cached = if force {
             None
         } else {
-            STATUS_CACHE.lock().unwrap().get(&entry.id).cloned()
+            STATUS_CACHE
+                .lock()
+                .unwrap()
+                .get(&entry.id)
+                .and_then(|(at, status)| (at.elapsed() < STATUS_TTL).then(|| status.clone()))
         };
-        if let Some(status) = cached {
-            results.push(status);
-            continue;
+        match cached {
+            Some(status) => results.push((index, status)),
+            None => pending.push((index, entry)),
         }
-        let mut status = CloudServerStatusDto {
-            id: entry.id.to_string(),
-            online: false,
-            error: String::new(),
-            used: 0,
-            quota: 0,
-            has_capacity: false,
-        };
-        match entry.kind {
-            cloud::Kind::Mml => {
-                if let Some(server) = entry.mml() {
-                    let config = CloudConfigDto {
-                        server: server.server.clone(),
-                        server_key: server.server_key,
-                        client_key: server.client_key,
-                        remote_uuid: String::new(),
-                        server_id: server.id.to_string(),
-                    };
-                    match client(&config) {
-                        Ok(api) => match api.storage().await {
-                            Ok(storage) => {
-                                status.online = true;
-                                status.used = storage.used;
-                                status.quota = storage.size;
-                                status.has_capacity = true;
-                            }
-                            Err(error) => status.error = error.key.to_string(),
-                        },
-                        Err(error) => status.error = error,
-                    }
-                }
-            }
-            cloud::Kind::Openlist => {
-                if let Some(server) = entry.openlist() {
-                    match mml_cloud::openlist::Client::new(server) {
-                        Ok(api) => match api.test().await {
-                            Ok(()) => {
-                                status.online = true;
-                                if let Ok(Some(quota)) = api.quota().await {
-                                    status.used = quota.used;
-                                    status.quota = quota.total;
-                                    status.has_capacity = true;
-                                }
-                            }
-                            Err(error) => status.error = error.key.to_string(),
-                        },
-                        Err(error) => status.error = error.key.to_string(),
-                    }
-                }
-            }
-            cloud::Kind::Onedrive => {
-                if let Some(account) = entry.onedrive() {
-                    match mml_cloud::onedrive::Client::new(account) {
-                        Ok(api) => match api.list("/").await {
-                            Ok(_) => {
-                                status.online = true;
-                                if let Ok(Some(quota)) = api.quota().await {
-                                    status.used = quota.used;
-                                    status.quota = quota.total;
-                                    status.has_capacity = true;
-                                }
-                            }
-                            Err(error) => status.error = error.key.to_string(),
-                        },
-                        Err(error) => status.error = error.key.to_string(),
-                    }
-                }
-            }
-        }
-        STATUS_CACHE.lock().unwrap().insert(entry.id, status.clone());
-        results.push(status);
     }
-    results
+
+    let mut tasks = tokio::task::JoinSet::new();
+    for (index, entry) in pending {
+        let id = entry.id;
+        tasks.spawn(async move { (index, id, check_status(entry).await) });
+    }
+    while let Some(joined) = tasks.join_next().await {
+        if let Ok((index, id, status)) = joined {
+            STATUS_CACHE
+                .lock()
+                .unwrap()
+                .insert(id, (Instant::now(), status.clone()));
+            results.push((index, status));
+        }
+    }
+    results.sort_by_key(|(index, _)| *index);
+    results.into_iter().map(|(_, status)| status).collect()
 }
 
 /// 读取某台云服务器下这个实例的连接参数，不写绑定。
@@ -415,10 +539,16 @@ pub fn resource_cloud_select_server(
 ) -> Result<CloudConfigDto, String> {
     parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
-    if !cloud::get()
-        .mml_servers()
-        .any(|item| item.id == server)
-    {
+    let entry = cloud::get()
+        .entry(server)
+        .cloned()
+        .ok_or_else(|| err_keys::CLOUD_SERVER_GONE.to_string())?;
+    if entry.kind == cloud::Kind::Openlist {
+        // 存储型同步没有服务端实例注册：只读连接参数。
+        // 换下拉不该改绑定，绑定只由「新建云端实例」「绑定已有实例」写。
+        return resource_cloud_get_config(uuid, Some(server_id));
+    }
+    if entry.kind != cloud::Kind::Mml {
         return Err("err.cloudNoServer".into());
     }
     connection(&uuid, Some(&server_id))
@@ -438,6 +568,18 @@ pub async fn resource_cloud_new_instance(
     uuid: String,
     server_id: String,
 ) -> Result<CloudConfigDto, String> {
+    let id = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
+    let entry = cloud::get()
+        .entry(id)
+        .cloned()
+        .ok_or_else(|| "err.cloudNoServer".to_string())?;
+    if entry.kind == cloud::Kind::Openlist {
+        let remote = Uuid::new_v4();
+        cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
+        let instance = parse_instance(&uuid)?;
+        bind_instance(&instance, id, remote);
+        return resource_cloud_get_config(uuid, Some(server_id));
+    }
     let instance = parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
     let remote = Uuid::new_v4();
@@ -468,6 +610,20 @@ pub async fn resource_cloud_bind_instance(
     server_id: String,
     remote_uuid: String,
 ) -> Result<CloudConfigDto, String> {
+    let id = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
+    let entry = cloud::get()
+        .entry(id)
+        .cloned()
+        .ok_or_else(|| "err.cloudNoServer".to_string())?;
+    if entry.kind == cloud::Kind::Openlist {
+        let remote = Uuid::parse_str(&remote_uuid).map_err(|_| err_keys::UUID.to_string())?;
+        if !cloud_storage::exists(&entry, &remote.to_string()).await? {
+            return Err("err.cloudMissing".into());
+        }
+        let instance = parse_instance(&uuid)?;
+        bind_instance(&instance, id, remote);
+        return resource_cloud_get_config(uuid, Some(server_id));
+    }
     let instance = parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
     let remote = Uuid::parse_str(&remote_uuid).map_err(|_| err_keys::UUID.to_string())?;
@@ -679,48 +835,35 @@ pub async fn resource_cloud_status(
 ) -> Result<CloudStatusDto, String> {
     parse_instance(&uuid)?;
     let config = normalize(config)?;
+    let entry = server_entry(&config)?;
+    if entry.kind == cloud::Kind::Openlist {
+        return cloud_storage::status(&config, &entry).await;
+    }
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let request = async {
-        let storage = client.storage().await?;
-        let state = client.state(&config.remote_uuid).await?;
-        let instance = if state.have {
-            match client.config_info(&config.remote_uuid).await {
-                Ok(info) => CloudInstanceDto {
+        let snapshot = client.snapshot(&config.remote_uuid).await?;
+        Ok::<_, mml_cloud::Error>(CloudStatusDto {
+            enabled: snapshot.enabled,
+            used: snapshot.used,
+            quota: snapshot.quota,
+            instance: match snapshot.config {
+                Some(info) => CloudInstanceDto {
                     exists: true,
                     time: info.time,
                     size: info.size,
                     files: info.files,
                 },
-                Err(error) if error.key == "err.cloudMissing" => CloudInstanceDto {
+                None => CloudInstanceDto {
                     exists: false,
                     time: String::new(),
                     size: 0,
                     files: 0,
                 },
-                Err(error) => return Err(error),
-            }
-        } else {
-            CloudInstanceDto {
-                exists: false,
-                time: String::new(),
-                size: 0,
-                files: 0,
-            }
-        };
-        let worlds = if state.have {
-            client.worlds(&config.remote_uuid).await?
-        } else {
-            Vec::new()
-        };
-        Ok::<_, mml_cloud::Error>(CloudStatusDto {
-            enabled: state.have,
-            used: storage.used,
-            quota: storage.size,
-            instance,
-            worlds: worlds
+            },
+            worlds: snapshot
+                .worlds
                 .into_iter()
                 .map(|world| CloudWorldDto {
                     name: world.name,
@@ -759,20 +902,41 @@ pub async fn resource_cloud_sync_instance(
     if !matches!(direction.as_str(), "upload" | "download") {
         return Err("err.cloudProtocol".into());
     }
+    let entry = server_entry(&config)?;
+    if entry.kind == cloud::Kind::Openlist {
+        let task = instance_task::begin(&uuid)?;
+        let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+        let sync = launch_gate::begin_sync(id)?;
+        let op = begin_op();
+        let cancel = op.token();
+        let result = tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = async {
+                if direction == "upload" {
+                    cloud_storage::upload_config(&uuid, &config, &entry).await
+                } else {
+                    cloud_storage::download_config(&uuid, &config, &entry).await
+                }
+            } => result,
+        };
+        drop((task, sync, op));
+        return result;
+    }
     let task = instance_task::begin(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
     let instance = parse_instance(&uuid)?;
-    let (root, backups) = {
+    let (root, backups, name, dir) = {
         let game = instance.read().unwrap();
         (
             game.get_base_path(),
             game.get_backup_path().join("cloud").join("instance"),
+            game.name.clone(),
+            game.dir.clone(),
         )
     };
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
@@ -780,19 +944,16 @@ pub async fn resource_cloud_sync_instance(
         runtime.block_on(async move {
             let request = async {
                 if direction == "upload" {
-                    let paths = instance_paths();
-                    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-                    let manifest = archive::scan_paths(&root, &refs)?;
-                    client
-                        .upload_config(&config.remote_uuid, &root, &manifest)
-                        .await
+                    client.upload_instance(&config.remote_uuid, &root).await
                 } else {
-                    let paths = instance_paths();
-                    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-                    let manifest = archive::scan_paths(&root, &refs)?;
-                    client
-                        .download_config(&config.remote_uuid, &root, &backups, &manifest)
-                        .await
+                    let changed = client
+                        .download_instance(&config.remote_uuid, &root, &backups)
+                        .await?;
+                    if changed {
+                        // game.json 也会同步；身份沿用云端会让重启后的分组、选中项与实例锁全部对不上
+                        archive::restore_instance_identity(&root, &uuid, &name, &dir)?;
+                    }
+                    Ok(changed)
                 }
             };
             tokio::select! {
@@ -818,7 +979,7 @@ pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDt
     let instance = parse_instance(&uuid)?;
     let root = instance.read().unwrap().get_base_path();
     let mut files = Vec::new();
-    for rel in instance_paths() {
+    for rel in mml_cloud::storage::config_paths() {
         collect_config_files(&root, &rel, &mut files).map_err(|_| "err.cloudIo".to_string())?;
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
@@ -845,14 +1006,27 @@ pub async fn resource_cloud_upload_config(
     if paths.is_empty() {
         return Ok(false);
     }
+    let entry = server_entry(&config)?;
+    if entry.kind == cloud::Kind::Openlist {
+        let task = instance_task::begin(&uuid)?;
+        let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+        let sync = launch_gate::begin_sync(id)?;
+        let op = begin_op();
+        let cancel = op.token();
+        let result = tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = cloud_storage::upload_config_selected(&uuid, &config, &entry, &paths) => result,
+        };
+        drop((task, sync, op));
+        return result;
+    }
     let task = instance_task::begin(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
     let instance = parse_instance(&uuid)?;
     let root = instance.read().unwrap().get_base_path();
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
@@ -886,14 +1060,17 @@ pub async fn resource_cloud_set_enabled(
     enabled: bool,
 ) -> Result<(), String> {
     let config = normalize(config)?;
+    if server_entry(&config)?.kind == cloud::Kind::Openlist {
+        // 存储型同步没有"暂停"：目录在就同步，直接当成功
+        return Ok(());
+    }
     let _task = instance_task::begin(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let _sync = launch_gate::begin_sync(id)?;
     let instance = parse_instance(&uuid)?;
     let name = instance.read().unwrap().name.clone();
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let token = op.token();
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
@@ -925,13 +1102,34 @@ pub async fn resource_cloud_transfer(
         return Err("err.cloudProtocol".into());
     }
     mml_cloud::archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    let entry = server_entry(&config)?;
+    if entry.kind == cloud::Kind::Openlist {
+        let task = instance_task::begin(&uuid)?;
+        let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+        let sync = launch_gate::begin_sync(id)?;
+        let op = begin_op();
+        let cancel = op.token();
+        let result = tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = async {
+                match direction.as_str() {
+                    "upload" => cloud_storage::upload_world(&uuid, &config, &entry, &name).await,
+                    "download" => cloud_storage::download_world(&uuid, &config, &entry, &name).await,
+                    _ => cloud_storage::delete_world(&config, &entry, &name)
+                        .await
+                        .map(|_| true),
+                }
+            } => result,
+        };
+        drop((task, sync, op));
+        return result;
+    }
     let task = instance_task::begin(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
     let (root, backups) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
@@ -982,8 +1180,7 @@ pub async fn resource_cloud_list_backups(
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.key.to_string())?;
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let token = op.token();
     let request = client.world_backups(&config.remote_uuid, &name);
     tokio::select! {
@@ -1030,8 +1227,7 @@ pub async fn resource_cloud_upload_backup(
     let sync = launch_gate::begin_sync(id)?;
     let (root, _) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1082,8 +1278,7 @@ pub async fn resource_cloud_download_backup(
     let sync = launch_gate::begin_sync(sync_id)?;
     let (root, backups) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
     tauri::async_runtime::spawn_blocking(move || {
@@ -1123,8 +1318,7 @@ pub async fn resource_cloud_delete_backup(
     archive::validate_name(&name).map_err(|error| error.key.to_string())?;
     parse_instance(&uuid)?;
     let client = client(&config)?;
-    let model = model::window_model(&uuid)?;
-    let op = model.begin();
+    let op = begin_op();
     let token = op.token();
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),

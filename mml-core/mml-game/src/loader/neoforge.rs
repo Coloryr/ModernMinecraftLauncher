@@ -107,7 +107,9 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_neoforge_installer(&self, hash: bool) -> FileItemObj {
-        build_neoforge_installer(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        // 同 forge：没有加载器版本时给空串，别 panic
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_neoforge_installer(&self.version, &loader_version, hash).await
     }
 
     /// 创建 NeoForge universal 包下载项目
@@ -118,7 +120,8 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_neoforge_universal(&self, hash: bool) -> FileItemObj {
-        build_neoforge_universal(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_neoforge_universal(&self.version, &loader_version, hash).await
     }
 
     /// 创建 NeoForge client 包下载项目
@@ -129,6 +132,7 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_neoforge_client(&self, hash: bool) -> FileItemObj {
-        build_neoforge_client(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_neoforge_client(&self.version, &loader_version, hash).await
     }
 }

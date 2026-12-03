@@ -501,6 +501,36 @@ impl Client {
         Ok(Some(response.bytes().await.map_err(network)?.to_vec()))
     }
 
+    /// 读取服务器上的一个文件。
+    ///
+    /// - `path`: 文件路径
+    ///
+    /// # 返回值
+    ///
+    /// 文件内容；不存在时返回 `None`
+    pub async fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        self.read_bytes(path).await
+    }
+
+    /// 删除一个文件或空目录。
+    ///
+    /// - `path`: 文件路径
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功返回空结果；不存在时返回缺失错误
+    pub async fn remove(&self, path: &str) -> Result<()> {
+        let path = normalize_path(path);
+        let trimmed = path.trim_end_matches('/');
+        let (dir, name) = trimmed
+            .rsplit_once('/')
+            .filter(|(_, name)| !name.is_empty())
+            .ok_or_else(|| Error::new("err.openlistSettings"))?;
+        let dir = if dir.is_empty() { "/" } else { dir };
+        self.call("fs/remove", json!({"dir": dir, "names": [name]})).await?;
+        Ok(())
+    }
+
     /// 读取 `/mml/instances.json` 里的实例列表。
     ///
     /// # 返回值

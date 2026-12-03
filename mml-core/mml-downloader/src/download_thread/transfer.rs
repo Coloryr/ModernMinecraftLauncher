@@ -103,7 +103,9 @@ pub(crate) async fn write_file(
     // 下载完成后校验
     let config = mml_config::read_config();
     if config.http.check_file {
-        let now = file.stream_position().unwrap();
+        let now = file
+            .stream_position()
+            .map_err(|e| ErrorType::StreamError(ErrorData::from_error(e)))?;
         let all = obj.item.get_all_size();
         if all > 0 && now != all {
             obj.item.set_state(DownloadItemState::Error);
@@ -120,7 +122,8 @@ pub(crate) async fn write_file(
             ));
         }
 
-        file.seek(SeekFrom::Start(0)).unwrap();
+        file.seek(SeekFrom::Start(0))
+            .map_err(|e| ErrorType::StreamError(ErrorData::from_error(e)))?;
         return check_hash(&obj.item.base.file, &obj.item.base.hash, file);
     }
 

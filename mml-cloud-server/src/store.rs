@@ -5,11 +5,13 @@ use axum::http::HeaderMap;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::Utc;
 use mml_cloud::{Error, Manifest, Result, World, archive, revision, sha1};
+use mml_names::i18_items::error_type::{ErrorType, FileSystemErrorData};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
+    sync::Once,
 };
 use uuid::Uuid;
 
@@ -227,20 +229,60 @@ impl Store {
     fn recover(&self) -> Result<()> {
         for entry in fs::read_dir(self.root.join("staging"))? {
             let path = entry?.path();
-            if path.join("transaction.json").exists() {
-                let transaction: Transaction =
-                    serde_json::from_slice(&fs::read(path.join("transaction.json"))?)?;
-                let relative = Self::transaction_path(&transaction.target)?;
-                let target = self.root.join(relative);
-                let old = path.join("old");
-                if !target.exists() && old.exists() {
-                    fs::rename(&old, &target)?;
-                }
+            // 已隔离的坏事务不再重试，避免每次启动都失败一次
+            if path.extension().and_then(|ext| ext.to_str()) == Some("broken") {
+                continue;
             }
-            remove(&path)?;
+            let error = match self.recover_staging(&path) {
+                Ok(()) => continue,
+                Err(error) => error,
+            };
+            // 单个坏事务不能拖垮整个服务：改名隔离并保留旧副本，继续恢复其它目录
+            let broken = path.with_extension("broken");
+            let kept = match fs::rename(&path, &broken) {
+                Ok(()) => broken,
+                Err(_) => path,
+            };
+            Self::log_recovery(&self.root, &kept, &error);
         }
         Self::recover_metadata(&self.root.join("accounts"))?;
         Ok(())
+    }
+
+    /// 恢复一个事务目录：先把旧副本放回目标，再清理目录。
+    fn recover_staging(&self, path: &Path) -> Result<()> {
+        if path.join("transaction.json").exists() {
+            let transaction: Transaction =
+                serde_json::from_slice(&fs::read(path.join("transaction.json"))?)?;
+            let relative = Self::transaction_path(&transaction.target)?;
+            let target = self.root.join(relative);
+            let old = path.join("old");
+            if !target.exists() && old.exists() {
+                fs::rename(&old, &target)?;
+            }
+        }
+        remove(path)?;
+        Ok(())
+    }
+
+    /// 恢复失败时写日志；服务端没有启动日志系统，这里按需初始化一次。
+    fn log_recovery(root: &Path, path: &Path, error: &Error) {
+        static LOG: Once = Once::new();
+        LOG.call_once(|| {
+            let dir = root.join("logs");
+            let _ = fs::create_dir_all(&dir);
+            // 日志起不来也要继续恢复，不能因为记日志失败再挂一次
+            let _ = mml_log::start(dir);
+        });
+        let detail = if error.detail.is_empty() {
+            error.key.to_string()
+        } else {
+            error.detail.clone()
+        };
+        mml_log::error_type(ErrorType::FileSystemError(FileSystemErrorData {
+            path: path.to_path_buf(),
+            error: detail,
+        }));
     }
 
     fn transaction_path(value: &str) -> Result<PathBuf> {
@@ -557,10 +599,20 @@ impl Store {
             }
             "pullworldbackup" => {
                 let (dir, info) = self.backup(&backup_root, &text(headers, "backup")?)?;
-                Ok(Reply::Zip(archive::zip_manifest(
-                    &dir.join("files"),
-                    &info.files,
-                )?))
+                // 元数据丢失时按缺失处理，不能拿空清单去删本地存档
+                if info.files.is_empty() {
+                    return Err(Error::new("err.cloudMissing"));
+                }
+                // 老客户端不带本地清单，按空清单返回整包，与旧行为一致
+                let local: Manifest = if body.is_empty() {
+                    Manifest::new()
+                } else {
+                    serde_json::from_slice(body)?
+                };
+                match archive::delta(&dir.join("files"), &info.files, &local)? {
+                    Some(bytes) => Ok(Reply::Zip(bytes)),
+                    None => Ok(ok()),
+                }
             }
             "deleteworldbackup" => {
                 let (dir, _) = self.backup(&backup_root, &text(headers, "backup")?)?;

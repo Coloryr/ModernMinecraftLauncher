@@ -29,6 +29,9 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 /// 握手用的协议版本，1.16.5 即 754；只影响握手包内容，不影响查询结果
 const PROTOCOL_VERSION: i32 = 754;
 
+/// 状态响应包的长度上限，单位字节；正常回包几十 KB，超过这个数按坏包处理
+const MAX_MOTD_LEN: i32 = 2 * 1024 * 1024;
+
 /// 一次查询的结果状态
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MotdState {
@@ -267,7 +270,8 @@ async fn query_status(mut stream: TcpStream, ip: &str, port: u16) -> CoreResult<
         stream.flush().await.map_err(socket_err)?;
 
         let len = read_varint(&mut stream).await?;
-        if len <= 0 {
+        // 长度是远端给的，先卡上限再分配，别让一个坏服务器要 2GB 内存
+        if len <= 0 || len > MAX_MOTD_LEN {
             return Err(ErrorType::MotdBadResponseLen);
         }
         let mut data = vec![0u8; len as usize];

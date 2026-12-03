@@ -119,15 +119,20 @@ fn save() {
         let item = log.pop();
         if item.is_some() {
             let item1 = item.unwrap();
-            file.write_fmt(format_args!(
-                "[{}][{}]{}{}",
-                item1.get_time(),
-                item1.get_level(),
-                item1.log,
-                mml_names::get_line_ending()
-            ))
-            .unwrap();
-            file.flush().unwrap();
+            // 磁盘满或文件被占用时写不进去，这里不能 panic：日志线程一死，后面的日志全丢
+            if file
+                .write_fmt(format_args!(
+                    "[{}][{}]{}{}",
+                    item1.get_time(),
+                    item1.get_level(),
+                    item1.log,
+                    mml_names::get_line_ending()
+                ))
+                .is_err()
+            {
+                continue;
+            }
+            let _ = file.flush();
         }
     }
 }

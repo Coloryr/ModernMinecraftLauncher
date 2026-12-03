@@ -150,7 +150,10 @@ static OPENJ9: OnceLock<OpenJ9ListObj> = OnceLock::new();
 /// 抓取并解析 Semeru 下载页，结果写入 `OPENJ9` 缓存
 async fn init() -> CoreResult<OpenJ9ListObj> {
     let data: OpenJ9Obj = crate::get_work_client().get_json(urls::OPENJ9).await?;
-    let data = &data.results[0];
+    // 页面改版或临时故障时 results 会是空表，这里不能直接下标
+    let Some(data) = data.results.first() else {
+        return Err(ErrorType::DataNotFound(DataNotFoundData::Info));
+    };
 
     let html = &data.content;
 

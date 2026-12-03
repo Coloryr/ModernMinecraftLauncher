@@ -273,6 +273,11 @@ impl InstanceSettingObj {
 
             let now = path.as_ref().join(file);
             path_helper::copy_file_async(item, &now).await?;
+
+            index += 1;
+            if let Some(gui) = &gui {
+                gui.set_progress_now(index, Some(list.len()));
+            }
         }
 
         Ok(())

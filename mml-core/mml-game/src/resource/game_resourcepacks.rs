@@ -407,8 +407,8 @@ pub fn process_resourcepack<P: AsRef<Path>>(path: P, lang: &str) -> CoreResult<R
 
     // 读取图标
     if let Ok(mut icon) = zip.by_name(names::PACK_ICON_FILE) {
-        let size = icon.size() as usize;
-        let mut vec = Vec::with_capacity(size);
+        // 同上：不按包内声明的长度预分配
+        let mut vec = Vec::new();
         icon.read_to_end(&mut vec).map_err(archive_read_err)?;
         pack.icon = Some(vec);
     }

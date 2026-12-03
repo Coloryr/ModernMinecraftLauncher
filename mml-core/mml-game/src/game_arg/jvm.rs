@@ -131,36 +131,49 @@ impl InstanceSettingObj {
         // 统一处理外置登录认证参数
         let auth_key: Option<String> = match &auth.auth_type {
             AuthType::Nide8 => {
+                let file =
+                    libraries_path::get_nide8_file().ok_or(ErrorType::AuthlibInjectorMissing)?;
+                let endpoint = auth
+                    .text1
+                    .as_ref()
+                    .ok_or(ErrorType::AuthlibInjectorMissing)?;
                 args.push(format!(
                     "-javaagent:{}={}",
-                    libraries_path::get_nide8_file().unwrap().to_string_lossy(),
-                    auth.text1.as_ref().unwrap()
+                    file.to_string_lossy(),
+                    endpoint
                 ));
                 None
             }
             AuthType::AuthlibInjector => {
                 let key = auth.get_authlib_key().await?;
+                let file = libraries_path::get_authlib_file()
+                    .ok_or(ErrorType::AuthlibInjectorMissing)?;
+                let endpoint = auth
+                    .text1
+                    .as_ref()
+                    .ok_or(ErrorType::AuthlibInjectorMissing)?;
                 args.push(format!(
                     "-javaagent:{}={}",
-                    libraries_path::get_authlib_file()
-                        .unwrap()
-                        .to_string_lossy(),
-                    auth.text1.as_ref().unwrap(),
+                    file.to_string_lossy(),
+                    endpoint,
                 ));
                 Some(key)
             }
             AuthType::LittleSkin | AuthType::SelfLittleSkin => {
                 let key = auth.get_littleskin_key().await?;
+                let file = libraries_path::get_authlib_file()
+                    .ok_or(ErrorType::AuthlibInjectorMissing)?;
                 let endpoint = if matches!(auth.auth_type, AuthType::LittleSkin) {
                     format!("{}api/yggdrasil", urls::LITTLE_SKIN_URL)
                 } else {
-                    auth.text1.as_ref().unwrap().clone()
+                    auth.text1
+                        .as_ref()
+                        .ok_or(ErrorType::AuthlibInjectorMissing)?
+                        .clone()
                 };
                 args.push(format!(
                     "-javaagent:{}={}",
-                    libraries_path::get_authlib_file()
-                        .unwrap()
-                        .to_string_lossy(),
+                    file.to_string_lossy(),
                     endpoint,
                 ));
                 Some(key)

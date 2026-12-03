@@ -101,6 +101,19 @@ fn auth_error() -> Error {
     Error::new("err.onedriveAuth")
 }
 
+/// 按 HTTP 状态码给出错误键，别把所有失败都说成"返回了无法识别的数据"
+fn status_error(status: StatusCode) -> Error {
+    match status {
+        StatusCode::NOT_FOUND => Error::new("err.onedriveMissing"),
+        StatusCode::FORBIDDEN | StatusCode::UNAUTHORIZED => Error::new("err.onedriveForbidden"),
+        StatusCode::TOO_MANY_REQUESTS => Error::new("err.onedriveBusy"),
+        StatusCode::BAD_GATEWAY
+        | StatusCode::SERVICE_UNAVAILABLE
+        | StatusCode::GATEWAY_TIMEOUT => Error::new("err.onedriveNetwork"),
+        _ => protocol(),
+    }
+}
+
 fn protocol() -> Error {
     Error::new("err.onedriveProtocol")
 }
@@ -265,6 +278,11 @@ impl Client {
         {
             return Ok(token);
         }
+        self.refresh_token().await
+    }
+
+    /// 强制用 refresh token 换一次令牌，缓存里的令牌可能未到期就被服务端作废。
+    async fn refresh_token(&self) -> Result<String> {
         let response = self
             .http
             .post(format!("{AUTH}/token"))
@@ -287,20 +305,45 @@ impl Client {
         Ok(token)
     }
 
-    async fn request(&self, method: Method, path: &str, body: Option<Value>) -> Result<reqwest::Response> {
-        let token = self.token().await?;
-        let mut request = self
-            .http
-            .request(method, format!("{GRAPH}{path}"))
-            .bearer_auth(token);
-        if let Some(body) = body {
-            request = request.json(&body);
+    fn endpoint(&self, path: &str) -> String {
+        // 分页 nextLink 本身就是完整地址，其它接口只给 Graph 路径
+        if path.starts_with("https://") {
+            path.to_string()
+        } else {
+            format!("{GRAPH}{path}")
         }
-        let response = request.send().await.map_err(network)?;
+    }
+
+    /// 发一次请求；401 时换令牌重试一次，仍 401 才当作登录失效。
+    async fn retry_unauthorized(
+        &self,
+        mut build: impl FnMut(&str) -> reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response> {
+        let token = self.token().await?;
+        let response = build(&token).send().await.map_err(network)?;
+        if response.status() != StatusCode::UNAUTHORIZED {
+            return Ok(response);
+        }
+        let token = self.refresh_token().await?;
+        let response = build(&token).send().await.map_err(network)?;
         if response.status() == StatusCode::UNAUTHORIZED {
             return Err(auth_error());
         }
         Ok(response)
+    }
+
+    async fn request(&self, method: Method, path: &str, body: Option<Value>) -> Result<reqwest::Response> {
+        self.retry_unauthorized(|token| {
+            let mut request = self
+                .http
+                .request(method.clone(), self.endpoint(path))
+                .bearer_auth(token);
+            if let Some(body) = &body {
+                request = request.json(body);
+            }
+            request
+        })
+        .await
     }
 
     /// 确保根目录有 /mml 文件夹。
@@ -340,29 +383,48 @@ impl Client {
                 encode_path(path.trim_start_matches('/'))
             )
         };
-        let value: Value = self
-            .request(Method::GET, &target, None)
-            .await?
-            .json()
-            .await
-            .map_err(network)?;
+        let response = self.request(Method::GET, &target, None).await?;
+        // Graph 对不存在的目录回 404，直接解析错误体会被当成"空目录"
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(Error::new("err.onedriveMissing"));
+        }
+        if !response.status().is_success() {
+            return Err(status_error(response.status()));
+        }
+        let mut page: Value = response.json().await.map_err(network)?;
         let mut nodes = Vec::new();
-        for item in value["value"].as_array().cloned().unwrap_or_default() {
-            let name = item["name"].as_str().unwrap_or_default();
-            if name.is_empty() {
-                continue;
+        loop {
+            for item in page["value"].as_array().cloned().unwrap_or_default() {
+                let name = item["name"].as_str().unwrap_or_default();
+                if name.is_empty() {
+                    continue;
+                }
+                nodes.push(Node {
+                    name: name.to_string(),
+                    path: join(&path, name),
+                    is_dir: item["folder"].is_object(),
+                    size: item["size"].as_u64().unwrap_or(0),
+                    modified: item["lastModifiedDateTime"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                    thumb: String::new(),
+                });
             }
-            nodes.push(Node {
-                name: name.to_string(),
-                path: join(&path, name),
-                is_dir: item["folder"].is_object(),
-                size: item["size"].as_u64().unwrap_or(0),
-                modified: item["lastModifiedDateTime"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_string(),
-                thumb: String::new(),
-            });
+            // Graph 默认每页 200 项，下一页地址是完整 URL
+            let next = page["@odata.nextLink"]
+                .as_str()
+                .filter(|link| !link.is_empty())
+                .map(str::to_string);
+            let Some(next) = next else {
+                break;
+            };
+            page = self
+                .request(Method::GET, &next, None)
+                .await?
+                .json()
+                .await
+                .map_err(network)?;
         }
         nodes.sort_by(|left, right| {
             right
@@ -446,22 +508,146 @@ impl Client {
         })
     }
 
-    async fn put(&self, path: &str, data: Vec<u8>) -> Result<()> {
-        let token = self.token().await?;
+    /// 上传一段字节到指定路径，父目录必须已存在
+    ///
+    /// - `path`: 以 `/` 开头的目标路径
+    /// - `data`: 文件内容
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；父目录不存在时返回 `err.onedriveMissing`
+    pub async fn put(&self, path: &str, data: Vec<u8>) -> Result<()> {
+        let path = normalize(path);
+        let url = self.endpoint(&format!(
+            "/me/drive/root:/{}:/content",
+            encode_path(path.trim_start_matches('/'))
+        ));
         let response = self
-            .http
-            .put(format!(
-                "{GRAPH}/me/drive/root:/{}:/content",
-                encode_path(path.trim_start_matches('/'))
-            ))
-            .bearer_auth(token)
-            .header("Content-Type", "application/json")
-            .body(data)
-            .send()
-            .await
-            .map_err(network)?;
+            .retry_unauthorized(|token| {
+                self.http
+                    .put(&url)
+                    .bearer_auth(token)
+                    .header("Content-Type", "application/octet-stream")
+                    .body(data.clone())
+            })
+            .await?;
         if !response.status().is_success() {
-            return Err(protocol());
+            return Err(status_error(response.status()));
+        }
+        Ok(())
+    }
+
+    /// 读取一个文件的内容
+    ///
+    /// - `path`: 以 `/` 开头的文件路径
+    ///
+    /// # 返回值
+    ///
+    /// 文件内容；不存在时返回 `None`
+    pub async fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        let path = normalize(path);
+        let response = self
+            .request(
+                Method::GET,
+                &format!(
+                    "/me/drive/root:/{}:/content",
+                    encode_path(path.trim_start_matches('/'))
+                ),
+                None,
+            )
+            .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(status_error(response.status()));
+        }
+        if response
+            .content_length()
+            .is_some_and(|len| len > crate::MAX_ARCHIVE as u64)
+        {
+            return Err(Error::new("err.cloudLimit"));
+        }
+        let bytes = response.bytes().await.map_err(network)?;
+        if bytes.len() > crate::MAX_ARCHIVE {
+            return Err(Error::new("err.cloudLimit"));
+        }
+        Ok(Some(bytes.to_vec()))
+    }
+
+    /// 删除一个文件或目录
+    ///
+    /// - `path`: 以 `/` 开头的路径
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功或本来就不存在时返回空结果
+    pub async fn remove(&self, path: &str) -> Result<()> {
+        let path = normalize(path);
+        let response = self
+            .request(
+                Method::DELETE,
+                &format!(
+                    "/me/drive/root:/{}",
+                    encode_path(path.trim_start_matches('/'))
+                ),
+                None,
+            )
+            .await?;
+        if response.status().is_success() || response.status() == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        Err(status_error(response.status()))
+    }
+
+    /// 确保一个目录存在，不存在就按层创建
+    ///
+    /// - `path`: 以 `/` 开头的目录路径
+    ///
+    /// # 返回值
+    ///
+    /// 已存在或创建成功返回空结果
+    pub async fn ensure_dir(&self, path: &str) -> Result<()> {
+        let path = normalize(path);
+        if path == "/" {
+            return Ok(());
+        }
+        // 逐层往下建：Graph 不会替父目录一起创建
+        let mut current = String::new();
+        for part in path.trim_start_matches('/').split('/').filter(|part| !part.is_empty()) {
+            current.push('/');
+            current.push_str(part);
+            if self.list(&current).await.is_ok() {
+                continue;
+            }
+            let (parent, name) = match current.rsplit_once('/') {
+                Some(("", name)) => ("/".to_string(), name.to_string()),
+                Some((parent, name)) => (parent.to_string(), name.to_string()),
+                None => ("/".to_string(), current.clone()),
+            };
+            let target = if parent == "/" {
+                "/me/drive/root/children".to_string()
+            } else {
+                format!(
+                    "/me/drive/root:/{}:/children",
+                    encode_path(parent.trim_start_matches('/'))
+                )
+            };
+            let response = self
+                .request(
+                    Method::POST,
+                    &target,
+                    Some(json!({
+                        "name": name,
+                        "folder": {},
+                        "@microsoft.graph.conflictBehavior": "fail"
+                    })),
+                )
+                .await?;
+            if response.status().is_success() || response.status() == StatusCode::CONFLICT {
+                continue;
+            }
+            return Err(status_error(response.status()));
         }
         Ok(())
     }

@@ -1,0 +1,310 @@
+//! 存储型云同步的界面适配：解析本地实例目录、调用 [`mml_cloud::storage`]、转成 DTO。
+//!
+//! 协议本身（网盘目录、整包 zip、差异应用）在 mml-cloud；这里只做实例路径与类型转换。
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
+
+use uuid::Uuid;
+
+use crate::{
+    config::cloud,
+    dtos::integration_dto::{
+        CloudConfigDto, CloudInstanceDto, CloudRemoteInstanceDto, CloudStatusDto, CloudWorldDto,
+    },
+    gui_setting,
+};
+use mml_cloud::storage::SyncStore;
+
+use super::parse_instance;
+
+fn key(error: mml_cloud::Error) -> String {
+    error.key.to_string()
+}
+
+/// 按服务器条目构建一份网盘实例目录
+fn store(entry: &cloud::Server, remote: &str) -> Result<SyncStore, String> {
+    let server = entry.openlist().ok_or_else(|| "err.cloudNoServer".to_string())?;
+    let client = mml_cloud::openlist::Client::new(server).map_err(key)?;
+    Ok(SyncStore::new(client, remote))
+}
+
+/// 与实例相关的本地目录
+struct Dirs {
+    /// 实例根目录
+    base: PathBuf,
+    /// 存档目录
+    saves: PathBuf,
+    /// 配置下载前的备份目录
+    backup_instance: PathBuf,
+    /// 存档下载前的备份父目录
+    backup_saves: PathBuf,
+}
+
+fn dirs(uuid: &str) -> Result<Dirs, String> {
+    let instance = parse_instance(uuid)?;
+    let game = instance.read().unwrap();
+    Ok(Dirs {
+        base: game.get_base_path(),
+        saves: game.get_saves_path(),
+        backup_instance: game.get_backup_path().join("cloud").join("instance"),
+        backup_saves: game.get_backup_path().join("cloud"),
+    })
+}
+
+fn instance_name(uuid: &str) -> Result<String, String> {
+    let instance = parse_instance(uuid)?;
+    Ok(instance.read().unwrap().name.clone())
+}
+
+/// 一个云端实例在本机的绑定
+struct LocalBinding {
+    /// 本地实例 uuid
+    uuid: String,
+    /// 本地实例名
+    name: String,
+}
+
+/// 扫描本机实例的云绑定：云端 UUID → 本地实例
+///
+/// - `server`: 云服务器 id，只看绑定到这台服务器的实例
+///
+/// # 返回值
+///
+/// 云端 UUID 到本地实例的映射；没有绑定的实例不在表里
+fn local_bindings(server: Uuid) -> HashMap<String, LocalBinding> {
+    let mut bindings = HashMap::new();
+    for instance in mml_game::get_instances() {
+        let game = instance.read().unwrap();
+        let settings = gui_setting::load(&game);
+        if settings.cloud.server == Some(server)
+            && let Some(remote) = settings.cloud.remote_uuid
+        {
+            bindings.insert(
+                remote.to_string(),
+                LocalBinding {
+                    uuid: game.uuid.to_string(),
+                    name: game.name.clone(),
+                },
+            );
+        }
+    }
+    bindings
+}
+
+/// 云端实例是否已经绑定到本机
+///
+/// - `entry`: 云服务器条目
+/// - `remote`: 云端实例 UUID
+///
+/// # 返回值
+///
+/// 本机已有实例绑定到它时返回 true
+pub(crate) fn is_downloaded(entry: &cloud::Server, remote: &str) -> bool {
+    local_bindings(entry.id).contains_key(remote)
+}
+
+/// 读取网盘上这个实例的同步状态
+pub(super) async fn status(
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<CloudStatusDto, String> {
+    let status = store(entry, &config.remote_uuid)?.status().await.map_err(key)?;
+    Ok(CloudStatusDto {
+        enabled: status.enabled,
+        used: status.used,
+        quota: status.quota,
+        instance: match &status.config {
+            Some(item) => CloudInstanceDto {
+                exists: true,
+                time: item.time.clone(),
+                size: item.size,
+                // 网盘只存整包，拿不到文件数；0 表示未知，界面不显示这一段
+                files: 0,
+            },
+            None => CloudInstanceDto {
+                exists: false,
+                time: String::new(),
+                size: 0,
+                files: 0,
+            },
+        },
+        worlds: status
+            .worlds
+            .into_iter()
+            .map(|world| CloudWorldDto {
+                name: world.name,
+                time: world.time,
+                files: 0,
+                size: world.size,
+                backups: 0,
+                icon: String::new(),
+            })
+            .collect(),
+    })
+}
+
+/// 上传实例配置整包
+pub(super) async fn upload_config(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<bool, String> {
+    let dirs = dirs(uuid)?;
+    let paths = mml_cloud::storage::config_paths();
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let name = instance_name(uuid)?;
+    store(entry, &config.remote_uuid)?
+        .upload_config(&dirs.base, &refs, &name)
+        .await
+        .map_err(key)
+}
+
+/// 只上传选中的配置路径，未选中的保持云端版本
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `entry`: 云服务器条目
+/// - `paths`: 选中的相对路径，来自配置文件列表
+///
+/// # 返回值
+///
+/// true 表示有内容变化
+pub(super) async fn upload_config_selected(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    paths: &[String],
+) -> Result<bool, String> {
+    let dirs = dirs(uuid)?;
+    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let name = instance_name(uuid)?;
+    store(entry, &config.remote_uuid)?
+        .upload_config(&dirs.base, &refs, &name)
+        .await
+        .map_err(key)
+}
+
+/// 下载并应用实例配置整包
+pub(super) async fn download_config(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<bool, String> {
+    let dirs = dirs(uuid)?;
+    let (name, dir) = {
+        let instance = parse_instance(uuid)?;
+        let game = instance.read().unwrap();
+        (game.name.clone(), game.dir.clone())
+    };
+    let changed = store(entry, &config.remote_uuid)?
+        .download_config(&dirs.base, &dirs.backup_instance)
+        .await
+        .map_err(key)?;
+    if changed {
+        // game.json 也会同步；身份沿用云端会让重启后的分组、选中项与实例锁全部对不上
+        mml_cloud::archive::restore_instance_identity(&dirs.base, uuid, &name, &dir)
+            .map_err(key)?;
+    }
+    Ok(changed)
+}
+
+/// 把云端实例的配置整包下载到一个空目录
+///
+/// 添加实例时本机还没有实例目录，不能复用 [`download_config`]。
+///
+/// - `entry`: 云服务器条目
+/// - `remote`: 云端实例 UUID
+/// - `root`: 下载目标目录
+/// - `backup`: 被覆盖文件的备份父目录
+pub(crate) async fn download_instance(
+    entry: &cloud::Server,
+    remote: &str,
+    root: &Path,
+    backup: &Path,
+) -> Result<(), String> {
+    store(entry, remote)?
+        .download_config(root, backup)
+        .await
+        .map_err(key)?;
+    Ok(())
+}
+
+/// 上传一个存档整包
+pub(super) async fn upload_world(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    name: &str,
+) -> Result<bool, String> {
+    let dirs = dirs(uuid)?;
+    store(entry, &config.remote_uuid)?
+        .upload_world(&dirs.saves.join(name), name)
+        .await
+        .map_err(key)
+}
+
+/// 下载并应用一个存档整包
+pub(super) async fn download_world(
+    uuid: &str,
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    name: &str,
+) -> Result<bool, String> {
+    let dirs = dirs(uuid)?;
+    store(entry, &config.remote_uuid)?
+        .download_world(&dirs.saves.join(name), &dirs.backup_saves.join(name), name)
+        .await
+        .map_err(key)
+}
+
+/// 删除云端的一个存档整包
+pub(super) async fn delete_world(
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+    name: &str,
+) -> Result<(), String> {
+    store(entry, &config.remote_uuid)?
+        .delete_world(name)
+        .await
+        .map_err(key)
+}
+
+/// 网盘上是否已经有这份实例的目录
+pub(super) async fn exists(entry: &cloud::Server, remote: &str) -> Result<bool, String> {
+    store(entry, remote)?.exists().await.map_err(key)
+}
+
+/// 在网盘上建立这份实例的目录
+pub(super) async fn create_instance(
+    uuid: &str,
+    entry: &cloud::Server,
+    remote: &str,
+) -> Result<(), String> {
+    let name = instance_name(uuid)?;
+    store(entry, remote)?.create(&name).await.map_err(key)
+}
+
+/// 列出网盘上已有的实例目录
+pub(crate) async fn list_instances(
+    entry: &cloud::Server,
+) -> Result<Vec<CloudRemoteInstanceDto>, String> {
+    let store = store(entry, "")?;
+    let list = store.list_instances().await.map_err(key)?;
+    let bindings = local_bindings(entry.id);
+    Ok(list
+        .into_iter()
+        .map(|item| {
+            let local = bindings.get(&item.uuid);
+            CloudRemoteInstanceDto {
+                uuid: item.uuid,
+                name: item.name,
+                downloaded: local.is_some(),
+                local_uuid: local.map(|value| value.uuid.clone()).unwrap_or_default(),
+                local_name: local.map(|value| value.name.clone()).unwrap_or_default(),
+            }
+        })
+        .collect())
+}

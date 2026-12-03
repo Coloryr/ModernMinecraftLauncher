@@ -88,7 +88,11 @@ pub fn source_candidates(
         if from.is_empty() || to.is_empty() {
             continue;
         }
-        if url.len() < from.len() || !url[..from.len()].eq_ignore_ascii_case(&from) {
+        // 用前缀比较，不能直接切片：From 里可能有非 ASCII
+        if !url
+            .get(..from.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(&from))
+        {
             continue;
         }
         let candidate = format!("{to}{}", &url[from.len()..]);

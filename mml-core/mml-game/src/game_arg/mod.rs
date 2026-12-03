@@ -358,14 +358,27 @@ impl InstanceSettingObj {
                 if v2 {
                     "io.github.zekerzhayard.forgewrapper.installer.Main".to_string()
                 } else if self.loader == LoaderType::NeoForge {
-                    self.get_neoforge().unwrap().main_class.clone()
+                    self.get_neoforge()
+                        .map(|item| item.main_class.clone())
+                        .ok_or(ErrorType::InstanceLoaderVersionMissing)?
                 } else {
-                    self.get_forge().unwrap().main_class.clone()
+                    self.get_forge()
+                        .map(|item| item.main_class.clone())
+                        .ok_or(ErrorType::InstanceLoaderVersionMissing)?
                 }
             }
-            LoaderType::Cleanroom => self.get_forge().unwrap().main_class.clone(),
-            LoaderType::Fabric => self.get_fabric().unwrap().main_class.clone(),
-            LoaderType::Quilt => self.get_quilt().unwrap().main_class.clone(),
+            LoaderType::Cleanroom => self
+                .get_forge()
+                .map(|item| item.main_class.clone())
+                .ok_or(ErrorType::InstanceLoaderVersionMissing)?,
+            LoaderType::Fabric => self
+                .get_fabric()
+                .map(|item| item.main_class.clone())
+                .ok_or(ErrorType::InstanceLoaderVersionMissing)?,
+            LoaderType::Quilt => self
+                .get_quilt()
+                .map(|item| item.main_class.clone())
+                .ok_or(ErrorType::InstanceLoaderVersionMissing)?,
             LoaderType::OptiFine => "com.coloryr.optifinewrapper.OptifineWrapper".to_string(),
             LoaderType::Custom => self.get_custom_loader_mainclass(),
         })

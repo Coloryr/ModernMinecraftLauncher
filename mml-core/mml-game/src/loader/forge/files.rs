@@ -9,9 +9,12 @@ impl InstanceSettingObj {
     ///
     /// 返回加载器与安装器各自的下载项列表；下载或解析失败返回对应错误
     pub async fn get_forge_libs(&self) -> CoreResult<ForgeGetFilesObj> {
+        let Some(loader_version) = self.loader_version.as_ref() else {
+            return Err(ErrorType::InstanceLoaderVersionMissing);
+        };
         get_forge_libs(
             &self.version,
-            &self.loader_version.as_ref().unwrap(),
+            loader_version,
             self.loader == LoaderType::NeoForge,
             self.loader == LoaderType::Cleanroom,
         )
@@ -26,7 +29,9 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_forge_installer(&self, hash: bool) -> FileItemObj {
-        build_forge_installer(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        // 这些 build_* 返回的是下载项本身，没有加载器版本时给空串，由下载失败暴露问题
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_forge_installer(&self.version, &loader_version, hash).await
     }
 
     /// 创建 Forge universal 包下载项目
@@ -37,7 +42,8 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_forge_universal(&self, hash: bool) -> FileItemObj {
-        build_forge_universal(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_forge_universal(&self.version, &loader_version, hash).await
     }
 
     /// 创建 Forge client 包下载项目
@@ -48,6 +54,7 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项
     pub async fn build_forge_client(&self, hash: bool) -> FileItemObj {
-        build_forge_client(&self.version, &self.loader_version.as_ref().unwrap(), hash).await
+        let loader_version = self.loader_version.clone().unwrap_or_default();
+        build_forge_client(&self.version, &loader_version, hash).await
     }
 }

@@ -55,6 +55,9 @@ impl InstanceSettingObj {
     ///
     /// 返回下载项列表；版本不存在或拿不到下载地址返回 `DataNotFound`
     pub async fn get_optifine_libs(&self) -> CoreResult<Vec<FileItemObj>> {
-        get_optifine_libs(&self.version, &self.loader_version.as_ref().unwrap()).await
+        let Some(loader_version) = self.loader_version.as_ref() else {
+            return Err(ErrorType::InstanceLoaderVersionMissing);
+        };
+        get_optifine_libs(&self.version, loader_version).await
     }
 }

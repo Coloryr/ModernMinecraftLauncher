@@ -304,7 +304,8 @@ impl ArchiveHandle for ZipReader {
             return Err(read_error(name));
         }
 
-        let mut buf = Vec::with_capacity(entry.size() as usize);
+        // 预分配长度取自压缩包头部，伪造一个超大值时 with_capacity 会直接 panic
+        let mut buf = Vec::new();
         entry.read_to_end(&mut buf).map_err(read_error)?;
         Ok(buf)
     }

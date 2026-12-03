@@ -265,7 +265,10 @@ pub async fn get_xbox(token: &str) -> CoreResult<XBoxLiveResObj> {
     let data = mml_net::get_login_client()
         .post_json_get_json::<_, XBoxLoginResObj>(urls::XBOX_LIVE, &obj)
         .await?;
-    let item = &data.display_claims.xui[0];
+    // 服务端可能回 200 但没给 DisplayClaims，取不到就按登录失败处理
+    let Some(item) = data.display_claims.xui.first() else {
+        return Err(ErrorType::OAuthGetTokenEmpty);
+    };
     let token = data.token;
     let uhs = item.uhs.clone();
 
@@ -299,7 +302,10 @@ pub async fn get_xsts(token: &str) -> CoreResult<XBoxLiveResObj> {
     let data = mml_net::get_login_client()
         .post_json_get_json::<_, XBoxLoginResObj>(urls::XSTS, &obj)
         .await?;
-    let item = &data.display_claims.xui[0];
+    // 服务端可能回 200 但没给 DisplayClaims，取不到就按登录失败处理
+    let Some(item) = data.display_claims.xui.first() else {
+        return Err(ErrorType::OAuthGetTokenEmpty);
+    };
     let token = data.token;
     let uhs = item.uhs.clone();
 

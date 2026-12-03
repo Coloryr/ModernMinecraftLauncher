@@ -21,7 +21,7 @@ use crate::{
     config::cloud::{self, CloudServer},
     dtos::integration_dto::CloudRemoteInstanceDto,
     gui_setting::{self, GameCloudSettingObj},
-    windows::{add::instance_gui, parse_group_id},
+    windows::{add::instance_gui, parse_group_id, resource::cloud_storage},
 };
 
 use super::create::prepare::prepare;
@@ -33,16 +33,6 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
-}
-
-/// 按 id 取云服务器配置。
-fn server_of(server_id: &str) -> Result<CloudServer, String> {
-    let id = Uuid::parse_str(server_id).map_err(|_| "err.uuid".to_string())?;
-    cloud::get()
-        .mml_servers()
-        .find(|server| server.id == id)
-        .and_then(|server| server.mml())
-        .ok_or_else(|| "err.cloudNoServer".to_string())
 }
 
 /// 用服务器配置建云同步客户端。
@@ -96,7 +86,15 @@ fn finish_instance(instance: &mml_game::GameInstance, remote: Uuid, server: Uuid
 #[gui_macros::ipc_group("add")]
 #[gui_macros::command]
 pub async fn add_cloud_instances(server_id: String) -> Result<Vec<CloudRemoteInstanceDto>, String> {
-    let server = server_of(&server_id)?;
+    let id = Uuid::parse_str(&server_id).map_err(|_| "err.uuid".to_string())?;
+    let entry = cloud::get()
+        .entry(id)
+        .cloned()
+        .ok_or_else(|| "err.cloudNoServer".to_string())?;
+    if entry.kind == cloud::Kind::Openlist {
+        return cloud_storage::list_instances(&entry).await;
+    }
+    let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
     let client = client_of(&server)?;
     let list: Vec<RemoteInstance> = client
         .instances()
@@ -143,21 +141,35 @@ pub async fn add_cloud_instance(
     let name = name.trim().to_string();
     mml_game::check_name(&name).map_err(|error| error.to_string())?;
     let remote = Uuid::parse_str(&remote_uuid).map_err(|_| "err.uuid".to_string())?;
-    let server = server_of(&server_id)?;
-    if local_bindings(server.id).contains_key(&remote.to_string()) {
+    let id = Uuid::parse_str(&server_id).map_err(|_| "err.uuid".to_string())?;
+    let entry = cloud::get()
+        .entry(id)
+        .cloned()
+        .ok_or_else(|| "err.cloudNoServer".to_string())?;
+    let bound = if entry.kind == cloud::Kind::Openlist {
+        cloud_storage::is_downloaded(&entry, &remote.to_string())
+    } else {
+        local_bindings(entry.id).contains_key(&remote.to_string())
+    };
+    if bound {
         return Err("err.cloudDownloaded".to_string());
     }
-    let client = client_of(&server)?;
 
     let _prepared = prepare(&window)?;
     let temp = TempDir(std::env::temp_dir().join("mml-cloud-add").join(Uuid::new_v4().to_string()));
     let source = temp.0.join("instance");
     let backups = temp.0.join("backups");
     std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
-    client
-        .download_config(&remote.to_string(), &source, &backups, &Manifest::new())
-        .await
-        .map_err(|error| error.key.to_string())?;
+    if entry.kind == cloud::Kind::Openlist {
+        cloud_storage::download_instance(&entry, &remote.to_string(), &source, &backups).await?;
+    } else {
+        let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
+        let client = client_of(&server)?;
+        client
+            .download_config(&remote.to_string(), &source, &backups, &Manifest::new())
+            .await
+            .map_err(|error| error.key.to_string())?;
+    }
 
     let mut obj: InstanceSettingObj =
         serialize_tools::json_from_file(&source.join("game.json"))
@@ -173,7 +185,7 @@ pub async fn add_cloud_instance(
     .map_err(|error| error.to_string())?
     .map_err(|error| error.to_string())?;
 
-    if let Err(error) = finish_instance(&created, remote, server.id, &source) {
+    if let Err(error) = finish_instance(&created, remote, entry.id, &source) {
         let uuid = created.read().unwrap().uuid;
         let _ = mml_game::delete_instance(&uuid);
         return Err(error);

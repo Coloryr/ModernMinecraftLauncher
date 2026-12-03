@@ -331,6 +331,9 @@ pub const LOBBY_FRP_LOGIN: &str = "err.lobbyFrpLogin";
 pub const LOBBY_FRP_LOGIN_FAILED: &str = "err.lobbyFrpLoginFailed";
 /// OpenFrp 远程登录等待超时
 pub const LOBBY_FRP_LOGIN_TIMEOUT: &str = "err.lobbyFrpLoginTimeout";
+/// 选中的云同步服务器已被删除，下拉里还留着死 id
+pub const CLOUD_SERVER_GONE: &str = "err.cloudServerGone";
+
 #[cfg(test)]
 #[path = "../tests/unit/err_keys_tests.rs"]
 mod tests;

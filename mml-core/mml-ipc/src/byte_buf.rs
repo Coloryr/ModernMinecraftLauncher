@@ -41,8 +41,12 @@ impl ByteBufExt for BytesMut {
     }
 
     fn read_string(&mut self) -> String {
-        let len = self.get_i32() as usize;
-        let bytes = self.split_to(len).to_vec();
+        let len = self.get_i32();
+        // 长度是远端给的：负数或超出剩余字节都按空串处理，split_to 越界会 panic
+        if len <= 0 || self.len() < len as usize {
+            return String::new();
+        }
+        let bytes = self.split_to(len as usize).to_vec();
         String::from_utf8(bytes).unwrap_or_else(|_| String::new())
     }
 

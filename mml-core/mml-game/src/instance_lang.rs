@@ -165,10 +165,10 @@ fn read_lang_name(hash: &str, code: &str, legacy: bool) -> Option<String> {
 /// [`assets_path::read_assets_text`]，那个失败时会记一条错误日志，而这里一次要读上百个
 /// 语言文件，资源没下全就会把日志刷满。
 fn read_object_lang_name(hash: &str, legacy: bool) -> Option<String> {
-    if hash.len() < 2 {
+    let Some(prefix) = hash.get(..2) else {
         return None;
-    }
-    let file = assets_path::get_obj_dir().join(&hash[..2]).join(hash);
+    };
+    let file = assets_path::get_obj_dir().join(prefix).join(hash);
     lang_name_from_file(&file, legacy)
 }
 

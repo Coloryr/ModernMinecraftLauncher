@@ -105,7 +105,8 @@ function capacityOf(server: CloudServerDto): string {
 /** 可用状态：连不上、空间已满、正常 */
 function availableOf(server: CloudServerDto): { text: string; tone: string } {
   const status = statusOf(server.id);
-  if (checking.value || !status) return { text: t("winSettings.cloudChecking"), tone: "" };
+  if (checking.value) return { text: t("winSettings.cloudChecking"), tone: "" };
+  if (!status) return { text: t("winSettings.cloudUnknown"), tone: "" };
   if (!status.online) return { text: t("winSettings.cloudUnavailable"), tone: "is-fail" };
   if (status.hasCapacity && status.quota > 0 && status.used >= status.quota) {
     return { text: t("winSettings.cloudFull"), tone: "is-warn" };
@@ -116,7 +117,8 @@ function availableOf(server: CloudServerDto): { text: string; tone: string } {
 /** 链接状态：连得上 / 连不上 */
 function linkOf(server: CloudServerDto): { text: string; tone: string } {
   const status = statusOf(server.id);
-  if (checking.value || !status) return { text: t("winSettings.cloudChecking"), tone: "" };
+  if (checking.value) return { text: t("winSettings.cloudChecking"), tone: "" };
+  if (!status) return { text: t("winSettings.cloudUnknown"), tone: "" };
   return status.online
     ? { text: t("winSettings.cloudLinked"), tone: "is-ok" }
     : { text: t("winSettings.cloudLinkFailed"), tone: "is-fail" };

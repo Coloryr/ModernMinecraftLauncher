@@ -289,7 +289,7 @@ impl InstanceSettingObj {
         }
 
         // 创建启动器自定义JVM参数
-        let java_version = obj.java_versions.iter().next().copied().unwrap_or(8);
+        let java_version = obj.java_versions.iter().copied().min().unwrap_or(8);
         let jvm_args = self
             .make_jvm_arg(
                 &arg.auth,

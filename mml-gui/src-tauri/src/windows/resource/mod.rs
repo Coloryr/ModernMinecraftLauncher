@@ -13,6 +13,7 @@
 // windows::resource::screenshots::...，私有模块在这里会 E0603
 pub(crate) mod auto_mark;
 pub(crate) mod cloud;
+pub(crate) mod cloud_storage;
 pub(crate) mod datapacks;
 pub(crate) mod dep_tree;
 pub(crate) mod folder;

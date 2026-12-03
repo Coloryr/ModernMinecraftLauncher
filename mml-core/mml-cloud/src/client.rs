@@ -67,6 +67,20 @@ pub struct RemoteInstance {
     pub name: String,
 }
 
+/// 云端实例的总览
+pub struct Snapshot {
+    /// 当前客户端已用字节。
+    pub used: u64,
+    /// 当前客户端配额，单位字节。
+    pub quota: u64,
+    /// 实例是否开放同步。
+    pub enabled: bool,
+    /// 云端配置；未启用或还没上传时为空。
+    pub config: Option<ConfigInfo>,
+    /// 云端存档；未启用时为空。
+    pub worlds: Vec<World>,
+}
+
 /// 含超时与鉴权头的云同步客户端。
 pub struct Client {
     /// 规范化后的服务器设置。
@@ -228,6 +242,54 @@ impl Client {
         Ok(serde_json::from_value(
             self.json("getconfiginfo", uuid, "").await?,
         )?)
+    }
+
+    /// 读取一份云端实例的总览：配额、配置信息与存档列表。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    pub async fn snapshot(&self, uuid: &str) -> Result<Snapshot> {
+        let storage = self.storage().await?;
+        let state = self.state(uuid).await?;
+        let mut config = None;
+        let mut worlds = Vec::new();
+        if state.have {
+            config = match self.config_info(uuid).await {
+                Ok(info) => Some(info),
+                Err(error) if error.key == "err.cloudMissing" => None,
+                Err(error) => return Err(error),
+            };
+            worlds = self.worlds(uuid).await?;
+        }
+        Ok(Snapshot {
+            used: storage.used,
+            quota: storage.size,
+            enabled: state.have,
+            config,
+            worlds,
+        })
+    }
+
+    /// 扫描本地实例配置并上传差异。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    pub async fn upload_instance(&self, uuid: &str, root: &Path) -> Result<bool> {
+        let paths = crate::storage::config_paths();
+        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+        let manifest = archive::scan_paths(root, &refs)?;
+        self.upload_config(uuid, root, &manifest).await
+    }
+
+    /// 扫描本地实例配置并下载差异、应用到本地。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    /// - `backups`: 被覆盖文件的备份父目录
+    pub async fn download_instance(&self, uuid: &str, root: &Path, backups: &Path) -> Result<bool> {
+        let paths = crate::storage::config_paths();
+        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+        let manifest = archive::scan_paths(root, &refs)?;
+        self.download_config(uuid, root, backups, &manifest).await
     }
 
     /// 读取云端实例配置的文件清单。
@@ -454,17 +516,17 @@ impl Client {
         Ok(serde_json::from_value(value["backup"].clone())?)
     }
 
-    /// 下载一份云端备份并应用到本地存档目录。
+    /// 下载一份云端备份并整目录替换本地存档。
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `name`: 存档目录名
     /// - `id`: 备份 id
     /// - `root`: 本地存档目录
-    /// - `backups`: 被覆盖文件的备份父目录
+    /// - `backups`: 原存档的备份父目录
     ///
     /// # 返回值
     ///
-    /// 应用成功时返回空结果。
+    /// 应用或本地已与备份一致时返回空结果。
     pub async fn download_world_backup(
         &self,
         uuid: &str,
@@ -475,13 +537,21 @@ impl Client {
     ) -> Result<()> {
         archive::validate_name(name)?;
         archive::validate_name(id)?;
+        let local = archive::scan(root)?;
         let bytes = Self::response(
             self.request("pullworldbackup", uuid, name)
                 .header("backup", id)
-                .header("content-type", "application/zip"),
+                .json(&local),
         )
         .await?;
-        archive::apply_scoped(root, &bytes, backups)?;
+        if serde_json::from_slice::<Value>(&bytes).is_ok() {
+            return Ok(());
+        }
+        // 网络等待期间本地有修改时拒绝覆盖
+        if archive::scan(root)? != local {
+            return Err(Error::new("err.cloudConflict"));
+        }
+        archive::apply(root, &bytes, backups)?;
         Ok(())
     }
 

@@ -10,6 +10,7 @@ pub mod client;
 pub mod link;
 pub mod onedrive;
 pub mod openlist;
+pub mod storage;
 
 /// 相对文件名到 SHA1 的映射，排序保证修订号稳定。
 pub type Manifest = BTreeMap<String, String>;
@@ -57,7 +58,11 @@ impl Error {
             102 => "err.cloudMissing",
             104 => "err.cloudQuota",
             105 => "err.cloudConflict",
+            106 => "err.cloudPath",
+            107 => "err.cloudArchive",
+            108 => "err.cloudBusy",
             300 => "err.cloudAuth",
+            500 => "err.cloudIo",
             _ => "err.cloudProtocol",
         })
     }

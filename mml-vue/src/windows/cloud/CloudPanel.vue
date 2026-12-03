@@ -2,19 +2,30 @@
 // 云同步窗口的内容区：当前服务器 + 当前实例的实例同步、存档镜像与备份。
 // 连接参数由设置里的服务器条目提供，这里不再编辑地址与密钥。
 import { computed, ref, watch } from "vue";
-import { commands, type CloudBackupDto, type CloudConfigDto, type CloudConfigFileDto, type CloudStatusDto, type SaveItemDto } from "../../lib/bindings";
+import {
+  commands,
+  type CloudBackupDto,
+  type CloudConfigDto,
+  type CloudConfigFileDto,
+  type CloudRemoteInstanceDto,
+  type CloudStatusDto,
+  type SaveItemDto,
+} from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { stripFormatting } from "../../lib/formatting";
 import { showToast } from "../../lib/toast";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
+import TabRail from "../../components/ui/TabRail.vue";
 
 const props = defineProps<{
   /** 当前实例 UUID */
   uuid: string;
   /** 当前云服务器 id */
   serverId: string;
+  /** 当前云服务器类型：mml / openlist；OneDrive 目前不参与实例同步 */
+  kind: string;
 }>();
 const emit = defineEmits<{
   /** 同步期间锁住窗口上的其它操作 */
@@ -34,15 +45,44 @@ const busy = ref(false);
 const error = ref("");
 const config = ref<CloudConfigDto | null>(null);
 const status = ref<CloudStatusDto | null>(null);
+/** 当前实例是否已绑定这台服务器；已绑定的暂停实例才有可恢复的云端实例 */
+const bound = ref(false);
 const saves = ref<SaveItemDto[]>([]);
 const pending = ref<{ kind: PendingKind; name: string; id?: string } | null>(null);
 const bindOpen = ref(false);
 const bindUuid = ref("");
+const bindList = ref<CloudRemoteInstanceDto[]>([]);
+const bindLoading = ref(false);
 const expanded = ref("");
 const backups = ref<CloudBackupDto[]>([]);
 const backupNote = ref("");
 const configFiles = ref<CloudConfigFileDto[]>([]);
 const checkedPaths = ref<string[]>([]);
+
+type CloudTab = "instance" | "config" | "worlds";
+
+/** 左侧标签：实例状态 / 配置文件 / 存档 */
+const tab = ref<CloudTab>("instance");
+const railItems = computed(() => [
+  {
+    id: "instance" as const,
+    icon: "cloud" as const,
+    label: t("cloud.tabInstance"),
+    desc: t("cloud.tabInstanceDesc"),
+  },
+  {
+    id: "config" as const,
+    icon: "document" as const,
+    label: t("cloud.tabConfig"),
+    desc: t("cloud.tabConfigDesc"),
+  },
+  {
+    id: "worlds" as const,
+    icon: "archive" as const,
+    label: t("cloud.tabWorlds"),
+    desc: t("cloud.tabWorldsDesc"),
+  },
+]);
 
 /** 配置文件是否全选 */
 const allChecked = computed(
@@ -62,14 +102,24 @@ const rows = computed(() => {
     remote: status.value?.worlds.find((world) => world.name === name),
   }));
 });
+/** 已绑定但处于暂停：给「恢复同步」入口，不再当作还没建过云端实例 */
+const pausedBound = computed(
+  () => props.kind === "mml" && !status.value?.enabled && bound.value,
+);
 const instanceText = computed(() => {
   const info = status.value?.instance;
   if (!info?.exists) return "";
-  return t("cloud.instanceInfo", {
-    time: formatTime(Date.parse(info.time)),
-    size: formatSize(info.size),
-    files: info.files,
-  });
+  // 网盘同步只有整包、没有文件数：files 为 0 表示未知，不显示这一段
+  return info.files === 0
+    ? t("cloud.instanceInfoSize", {
+        time: formatTime(Date.parse(info.time)),
+        size: formatSize(info.size),
+      })
+    : t("cloud.instanceInfo", {
+        time: formatTime(Date.parse(info.time)),
+        size: formatSize(info.size),
+        files: info.files,
+      });
 });
 const confirmText = computed(() => {
   const action = pending.value;
@@ -103,6 +153,8 @@ async function reload() {
     const snapshotConfig = await commands.resource.cloudGetConfig(props.uuid, props.serverId);
     config.value = snapshotConfig;
     saves.value = await commands.resource.listSaves(props.uuid);
+    // 暂停与「还没绑定过」都返回 enabled=false，只能靠本地绑定区分这两种状态
+    bound.value = (await commands.resource.cloudBoundServer(props.uuid)) === props.serverId;
     status.value = await commands.resource.cloudStatus(props.uuid, snapshotConfig);
     await syncConfigFiles();
   });
@@ -164,11 +216,14 @@ async function downloadConfig() {
   });
 }
 
-async function toggle() {
+/** 暂停或恢复同步；OpenList 后端不区分开关，界面只给 MML 显示这组按钮 */
+async function setEnabled(enabled: boolean) {
   await run(async () => {
     const current = snapshot();
-    await commands.resource.cloudSetEnabled(props.uuid, current, false);
+    await commands.resource.cloudSetEnabled(props.uuid, current, enabled);
     status.value = await commands.resource.cloudStatus(props.uuid, current);
+    // 恢复后配置页才重新有清单可勾选，暂停时顺带清空
+    await syncConfigFiles();
   });
 }
 
@@ -182,16 +237,42 @@ async function createInstance() {
   });
 }
 
-/** 绑定另一台电脑已经建好的云端实例。 */
+/** 打开绑定弹窗，读取这台服务器上的云端实例列表 */
+async function openBind() {
+  bindOpen.value = true;
+  bindList.value = [];
+  bindUuid.value = "";
+  bindLoading.value = true;
+  error.value = "";
+  try {
+    bindList.value = await commands.add.cloudInstances(props.serverId);
+    const first = bindList.value.find((item) => !item.downloaded);
+    bindUuid.value = first?.uuid ?? "";
+  } catch (reason) {
+    error.value = tErr(reason);
+  } finally {
+    bindLoading.value = false;
+  }
+}
+
+/** 关闭绑定弹窗并清掉列表 */
+function closeBind() {
+  bindOpen.value = false;
+  bindList.value = [];
+  bindUuid.value = "";
+}
+
+/** 绑定选中的云端实例。 */
 async function bindExisting() {
   const remote = bindUuid.value.trim();
   if (!remote) return;
+  // 已在本机绑定过的实例不能再绑一次
+  if (bindList.value.find((item) => item.uuid === remote)?.downloaded) return;
   await run(async () => {
     config.value = await commands.resource.cloudBindInstance(props.uuid, props.serverId, remote);
     status.value = await commands.resource.cloudStatus(props.uuid, snapshot());
     await syncConfigFiles();
-    bindOpen.value = false;
-    bindUuid.value = "";
+    closeBind();
     showToast(t("cloud.bound"));
   });
 }
@@ -255,8 +336,10 @@ async function execute() {
       showToast(t("cloud.backupDeleted"));
       if (expanded.value === action.name) await loadBackups(action.name);
     } else {
-      // 存档同步前固定先同步实例配置与资源包
-      await commands.resource.cloudSyncInstance(props.uuid, current, action.kind);
+      // 只有传存档才需要先同步实例配置；delete 后端不接受这个方向，直接删云端
+      if (action.kind === "upload" || action.kind === "download") {
+        await commands.resource.cloudSyncInstance(props.uuid, current, action.kind);
+      }
       const changed = await commands.resource.cloudTransfer(props.uuid, current, action.name, action.kind);
       pending.value = null;
       showToast(t(changed ? "cloud.done" : "cloud.unchanged"));
@@ -274,16 +357,24 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 </script>
 
 <template>
-  <section class="cloud-panel flex min-h-0 flex-1 flex-col gap-3">
-    <div v-if="status" class="cloud-status flex items-center justify-between gap-3 rounded-card bg-accent-soft p-3">
+  <section class="cloud-panel flex min-h-0 flex-1">
+    <TabRail v-model="tab" :items="railItems" />
+    <div class="cloud-body flex flex-1 min-w-0 flex-col gap-3 overflow-y-auto">
+      <template v-if="tab === 'instance'">
+        <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+        <template v-else>
+    <div class="cloud-status flex items-center justify-between gap-3 rounded-card bg-accent-soft p-3">
       <div>
         <strong>{{ t(status.enabled ? "cloud.enabled" : "cloud.paused") }}</strong>
         <p class="field-hint">{{ t("cloud.storage", {
           used: formatSize(status.used), quota: formatSize(status.quota)
           }) }}</p>
       </div>
-      <BaseButton v-if="status.enabled" size="sm" :disabled="busy" @click="toggle">
+      <BaseButton v-if="status.enabled && kind === 'mml'" size="sm" :disabled="busy" @click="setEnabled(false)">
         {{ t("cloud.pause") }}
+      </BaseButton>
+      <BaseButton v-else-if="pausedBound" size="sm" :disabled="busy" @click="setEnabled(true)">
+        {{ t("cloud.resume") }}
       </BaseButton>
     </div>
 
@@ -302,7 +393,21 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       </div>
     </div>
 
-    <div v-if="status && status.enabled" class="cloud-config flex flex-col gap-2 rounded-card border border-border p-3">
+          <div v-else-if="!pausedBound" class="cloud-create flex flex-col gap-2 rounded-card border border-border p-3">
+            <strong>{{ t("cloud.cloudInstance") }}</strong>
+            <p class="field-hint">{{ t("cloud.bindHint") }}</p>
+            <div class="cloud-actions flex flex-wrap gap-2">
+              <BaseButton size="sm" :disabled="busy" @click="createInstance">{{ t("cloud.createInstance") }}</BaseButton>
+              <BaseButton size="sm" :disabled="busy" @click="openBind">{{ t("cloud.bindExisting") }}</BaseButton>
+            </div>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="tab === 'config'">
+        <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+        <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
+    <div v-else class="cloud-config flex flex-col gap-2 rounded-card border border-border p-3">
       <div class="flex items-center justify-between gap-2">
         <label class="flex items-center gap-2">
           <input type="checkbox" :checked="allChecked" @change="toggleAll"
@@ -329,21 +434,24 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         </label>
       </div>
     </div>
+      </template>
 
+      <template v-else>
     <div class="cloud-toolbar flex items-center justify-between gap-3">
       <h4>{{ t("cloud.worlds") }}</h4>
-      <BaseButton size="sm" :disabled="busy" @click="refresh">{{ t("cloud.refresh") }}</BaseButton>
-    </div>
-    <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
-    <div v-else-if="!status.enabled" class="cloud-create flex flex-col gap-2 rounded-card border border-border p-3">
-      <strong>{{ t("cloud.cloudInstance") }}</strong>
-      <p class="field-hint">{{ t("cloud.bindHint") }}</p>
-      <div class="cloud-actions flex flex-wrap gap-2">
-        <BaseButton size="sm" :disabled="busy" @click="createInstance">{{ t("cloud.createInstance") }}</BaseButton>
-        <BaseButton size="sm" :disabled="busy" @click="bindOpen = true">{{ t("cloud.bindExisting") }}</BaseButton>
+      <div class="flex flex-wrap items-center gap-2">
+        <p v-if="busy" class="field-hint" role="status">{{ t("cloud.working") }}</p>
+        <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="backupsFolder">
+          {{ t("cloud.backups") }}
+        </BaseButton>
+        <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="refresh">
+          {{ t("cloud.refresh") }}
+        </BaseButton>
       </div>
     </div>
-    <div v-else class="cloud-list flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+    <p v-if="!status" class="empty-tip">{{ t("cloud.connectHint") }}</p>
+    <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
+    <div v-else class="cloud-list flex flex-col gap-2.5">
       <p v-if="!rows.length" class="empty-tip">{{ t("cloud.empty") }}</p>
       <article v-for="row in rows" :key="row.name"
         class="cloud-world flex flex-col gap-2 rounded-card border border-border p-3 [overflow-wrap:anywhere]">
@@ -359,7 +467,9 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                 t("cloud.remoteAbsent") }}
             </p>
             <p v-if="row.remote" class="field-hint">
-              {{ t("cloud.remoteSize", { size: formatSize(row.remote.size), files: row.remote.files }) }}
+              {{ row.remote.files === 0
+                ? t("cloud.remoteSizeOnly", { size: formatSize(row.remote.size) })
+                : t("cloud.remoteSize", { size: formatSize(row.remote.size), files: row.remote.files }) }}
             </p>
           </div>
         </div>
@@ -370,7 +480,8 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             t("cloud.download") }}</BaseButton>
           <BaseButton size="sm" variant="danger" :disabled="busy || !row.remote"
             @click="request(row.name, 'delete')">{{ t("cloud.delete") }}</BaseButton>
-          <BaseButton v-if="row.remote" size="sm" variant="ghost" :disabled="busy" @click="toggleBackups(row.name)">
+          <BaseButton v-if="kind === 'mml' && row.remote" size="sm" variant="ghost" :disabled="busy"
+            @click="toggleBackups(row.name)">
             {{ t("cloud.showBackups") }} ({{ row.remote.backups }})
           </BaseButton>
         </div>
@@ -413,19 +524,26 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       </article>
     </div>
 
-    <div class="flex items-center justify-between gap-2">
-      <BaseButton size="sm" :disabled="busy" @click="backupsFolder">{{ t("cloud.backups") }}</BaseButton>
-      <p v-if="busy" class="field-hint" role="status">{{ t("cloud.working") }}</p>
-    </div>
-    <p v-if="error" class="cloud-error text-ctl text-red" role="alert">{{ error }}</p>
+      </template>
 
-    <BaseModal v-if="bindOpen" :title="t('cloud.bindTitle')" :close-disabled="busy" @close="bindOpen = false">
+      <p v-if="error" class="cloud-error text-ctl text-red" role="alert">{{ error }}</p>
+    </div>
+
+    <BaseModal v-if="bindOpen" :title="t('cloud.bindTitle')" :close-disabled="busy" @close="closeBind">
       <p class="modal-text">{{ t("cloud.bindText") }}</p>
-      <input v-model="bindUuid" class="field-input" :disabled="busy" spellcheck="false"
-        :placeholder="t('cloud.bindUuidPlaceholder')" />
+      <p v-if="bindLoading" class="field-hint">{{ t("cloud.bindLoading") }}</p>
+      <select v-else-if="bindList.length" v-model="bindUuid" class="field-select" :disabled="busy"
+        :aria-label="t('cloud.bindTitle')">
+        <option v-for="item in bindList" :key="item.uuid" :value="item.uuid" :disabled="item.downloaded">
+          {{ item.downloaded
+            ? `${item.name} · ${t("cloud.bindDownloaded", { local: item.localName })}`
+            : item.name }}
+        </option>
+      </select>
+      <p v-else class="field-hint">{{ t("cloud.bindEmpty") }}</p>
       <div class="modal-actions">
-        <BaseButton :disabled="busy" @click="bindOpen = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton :disabled="busy || !bindUuid.trim()" @click="bindExisting">{{ t("cloud.bindAction") }}</BaseButton>
+        <BaseButton :disabled="busy" @click="closeBind">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton :disabled="busy || !bindUuid" @click="bindExisting">{{ t("cloud.bindAction") }}</BaseButton>
       </div>
       <p v-if="error" class="cloud-error mt-3 text-ctl text-red" role="alert">{{ error }}</p>
     </BaseModal>
@@ -442,6 +560,14 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 </template>
 
 <style scoped>
+/* 卡片统一给表面底色：背景图模式下只描边会变成一圈几乎看不见的淡框 */
+.cloud-create,
+.cloud-instance,
+.cloud-config,
+.cloud-world {
+  background: var(--bg-side);
+}
+
 .save-icon {
   width: 48px;
   height: 48px;
@@ -499,6 +625,10 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   flex-shrink: 0;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+}
+
+.cloud-body {
+  padding: 14px 16px 16px;
 }
 
 .cloud-panel h4 {

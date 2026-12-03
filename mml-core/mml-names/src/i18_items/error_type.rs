@@ -379,6 +379,12 @@ pub enum ErrorType {
     InstanceLoaderVersionMissing,
     /// 自定义加载器文件不存在
     InstanceLoaderFileMissing,
+    /// 外置登录缺少注入器文件或服务端地址
+    AuthlibInjectorMissing,
+    /// OneDrive 上没有这个路径
+    OnedriveMissing,
+    /// OneDrive 暂时限流
+    OnedriveBusy,
     /// BASE64错误
     Base64Error(ErrorData),
     /// 流处理异常

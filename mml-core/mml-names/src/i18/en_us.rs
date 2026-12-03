@@ -439,6 +439,11 @@ impl I18Lang for EnUs {
             ErrorType::InstanceLoaderFileMissing => {
                 String::from("Custom loader file not found")
             }
+            ErrorType::OnedriveMissing => String::from("No such file or folder on OneDrive"),
+            ErrorType::OnedriveBusy => String::from("OneDrive is rate limiting; try again later"),
+            ErrorType::AuthlibInjectorMissing => String::from(
+                "External login is missing the injector file or server address; save the account again",
+            ),
             ErrorType::Base64Error(data) => format!("Base64 processing failed: {}", data.error),
             ErrorType::StreamError(data) => format!("Stream processing error: {}", data.error),
             ErrorType::MotdVarintTooBig => String::from("MOTD varint exceeds the length limit"),

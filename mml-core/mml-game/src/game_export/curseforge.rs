@@ -80,7 +80,7 @@ pub(super) async fn curseforge(game: &InstanceSettingObj, arg: ExportArg) -> Cor
             Ok(data) => {
                 for item in data.data {
                     html.push_str(&format!(
-                        "<li><a href=\"{}\"{} (by {})</a></li>",
+                        "<li><a href=\"{}\">{}</a> (by {})</li>",
                         item.links.website_url,
                         item.name,
                         get_author_string(&item.authors)

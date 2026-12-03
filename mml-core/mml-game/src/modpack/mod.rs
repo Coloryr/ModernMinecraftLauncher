@@ -306,6 +306,14 @@ impl BaseModPackWorker {
 
         self.archive.extract_where(
             |entry| {
+                // 条目名来自压缩包，不能让它用 `..` 或绝对路径跑出实例目录
+                if entry.name.split(['/', '\\']).any(|part| part == "..") {
+                    mml_log::error_type(ErrorType::UnsafePath {
+                        root: base_path.clone(),
+                        path: std::path::PathBuf::from(&entry.name),
+                    });
+                    return None;
+                }
                 // 跳过不需要解压的条目
                 if let Some(ref unselect) = unselect {
                     if unselect.iter().any(|u| u == &entry.name) {

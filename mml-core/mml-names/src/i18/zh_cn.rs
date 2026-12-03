@@ -398,6 +398,11 @@ impl I18Lang for ZhCn {
             ErrorType::InstanceGameVersionMissing => String::from("未选择游戏版本"),
             ErrorType::InstanceLoaderVersionMissing => String::from("未选择加载器版本"),
             ErrorType::InstanceLoaderFileMissing => String::from("自定义加载器文件不存在"),
+            ErrorType::OnedriveMissing => String::from("OneDrive 上没有这个文件或目录"),
+            ErrorType::OnedriveBusy => String::from("OneDrive 暂时限流，请稍后重试"),
+            ErrorType::AuthlibInjectorMissing => {
+                String::from("外置登录缺少注入器文件或服务端地址，请在账户设置里重新保存")
+            }
             ErrorType::Base64Error(data) => format!("BASE64处理失败：{}", data.error),
             ErrorType::StreamError(data) => format!("流处理异常：{}", data.error),
             ErrorType::MotdVarintTooBig => String::from("MOTD 里的 varint 超过长度上限"),

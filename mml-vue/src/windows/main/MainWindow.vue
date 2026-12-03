@@ -1989,6 +1989,8 @@ async function testCloudServers() {
   try {
     const list = await commands.settings.cloudTestServers();
     cloudReady.value = list.some((item) => item.online);
+    // 顺手把全部云服务器的状态测一遍并缓存，设置页打开时直接显示，不再等一轮
+    void commands.settings.cloudServerStatuses(false).catch(() => {});
     const offline = list.filter((item) => !item.online).map((item) => item.name);
     if (offline.length) {
       showToast(t("cloud.startupOffline", { names: offline.join("、") }));

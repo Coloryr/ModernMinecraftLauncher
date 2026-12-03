@@ -738,3 +738,45 @@ fn generated_link_roundtrips_server_and_client_keys() {
     assert_eq!(decoded.settings.client_key, CLIENT);
     assert!(mml_cloud_server::link_for(&config, OTHER).is_none());
 }
+
+#[tokio::test]
+async fn backup_restore_removes_files_added_after_backup() {
+    let server = Server::start(1024 * 1024).await;
+    let uuid = Uuid::new_v4().to_string();
+    let client = server.client(CLIENT);
+    client.set_enabled(&uuid, "备份还原", true).await.unwrap();
+
+    let dir = server.root.join("world");
+    fs::create_dir_all(dir.join("region")).unwrap();
+    fs::write(dir.join("level.dat"), b"v1").unwrap();
+    fs::write(dir.join("region/a.mca"), b"a").unwrap();
+    client.upload(&uuid, "w1", &dir).await.unwrap();
+
+    let backup = client
+        .upload_world_backup(&uuid, "w1", &dir, "备份")
+        .await
+        .unwrap();
+
+    // 备份之后又玩了一段：改旧文件、加新文件
+    fs::write(dir.join("level.dat"), b"v2").unwrap();
+    fs::write(dir.join("region/new.mca"), b"new").unwrap();
+
+    let backups = server.root.join("restore-backups");
+    client
+        .download_world_backup(&uuid, "w1", &backup.id, &dir, &backups)
+        .await
+        .unwrap();
+
+    assert_eq!(fs::read(dir.join("level.dat")).unwrap(), b"v1");
+    assert!(dir.join("region/a.mca").exists());
+    assert!(
+        !dir.join("region/new.mca").exists(),
+        "备份之后新增的文件应随还原一起删除"
+    );
+
+    // 已经和备份一致：再还原一次按无变化处理
+    client
+        .download_world_backup(&uuid, "w1", &backup.id, &dir, &backups)
+        .await
+        .unwrap();
+}

@@ -38,13 +38,14 @@ fn open_url_inner(url: &str) {
 /// Linux 实现：用 xdg-open 打开网址
 #[cfg(target_os = "linux")]
 fn open_url_inner(url: &str) {
-    Command::new("xdg-open").arg(url).spawn().unwrap();
+    // 精简桌面 / 无图形会话时没有 xdg-open，起不来就静默放弃，别崩掉启动器
+    let _ = Command::new("xdg-open").arg(url).spawn();
 }
 
 /// macOS 实现：用 open 打开网址
 #[cfg(target_os = "macos")]
 fn open_url_inner(url: &str) {
-    Command::new("open").arg(url).spawn().unwrap();
+    let _ = Command::new("open").arg(url).spawn();
 }
 
 /// 在资源管理器打开文件并选中该文件
@@ -82,11 +83,7 @@ fn open_file_with_explorer_inner<P: AsRef<Path>>(path: P) {
 /// macOS 实现：用 open -R 在 Finder 中选中该文件
 #[cfg(target_os = "macos")]
 fn open_file_with_explorer_inner<P: AsRef<Path>>(path: P) {
-    Command::new("open")
-        .arg("-R")
-        .arg(path.as_ref())
-        .spawn()
-        .unwrap();
+    let _ = Command::new("open").arg("-R").arg(path.as_ref()).spawn();
 }
 
 /// 以系统默认方式打开文件

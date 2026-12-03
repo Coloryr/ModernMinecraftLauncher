@@ -131,7 +131,11 @@ static WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// - `obj`: 需要保存的对象
 /// - `file`: 目标文件路径
 pub fn save<T: Serialize>(uuid: Uuid, obj: &T, file: impl AsRef<Path>) {
-    enqueue(ConfigSaveObj::new(obj, file.as_ref().to_path_buf(), uuid).unwrap());
+    // 序列化失败一般是配置里混进了不可序列化的值，记一条日志就行，别让改设置变成 panic
+    match ConfigSaveObj::new(obj, file.as_ref().to_path_buf(), uuid) {
+        Ok(item) => enqueue(item),
+        Err(err) => mml_log::error_type(err),
+    }
 }
 
 /// 将对象以**紧凑** JSON 加入保存队列，与 [`save`] 的区别只有不缩进
@@ -143,7 +147,10 @@ pub fn save<T: Serialize>(uuid: Uuid, obj: &T, file: impl AsRef<Path>) {
 /// - `obj`: 需要保存的对象
 /// - `file`: 目标文件路径
 pub fn save_compact<T: Serialize>(uuid: Uuid, obj: &T, file: impl AsRef<Path>) {
-    enqueue(ConfigSaveObj::new_compact(obj, file.as_ref().to_path_buf(), uuid).unwrap());
+    match ConfigSaveObj::new_compact(obj, file.as_ref().to_path_buf(), uuid) {
+        Ok(item) => enqueue(item),
+        Err(err) => mml_log::error_type(err),
+    }
 }
 
 /// 把一个任务塞进队列并唤醒保存线程

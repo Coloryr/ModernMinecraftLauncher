@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 mml-cloud = { path = "../mml-core/mml-cloud" }
+mml-log = { path = "../mml-core/mml-log" }
 mml-names = { path = "../mml-core/mml-names" }
 axum = "~0.8.9"
 tokio = { workspace = true, features = ["rt-multi-thread", "net", "signal"] }

@@ -122,7 +122,6 @@ Windows 默认出 x64 / arm64，只要一种用 `-Arch x64`；Linux / macOS 本�
 ```text
 ModernColoryrMinecraftLauncher/
 ├─ Cargo.toml                      Rust workspace 清单（收编内核、桌面壳、云同步服务端与 ipc-gen）
-├─ check.ps1 / check.sh            整仓检查入口：先还原 vendor 插件，再 cargo check
 ├─ mml-core/                       启动器内核，Rust workspace 主体
 │  ├─ src/                         内核总入口：init / load / stop
 │  ├─ mml-base/                    基础库：JSON/TOML、哈希、压缩包、事件、版本号

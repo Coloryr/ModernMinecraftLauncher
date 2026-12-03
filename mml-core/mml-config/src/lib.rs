@@ -37,7 +37,10 @@ use std::{
 
 use mml_base::serialize_tools;
 use mml_log;
-use mml_names::{i18_items::error_type::CoreResult, names, uuids};
+use mml_names::{
+    i18_items::error_type::{CoreResult, ErrorType, FileSystemErrorData},
+    names, uuids,
+};
 
 use crate::config_obj::ConfigObj;
 
@@ -90,9 +93,34 @@ pub fn write_config() -> RwLockWriteGuard<'static, ConfigObj> {
 /// 适用于需要立即持久化的场景，如程序退出前。
 pub fn save_now() {
     let file = FILE.get().unwrap();
-    if let Err(err) = serialize_tools::json_to_file(&*CONFIG.get().unwrap().read().unwrap(), file) {
+    let config = CONFIG.get().unwrap().read().unwrap();
+    if let Err(err) = write_config_file(&config, file) {
         mml_log::error_type(err);
     }
+}
+
+/// 原子写入配置：先写同目录的临时文件再改名替换
+///
+/// - `config`: 要落盘的配置
+/// - `file`: 目标路径
+///
+/// # 返回值
+///
+/// 序列化或写盘失败时返回对应错误，目标文件保持原样
+fn write_config_file(config: &ConfigObj, file: &Path) -> CoreResult<()> {
+    let bytes = serialize_tools::json_to_bytes(config)?;
+    let temp = file.with_extension("json.tmp");
+    let failed = |path: &Path, error: std::io::Error| {
+        ErrorType::FileSystemError(FileSystemErrorData {
+            path: path.to_path_buf(),
+            error: error.to_string(),
+        })
+    };
+    std::fs::write(&temp, bytes).map_err(|err| failed(&temp, err))?;
+    std::fs::rename(&temp, file).map_err(|err| {
+        let _ = std::fs::remove_file(&temp);
+        failed(file, err)
+    })
 }
 
 /// 将配置加入后台保存队列
@@ -130,7 +158,10 @@ pub fn load<P: AsRef<Path>>(file: P) -> CoreResult<()> {
     if config_obj.version != version {
         config_obj.version = version;
 
-        save_now();
+        // 迁移后立刻落盘，写的是刚解析出来的这份；用全局 CONFIG 会写回默认值
+        if let Err(err) = write_config_file(&config_obj, file.as_ref()) {
+            mml_log::error_type(err);
+        }
     }
     let mut guard = config.write().unwrap();
     *guard = config_obj;
