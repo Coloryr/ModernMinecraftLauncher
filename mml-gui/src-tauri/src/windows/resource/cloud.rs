@@ -228,6 +228,17 @@ fn connection(uuid: &str, server_id: Option<&str>) -> Result<CloudConfigDto, Str
     })
 }
 
+/// 存储型网盘的连接参数：没有服务端地址与密钥，只带服务器 id 与远端 UUID
+fn storage_config(server: Uuid, remote: Uuid) -> CloudConfigDto {
+    CloudConfigDto {
+        server: String::new(),
+        server_key: String::new(),
+        client_key: String::new(),
+        remote_uuid: remote.to_string(),
+        server_id: server.to_string(),
+    }
+}
+
 /// 归一连接参数：校验云端 uuid，去掉服务器地址的尾部斜杠
 ///
 /// - `config`: 界面传进来的连接参数
@@ -324,13 +335,7 @@ pub fn resource_cloud_get_config(
             (Some(server), Some(remote)) if server == id => remote,
             _ => Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?,
         };
-        return Ok(CloudConfigDto {
-            server: String::new(),
-            server_key: String::new(),
-            client_key: String::new(),
-            remote_uuid: remote.to_string(),
-            server_id: id.to_string(),
-        });
+        return Ok(storage_config(id, remote));
     }
     connection(&uuid, server_id.as_deref())
 }
@@ -587,7 +592,8 @@ pub async fn resource_cloud_new_instance(
         cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
         let instance = parse_instance(&uuid)?;
         bind_instance(&instance, id, remote);
-        let config = resource_cloud_get_config(uuid.clone(), Some(server_id))?;
+        // 绑定异步落盘，紧接着 load 读到的还是旧文件；这里直接带上新远端
+        let config = storage_config(id, remote);
         // 新建后先把实例元数据传上去，换电脑时才有版本、加载器、界面设置与图标
         cloud_files::upload_meta(&uuid, &config, &entry).await?;
         return Ok(config);
@@ -596,14 +602,14 @@ pub async fn resource_cloud_new_instance(
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
     let remote = Uuid::new_v4();
     let name = instance.read().unwrap().name.clone();
-    let current = connection(&uuid, Some(&server_id))?;
-    let client = client(&current)?;
+    let mut config = connection(&uuid, Some(&server_id))?;
+    let client = client(&config)?;
     client
         .set_enabled(&remote.to_string(), &name, true)
         .await
         .map_err(|error| error.key.to_string())?;
     bind_instance(&instance, server, remote);
-    let config = connection(&uuid, Some(&server_id))?;
+    config.remote_uuid = remote.to_string();
     cloud_files::upload_meta(&uuid, &config, &entry).await?;
     Ok(config)
 }
@@ -636,20 +642,21 @@ pub async fn resource_cloud_bind_instance(
         }
         let instance = parse_instance(&uuid)?;
         bind_instance(&instance, id, remote);
-        return resource_cloud_get_config(uuid, Some(server_id));
+        return Ok(storage_config(id, remote));
     }
     let instance = parse_instance(&uuid)?;
     let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
     let remote = Uuid::parse_str(&remote_uuid).map_err(|_| err_keys::UUID.to_string())?;
     let name = instance.read().unwrap().name.clone();
-    let current = connection(&uuid, Some(&server_id))?;
-    let client = client(&current)?;
+    let mut config = connection(&uuid, Some(&server_id))?;
+    let client = client(&config)?;
     client
         .set_enabled(&remote.to_string(), &name, true)
         .await
         .map_err(|error| error.key.to_string())?;
     bind_instance(&instance, server, remote);
-    connection(&uuid, Some(&server_id))
+    config.remote_uuid = remote.to_string();
+    Ok(config)
 }
 
 /// 解析服务器生成的连接链接。

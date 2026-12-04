@@ -607,7 +607,7 @@ new file mode 100644
 index 0000000..4f86581
 --- /dev/null
 +++ b/SDL/src/mml_stubs.c
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,298 @@
 +/* MML：裁剪版 SDL 的空实现。
 +   去掉 video/render/audio/gpu/camera/sensor/haptic/power 等源文件后，保留的
 +   events/joystick 代码里仍有对这些符号的引用。SDL 用 SDL_VIDEO_DISABLED 等宏
@@ -830,6 +830,7 @@ index 0000000..4f86581
 +void *SDL_MapRGBA(void) { return 0; }
 +void *SDL_MaximizeWindow(void) { return 0; }
 +void *SDL_Metal_DestroyView(void) { return 0; }
++void *SDL_Metal_GetLayer(void) { return 0; }
 +void *SDL_OpenAudioDevice(void) { return 0; }
 +void *SDL_OpenAudioDeviceStream(void) { return 0; }
 +void *SDL_OpenHapticFromJoystick(void) { return 0; }
