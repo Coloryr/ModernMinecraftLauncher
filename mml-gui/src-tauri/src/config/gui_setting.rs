@@ -253,6 +253,8 @@ pub fn save(instance: &InstanceSettingObj, obj: &GameGuiSettingObj) {
     obj.server_pack = load(instance).server_pack;
     // 实例 GUI 设置是机器状态，不需要给人读，存紧凑 JSON
     config_save::save_compact(instance.uuid, &obj, instance.get_gui_setting_file());
+    // 界面设置跟着实例走：改了就该排一次自动上传，见 windows::cloud::auto
+    crate::windows::cloud::auto::request(&instance.uuid.to_string());
 }
 
 /// 读-改-写：把方块 ID 设为 `block` 并落盘

@@ -12,6 +12,14 @@ defineProps<{
   checked: Set<string>;
   /** 已展开的目录 key 集合 */
   expanded: Set<string>;
+  /** 叶子文件右侧的附加文字，如体积；不传就不显示 */
+  meta?: (key: string) => string;
+  /** 叶子文件后面的状态标记，如「已同步」；返回空串就不显示 */
+  mark?: (key: string) => string;
+  /** 始终勾选、不允许取消的文件；返回 true 的叶子勾选框置灰 */
+  locked?: (key: string) => boolean;
+  /** 不能勾选的文件，如没有在线信息的模组；勾选框置灰且不勾 */
+  disabled?: (key: string) => boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,11 +33,15 @@ const emit = defineEmits<{
   (e: "lazy-load", node: FileNode): void;
 }>();
 
-/** 目录的勾选态：全选 on、部分选 ind、未选 off */
-function dirState(node: FileNode, checked: Set<string>): "on" | "off" | "ind" {
+/** 目录的勾选态：全选 on、部分选 ind、未选 off；锁定文件永远算选中 */
+function dirState(
+  node: FileNode,
+  checked: Set<string>,
+  locked?: (key: string) => boolean,
+): "on" | "off" | "ind" {
   const files = collectFileKeys(node.children);
   if (!files.length) return "off";
-  const on = files.filter((f) => checked.has(f)).length;
+  const on = files.filter((f) => checked.has(f) || locked?.(f)).length;
   if (on === files.length) return "on";
   if (on > 0) return "ind";
   return "off";
@@ -57,8 +69,12 @@ function onChevronClick(node: FileNode) {
         <span v-else class="ftree-chevron"></span>
 
         <!-- 勾选 -->
-        <input type="checkbox" :checked="node.isDir ? dirState(node, checked) === 'on' : checked.has(node.key)"
-          :indeterminate="node.isDir && dirState(node, checked) === 'ind'" @change="
+        <input type="checkbox"
+          :checked="node.isDir
+            ? dirState(node, checked, locked) === 'on'
+            : checked.has(node.key) || !!locked?.(node.key)"
+          :disabled="!node.isDir && (!!locked?.(node.key) || !!disabled?.(node.key))"
+          :indeterminate="node.isDir && dirState(node, checked, locked) === 'ind'" @change="
             node.isDir
               ? emit('toggle-dir', node, ($event.target as HTMLInputElement).checked)
               : emit('toggle-file', node.key)
@@ -69,11 +85,14 @@ function onChevronClick(node: FileNode) {
         <GlyphIcon v-else name="document" :size="14" class="ftree-ico" />
 
         <span class="ftree-name">{{ node.name }}</span>
+        <span v-if="!node.isDir && meta" class="ftree-meta">{{ meta(node.key) }}</span>
+        <span v-if="!node.isDir && mark && mark(node.key)" class="ftree-mark">{{ mark(node.key) }}</span>
       </div>
 
       <!-- 子节点（有内容才渲染，避免空白） -->
       <div v-if="node.isDir && expanded.has(node.key) && node.children.length > 0" class="ftree-children">
-        <FileTree :nodes="node.children" :checked="checked" :expanded="expanded"
+        <FileTree :nodes="node.children" :checked="checked" :expanded="expanded" :meta="meta" :mark="mark"
+          :locked="locked" :disabled="disabled"
           @toggle-file="emit('toggle-file', $event)"
           @toggle-dir="(n: FileNode, on: boolean) => emit('toggle-dir', n, on)"
           @toggle-expand="emit('toggle-expand', $event)" @lazy-load="emit('lazy-load', $event)" />
@@ -136,9 +155,28 @@ function onChevronClick(node: FileNode) {
 }
 
 .ftree-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ftree-meta {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「已同步」标记：只占很小一格，不挤占文件名 */
+.ftree-mark {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
+  border-radius: 999px;
+  color: var(--green);
+  font-size: 10.5px;
 }
 
 .ftree-children {

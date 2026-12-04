@@ -44,7 +44,7 @@ pub fn on_window_event(window: &tauri::Window<tauri::Wry>, event: &tauri::Window
             }
             if label == "mml-cloud" {
                 // 云同步的令牌挂在云窗口自己身上，不跟着资源窗口的模型走
-                resource::cloud::cancel_ops();
+                crate::windows::cloud::cancel_ops();
             }
             if let Some(win) = window.app_handle().get_webview_window(&label) {
                 // 最大化 / 全屏：只记标志、不覆盖几何，否则下次会开在另一块屏、而且不最大化
@@ -99,7 +99,7 @@ pub fn on_window_event(window: &tauri::Window<tauri::Wry>, event: &tauri::Window
             // 令牌被丢弃**不会**触发取消，任务会一直跑到自己结束
             resource::cancel_window(&label);
             if label == "mml-cloud" {
-                resource::cloud::cancel_ops();
+                crate::windows::cloud::cancel_ops();
             }
             OPEN_WINDOWS.write().unwrap().remove(&uuid);
             remove_window_model(&uuid);

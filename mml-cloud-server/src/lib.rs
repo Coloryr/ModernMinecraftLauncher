@@ -69,7 +69,21 @@ fn same_secret(left: &str, right: &str) -> bool {
         == 0
 }
 
+/// 请求是不是 MML 客户端发来的
+///
+/// 浏览器地址栏打不开这个接口，但装了扩展或自己写脚本的人仍能带密钥直连；
+/// 网关这一层先看客户端标识头，缺了或不是 `MML/` 开头的一律拒绝。
+fn is_launcher(headers: &HeaderMap) -> bool {
+    headers
+        .get(mml_cloud::CLIENT_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with(mml_cloud::CLIENT_PREFIX))
+}
+
 fn authorized(config: &Config, headers: &HeaderMap) -> bool {
+    if !is_launcher(headers) {
+        return false;
+    }
     let server = headers
         .get("serverkey")
         .and_then(|v| v.to_str().ok())

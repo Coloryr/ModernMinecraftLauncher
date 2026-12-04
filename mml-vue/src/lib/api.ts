@@ -111,7 +111,7 @@ import type {
   ViewMode,
   MenuActionEvent,
 } from "./bindings";
-import { AddLoaderProgress, AddModpackStatus, AddNameConflict, AddPackProgress, AddResourceStatus, BlockRender, ClientConfigChange, CloseBlocked, CloudServerChange, CollectChange, ColormcProgress, CustomHomeChange, CustomUiChange, DownloadItem, DownloadTask, ExportFocus, ExportProgress, GameExit, GameLog, GuiSidebarSideChange, GuiThemeChange, GuiViewModeChange, InstanceChange, JavaChange, JavaInstallStatus, JavaMissing, LaunchError, LaunchState, MenuAction, MinecraftProgress, PrepareError, ResourceListModsProgress, ResourceModsAutoMarkProgress, ResourceModsDuplicate, ResourceModsUpdateDone, ResourceModsUpdateProgress, ServerInstanceFocus, ServerInstanceProgress, StartArg } from "./listens";
+import { AddLoaderProgress, AddModpackStatus, AddNameConflict, AddPackProgress, AddResourceStatus, BlockRender, ClientConfigChange, CloseBlocked, CloudServerChange, CloudUploadProgress, CollectChange, ColormcProgress, CustomHomeChange, CustomUiChange, DownloadItem, DownloadTask, ExportFocus, ExportProgress, GameExit, GameLog, GuiSidebarSideChange, GuiThemeChange, GuiViewModeChange, InstanceChange, JavaChange, JavaInstallStatus, JavaMissing, LaunchError, LaunchState, MenuAction, MinecraftProgress, PrepareError, ResourceListModsProgress, ResourceModsAutoMarkProgress, ResourceModsDuplicate, ResourceModsUpdateDone, ResourceModsUpdateProgress, ServerInstanceFocus, ServerInstanceProgress, StartArg } from "./listens";
 
 export interface CreateInstanceOpts {
   /** 加载器 ID，缺省为 `normal` */
@@ -3929,4 +3929,21 @@ export function toggleDatapack(uuid: string, dir: string, name: string): Promise
  */
 export function deleteDatapack(uuid: string, dir: string, name: string): Promise<void> {
   return commands.resource.datapackDelete(uuid, dir, name);
+}
+
+/**
+ * 云同步上传进度
+ *
+ * - `cb`: 进度回调，`stage` 取 pack 打包 / upload 上传 / finish 处理，`total` 为 0 表示不定进度
+ *
+ * # 返回值
+ *
+ * 取消监听的函数
+ */
+export function onCloudUploadProgress(
+  cb: (stage: string, done: number, total: number) => void,
+): Promise<UnlistenFn> {
+  return listen<{ stage: string; done: number; total: number }>(CloudUploadProgress, (e) =>
+    cb(e.payload.stage, e.payload.done, e.payload.total),
+  );
 }

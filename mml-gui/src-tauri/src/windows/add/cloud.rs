@@ -21,7 +21,7 @@ use crate::{
     config::cloud::{self, CloudServer},
     dtos::integration_dto::CloudRemoteInstanceDto,
     gui_setting::{self, GameCloudSettingObj},
-    windows::{add::instance_gui, parse_group_id, resource::cloud_storage},
+    windows::{add::instance_gui, parse_group_id, cloud::storage},
 };
 
 use super::create::prepare::prepare;
@@ -92,7 +92,7 @@ pub async fn add_cloud_instances(server_id: String) -> Result<Vec<CloudRemoteIns
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
     if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
-        return cloud_storage::list_instances(&entry).await;
+        return storage::list_instances(&entry).await;
     }
     let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
     let client = client_of(&server)?;
@@ -147,7 +147,7 @@ pub async fn add_cloud_instance(
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
     let bound = if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
-        cloud_storage::is_downloaded(&entry, &remote.to_string())
+        storage::is_downloaded(&entry, &remote.to_string())
     } else {
         local_bindings(entry.id).contains_key(&remote.to_string())
     };
@@ -161,7 +161,7 @@ pub async fn add_cloud_instance(
     let backups = temp.0.join("backups");
     std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
     if matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive) {
-        cloud_storage::download_instance(&entry, &remote.to_string(), &source, &backups).await?;
+        storage::download_instance(&entry, &remote.to_string(), &source, &backups).await?;
     } else {
         let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
         let client = client_of(&server)?;

@@ -757,6 +757,8 @@ pub fn main_get_running() -> Vec<String> {
 /// - `app`: 应用句柄，事件的发送方
 /// - `event`: 内核的实例退出事件
 pub(crate) fn forward_game_exit(app: &AppHandle, event: &InstanceExit) {
+    // 这一局结束，选项与模组开关可能变了：排队自动上传一次配置
+    crate::windows::cloud::auto::request(&event.uuid.to_string());
     // 进程退出，账户不再被这个实例占用
     unlock_user(&event.uuid);
     // 先结掉这一局的运行时长，再通知前端；退出轮询线程不是 tokio 线程，

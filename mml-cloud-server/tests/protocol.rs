@@ -86,6 +86,7 @@ impl Server {
             .timeout(Duration::from_secs(5))
             .header("serverkey", SERVER)
             .header("clientkey", CLIENT)
+            .header("MML", "MML/0.1")
             .header("uuid", uuid)
             .header("name", name)
     }
@@ -779,4 +780,58 @@ async fn backup_restore_removes_files_added_after_backup() {
         .download_world_backup(&uuid, "w1", &backup.id, &dir, &backups)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn delete_instance_clears_files_and_allows_recreate() {
+    let server = Server::start(1024 * 1024).await;
+    let uuid = Uuid::new_v4().to_string();
+    let client = server.client(CLIENT);
+    client.set_enabled(&uuid, "删除测试", true).await.unwrap();
+    client
+        .put_file(&uuid, "config/a.txt", b"x".to_vec())
+        .await
+        .unwrap();
+    assert!(client.get_file(&uuid, "config/a.txt").await.unwrap().is_some());
+
+    client.delete_instance(&uuid).await.unwrap();
+    assert!(!client.state(&uuid).await.unwrap().have);
+    assert!(client.instances().await.unwrap().is_empty());
+
+    // 删掉之后同名重建是干净的一份
+    client.set_enabled(&uuid, "删除测试", true).await.unwrap();
+    assert!(client.get_file(&uuid, "config/a.txt").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn requests_without_launcher_header_are_rejected() {
+    let server = Server::start(1024 * 1024).await;
+    let uuid = Uuid::new_v4().to_string();
+    // 没有客户端标识：哪怕密钥都对，网关也拒
+    let response = reqwest::Client::new()
+        .post(format!("{}/check", server.url))
+        .timeout(Duration::from_secs(5))
+        .header("serverkey", SERVER)
+        .header("clientkey", CLIENT)
+        .header("uuid", &uuid)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    // 冒充的标识也不行
+    let response = reqwest::Client::new()
+        .post(format!("{}/check", server.url))
+        .timeout(Duration::from_secs(5))
+        .header("serverkey", SERVER)
+        .header("clientkey", CLIENT)
+        .header("MML", "Browser/1.0")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    // 客户端本身照常可用
+    let client = server.client(CLIENT);
+    assert!(client.state(&uuid).await.is_ok());
 }

@@ -81,6 +81,38 @@ pub struct Snapshot {
     pub worlds: Vec<World>,
 }
 
+/// 云端的一个存档
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct CloudSave {
+    /// 存档 UUID，本地与云端靠它对应
+    #[serde(rename = "UUID")]
+    pub uuid: String,
+    /// 显示名
+    #[serde(default)]
+    pub name: String,
+    /// 增量包数量，0 表示只有完整包
+    #[serde(default)]
+    pub revision: u32,
+    /// 最近更新时间，UTC
+    #[serde(default)]
+    pub time: String,
+    /// 完整包字节数
+    #[serde(default)]
+    pub size: u64,
+}
+
+/// 一个历史备份包
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct CloudBackup {
+    /// 文件名，形如 `<时间戳>.zip`
+    pub name: String,
+    /// 压缩包字节数
+    #[serde(default)]
+    pub size: u64,
+}
+
 /// 含超时与鉴权头的云同步客户端。
 pub struct Client {
     /// 规范化后的服务器设置。
@@ -125,7 +157,7 @@ impl Client {
         let name: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
         self.http
             .post(format!("{}/{}", self.settings.server, action))
-            .header("ColorMC", "MML/0.1")
+            .header(crate::CLIENT_HEADER, crate::CLIENT_VALUE)
             .header("serverkey", &self.settings.server_key)
             .header("clientkey", &self.settings.client_key)
             .header("uuid", uuid)
@@ -255,13 +287,24 @@ impl Client {
         let mut config = None;
         let mut worlds = Vec::new();
         if state.have {
-            let (info, list) = tokio::join!(self.config_info(uuid), self.worlds(uuid));
+            let (info, list) = tokio::join!(self.config_info(uuid), self.saves(uuid));
             config = match info {
                 Ok(info) => Some(info),
                 Err(error) if error.key == "err.cloudMissing" => None,
                 Err(error) => return Err(error),
             };
-            worlds = list?;
+            // 存档列表按 uuid 索引，映射成旧结构供界面直接用
+            worlds = list?
+                .into_iter()
+                .map(|save| World {
+                    name: save.name,
+                    time: save.time,
+                    icon: String::new(),
+                    files: Manifest::new(),
+                    size: save.size,
+                    backups: 0,
+                })
+                .collect();
         }
         Ok(Snapshot {
             used: storage.used,
@@ -350,6 +393,27 @@ impl Client {
         root: &Path,
         selected: &[String],
     ) -> Result<bool> {
+        self.upload_config_selected_with(uuid, root, selected, &|_, _, _| {})
+            .await
+    }
+
+    /// 只上传选中的本地配置，并把进度回调出来
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `root`: 本地实例根目录
+    /// - `selected`: 选中的相对路径，来自界面里的配置文件列表
+    /// - `progress`: 进度回调，参数是阶段 / 已完成 / 总数；阶段取 pack / upload / finish
+    ///
+    /// # 返回值
+    ///
+    /// true 表示传输了差异，false 表示内容相同。
+    pub async fn upload_config_selected_with(
+        &self,
+        uuid: &str,
+        root: &Path,
+        selected: &[String],
+        progress: &(dyn Fn(&str, u32, u32) + Sync),
+    ) -> Result<bool> {
         let remote = match self.config_files(uuid).await {
             Ok(manifest) => manifest,
             Err(err) if err.key == "err.cloudMissing" => Manifest::new(),
@@ -357,7 +421,9 @@ impl Client {
         };
         // 未选中的路径保留云端版本；云端独有的文件也保留，按文件上传不删除云端内容
         let mut effective = remote.clone();
-        for name in selected {
+        let total = selected.len() as u32;
+        for (index, name) in selected.iter().enumerate() {
+            progress("pack", index as u32 + 1, total);
             let relative = archive::relative_path(name)?;
             let path = root.join(relative);
             let meta = fs::symlink_metadata(&path)?;
@@ -370,8 +436,10 @@ impl Client {
             effective.insert(name.clone(), archive::hash_file(&path)?);
         }
         let Some(bytes) = archive::delta(root, &effective, &remote)? else {
+            progress("finish", 1, 1);
             return Ok(false);
         };
+        progress("upload", 0, 0);
         Self::response(
             self.request("putconfig", uuid, "")
                 .header("if-match", revision(&remote))
@@ -379,6 +447,7 @@ impl Client {
                 .body(bytes),
         )
         .await?;
+        progress("finish", 1, 1);
         Ok(true)
     }
 
@@ -565,6 +634,184 @@ impl Client {
     pub async fn delete_file(&self, uuid: &str, path: &str) -> Result<()> {
         let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
         Self::response(self.request("deletefile", uuid, "").header("path", encoded)).await?;
+        Ok(())
+    }
+
+    /// 上传存档的完整包，会重置增量序号
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 存档显示名
+    /// - `bytes`: 完整包
+    ///
+    /// # 返回值
+    ///
+    /// 写入后的增量序号，完整包恒为 0
+    pub async fn put_save_base(
+        &self,
+        uuid: &str,
+        save: &str,
+        name: &str,
+        bytes: Vec<u8>,
+    ) -> Result<u32> {
+        let value = Self::json_request(
+            self.request("putbase", uuid, name)
+                .header("save", save)
+                .header("content-type", "application/zip")
+                .body(bytes),
+        )
+        .await?;
+        Ok(value["revision"].as_u64().unwrap_or(0) as u32)
+    }
+
+    /// 上传存档的增量包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `bytes`: 增量包
+    ///
+    /// # 返回值
+    ///
+    /// 新写入的增量序号
+    pub async fn put_save_delta(&self, uuid: &str, save: &str, bytes: Vec<u8>) -> Result<u32> {
+        let value = Self::json_request(
+            self.request("putdelta", uuid, "")
+                .header("save", save)
+                .header("content-type", "application/zip")
+                .body(bytes),
+        )
+        .await?;
+        Ok(value["revision"].as_u64().unwrap_or(0) as u32)
+    }
+
+    /// 列出云端实例下的全部存档
+    ///
+    /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 按名称排序的存档列表
+    pub async fn saves(&self, uuid: &str) -> Result<Vec<CloudSave>> {
+        let value = self.json("getsaves", uuid, "").await?;
+        let mut list: Vec<CloudSave> =
+            serde_json::from_value(value["list"].clone()).unwrap_or_default();
+        list.sort_by(|left, right| left.name.cmp(&right.name));
+        Ok(list)
+    }
+
+    /// 下载存档的完整包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 完整包字节
+    pub async fn pull_save_base(&self, uuid: &str, save: &str) -> Result<Vec<u8>> {
+        Self::response(self.request("pullbase", uuid, "").header("save", save)).await
+    }
+
+    /// 读取云端存档的文件清单，增量比对用
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 清单；云端没有这个存档时返回 `None`
+    pub async fn save_files(&self, uuid: &str, save: &str) -> Result<Option<crate::Manifest>> {
+        match Self::json_request(self.request("getsavefiles", uuid, "").header("save", save)).await {
+            Ok(value) => Ok(Some(serde_json::from_value(value["list"].clone())?)),
+            Err(error) if error.key == "err.cloudMissing" => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// 把云端当前版本另存为一份备份包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 新建的备份包元数据
+    pub async fn put_save_backup(&self, uuid: &str, save: &str) -> Result<CloudBackup> {
+        let value = Self::json_request(
+            self.request("putbackup", uuid, "").header("save", save),
+        )
+        .await?;
+        Ok(CloudBackup {
+            name: value["name"].as_str().unwrap_or_default().to_string(),
+            size: value["size"].as_u64().unwrap_or(0),
+        })
+    }
+
+    /// 列出存档的历史备份包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 备份文件名与大小，按时间倒序
+    pub async fn save_backups(&self, uuid: &str, save: &str) -> Result<Vec<CloudBackup>> {
+        let value = Self::json_request(
+            self.request("listbackups", uuid, "").header("save", save),
+        )
+        .await?;
+        let mut list: Vec<CloudBackup> =
+            serde_json::from_value(value["list"].clone()).unwrap_or_default();
+        list.sort_by(|left, right| right.name.cmp(&left.name));
+        Ok(list)
+    }
+
+    /// 下载一个历史备份包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 备份文件名
+    ///
+    /// # 返回值
+    ///
+    /// 备份包字节
+    pub async fn pull_save_backup(&self, uuid: &str, save: &str, name: &str) -> Result<Vec<u8>> {
+        Self::response(
+            self.request("pullbackup", uuid, "")
+                .header("save", save)
+                .header("backup", name.to_string()),
+        )
+        .await
+    }
+
+    /// 删除一个历史备份包
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 备份文件名
+    pub async fn delete_save_backup(&self, uuid: &str, save: &str, name: &str) -> Result<()> {
+        Self::response(
+            self.request("deletebackup", uuid, "")
+                .header("save", save)
+                .header("backup", name.to_string()),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// 删除一个云端存档
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    pub async fn delete_save(&self, uuid: &str, save: &str) -> Result<()> {
+        Self::response(self.request("deletesave", uuid, "").header("save", save)).await?;
+        Ok(())
+    }
+
+    /// 删除整个云端实例：服务端会清掉它的配置、文件、存档与备份。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    pub async fn delete_instance(&self, uuid: &str) -> Result<()> {
+        Self::response(self.request("deleteinstance", uuid, "")).await?;
         Ok(())
     }
 

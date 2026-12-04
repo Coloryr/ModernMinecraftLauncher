@@ -52,7 +52,7 @@ async function load() {
   // 有绑定时恢复上次用的服务器；绑定指向的服务器也没了就继续往下回落
   if (uuid.value && !serverId.value) {
     try {
-      const bound = await commands.resource.cloudBoundServer(uuid.value);
+      const bound = await commands.cloud.boundServer(uuid.value);
       const item = syncServers.value.find((server) => server.id === bound);
       if (item) {
         serverId.value = item.id;
@@ -76,7 +76,7 @@ async function bind() {
   busy.value = true;
   error.value = "";
   try {
-    await commands.resource.cloudSelectServer(uuid.value, serverId.value);
+    await commands.cloud.selectServer(uuid.value, serverId.value);
     // 选中项在 load 里被换掉也要重建：面板不能留着上一台服务器的容量与存档
     panelKey.value += 1;
   } catch (reason) {

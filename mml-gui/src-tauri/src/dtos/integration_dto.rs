@@ -94,6 +94,20 @@ pub struct CloudConfigFileDto {
     pub size: u64,
     /// 本地修改时间，UTC RFC3339；取不到时为空串。
     pub modified: String,
+    /// 是否与上次上传时一个样，界面据此显示「已同步」
+    pub synced: bool,
+    /// 是否始终同步（实例身份文件），界面不给取消勾选
+    pub locked: bool,
+    /// 模组 / 资源包的工程 id，来自实例的在线信息；没有时为空串
+    pub pid: String,
+    /// 模组 / 资源包的文件 id，来自实例的在线信息；没有时为空串
+    pub fid: String,
+    /// 下载源：modrinth / curseforge；没有在线信息时为空串
+    pub source: String,
+    /// 能不能勾选：身份文件与没有在线信息的模组 / 资源包都不能
+    pub selectable: bool,
+    /// 是不是目录条目：只为让文件树把空目录也画出来，不参与勾选
+    pub dir: bool,
 }
 
 /// 云端存档条目。
@@ -164,4 +178,16 @@ pub struct CloudServerStatusDto {
     pub quota: u64,
     /// 是否有容量信息；视类型与服务端设置而定，OpenList 需要服务端允许展示存储详情。
     pub has_capacity: bool,
+}
+
+/// 云同步上传进度
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudUploadProgressDto {
+    /// 阶段：pack 打包 / upload 上传 / finish 收尾
+    pub stage: String,
+    /// 已完成数量
+    pub done: u32,
+    /// 总数；0 表示不定进度
+    pub total: u32,
 }

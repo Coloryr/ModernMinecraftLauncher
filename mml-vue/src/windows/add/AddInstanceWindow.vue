@@ -21,7 +21,7 @@ import OnlineMode from "./modes/OnlineMode.vue";
 import CloudMode from "./modes/CloudMode.vue";
 import { useAddVersions } from "./composables/useAddVersions";
 import { useLoaders, NO_VERSION_LOADERS } from "./composables/useLoaders";
-import { useFileTree } from "./composables/useFileTree";
+import { useFileTree } from "../../composables/useFileTree";
 import { useUnlisteners } from "../../composables/useUnlisteners";
 import { useFileDrop } from "../../composables/useFileDrop";
 import type { FileDropPayload } from "../../composables/useFileDrop";

@@ -6,16 +6,25 @@ use sha1::{Digest, Sha1};
 use std::{collections::BTreeMap, fmt, io};
 
 pub mod archive;
+pub mod backup;
 pub mod client;
 pub mod files;
 pub mod link;
 pub mod onedrive;
 pub mod openlist;
 pub mod saves;
+pub mod selection;
 pub mod storage;
 
 /// 相对文件名到 SHA1 的映射，排序保证修订号稳定。
 pub type Manifest = BTreeMap<String, String>;
+
+/// 客户端标识请求头：服务端只接受带这个头的请求，浏览器直连会被拒
+pub const CLIENT_HEADER: &str = "MML";
+/// 客户端标识头的值，前缀必须是 `MML/`
+pub const CLIENT_VALUE: &str = "MML/0.1";
+/// 服务端认可的值前缀
+pub const CLIENT_PREFIX: &str = "MML/";
 
 /// 删除清单在压缩包中的保留名字。
 pub const DELETE_FILE: &str = "cloud_delete.json";

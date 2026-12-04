@@ -3,7 +3,7 @@
 // 两棵树的操作完全同构，勾选 / 展开 / 全选 / 目录级联都一样，差别只在「怎么把节点读进来」，
 // 所以这里只管状态与操作，读盘与懒加载留在窗口里。
 import { ref } from "vue";
-import { collectFileKeys, type FileNode } from "../../../lib/fileTree";
+import { collectFileKeys, type FileNode } from "../lib/fileTree";
 
 /**
  * 文件树状态：勾选 / 展开 / 全选 / 目录级联

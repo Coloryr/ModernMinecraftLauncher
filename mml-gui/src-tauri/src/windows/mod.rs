@@ -33,6 +33,7 @@ pub(crate) mod server_instance;
 pub mod settings;
 pub mod stats;
 
+pub(crate) mod cloud;
 pub(crate) mod common;
 
 /// 集成测试用的内部实现入口，只给 `tests/` 下的用例取用

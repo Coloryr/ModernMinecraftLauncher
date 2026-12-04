@@ -163,6 +163,9 @@ pub fn run() {
                 main::emit_java_change(&handle);
             });
 
+            // 云同步自动上传：退游戏、改实例设置后按窗口把配置差异推上云端
+            windows::cloud::auto::start();
+
             // 游戏运行日志：mml-core `add_run_log` 推送 → 转发为前端 `game-log` 事件
             let handle = app.handle().clone();
             mml_game::add_run_log(move |log| {

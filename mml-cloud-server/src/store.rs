@@ -25,6 +25,18 @@ pub(super) enum Reply {
     Bytes(Vec<u8>),
 }
 
+/// 一个存档的持久化元数据。
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+struct SaveInfo {
+    /// 存档显示名
+    name: String,
+    /// 覆盖过多少次，1 表示只有当前这份
+    revision: u32,
+    /// 最近更新时间，UTC
+    time: String,
+}
+
 /// 一个实例的持久化元数据。
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
@@ -65,6 +77,8 @@ pub(super) struct Store {
     root: PathBuf,
     /// 阻止两个进程同时写同一数据目录。
     _lock: File,
+    /// 各账号目录已用字节：每个请求都扫一遍全盘太慢，按写入增量维护
+    usage: std::collections::HashMap<String, u64>,
 }
 
 /// 旧副本仍待恢复时保留事务目录。
@@ -178,6 +192,7 @@ impl Store {
         let store = Self {
             root: root.to_path_buf(),
             _lock: lock,
+            usage: std::collections::HashMap::new(),
         };
         store.recover()?;
         store.migrate_configs();
@@ -401,7 +416,7 @@ impl Store {
             "check" => return Ok(ok()),
             "getstate" => {
                 return Ok(Reply::Json(
-                    json!({"res":100,"use":archive::disk_usage(&account)?,"size":quota}),
+                    json!({"res":100,"use":self.usage_of(&account)?,"size":quota}),
                 ));
             }
             "getlist" => {
@@ -451,6 +466,12 @@ impl Store {
                 }
                 meta.enabled = false;
                 save(&meta_path, &meta)?;
+                return Ok(ok());
+            }
+            "deleteinstance" => {
+                // 整份删除云端实例：配置、文件、存档与备份一起清掉
+                remove(&instance)?;
+                self.invalidate_usage(&account);
                 return Ok(ok());
             }
             _ => {}
@@ -522,7 +543,192 @@ impl Store {
             let target = instance.join("files").join(&relative);
             if target.is_file() {
                 fs::remove_file(target)?;
+                self.invalidate_usage(&account);
             }
+            return Ok(ok());
+        }
+        // 存档：云端只保留当前最新一份 files/，覆盖前把旧版本打成 zip 放 backup/saves/<uuid>/
+        if action == "putbase" || action == "putdelta" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let dir = instance.join("saves").join(save_uuid.to_string());
+            let files = dir.join("files");
+            let stage = self.staging()?;
+            let staged = stage.0.join("files");
+            fs::create_dir_all(&staged)?;
+            if files.is_dir() {
+                archive::copy_tree(&files, &staged)?;
+            }
+            if action == "putbase" {
+                // 完整包：从空目录开始，等于整份替换
+                let _ = fs::remove_dir_all(&staged);
+                fs::create_dir_all(&staged)?;
+            }
+            archive::apply(&staged, body, &stage.0.join("apply-backup"))?;
+
+            let mut info: SaveInfo = load(&dir.join("save.json"))?;
+            if action == "putbase" {
+                info.name = text(headers, "name")?;
+                info.revision = 0;
+            }
+            info.revision += 1;
+            info.time = Utc::now().to_rfc3339();
+
+            // 覆盖前留一份压缩包：其它版本都在这里
+            if files.is_dir() {
+                let manifest = archive::scan(&files)?;
+                if !manifest.is_empty() {
+                    let backup = instance
+                        .join("backup")
+                        .join("saves")
+                        .join(save_uuid.to_string());
+                    fs::create_dir_all(&backup)?;
+                    let zip = archive::zip_manifest(&files, &manifest)?;
+                    let name = format!("{}.zip", Utc::now().timestamp_millis());
+                    fs::write(backup.join(name), zip)?;
+                }
+            }
+
+            self.check_quota(
+                &account,
+                quota,
+                archive::disk_usage(&dir)?,
+                archive::disk_usage(&stage.0)?,
+            )?;
+            fs::create_dir_all(&dir)?;
+            self.replace(&stage, &staged, &files)?;
+            save(&dir.join("save.json"), &info)?;
+            return Ok(Reply::Json(json!({"res":100,"revision":info.revision})));
+        }
+        if action == "getsaves" {
+            let mut list = Vec::new();
+            let dir = instance.join("saves");
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    if Uuid::parse_str(&name).is_err() {
+                        continue;
+                    }
+                    let info: SaveInfo = load(&entry.path().join("save.json"))?;
+                    let files = entry.path().join("files");
+                    list.push(json!({
+                        "UUID": name,
+                        "Name": info.name,
+                        "Revision": info.revision,
+                        "Time": info.time,
+                        "Size": archive::disk_usage(&files).unwrap_or(0),
+                    }));
+                }
+            }
+            return Ok(Reply::Json(json!({"res":100,"list":list})));
+        }
+        if action == "getsavefiles" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let files = instance
+                .join("saves")
+                .join(save_uuid.to_string())
+                .join("files");
+            if !files.is_dir() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Json(json!({"res":100,"list":archive::scan(&files)?})));
+        }
+        if action == "pullbase" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let files = instance
+                .join("saves")
+                .join(save_uuid.to_string())
+                .join("files");
+            if !files.is_dir() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            let manifest = archive::scan(&files)?;
+            if manifest.is_empty() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            return Ok(Reply::Zip(archive::zip_manifest(&files, &manifest)?));
+        }
+        if action == "putbackup" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let files = instance
+                .join("saves")
+                .join(save_uuid.to_string())
+                .join("files");
+            if !files.is_dir() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            let manifest = archive::scan(&files)?;
+            if manifest.is_empty() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            let dir = instance
+                .join("backup")
+                .join("saves")
+                .join(save_uuid.to_string());
+            fs::create_dir_all(&dir)?;
+            let zip = archive::zip_manifest(&files, &manifest)?;
+            let name = format!("{}.zip", Utc::now().timestamp_millis());
+            fs::write(dir.join(&name), &zip)?;
+            return Ok(Reply::Json(json!({"res":100,"name":name,"size":zip.len()})));
+        }
+        if action == "listbackups" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let dir = instance
+                .join("backup")
+                .join("saves")
+                .join(save_uuid.to_string());
+            let mut list = Vec::new();
+            if let Ok(entries) = fs::read_dir(&dir) {
+                for entry in entries.flatten() {
+                    let name = entry.file_name().to_string_lossy().to_string();
+                    if !name.ends_with(".zip") {
+                        continue;
+                    }
+                    let size = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
+                    list.push(json!({"Name": name, "Size": size}));
+                }
+            }
+            return Ok(Reply::Json(json!({"res":100,"list":list})));
+        }
+        if action == "pullbackup" || action == "deletebackup" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let name = text(headers, "backup")?;
+            archive::validate_name(name.trim_end_matches(".zip"))?;
+            let file = instance
+                .join("backup")
+                .join("saves")
+                .join(save_uuid.to_string())
+                .join(&name);
+            if !file.is_file() {
+                return Err(Error::new("err.cloudMissing"));
+            }
+            if action == "pullbackup" {
+                return Ok(Reply::Bytes(fs::read(file)?));
+            }
+            fs::remove_file(file)?;
+            self.invalidate_usage(&account);
+            return Ok(ok());
+        }
+        if action == "deletesave" {
+            let save_uuid = Uuid::parse_str(&text(headers, "save")?)
+                .map_err(|_| Error::new("err.cloudPath"))?;
+            let dir = instance.join("saves").join(save_uuid.to_string());
+            if dir.is_dir() {
+                fs::remove_dir_all(dir)?;
+            }
+            let backup = instance
+                .join("backup")
+                .join("saves")
+                .join(save_uuid.to_string());
+            if backup.is_dir() {
+                fs::remove_dir_all(backup)?;
+            }
+            self.invalidate_usage(&account);
             return Ok(ok());
         }
         if action == "getconfiginfo" {
@@ -742,14 +948,29 @@ impl Store {
         }
     }
 
-    fn check_quota(&self, account: &Path, quota: u64, old: u64, new: u64) -> Result<()> {
-        if archive::disk_usage(account)?
-            .saturating_sub(old)
-            .saturating_add(new)
-            > quota
-        {
+    /// 账号目录已用字节，第一次用时扫一遍，之后走缓存
+    fn usage_of(&mut self, account: &Path) -> Result<u64> {
+        let key = account.to_string_lossy().into_owned();
+        if let Some(value) = self.usage.get(&key) {
+            return Ok(*value);
+        }
+        let value = archive::disk_usage(account)?;
+        self.usage.insert(key, value);
+        Ok(value)
+    }
+
+    /// 删除一批文件后让缓存的用量失效，下次用到时重新扫
+    fn invalidate_usage(&mut self, account: &Path) {
+        self.usage.remove(&account.to_string_lossy().into_owned());
+    }
+
+    fn check_quota(&mut self, account: &Path, quota: u64, old: u64, new: u64) -> Result<()> {
+        let used = self.usage_of(account)?;
+        let next = used.saturating_sub(old).saturating_add(new);
+        if next > quota {
             return Err(Error::new("err.cloudQuota"));
         }
+        self.usage.insert(account.to_string_lossy().into_owned(), next);
         Ok(())
     }
 
@@ -823,4 +1044,4 @@ impl Store {
 
 #[cfg(test)]
 #[path = "../tests/unit/store_tests.rs"]
-mod tests;
+mod tests;

@@ -45,6 +45,13 @@ export type CloudConfigFileDto = {
   path: string,
   size: number,
   modified: string,
+  synced: boolean,
+  locked: boolean,
+  pid: string,
+  fid: string,
+  source: string,
+  selectable: boolean,
+  dir: boolean,
 };
 
 export type CloudWorldDto = {
@@ -80,5 +87,11 @@ export type CloudServerStatusDto = {
   used: number,
   quota: number,
   hasCapacity: boolean,
+};
+
+export type CloudUploadProgressDto = {
+  stage: string,
+  done: number,
+  total: number,
 };
 

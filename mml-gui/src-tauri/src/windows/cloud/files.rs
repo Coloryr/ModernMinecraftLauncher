@@ -6,11 +6,9 @@
 use mml_base::hash_helper::{gen_hash_from_file, HashType};
 use mml_cloud::files::{CloudFile, CloudFiles, FileSource, ModFileInfoList};
 
-use super::{cloud_storage, parse_instance};
+use super::{storage as cloud_storage};
+use crate::windows::resource::parse_instance;
 use crate::{config::cloud, dtos::integration_dto::CloudConfigDto};
-
-/// 实例里要随云同步走的元数据：都是小文件，跟配置包一起传
-pub(crate) const META_FILES: [&str; 3] = ["game.json", "gui_setting.json", "icon.png"];
 
 /// 模组与资源包的路径判断：首个目录是游戏目录，第二个是 `mods` / `resourcepacks`
 pub(crate) fn is_scope(path: &str) -> bool {
@@ -46,6 +44,7 @@ pub(crate) async fn upload(
     config: &CloudConfigDto,
     entry: &cloud::Server,
     paths: &[String],
+    progress: &(dyn Fn(&str, u32, u32) + Sync),
 ) -> Result<bool, String> {
     let (base, online) = local(uuid)?;
     let selected: Vec<&String> = paths.iter().filter(|path| is_scope(path)).collect();
@@ -55,7 +54,10 @@ pub(crate) async fn upload(
 
     let mut list = CloudFiles::default();
     let mut stored: Vec<(String, Vec<u8>)> = Vec::new();
-    for relative in selected {
+    let total = selected.len() as u32;
+    for (index, relative) in selected.iter().enumerate() {
+        // 算哈希是把文件读一遍，慢在这里，所以这一段算「打包」
+        progress("pack", index as u32 + 1, total);
         let full = base.join(relative);
         if !full.is_file() {
             continue;
@@ -93,9 +95,11 @@ pub(crate) async fn upload(
     }
 
     // 1) 占空间的文件先传
-    for (relative, bytes) in stored {
+    let total = stored.len() as u32;
+    for (index, (relative, bytes)) in stored.into_iter().enumerate() {
+        progress("upload", index as u32 + 1, total);
         match entry.kind {
-            cloud::Kind::Mml => super::cloud::client(config)?
+            cloud::Kind::Mml => super::links::client(config)?
                 .put_file(&config.remote_uuid, &relative, bytes)
                 .await
                 .map_err(|error| error.key.to_string())?,
@@ -105,8 +109,9 @@ pub(crate) async fn upload(
     // 2) 在线信息（实例里那份原样上传）
     upload_online_info(uuid, config, entry).await?;
     // 3) 清单最后写
+    progress("finish", 1, 1);
     match entry.kind {
-        cloud::Kind::Mml => super::cloud::client(config)?
+        cloud::Kind::Mml => super::links::client(config)?
             .put_files(&config.remote_uuid, &list)
             .await
             .map_err(|error| error.key.to_string())?,
@@ -116,7 +121,9 @@ pub(crate) async fn upload(
 }
 
 /// 把实例的在线信息原样传到云端 `modfileinfo.json`
-async fn upload_online_info(
+///
+/// 新建云端实例时也要传：换电脑时按它去平台重下在线模组。
+pub(crate) async fn upload_online_info(
     uuid: &str,
     config: &CloudConfigDto,
     entry: &cloud::Server,
@@ -128,7 +135,7 @@ async fn upload_online_info(
         Err(_) => return Ok(()),
     };
     match entry.kind {
-        cloud::Kind::Mml => super::cloud::client(config)?
+        cloud::Kind::Mml => super::links::client(config)?
             .put_modinfo(&config.remote_uuid, bytes)
             .await
             .map_err(|error| error.key.to_string())?,
@@ -154,7 +161,7 @@ pub(crate) async fn download(
     entry: &cloud::Server,
 ) -> Result<bool, String> {
     let list = match entry.kind {
-        cloud::Kind::Mml => super::cloud::client(config)?
+        cloud::Kind::Mml => super::links::client(config)?
             .get_files(&config.remote_uuid)
             .await
             .map_err(|error| error.key.to_string())?,
@@ -164,7 +171,7 @@ pub(crate) async fn download(
         return Ok(false);
     };
     let info = match entry.kind {
-        cloud::Kind::Mml => super::cloud::client(config)?
+        cloud::Kind::Mml => super::links::client(config)?
             .get_modinfo(&config.remote_uuid)
             .await
             .map_err(|error| error.key.to_string())?
@@ -204,7 +211,7 @@ pub(crate) async fn download(
                     .map_err(|_| "err.cloudIo".to_string())?
             }
             FileSource::Stored => match entry.kind {
-                cloud::Kind::Mml => super::cloud::client(config)?
+                cloud::Kind::Mml => super::links::client(config)?
                     .get_file(&config.remote_uuid, &item.path)
                     .await
                     .map_err(|error| error.key.to_string())?
@@ -229,39 +236,4 @@ pub(crate) async fn download(
         changed = true;
     }
     Ok(changed)
-}
-
-/// 新建云端实例后先把实例元数据传上去：`game.json` / `gui_setting.json` / `icon.png`
-///
-/// - `uuid`: 本地实例 UUID
-/// - `config`: 云连接参数
-/// - `entry`: 云服务器条目
-pub(crate) async fn upload_meta(
-    uuid: &str,
-    config: &CloudConfigDto,
-    entry: &cloud::Server,
-) -> Result<bool, String> {
-    let instance = parse_instance(uuid)?;
-    let (base, _) = local(uuid)?;
-    let manifest: mml_cloud::Manifest = {
-        let paths: Vec<&str> = META_FILES.to_vec();
-        mml_cloud::archive::scan_paths(&base, &paths).map_err(|error| error.key.to_string())?
-    };
-    if manifest.is_empty() {
-        return Ok(false);
-    }
-    let _ = instance;
-    match entry.kind {
-        cloud::Kind::Mml => {
-            super::cloud::client(config)?
-                .upload_config(&config.remote_uuid, &base, &manifest)
-                .await
-                .map_err(|error| error.key.to_string())?;
-        }
-        _ => {
-            let paths: Vec<String> = META_FILES.iter().map(|name| name.to_string()).collect();
-            cloud_storage::upload_config_selected(uuid, config, entry, &paths).await?;
-        }
-    }
-    Ok(true)
 }

@@ -44,6 +44,13 @@ pub enum LogText {
         /// 失败原因
         error: String,
     },
+    /// 云同步的自动上传失败
+    CloudAutoSyncFailed {
+        /// 实例 UUID
+        uuid: String,
+        /// 失败原因，多为错误键
+        error: String,
+    },
     /// 系统托盘建不起来，后台将没有托盘可用
     TrayInitFailed {
         /// 失败原因
@@ -786,6 +793,9 @@ impl LogText {
             LogText::LocalFileClearFailed { path, error } => {
                 format!("[settings] 清理本地文件失败 {path}：{error}")
             }
+            LogText::CloudAutoSyncFailed { uuid, error } => {
+                format!("[cloud] 自动上传失败 实例 {uuid}：{error}")
+            }
             LogText::TrayInitFailed { error } => {
                 format!("[tray] 建系统托盘失败，后台将没有托盘可用：{error}")
             }
@@ -1162,6 +1172,9 @@ impl LogText {
             LogText::LocalFileClearFailed { path, error } => {
                 format!("[settings] failed to clear a local file {path}: {error}")
             }
+            LogText::CloudAutoSyncFailed { uuid, error } => format!(
+                "[cloud] automatic upload failed for instance {uuid}: {error}"
+            ),
             LogText::TrayInitFailed { error } => format!(
                 "[tray] failed to create the tray icon, there will be no tray in the background: {error}"
             ),

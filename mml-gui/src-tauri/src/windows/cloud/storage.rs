@@ -18,7 +18,7 @@ use crate::{
 };
 use mml_cloud::storage::SyncStore;
 
-use super::parse_instance;
+use crate::windows::resource::parse_instance;
 
 fn key(error: mml_cloud::Error) -> String {
     error.key.to_string()
@@ -41,6 +41,17 @@ fn store(entry: &cloud::Server, remote: &str) -> Result<SyncStore, String> {
         }
         cloud::Kind::Mml => Err("err.cloudNoServer".to_string()),
     }
+}
+
+/// 删除整份网盘实例目录
+pub(super) async fn delete_instance(
+    config: &CloudConfigDto,
+    entry: &cloud::Server,
+) -> Result<(), String> {
+    store(entry, &config.remote_uuid)?
+        .delete_instance()
+        .await
+        .map_err(key)
 }
 
 /// 上传文件清单
@@ -210,8 +221,7 @@ pub(super) async fn status(
                 exists: true,
                 time: item.time.clone(),
                 size: item.size,
-                // 网盘只存整包，拿不到文件数；0 表示未知，界面不显示这一段
-                files: 0,
+                files: item.files,
             },
             None => CloudInstanceDto {
                 exists: false,
@@ -322,46 +332,79 @@ pub(crate) async fn download_instance(
     Ok(())
 }
 
-/// 上传一个存档整包
-pub(super) async fn upload_world(
+/// 上传一个存档：首次分配 uuid，整包上传
+pub(super) async fn save_upload(
     uuid: &str,
     config: &CloudConfigDto,
     entry: &cloud::Server,
     name: &str,
 ) -> Result<bool, String> {
     let dirs = dirs(uuid)?;
+    let dir = dirs.saves.join(name);
+    let meta = mml_cloud::saves::SaveMeta::ensure(&dir, name).map_err(key)?;
+    let mut index = mml_cloud::saves::SaveIndex::read(&dirs.base);
+    index.bind(&meta.uuid, name);
+    index.write(&dirs.base).map_err(key)?;
+    let manifest = mml_cloud::archive::scan(&dir).map_err(key)?;
+    let bytes = mml_cloud::archive::zip_manifest(&dir, &manifest).map_err(key)?;
     store(entry, &config.remote_uuid)?
-        .upload_world(&dirs.saves.join(name), name)
+        .put_save_base(&meta.uuid, name, bytes)
         .await
-        .map_err(key)
+        .map_err(key)?;
+    Ok(true)
 }
 
-/// 下载并应用一个存档整包
-pub(super) async fn download_world(
+/// 下载一个存档：覆盖前在本机留一份压缩包
+pub(super) async fn save_download(
     uuid: &str,
     config: &CloudConfigDto,
     entry: &cloud::Server,
     name: &str,
 ) -> Result<bool, String> {
     let dirs = dirs(uuid)?;
-    store(entry, &config.remote_uuid)?
-        .download_world(&dirs.saves.join(name), &dirs.backup_saves.join(name), name)
+    let dir = dirs.saves.join(name);
+    let meta = mml_cloud::saves::SaveMeta::read(&dir).or_else(|| {
+        let index = mml_cloud::saves::SaveIndex::read(&dirs.base);
+        index.uuid_of(name).map(|item| mml_cloud::saves::SaveMeta {
+            uuid: item.to_string(),
+            name: name.to_string(),
+        })
+    });
+    let save = meta.ok_or_else(|| "err.cloudMissing".to_string())?;
+    let bytes = store(entry, &config.remote_uuid)?
+        .pull_save_base(&save.uuid)
         .await
-        .map_err(key)
+        .map_err(key)?;
+    if dir.is_dir() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|item| item.as_millis() as u64)
+            .unwrap_or(0);
+        let target = mml_cloud::backup::backup_path(&dirs.backup_saves, &save.uuid, stamp);
+        mml_cloud::backup::archive_save(&dir, &target).map_err(key)?;
+    }
+    let temp = dirs.backup_saves.join(format!("restore-{}.zip", Uuid::new_v4()));
+    std::fs::create_dir_all(&dirs.backup_saves).map_err(|error| error.to_string())?;
+    std::fs::write(&temp, &bytes).map_err(|error| error.to_string())?;
+    mml_cloud::backup::restore_save(&temp, &dir, &dirs.backup_saves).map_err(key)?;
+    let _ = std::fs::remove_file(&temp);
+    Ok(true)
 }
 
-/// 删除云端的一个存档整包
-pub(super) async fn delete_world(
+/// 删除云端存档
+pub(super) async fn save_delete(
+    uuid: &str,
     config: &CloudConfigDto,
     entry: &cloud::Server,
     name: &str,
-) -> Result<(), String> {
+) -> Result<bool, String> {
+    let save = super::saves::save_uuid(uuid, name)?;
     store(entry, &config.remote_uuid)?
-        .delete_world(name)
+        .delete_save(&save)
         .await
-        .map_err(key)
+        .map_err(key)?;
+    Ok(true)
 }
-
 /// 网盘上是否已经有这份实例的目录
 pub(super) async fn exists(entry: &cloud::Server, remote: &str) -> Result<bool, String> {
     store(entry, remote)?.exists().await.map_err(key)
