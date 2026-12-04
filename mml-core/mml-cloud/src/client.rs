@@ -435,7 +435,8 @@ impl Client {
             }
             effective.insert(name.clone(), archive::hash_file(&path)?);
         }
-        let Some(bytes) = archive::delta(root, &effective, &remote)? else {
+        // 上面刚把每个选中文件的哈希算过一遍，这里不再重复读文件校验
+        let Some(bytes) = archive::delta_trusted(root, &effective, &remote)? else {
             progress("finish", 1, 1);
             return Ok(false);
         };

@@ -415,8 +415,12 @@ impl Store {
         match action {
             "check" => return Ok(ok()),
             "getstate" => {
+                // 报出去的用量以磁盘为准，顺手校正缓存
+                let used = archive::disk_usage(&account)?;
+                self.usage
+                    .insert(account.to_string_lossy().into_owned(), used);
                 return Ok(Reply::Json(
-                    json!({"res":100,"use":self.usage_of(&account)?,"size":quota}),
+                    json!({"res":100,"use":used,"size":quota}),
                 ));
             }
             "getlist" => {
@@ -892,6 +896,7 @@ impl Store {
             "deleteworldbackup" => {
                 let (dir, _) = self.backup(&backup_root, &text(headers, "backup")?)?;
                 fs::remove_dir_all(dir)?;
+                self.invalidate_usage(&account);
                 Ok(ok())
             }
             "putworld" => {
@@ -942,6 +947,7 @@ impl Store {
                 if backup_root.is_dir() {
                     fs::remove_dir_all(&backup_root)?;
                 }
+                self.invalidate_usage(&account);
                 Ok(ok())
             }
             _ => Err(Error::new("err.cloudProtocol")),
@@ -965,12 +971,19 @@ impl Store {
     }
 
     fn check_quota(&mut self, account: &Path, quota: u64, old: u64, new: u64) -> Result<()> {
+        let key = account.to_string_lossy().into_owned();
         let used = self.usage_of(account)?;
-        let next = used.saturating_sub(old).saturating_add(new);
+        let mut next = used.saturating_sub(old).saturating_add(new);
         if next > quota {
-            return Err(Error::new("err.cloudQuota"));
+            // 缓存是增量维护的，可能差几个字节：超了就以磁盘为准再判一次
+            next = archive::disk_usage(account)?
+                .saturating_sub(old)
+                .saturating_add(new);
+            if next > quota {
+                return Err(Error::new("err.cloudQuota"));
+            }
         }
-        self.usage.insert(account.to_string_lossy().into_owned(), next);
+        self.usage.insert(key, next);
         Ok(())
     }
 

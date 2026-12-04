@@ -60,6 +60,15 @@ pub(super) fn begin_op() -> OpGuard {
     OpGuard { id, token }
 }
 
+/// 取消云同步窗口里正在跑的上传 / 下载
+///
+/// 上传没有断点续传，取消后已传完的文件留在云端，清单最后才写，不会写成半份。
+#[gui_macros::ipc_group("cloud")]
+#[gui_macros::command]
+pub fn resource_cloud_cancel() {
+    cancel_ops();
+}
+
 /// 取消云同步窗口里全部在跑的请求，关窗前调用
 pub(crate) fn cancel_ops() {
     for (_, token) in CLOUD_OPS.lock().unwrap().iter() {

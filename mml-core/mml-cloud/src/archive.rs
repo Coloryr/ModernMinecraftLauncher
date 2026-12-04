@@ -305,6 +305,27 @@ impl Seek for LimitedWriter {
 ///
 /// 没有差异时返回 None，否则返回 ZIP 字节。
 pub fn delta(root: &Path, local: &Manifest, remote: &Manifest) -> Result<Option<Vec<u8>>> {
+    delta_inner(root, local, remote, true)
+}
+
+/// 与 delta 相同，但不重新校验文件哈希
+///
+/// 调用方刚算过一遍哈希（例如「只上传选中的文件」），这里再读一遍纯属浪费；
+/// 代价是打包期间文件被改动不会被发现，由调用方自己保证。
+pub fn delta_trusted(
+    root: &Path,
+    local: &Manifest,
+    remote: &Manifest,
+) -> Result<Option<Vec<u8>>> {
+    delta_inner(root, local, remote, false)
+}
+
+fn delta_inner(
+    root: &Path,
+    local: &Manifest,
+    remote: &Manifest,
+    verify: bool,
+) -> Result<Option<Vec<u8>>> {
     validate_manifest(local)?;
     validate_manifest(remote)?;
     let changed: Vec<_> = local
@@ -343,7 +364,7 @@ pub fn delta(root: &Path, local: &Manifest, remote: &Manifest) -> Result<Option<
             hasher.update(&buffer[..n]);
             zip.write_all(&buffer[..n])?;
         }
-        if &crate::hex(&hasher.finalize()) != hash {
+        if verify && &crate::hex(&hasher.finalize()) != hash {
             return Err(Error::new("err.cloudConflict"));
         }
     }

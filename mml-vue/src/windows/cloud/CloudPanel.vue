@@ -175,6 +175,14 @@ const isSelectable = (path: string) => fileMap.value.get(path)?.selectable !== f
 /** 树里不能勾选的文件 */
 const fileDisabled = (key: string) => !isSelectable(key);
 
+/** 目录里部分文件已同步时给个标记；全同步不显示，交给文件自己标 */
+const dirMark = (node: FileNode) => {
+  const files = collectFileKeys(node.children);
+  if (!files.length) return "";
+  const synced = files.filter((path) => fileMap.value.get(path)?.synced).length;
+  return synced > 0 && synced < files.length ? t("cloud.partialSynced") : "";
+};
+
 /** 实例身份文件：始终上传，不占勾选 */
 const lockedPaths = computed(() =>
   configFiles.value.filter((file) => file.locked).map((file) => file.path),
@@ -186,11 +194,9 @@ const uploadPaths = computed(() => [...fileChecked.value, ...lockedPaths.value])
 /** 树的叶子文件 */
 const treeKeys = computed(() => new Set(collectFileKeys(fileTree.value)));
 
-/** 标题上的已选数量：只算树里的文件，身份文件也算上 */
+/** 标题上的已选数量：只算用户勾的文件，身份文件是隐式上传，不计入 */
 const selectedTotal = computed(
-  () =>
-    [...fileChecked.value].filter((path) => treeKeys.value.has(path)).length +
-    lockedPaths.value.length,
+  () => [...fileChecked.value].filter((path) => treeKeys.value.has(path)).length,
 );
 
 /** 是不是模组 / 资源包，它们按在线信息同步 */
@@ -219,6 +225,10 @@ const hasCloudConfig = computed(
 
 /** 正在上传：弹窗显示阶段与进度 */
 const uploading = ref(false);
+/** 正在读文件清单：上万文件时要给它一个动画，不能显示成"没有文件" */
+const filesLoading = ref(false);
+/** 正在取消：按钮置灰，等后端把请求收掉 */
+const cancelling = ref(false);
 /** 当前阶段：pack / upload / finish，空串表示还没开始 */
 const uploadStage = ref("");
 const uploadDone = ref(0);
@@ -389,6 +399,16 @@ async function syncConfigFiles() {
 
 /** 读取本地参与同步的文件，按目录搭成树，勾选沿用实例目录里的清单 */
 async function loadConfigFiles() {
+  filesLoading.value = true;
+  try {
+    await readConfigFiles();
+  } finally {
+    filesLoading.value = false;
+  }
+}
+
+/** 真正读清单与搭树的那一段 */
+async function readConfigFiles() {
   configFiles.value = await commands.cloud.configFiles(props.uuid);
   // 有在线信息的模组 / 资源包不进树：它们记在 modfileinfo.json 里，不传文件
   const tree = buildTree(
@@ -423,6 +443,8 @@ async function uploadSelected(paths: string[]) {
     await run(async () => {
       const current = snapshot();
       const changed = await commands.cloud.uploadConfig(props.uuid, current, [...paths]);
+      // 先把弹窗关掉：刷新清单要重读目录，上万文件时能拖好几秒
+      uploading.value = false;
       showToast(t(changed ? "cloud.configUploaded" : "cloud.instanceUnchanged"));
       await loadConfigFiles();
       status.value = await commands.cloud.status(props.uuid, current);
@@ -581,9 +603,16 @@ async function backupsFolder() {
   await run(async () => { await commands.cloud.openBackups(props.uuid); });
 }
 
-/** 上传中不给关窗，但 BaseModal 要求有 close 处理 */
-function ignoreClose() {
-  // 上传没有取消入口，点遮罩或 Esc 都不该关掉
+/** 取消这次上传：后端把在跑的请求全部取消，界面在 uploadSelected 的 finally 里收尾 */
+async function cancelUpload() {
+  cancelling.value = true;
+  try {
+    await commands.cloud.cancel();
+  } catch {
+    // 取消失败不影响界面收尾
+  } finally {
+    cancelling.value = false;
+  }
 }
 
 /** 上传进度的监听，卸载时退订 */
@@ -658,8 +687,8 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   <BaseButton size="sm" variant="ghost" :disabled="busy" @click="selectAll(false)">
                     {{ t("cloud.selectNone") }}
                   </BaseButton>
-                  <BaseButton size="sm" :disabled="busy || !uploadPaths.length" @click="uploadSelected(uploadPaths)">
-                    {{ t("cloud.uploadSelected", { count: uploadPaths.length }) }}
+                  <BaseButton size="sm" :disabled="busy || !fileChecked.size" @click="uploadSelected(uploadPaths)">
+                    {{ t("cloud.uploadSelected", { count: fileChecked.size }) }}
                   </BaseButton>
                   <BaseButton size="sm" :disabled="busy || !hasCloudConfig" :aria-label="t('cloud.downloadConfig')"
                     v-tip="hasCloudConfig ? '' : t('cloud.downloadConfigEmpty')" @click="downloadConfig">
@@ -677,10 +706,14 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   })
                   : t("cloud.cloudConfigEmpty") }}
               </p>
-              <p v-if="!fileTotal" class="empty-tip">{{ t("cloud.filesEmpty") }}</p>
+              <p v-if="filesLoading" class="empty-tip cloud-loading">
+                <span class="ui-btn-spinner" aria-hidden="true" />
+                {{ t("cloud.loadingFiles") }}
+              </p>
+              <p v-else-if="!fileTotal" class="empty-tip">{{ t("cloud.filesEmpty") }}</p>
               <div v-else class="cloud-tree">
                 <FileTree :nodes="fileTree" :checked="fileChecked" :expanded="fileExpanded" :meta="fileMeta"
-                  :mark="fileMark" :locked="fileLocked" :disabled="fileDisabled"
+                  :mark="fileMark" :dir-mark="dirMark" :locked="fileLocked" :disabled="fileDisabled"
                   @toggle-file="toggleFile" @toggle-dir="toggleDirAndPrune" @toggle-expand="toggleExpand" />
               </div>
             </div>
@@ -693,7 +726,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
           </p>
           <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
-          <div v-else class="cloud-config flex min-h-0 flex-1 flex-col gap-2 rounded-card border border-border p-3">
+          <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-2">
                 <input type="checkbox" :checked="allCheckedOf(activeCategory)" @change="toggleAll(activeCategory)"
@@ -822,13 +855,18 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       <p v-if="error" class="cloud-error text-ctl text-red" role="alert">{{ error }}</p>
     </div>
 
-    <BaseModal v-if="uploading" :title="t('cloud.uploading')" :close-disabled="true" @close="ignoreClose">
-      <p class="field-hint">{{ t(stageLabel[uploadStage] || "cloud.stagePack") }}</p>
+    <BaseModal v-if="uploading" :title="t('cloud.uploading')" :closable="false">
+      <p class="upload-stage">{{ t(stageLabel[uploadStage] || "cloud.stagePack") }}</p>
       <div class="upload-track">
         <div class="upload-fill" :class="{ 'is-roll': !uploadTotal }"
           :style="uploadTotal ? { width: Math.round((uploadDone / uploadTotal) * 100) + '%' } : undefined" />
       </div>
-      <p v-if="uploadTotal" class="field-hint">{{ uploadDone }} / {{ uploadTotal }}</p>
+      <p v-if="uploadTotal" class="upload-count">{{ uploadDone }} / {{ uploadTotal }}</p>
+      <div class="modal-actions">
+        <BaseButton :disabled="cancelling" @click="cancelUpload">
+          {{ t(cancelling ? "cloud.cancelling" : "actions.cancel") }}
+        </BaseButton>
+      </div>
     </BaseModal>
 
     <BaseModal v-if="bindOpen" :title="t('cloud.bindTitle')" :close-disabled="busy" @close="closeBind">
@@ -937,7 +975,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   border-radius: 10px;
 }
 
-/* 模组 / 资源包列表：占满卡片剩余高度并自己滚，路径单独省略，大小与时间右对齐 */
+/* 模组 / 资源包列表：占满剩余高度并自己滚，滚动条贴窗口右边（内容区右侧留白由内边距让出） */
 .cloud-config-list {
   flex: 1;
   min-height: 0;
@@ -945,6 +983,8 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin-right: -16px;
+  padding-right: 16px;
 }
 
 .cloud-config-row {
@@ -1000,6 +1040,20 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   font-size: 10.5px;
 }
 
+/* 上传弹窗：阶段、进度、计数三段之间留白，底部按钮与其它弹窗对齐 */
+.upload-stage {
+  margin-bottom: 10px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.upload-count {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 上传进度条：总数未知时来回滚，知道总数就按百分比 */
 .upload-track {
   height: 8px;
@@ -1050,6 +1104,8 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 
 .cloud-body {
   padding: 14px 16px 16px;
+  /* 上一条负外边距会让列表比内容区宽 16px，这里裁掉横向溢出 */
+  overflow-x: hidden;
 }
 
 .cloud-panel h4 {

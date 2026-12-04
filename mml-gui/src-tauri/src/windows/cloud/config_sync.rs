@@ -490,12 +490,22 @@ pub(super) async fn upload_config_inner(
         let sync = launch_gate::begin_sync(id)?;
         let op = begin_op();
         let cancel = op.token();
-        let progress = |stage: &str, done: u32, total: u32| report(&app, stage, done, total);
-        let result = tokio::select! {
-            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-            result = cloud_files::upload(&uuid, &config, &entry, &files, &progress) => result,
-        };
-        drop((task, sync, op));
+        // 算哈希要逐个读完模组文件，几百 MB 时不能占着 async 工作线程
+        let handle = app.clone();
+        let owner = uuid.clone();
+        let runtime = tokio::runtime::Handle::current();
+        let progress = move |stage: &str, done: u32, total: u32| report(&handle, stage, done, total);
+        let job = tauri::async_runtime::spawn_blocking(move || {
+            let (_task, _sync, _op) = (task, sync, op);
+            runtime.block_on(async move {
+                let request = cloud_files::upload(&owner, &config, &entry, &files, &progress);
+                tokio::select! {
+                    _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                    result = request => result,
+                }
+            })
+        });
+        let result = job.await.map_err(|_| "err.cloudIo".to_string())?;
         changed |= result?;
     }
     // 传完就把这批文件记成已同步，界面下次打开就显示「已同步」
@@ -519,11 +529,23 @@ async fn upload_plain(
         let op = begin_op();
         let cancel = op.token();
         report(app, "upload", 0, 0);
-        let result = tokio::select! {
-            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-            result = cloud_storage::upload_config_selected(uuid, config, entry, paths) => result,
-        };
-        drop((task, sync, op));
+        let owner = uuid.to_string();
+        let remote = config.clone();
+        let server = entry.clone();
+        let files = paths.to_vec();
+        let runtime = tokio::runtime::Handle::current();
+        let job = tauri::async_runtime::spawn_blocking(move || {
+            let (_task, _sync, _op) = (task, sync, op);
+            runtime.block_on(async move {
+                let request =
+                    cloud_storage::upload_config_selected(&owner, &remote, &server, &files);
+                tokio::select! {
+                    _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                    result = request => result,
+                }
+            })
+        });
+        let result = job.await.map_err(|_| "err.cloudIo".to_string())?;
         report(app, "finish", 1, 1);
         return result;
     }

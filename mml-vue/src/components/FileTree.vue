@@ -20,6 +20,8 @@ defineProps<{
   locked?: (key: string) => boolean;
   /** 不能勾选的文件，如没有在线信息的模组；勾选框置灰且不勾 */
   disabled?: (key: string) => boolean;
+  /** 目录后面的状态标记，如「部分同步」；返回空串就不显示 */
+  dirMark?: (node: FileNode) => string;
 }>();
 
 const emit = defineEmits<{
@@ -87,12 +89,13 @@ function onChevronClick(node: FileNode) {
         <span class="ftree-name">{{ node.name }}</span>
         <span v-if="!node.isDir && meta" class="ftree-meta">{{ meta(node.key) }}</span>
         <span v-if="!node.isDir && mark && mark(node.key)" class="ftree-mark">{{ mark(node.key) }}</span>
+        <span v-if="node.isDir && dirMark && dirMark(node)" class="ftree-mark">{{ dirMark(node) }}</span>
       </div>
 
       <!-- 子节点（有内容才渲染，避免空白） -->
       <div v-if="node.isDir && expanded.has(node.key) && node.children.length > 0" class="ftree-children">
         <FileTree :nodes="node.children" :checked="checked" :expanded="expanded" :meta="meta" :mark="mark"
-          :locked="locked" :disabled="disabled"
+          :locked="locked" :disabled="disabled" :dir-mark="dirMark"
           @toggle-file="emit('toggle-file', $event)"
           @toggle-dir="(n: FileNode, on: boolean) => emit('toggle-dir', n, on)"
           @toggle-expand="emit('toggle-expand', $event)" @lazy-load="emit('lazy-load', $event)" />

@@ -132,6 +132,7 @@ export function createCommands(invoke: Invoke) {
     cloud: {
       bindInstance: (uuid: string, serverId: string, remoteUuid: string) => invoke<CloudConfigDto>("resource_cloud_bind_instance", { uuid, serverId, remoteUuid }),
       boundServer: (uuid: string) => invoke<string | null>("resource_cloud_bound_server", { uuid }),
+      cancel: () => invoke<void>("resource_cloud_cancel"),
       checked: (uuid: string) => invoke<string[] | null>("resource_cloud_checked", { uuid }),
       configFiles: (uuid: string) => invoke<CloudConfigFileDto[]>("resource_cloud_config_files", { uuid }),
       deleteBackup: (uuid: string, config: CloudConfigDto, name: string, id: string) => invoke<void>("resource_cloud_delete_backup", { uuid, config, name, id }),
