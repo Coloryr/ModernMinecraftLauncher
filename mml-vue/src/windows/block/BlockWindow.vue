@@ -42,11 +42,17 @@ const multiSelect = ref(false);
 /** 关闭被渲染拦下时的二次确认框 */
 const confirmClose = ref(false);
 
+/** 组件是否已卸载：订阅是异步挂上的，回来时窗口可能已经关了 */
+let gone = false;
+
 onMounted(async () => {
   await syncInstance();
-  unlisten = await onCloseBlocked(() => {
+  const off = await onCloseBlocked(() => {
     confirmClose.value = true;
   });
+  // 回来得比卸载晚就当场退订，别留一个永远摘不掉的监听
+  if (gone) off();
+  else unlisten = off;
 });
 
 /** 当前实例；首次挂载与切回本窗口都走这里，实例可能已被主窗口切走 */
@@ -67,7 +73,11 @@ useWindowRefresh(syncInstance);
 // 实例在别的窗口里被增删改：当前实例跟着重算，删掉的直接清空
 useInstanceChange(syncInstance);
 
-onUnmounted(() => unlisten?.());
+onUnmounted(() => {
+  gone = true;
+  unlisten?.();
+  unlisten = null;
+});
 
 /** 中断渲染并关闭：取消后 render_running 立即放行，再次关闭不会被拦 */
 async function confirmCloseRender() {

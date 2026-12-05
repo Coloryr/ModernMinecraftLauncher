@@ -204,6 +204,8 @@ pub async fn server_instance_get_meta(
             url: meta.url.clone(),
             folder: meta.folder.clone(),
             base_files: meta.base_files.clone(),
+            base_archive: meta.base_archive.clone(),
+            base_archive_type: meta.base_archive_type.clone(),
             configs: meta.configs.as_ref().map(|configs| {
                 configs
                     .iter()
@@ -224,6 +226,7 @@ pub async fn server_instance_get_meta(
                     path: item.path.clone(),
                     action: item.action.clone(),
                     content: item.content.clone(),
+                    generation: item.generation,
                 })
                 .collect(),
             sources: meta.sources.clone(),

@@ -14,7 +14,7 @@
 /* 删除实例进度条（删除弹窗内） */
 .delete-progress {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--bg-side);
   overflow: hidden;
   margin-bottom: 14px;
@@ -23,7 +23,7 @@
 /* 真实进度条：多选删除，宽度由已完成实例数决定 */
 .delete-progress-bar {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--accent);
   transition: width 0.3s var(--ease-out);
 }
@@ -45,7 +45,7 @@
 }
 
 .delete-progress-text {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-dim);
   text-align: center;
   margin-bottom: 14px;
@@ -195,7 +195,7 @@
 
 /* 展开 / 收起期间侧栏内容跟着淡入淡出：宽度过渡是裁切，不淡一下会先露出一条被裁剩的边 */
 .main.sidebar-anim .sidebar-slot .sidebar {
-  transition: opacity 0.2s var(--ease-out);
+  transition: opacity 0.18s var(--ease-out);
 }
 
 .sidebar-slot.collapsed .sidebar {
@@ -506,8 +506,14 @@ html:not(.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   color: var(--red);
 }
 
+/* 可点的图标键：键盘焦点要看得见（与 .ui-btn-icon 同口径） */
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .detail-info h2 {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
   word-break: break-all;
 }
@@ -515,6 +521,8 @@ html:not(.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
 .detail-meta {
   display: flex;
   align-items: center;
+  /* 窗口窄时这一行（统计 + 七个图标键）放不下：换行而不是横向溢出 */
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12.5px;
   color: var(--text-dim);
@@ -626,7 +634,7 @@ html.has-bg .detail-meta .meta-stats {
   align-items: center;
   justify-content: center;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* ----- 实例锁定失效（锁定的实例已不存在）----- */
@@ -686,7 +694,7 @@ html.has-bg .detail-meta .meta-stats {
 }
 
 .list-stats {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-dim);
   text-align: center;
 }
@@ -745,7 +753,7 @@ html.has-bg .detail-meta .meta-stats {
   overflow: hidden;
   /* 高度与字号取分组模式那一档：两种模式统一成同一个观感 */
   min-height: 52px;
-  font-size: 16px;
+  font-size: 15px;
   /* 重写一遍背景：--accent-grad 拉宽到 220% 才有横向「流动」的位移空间。
      不靠顺序、靠这条选择器的高优先级压住 BaseButton 的 .v-primary */
   background: var(--accent-grad);
@@ -930,7 +938,7 @@ html.has-bg .detail-meta .meta-stats {
 .multi-detail-icon {
   width: 72px;
   height: 72px;
-  border-radius: 22px;
+  border-radius: 12px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   color: var(--accent);
@@ -942,7 +950,7 @@ html.has-bg .detail-meta .meta-stats {
 }
 
 .multi-detail h2 {
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
 }
 

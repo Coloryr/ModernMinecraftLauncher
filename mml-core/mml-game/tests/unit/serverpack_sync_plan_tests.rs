@@ -28,6 +28,7 @@ fn rule(file: &str, generation: i64) -> ServerUpdateOnceObj {
         sha1: Some("a".repeat(40)),
         sha256: None,
         optional: false,
+        ..Default::default()
     }
 }
 

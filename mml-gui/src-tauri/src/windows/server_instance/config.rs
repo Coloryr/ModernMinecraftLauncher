@@ -86,6 +86,8 @@ pub(super) struct CustomPick {
     pub(super) action: CustomAction,
     /// 添加时直接写成客户端文件的内容；`None` 表示从实例里复制现有文件
     pub(super) content: Option<String>,
+    /// 一次更新的轮次，整数且不小于 1
+    pub(super) generation: i64,
 }
 
 /// 一个要同步的配置目录

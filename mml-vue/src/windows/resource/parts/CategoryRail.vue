@@ -181,7 +181,7 @@ onUnmounted(() => {
         <GlyphIcon :name="dragged.icon" :size="15" />
         <span class="cat-name">{{ t(dragged.labelKey) }}</span>
       </div>
-      <button class="cat-item relative z-[1] flex cursor-pointer items-center gap-[9px] rounded-[9px] border-0 bg-transparent p-[10px_12px] text-left text-title text-dim transition-all duration-100 [font-family:inherit]" :class="{ active: category === c.id, dragging: dragging === c.id }"
+      <button class="cat-item relative z-[1] flex cursor-pointer items-center gap-[9px] rounded-[9px] border-0 bg-transparent p-[10px_12px] text-left text-title text-dim transition-all duration-150 [font-family:inherit]" :class="{ active: category === c.id, dragging: dragging === c.id }"
         @pointerdown="onPointerDown($event, c.id)" @click="onClick(c.id)">
         <GlyphIcon :name="c.icon" :size="15" />
         {{ t(c.labelKey) }}

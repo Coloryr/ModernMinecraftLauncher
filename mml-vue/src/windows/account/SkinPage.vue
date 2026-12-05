@@ -614,7 +614,7 @@ onBeforeUnmount(() => {
   <div class="skin-page flex min-h-0 flex-1 py-[22px] pl-[26px]">
     <div class="skin-layout flex min-h-0 min-w-0 flex-1 gap-[18px]">
       <!-- 预览区：2D / 3D 切换在展示区上方 -->
-      <div class="preview flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-border bg-card p-3">
+      <div class="preview flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-card p-3">
         <!-- 2D / 3D 分段切换（统一 SegmentedTabs） -->
         <SegmentedTabs class="mode-toggle mb-2.5 self-start" :model-value="mode" :options="MODE_OPTIONS"
           @update:model-value="mode = $event as Mode" />
@@ -632,28 +632,28 @@ onBeforeUnmount(() => {
           <div v-if="(loading || (listLoading && !selectedSkin)) && !noSkin" class="preview-loading pointer-events-none absolute inset-0 flex items-center justify-center">
             <span class="spinner"></span>
           </div>
-          <p v-if="noSkin" class="preview-tip absolute bottom-4 left-0 right-0 text-center text-[12px] text-dim">{{ t("winSkin.noSkin") }}</p>
+          <p v-if="noSkin" class="preview-tip absolute bottom-4 left-0 right-0 text-center text-body text-dim">{{ t("winSkin.noSkin") }}</p>
         </div>
       </div>
 
       <!-- 右侧面板：皮肤类型 + 控制器 + 纹理列表 -->
       <div class="skin-side w-[280px] flex-none overflow-y-scroll pr-[17px] [scrollbar-gutter:stable]">
-        <label class="field-label first">{{ t("winSkin.skinType") }}</label>
-        <select v-model="skinType" class="field-select" @change="skinTypeTouched = true">
+        <label class="field-label first" for="skin-type">{{ t("winSkin.skinType") }}</label>
+        <select id="skin-type" v-model="skinType" class="field-select" @change="skinTypeTouched = true">
           <option v-for="opt in SKIN_TYPES" :key="opt.value" :value="opt.value">
             {{ t(opt.labelKey) }}
           </option>
         </select>
 
-        <h2 class="info-title ctl-title mb-2.5 mt-[18px] text-[14px] font-bold">{{ t("winSkin.controls") }}</h2>
+        <h2 class="info-title ctl-title mb-2.5 mt-[18px] text-title font-bold">{{ t("winSkin.controls") }}</h2>
         <div class="ctl-row flex items-center justify-between gap-3 py-[7px] text-title text-fg">
           <span>{{ t("winSkin.showCape") }}</span>
           <BaseSwitch v-model="showCape" />
         </div>
         <!-- 动画 / 自转 / 名牌只在 3D 有意义 -->
         <template v-if="mode === '3d'">
-          <label class="field-label">{{ t("winSkin.animation") }}</label>
-          <select v-model="animType" class="field-select">
+          <label class="field-label" for="skin-animation">{{ t("winSkin.animation") }}</label>
+          <select id="skin-animation" v-model="animType" class="field-select">
             <option v-for="opt in ANIM_TYPES" :key="opt.value" :value="opt.value">
               {{ t(opt.labelKey) }}
             </option>
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
         </template>
 
         <!-- 纹理列表：点击切换预览，正版可设为装备 -->
-        <h2 class="info-title ctl-title list-head mb-2.5 mt-[18px] flex items-center justify-between gap-2 text-[14px] font-bold">
+        <h2 class="info-title ctl-title list-head mb-2.5 mt-[18px] flex items-center justify-between gap-2 text-title font-bold">
           {{ t("account.skinsList") }}
           <span class="list-actions flex items-center gap-1.5">
             <BaseButton v-if="isOauth && base" variant="accent" size="sm" :disabled="listLoading || uploading"
@@ -688,7 +688,7 @@ onBeforeUnmount(() => {
         </h2>
         <!-- 待上传文件：选型号直传 -->
         <div v-if="uploadFile" class="tex-item upload-row flex cursor-default items-center gap-2.5 rounded-card border border-border bg-card px-2 py-1.5">
-          <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-fg" v-tip="uploadFile">
+          <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-body text-fg" v-tip="uploadFile">
             {{ uploadFile.split("\\").pop()?.split("/").pop() }}
           </span>
           <BaseButton size="sm" :disabled="uploading" @click="doUpload('classic')">
@@ -697,17 +697,23 @@ onBeforeUnmount(() => {
           <BaseButton size="sm" :disabled="uploading" @click="doUpload('slim')">
             {{ t("winSkin.skinSlim") }}
           </BaseButton>
-          <BaseButton variant="ghost" size="sm" :disabled="uploading" @click="uploadFile = ''">
+          <!-- 只有图标：补 v-tip 与 aria-label，文案复用既有的「取消」 -->
+          <BaseButton variant="ghost" size="sm" :disabled="uploading" v-tip="t('add.cancel')"
+            :aria-label="t('add.cancel')" @click="uploadFile = ''">
             <GlyphIcon name="close" :size="14" />
           </BaseButton>
         </div>
         <div class="tex-list flex flex-col gap-1.5">
-          <div v-for="item in textures?.skins ?? []" :key="item.sha1" class="tex-item flex cursor-pointer items-center gap-2.5 rounded-card border border-border bg-card px-2 py-1.5"
-            :class="{ selected: item.sha1 === previewSkinSha1 }" @click="previewSkinSha1 = item.sha1">
+          <!-- 整行可点是拿来做"预览哪一份"，补 role / tabindex 让键盘也能切 -->
+          <div v-for="item in textures?.skins ?? []" :key="item.sha1"
+            class="tex-item flex cursor-pointer items-center gap-2.5 rounded-card border border-border bg-card px-2 py-1.5"
+            :class="{ selected: item.sha1 === previewSkinSha1 }" role="button" tabindex="0"
+            @click="previewSkinSha1 = item.sha1" @keydown.enter.prevent="previewSkinSha1 = item.sha1"
+            @keydown.space.prevent="previewSkinSha1 = item.sha1">
             <img :src="skinThumbUrl(item)" class="tex-thumb skin h-11 w-[26px] shrink-0 bg-page object-contain [image-rendering:pixelated]" draggable="false" alt="" />
             <div class="tex-meta flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-fg" v-tip="item.name">{{ item.name }}</span>
-              <span class="tex-model text-[11px] text-dim">{{ modelLabel(item.model) }}</span>
+              <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-body text-fg" v-tip="item.name">{{ item.name }}</span>
+              <span class="tex-model text-meta text-dim">{{ modelLabel(item.model) }}</span>
             </div>
             <template v-if="isOauth">
               <BaseButton v-if="item.active" size="sm" variant="ghost" :disabled="unequipBusy"
@@ -719,17 +725,20 @@ onBeforeUnmount(() => {
               </BaseButton>
             </template>
           </div>
-          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-[12px] text-dim">{{ t("account.loadingTextures") }}</p>
-          <p v-else-if="!(textures?.skins ?? []).length" class="tex-empty px-0.5 py-1 text-[12px] text-dim">{{ t("winSkin.noSkin") }}</p>
+          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.loadingTextures") }}</p>
+          <p v-else-if="!(textures?.skins ?? []).length" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("winSkin.noSkin") }}</p>
         </div>
 
-        <h2 class="info-title ctl-title mb-2.5 mt-[18px] text-[14px] font-bold">{{ t("account.capesList") }}</h2>
+        <h2 class="info-title ctl-title mb-2.5 mt-[18px] text-title font-bold">{{ t("account.capesList") }}</h2>
         <div class="tex-list flex flex-col gap-1.5">
-          <div v-for="item in textures?.capes ?? []" :key="item.sha1" class="tex-item flex cursor-pointer items-center gap-2.5 rounded-card border border-border bg-card px-2 py-1.5"
-            :class="{ selected: item.sha1 === previewCapeSha1 }" @click="previewCapeSha1 = item.sha1">
+          <div v-for="item in textures?.capes ?? []" :key="item.sha1"
+            class="tex-item flex cursor-pointer items-center gap-2.5 rounded-card border border-border bg-card px-2 py-1.5"
+            :class="{ selected: item.sha1 === previewCapeSha1 }" role="button" tabindex="0"
+            @click="previewCapeSha1 = item.sha1" @keydown.enter.prevent="previewCapeSha1 = item.sha1"
+            @keydown.space.prevent="previewCapeSha1 = item.sha1">
             <img :src="capeThumbUrl(item)" class="tex-thumb cape h-11 w-10 shrink-0 bg-page object-contain [image-rendering:pixelated]" draggable="false" alt="" />
             <div class="tex-meta flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-[12px] text-fg" v-tip="item.name">{{ item.name }}</span>
+              <span class="tex-name overflow-hidden text-ellipsis whitespace-nowrap text-body text-fg" v-tip="item.name">{{ item.name }}</span>
             </div>
             <template v-if="isOauth">
               <BaseButton v-if="item.active" size="sm" variant="ghost" :disabled="unequipBusy"
@@ -741,8 +750,8 @@ onBeforeUnmount(() => {
               </BaseButton>
             </template>
           </div>
-          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-[12px] text-dim">{{ t("account.loadingTextures") }}</p>
-          <p v-else-if="!(textures?.capes ?? []).length" class="tex-empty px-0.5 py-1 text-[12px] text-dim">{{ t("account.noCape") }}</p>
+          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.loadingTextures") }}</p>
+          <p v-else-if="!(textures?.capes ?? []).length" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.noCape") }}</p>
         </div>
       </div>
     </div>
@@ -786,6 +795,16 @@ onBeforeUnmount(() => {
 /* 面板顶部第一个标签不用上边距：覆盖全局 .field-label，必须在无层里 */
 .field-label.first {
   margin-top: 0;
+}
+
+/* 纹理条目是"点一下预览"的可点行：悬停与键盘焦点都要有反馈，选中态再压一档 */
+.tex-item:hover {
+  border-color: var(--accent-border);
+}
+
+.tex-item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* 选中的纹理条目 */

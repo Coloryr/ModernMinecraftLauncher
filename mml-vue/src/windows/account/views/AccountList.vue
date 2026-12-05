@@ -86,7 +86,7 @@ function hidePreview() {
         {{ acc.userName.charAt(0).toUpperCase() }}
       </span>
       <div class="row-meta flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span class="row-name overflow-hidden text-ellipsis whitespace-nowrap text-[14px] font-bold text-fg">
+        <span class="row-name overflow-hidden text-ellipsis whitespace-nowrap text-title font-bold text-fg">
           <HighlightText :text="acc.userName" :query="query" />
         </span>
         <span class="row-sub flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-meta text-dim [font-family:Cascadia_Code,Consolas,monospace]">
@@ -97,7 +97,7 @@ function hidePreview() {
         </span>
       </div>
       <span v-if="isCurrent(acc)" class="current-tag shrink-0 whitespace-nowrap rounded-pill bg-accent px-2 py-0.5 text-caption text-on-accent">{{ t("account.current") }}</span>
-      <span class="token-tag shrink-0 whitespace-nowrap rounded-pill px-[9px] py-0.5 text-[11px]" :class="acc.tokenStatus">{{ tokenLabel(acc) }}</span>
+      <span class="token-tag shrink-0 whitespace-nowrap rounded-pill px-2 py-0.5 text-caption" :class="acc.tokenStatus">{{ tokenLabel(acc) }}</span>
       <AccountActions :locked="accountLocked && acc.uuid === currentUuid" :can-refresh="acc.canRefresh"
         :can-relogin="acc.canRelogin" :can-edit="acc.canEdit" :has-skin="!hasNoSkin(acc)"
         @refresh="emit('refresh', acc)" @view-skin="emit('viewSkin', acc)" @refresh-skin="emit('refreshSkin', acc)"

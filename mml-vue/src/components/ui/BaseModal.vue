@@ -5,6 +5,7 @@
 // KeepAlive 缓存，切走只是停用，页面 DOM 被挪走，可本弹窗是 `Teleport to="body"` 的 ——
 // 不挡住的话它会留在别的页面上照常显示、还能点，而点下去的执行上下文是原页面。
 // "是否继续添加"的"否"就这么把启动器关掉过。状态在父组件里，回到那一页它自然还在。
+import { nextTick, onMounted, ref } from "vue";
 import GlyphIcon from "./GlyphIcon.vue";
 import { usePageActive } from "../../lib/pageActive";
 
@@ -43,6 +44,26 @@ const emit = defineEmits<{
 
 /** 所属页面是否在前台；隐藏时连遮罩一起收掉，别盖到别的页面上 */
 const active = usePageActive();
+
+/** 弹窗面板，用来找第一个可输入的控件 */
+const panel = ref<HTMLElement | null>(null);
+
+/**
+ * 打开后把焦点交给第一个输入控件
+ *
+ * 有输入框的弹窗不该让用户先点一下才能打字。调用方自己的聚焦跑在这之后，
+ * 想聚焦别的元素时覆盖即可；已经有人把焦点放进弹窗时这里不再抢。
+ */
+onMounted(async () => {
+  await nextTick();
+  const box = panel.value;
+  if (!box || box.contains(document.activeElement)) return;
+  box
+    .querySelector<HTMLElement>(
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+    )
+    ?.focus();
+});
 </script>
 
 <template>
@@ -50,7 +71,7 @@ const active = usePageActive();
     <!-- 点遮罩空白处**不关**：误触一下就把弹窗收掉太容易丢东西，关它走右上角 ✕ 或弹窗自己的按钮 -->
     <Transition name="modal">
       <div v-if="active" class="modal-mask" :class="{ 'below-titlebar': props.belowTitlebar }">
-        <div class="modal" :class="{ 'fixed-h': !!props.fixedHeight }"
+        <div ref="panel" class="modal" :class="{ 'fixed-h': !!props.fixedHeight }"
           :style="{ width: width + 'px', height: props.fixedHeight || undefined }">
           <div v-if="title" class="modal-head">
             <h3>{{ title }}</h3>

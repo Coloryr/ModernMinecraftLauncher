@@ -19,7 +19,7 @@ use crate::{
     gui_hook::AddModPackState,
     launcher::instance_setting_obj::InstanceSettingObj,
     serverpack::serverpack_obj::{
-        ServerArchiveItemObj, ServerBaseObj, ServerItemObj, ServerPackObj,
+        ServerArchiveItemObj, ServerBaseObj, ServerItemObj, ServerPackObj, ServerUpdateOnceAction,
     },
 };
 
@@ -250,10 +250,12 @@ impl InstanceSettingObj {
         // 第二个元素是下载到的临时包；None 表示 Url 为空，只按 Path 删除
         let mut archives: Vec<(&ServerArchiveItemObj, Option<PathBuf>)> = Vec::new();
 
-        // 基础文件包只发一次：旧清单已经有基础包就跳过，后续版本不再拉取
+        // 基础文件包只发一次：旧清单已经有基础包就跳过，后续版本不再拉取；
+        // 清单带外链基础压缩包时实例已经由它建好，base.zip 不再下载
         let base_pending = new_pack
             .base
             .as_ref()
+            .filter(|_| new_pack.base_archive.trim().is_empty())
             .filter(|_| old.as_ref().and_then(|pack| pack.base.as_ref()).is_none());
         let mut base_task: Option<(&ServerBaseObj, PathBuf)> = None;
         if let Some(base) = base_pending {
@@ -333,6 +335,14 @@ impl InstanceSettingObj {
                 .and_then(|name| name.to_str())
                 .is_some_and(server_metadata)
             {
+                continue;
+            }
+            // 删除条目：把客户端上的这份文件移走，不下载；轮次比对与添加条目一致
+            if rule.action == ServerUpdateOnceAction::Delete {
+                let target = paths::file_path(&game_path, &rule.file)?;
+                if target.exists() {
+                    path_helper::move_to_trash(&target)?;
+                }
                 continue;
             }
             let target = paths::file_path(&game_path, &rule.file)?;

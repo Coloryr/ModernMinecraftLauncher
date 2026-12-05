@@ -62,7 +62,6 @@ const HEAD: HeadCol[] = [
 
 ];
 
-/** 每列的默认宽度与可拖到的最小宽度，单位像素 */
 /** 每列的默认宽度与可拖到的最小宽度，单位像素；默认值按最小窗口能放下全部列分 */
 const COL_SIZE: Record<ColKey, { width: number; min: number }> = {
   project: { width: 200, min: 120 },
@@ -420,7 +419,7 @@ function shortHash(hash: string): string {
 </script>
 
 <template>
-  <WindowFrame body-fill body-flush :title="t('winTitle.downloadedResources')" @close="emit('close')">
+  <WindowFrame class="res-frame" body-fill body-flush :title="t('winTitle.downloadedResources')" @close="emit('close')">
     <template #head-right>
       <!-- 共 XX 份 · 占用 XX：放在标题栏，正文整块留给表格；整理时让位给进度条 -->
       <span v-if="data && !tidying" class="res-head-count">{{ headText }}</span>
@@ -543,6 +542,12 @@ function shortHash(hash: string): string {
 </template>
 
 <style scoped>
+/* 背景图模式下窗口根是透明的：行与表头都不带卡片底，文字会直接压在图上；
+   补回单层 --bg，与设置、导出、日志窗口同一口径 */
+html.has-bg .window-frame.res-frame {
+  background: var(--bg);
+}
+
 /* 整窗满铺：正文没有外边距，分页是浮层，定位参照在这里 */
 .res-body {
   position: relative;
@@ -687,6 +692,9 @@ function shortHash(hash: string): string {
 }
 
 .res-table th {
+  /* 列宽把手 .res-grip 是绝对定位：th 不给定位参照时它会跑到 .res-body 右缘，
+     五条把手叠在同一处，除最后一列外都拖不动 */
+  position: relative;
   padding: 8px 10px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border);
@@ -723,7 +731,7 @@ function shortHash(hash: string): string {
 .res-sort-mark {
   display: inline-block;
   width: 10px;
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--accent);
 }
 

@@ -30,6 +30,12 @@ pub struct ServerInstanceOptionsDto {
     /// 基础文件，相对实例根目录；打包成固定 zip，只在首次同步时下载
     #[serde(default)]
     pub base_files: Vec<String>,
+    /// 外链基础压缩包地址；填写后客户端不再下载 base.zip，改用该压缩包导入成实例
+    #[serde(default)]
+    pub base_archive: String,
+    /// 外链基础压缩包的包类型 ID，取值同添加实例的压缩包类型
+    #[serde(default)]
+    pub base_archive_type: String,
     /// 要同步的资源包文件，路径相对游戏目录，可带手填编号与地址
     #[serde(default)]
     pub resource_packs: Vec<ServerInstancePickDto>,
@@ -90,6 +96,11 @@ fn default_chunk_size() -> u32 {
     8
 }
 
+/// 一次更新轮次的缺省值
+fn default_once_generation() -> i64 {
+    1
+}
+
 /// 一条自定义同步项
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -103,6 +114,9 @@ pub struct ServerInstanceCustomDto {
     /// 添加时直接写成客户端文件的内容；`None` 表示从实例里取现有文件
     #[serde(default)]
     pub content: Option<String>,
+    /// 轮次，整数且不小于 1；同路径要再下发一次时把轮次提高
+    #[serde(default = "default_once_generation")]
+    pub generation: i64,
 }
 
 /// 前端勾选的一个路径
@@ -216,6 +230,10 @@ pub struct ServerInstanceMetaDto {
     pub folder: String,
     /// 勾选的基础文件，相对实例根目录
     pub base_files: Vec<String>,
+    /// 外链基础压缩包地址；空表示按 base.zip 处理
+    pub base_archive: String,
+    /// 外链基础压缩包的包类型 ID；空表示按包内元数据识别
+    pub base_archive_type: String,
     /// 配置文件目录；老数据没有这个字段时为 `None`，前端按默认列表铺
     pub configs: Option<Vec<ServerInstanceConfigDto>>,
     /// 模组说明：相对游戏目录的路径 → 发布端填的文字；老数据为空表

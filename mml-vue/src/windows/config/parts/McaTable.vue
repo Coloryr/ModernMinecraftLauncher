@@ -10,6 +10,8 @@ import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { readConfigMca } from "../../../lib/api";
+import BaseButton from "../../../components/ui/BaseButton.vue";
+import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import NbtTree from "./NbtTree.vue";
 import type { McaChunkDto } from "../../../lib/bindings";
 
@@ -117,7 +119,8 @@ watch(
     <!-- 区块列表：一行一个区块，键列是坐标、值列是扇区与写入时间 -->
     <div v-if="editing === null" class="mca-list">
       <div class="mca-head">{{ fileName }}</div>
-      <button v-for="row in rows" :key="row.index" class="mca-row" @click="revealPath = null; editing = row.index">
+      <button v-for="row in rows" :key="row.index" type="button" class="mca-row"
+        @click="revealPath = null; editing = row.index">
         <span class="mca-key">
           <span class="mca-arrow" aria-hidden="true">›</span>
           ({{ chunkX(row) }}, {{ chunkZ(row) }})
@@ -131,12 +134,13 @@ watch(
     <!-- 区块内容：上方一条返回条，下面是同一个 NBT 编辑器 -->
     <template v-else>
       <div class="mca-bar">
-        <button class="mca-back" @click="editing = null">
-          <span class="mca-back-arrow" aria-hidden="true">‹</span>
+        <!-- 返回 / 保存都是普通操作，统一用 BaseButton，别在这里再自造一套按钮外观 -->
+        <BaseButton size="sm" variant="ghost" @click="editing = null">
+          <GlyphIcon name="chevron-left" :size="14" />
           {{ t("config.mcaBack") }}
-        </button>
+        </BaseButton>
         <span class="mca-bar-title">{{ editingLabel }}</span>
-        <button v-if="dirty" class="mca-save" @click="saveChunk">{{ t("config.save") }}</button>
+        <BaseButton v-if="dirty" size="sm" variant="accent" @click="saveChunk">{{ t("config.save") }}</BaseButton>
       </div>
       <NbtTree ref="treeRef" :uuid="uuid" :source="source" :file="file" :chunk="editing"
         :reveal="revealPath ?? undefined" @dirty="dirty = $event" />
@@ -183,11 +187,17 @@ watch(
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: default;
+  /* 整行可点：手型光标是"能点"的唯一提示 */
+  cursor: pointer;
 }
 
 .mca-row:hover {
   background: var(--bg-hover);
+}
+
+.mca-row:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .mca-key {
@@ -211,7 +221,7 @@ watch(
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 /* 返回条：贴顶部一条 */
@@ -224,30 +234,6 @@ watch(
   border-bottom: 1px solid var(--border);
 }
 
-.mca-back {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 10px 3px 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.mca-back:hover {
-  border-color: var(--border);
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.mca-back-arrow {
-  font-size: 15px;
-  line-height: 1;
-}
-
 .mca-bar-title {
   flex: 1;
   min-width: 0;
@@ -255,18 +241,7 @@ watch(
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-dim);
-  font-size: 12px;
-}
-
-.mca-save {
-  flex-shrink: 0;
-  padding: 2px 10px;
-  border: 1px solid var(--accent-border);
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11.5px;
-  cursor: pointer;
+  font-size: 12.5px;
 }
 
 /* 编辑器占满返回条以下的高度 */

@@ -113,15 +113,15 @@ async function skip() {
     <!-- ---------- 1. 还没开始 ---------- -->
     <template v-if="!running && !result && !settled">
       <div class="old-form">
-        <label class="field-label">{{ t("minecraft.version") }}</label>
-        <select v-model="version" class="field-select">
+        <label class="field-label" for="mc-import-version">{{ t("minecraft.version") }}</label>
+        <select id="mc-import-version" v-model="version" class="field-select">
           <option v-for="item in versions" :key="item.id" :value="item.id">{{ item.id }}</option>
         </select>
         <span class="old-loader">{{ loaderText }}</span>
       </div>
       <div class="old-form">
-        <label class="field-label">{{ t("minecraft.name") }}</label>
-        <input v-model="name" class="field-input" @input="nameEdited = true" />
+        <label class="field-label" for="mc-import-name">{{ t("minecraft.name") }}</label>
+        <input id="mc-import-name" v-model="name" class="field-input" @input="nameEdited = true" />
       </div>
       <p class="warn">{{ t("minecraft.hint") }}</p>
       <p v-if="current && !current.known" class="warn">{{ t("minecraft.unknown") }}</p>

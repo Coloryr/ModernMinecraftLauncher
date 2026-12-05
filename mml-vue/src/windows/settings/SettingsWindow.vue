@@ -72,6 +72,7 @@ function applyTargetTab() {
   if (!wanted) return;
   clearTargetSettingsTab();
   if (isSettingsTab(wanted)) tab.value = wanted;
+  ensureVisibleTab();
 }
 
 watch(() => windowParams.value.tab, applyTargetTab);
@@ -140,6 +141,12 @@ const SEARCH_LOCKED_GROUPS = [...LOCKED_GROUPS, "window", "launchCheck"];
 /** 本次是否处于锁定状态；解锁后本次设置窗口全部放开 */
 const locked = computed(() => clientLocked.value && !clientUnlocked.value);
 
+/** 锁定时这些页在导航里不显示；恢复到上次标签或从别的窗口跳进来后要退回首页 */
+function ensureVisibleTab() {
+  if (!locked.value) return;
+  if (tab.value === "client" || tab.value === "cloud") tab.value = "ui";
+}
+
 /**
  * 这个分组本次是否隐藏
  *
@@ -186,6 +193,14 @@ watch(
   // 加载配置时同步触发，避免 loadingConfig 复位后才跑到回调、把初始锁定误判成刚解锁
   { flush: "sync" },
 );
+
+/** 解锁弹窗的密码框：打开即聚焦，免得还要再点一下才能输入 */
+const unlockInput = ref<HTMLInputElement | null>(null);
+watch(unlockOpen, async (open) => {
+  if (!open) return;
+  await nextTick();
+  unlockInput.value?.focus();
+});
 
 /** 打开解锁弹窗 */
 function openUnlock(hit: SettingsHit | null = null) {
@@ -305,8 +320,9 @@ function unbindKeys() {
 onMounted(async () => {
   bindKeys();
   applyTargetTab();
-  // 各区域的加载互不依赖，一起发（失败的各自留空）
-  await Promise.all([
+  // 各区域的加载互不依赖，一起发（失败的各自留空）；用 allSettled 兜底，
+  // 任一处抛错也不能把 loadingConfig 永久卡住，否则锁定状态再也不会被同步
+  await Promise.allSettled([
     network.load(),
     launch.load(),
     java.load(),
@@ -316,16 +332,14 @@ onMounted(async () => {
     loadBuildInfo(),
   ]);
   loadingConfig = false;
-  if (clientLocked.value && tab.value === "client") {
-    tab.value = "ui";
-  }
+  ensureVisibleTab();
 });
 
 // 单窗口模式：切走卸掉键盘监听，切回再装上；onActivated 首次挂载也会跑，重复 add 同一函数无副作用
 onActivated(() => {
   bindKeys();
-  // 单窗口模式下组件被缓存：切走再回来要重新锁上
-  if (clientLocked.value && tab.value === "client") tab.value = "ui";
+  // 单窗口模式下组件被缓存：切走再回来要重新锁上，停在隐藏页也一并退回
+  ensureVisibleTab();
 });
 onDeactivated(() => {
   unbindKeys();
@@ -333,6 +347,10 @@ onDeactivated(() => {
   unlockOpen.value = false;
   unlockPassword.value = "";
   unlockError.value = "";
+  // 本页自己的确认框与待跳转目标也一起清掉，回来时不该还挂着上次的弹窗
+  pendingHit.value = null;
+  confirmResetPage.value = false;
+  proxyLeaveAsk.value = false;
 });
 
 onUnmounted(() => {
@@ -367,7 +385,20 @@ function discardProxyAndClose() {
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key !== "Escape") return;
-  // 有弹窗时先让弹窗处理：Java 页的确认框自己听 Esc，别把整扇窗关掉
+  // 本窗口自己的弹窗先关：BaseModal 不处理键盘，按 Esc 不能毫无反应
+  if (unlockOpen.value) {
+    unlockOpen.value = false;
+    return;
+  }
+  if (confirmResetPage.value) {
+    confirmResetPage.value = false;
+    return;
+  }
+  if (proxyLeaveAsk.value) {
+    proxyLeaveAsk.value = false;
+    return;
+  }
+  // 其它弹窗（如 Java 页的确认框）自己听 Esc，别把整扇窗关掉
   if (document.querySelector(".modal-mask")) return;
   requestClose();
 }
@@ -423,8 +454,8 @@ function onKeyDown(e: KeyboardEvent) {
     <!-- 解锁客户端设置：密码错误只在本弹窗里提示，不关窗 -->
     <BaseModal v-if="unlockOpen" :title="t('winSettings.clientLockUnlockTitle')" @close="unlockOpen = false">
       <p class="modal-text">{{ t("winSettings.clientLockUnlockPrompt") }}</p>
-      <input v-model="unlockPassword" class="field-input" type="password" spellcheck="false"
-        @keyup.enter="unlockClientSettings" />
+      <input ref="unlockInput" v-model="unlockPassword" class="field-input" type="password" spellcheck="false"
+        :aria-label="t('winSettings.clientLockPassword')" @keyup.enter="unlockClientSettings" />
       <p v-if="unlockError" class="error-text">{{ unlockError }}</p>
       <div class="modal-actions">
         <BaseButton @click="unlockOpen = false">{{ t("actions.cancel") }}</BaseButton>

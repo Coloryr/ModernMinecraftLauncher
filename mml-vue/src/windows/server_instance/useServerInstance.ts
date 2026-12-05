@@ -40,6 +40,8 @@ export interface CustomEntry {
   action: "add" | "delete";
   /** 添加时直接写成客户端文件的内容；null 表示从实例里取现有文件 */
   content: string | null;
+  /** 一次更新的轮次，从 1 开始；同路径再下发一次要把轮次提高 */
+  generation: number;
 }
 
 /** 文件夹的同步方式 */
@@ -154,6 +156,12 @@ const updateOnce = ref<Array<{ file: string; generation: number; enabled: boolea
 const baseEntries = ref<ExportEntryDto[]>([]);
 /** 勾选的基础文件路径 */
 const pickedBase = ref(new Set<string>());
+/** 外链基础压缩包地址；仅「网络压缩包」方式使用 */
+const baseArchive = ref("");
+/** 外链基础压缩包的包类型 ID，与添加实例的压缩包类型同一套取值 */
+const baseArchiveType = ref("archive");
+/** 基础文件来源：自行打包 base.zip，或下载网络压缩包建实例 */
+const baseMode = ref<"package" | "archive">("package");
 /** 模组目录里的文件 */
 const mods = ref<ExportEntryDto[]>([]);
 /** 勾选的模组路径 */
@@ -462,12 +470,24 @@ const percent = computed(() => {
 });
 
 /** 必填项齐不齐 */
-const ready = computed(() => !!currentUuid.value && !!name.value.trim() && !!url.value.trim() && !!folder.value.trim());
+const ready = computed(
+  () =>
+    !!currentUuid.value &&
+    !!name.value.trim() &&
+    !!url.value.trim() &&
+    !!folder.value.trim() &&
+    (baseMode.value !== "archive"
+      || (!!baseArchive.value.trim() && !!baseArchiveType.value)),
+);
 
 /** 是否已经选了要打包的东西 */
 const pickedCount = computed(
   () =>
-    pickedMods.value.size + pickedPacks.value.size + configCount.value + pickedBase.value.size,
+    pickedMods.value.size +
+    pickedPacks.value.size +
+    configCount.value +
+    pickedBase.value.size +
+    (baseMode.value === "archive" && baseArchive.value.trim() ? 1 : 0),
 );
 
 /** 这个模组当前填的下载地址 */
@@ -529,6 +549,7 @@ function setModUrl(path: string, event: Event) {
  * - `path`: 相对游戏目录的路径
  * - `action`: `add` 纳入同步 / `delete` 删除客户端文件
  * - `content`: 添加时直接写进客户端文件的内容；`null` 表示从实例里取现有文件
+ * - `generation`: 一次更新的轮次，小于 1 时按 1 处理
  *
  * # 返回值
  *
@@ -538,10 +559,16 @@ function addCustomEntry(
   path: string,
   action: "add" | "delete",
   content: string | null = null,
+  generation = 1,
 ): boolean {
   const value = path.trim().replace(/\\/g, "/");
   if (!value) return false;
-  const entry: CustomEntry = { path: value, action, content: action === "add" ? content : null };
+  const entry: CustomEntry = {
+    path: value,
+    action,
+    content: action === "add" ? content : null,
+    generation: Math.max(1, Math.trunc(generation)),
+  };
   const rest = customEntries.value.filter(
     (item) => !(item.path === value && item.action === action),
   );
@@ -1266,6 +1293,9 @@ async function loadInstance(uuid: string) {
   // 保存的是勾选时的相对路径，可能展开到了 .minecraft 里面，不能按根条目过滤；
   // 隐藏的启动器元数据同时从勾选里去掉，免得看不见却仍被打进包
   pickedBase.value = new Set((meta?.baseFiles ?? []).filter((path) => !BASE_SKIP.includes(path)));
+  baseArchive.value = meta?.baseArchive ?? "";
+  baseArchiveType.value = meta?.baseArchiveType || "archive";
+  baseMode.value = baseArchive.value.trim() ? "archive" : "package";
 
   configDirs.value = dirsNext.filter((entry) => entry.dir && !SKIP_DIRS.includes(entry.path));
   configChildren.value = new Map();
@@ -1334,6 +1364,7 @@ async function loadInstance(uuid: string) {
       action: item.action as "add" | "delete",
       // 老数据没有内容：按"实例里的现有文件"处理
       content: item.content ?? null,
+      generation: item.generation && item.generation > 0 ? item.generation : 1,
     }));
   result.value = null;
   progress.value = null;
@@ -1555,6 +1586,9 @@ function clearInstance() {
   mods.value = [];
   baseEntries.value = [];
   pickedBase.value = new Set();
+  baseArchive.value = "";
+  baseArchiveType.value = "archive";
+  baseMode.value = "package";
   pickedMods.value = new Set();
   optionalMods.value = new Set();
   modUrls.value = new Map();
@@ -1787,8 +1821,11 @@ function buildOptions(): ServerInstanceOptionsDto {
       path: item.path,
       action: item.action,
       content: item.content,
+      generation: item.generation,
     })),
     baseFiles: [...pickedBase.value],
+    baseArchive: baseMode.value === "archive" ? baseArchive.value.trim() : "",
+    baseArchiveType: baseMode.value === "archive" ? baseArchiveType.value : "",
     sources: sources.value.map((item) => item.trim()).filter(Boolean),
     mirrors: mirrors.value
       .map((item) => ({ from: item.from.trim(), to: item.to.trim() }))
@@ -1908,6 +1945,11 @@ watch([pickedMods, pickedPacks], () => {
   }
 });
 
+// 切到网络压缩包就不再用基础文件：清掉旧勾选，界面上不留下已选数量
+watch(baseMode, (value) => {
+  if (value === "archive") pickedBase.value = new Set();
+});
+
 onMounted(async () => {
   await syncInstances();
 
@@ -1928,7 +1970,7 @@ onBeforeUnmount(() => {
     instances, currentUuid, section, sections, busy, loading, refreshMods, refreshPacks,
     name, version, text, url, folder, pickFolder,
     sources, mirrors, chunkOn, chunkThreshold, chunkSize, updateOnce, pickOnceFile,
-    baseEntries, pickedBase, pickAllBase, toggleBase, refreshBase,
+    baseEntries, pickedBase, baseArchive, baseArchiveType, baseMode, pickAllBase, toggleBase, refreshBase,
     mods, modsShown, modQuery, modView, modGroups, pickedMods, pickAllMods, toggled, modPidOf, modFidOf, setModId, baseName,
     modIdTypeOf, isCustomType, setModIdType,
     optionalMods, optionalOf, toggleModOptional,

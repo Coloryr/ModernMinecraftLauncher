@@ -447,6 +447,15 @@ select.field-select {
   filter: none;
 }
 
+/* 键盘聚焦：三套按钮基类共用一套焦点环，别各写一份。
+   颜色取强调色、内缩 2px，不会把相邻控件挤开 */
+.ui-btn:focus-visible,
+.ui-btn-icon:focus-visible,
+.page-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* 加载态：BaseButton 的 loading 属性带上这个圈。颜色取 currentColor，
    四种变体的底与字色都能对上；加载中不做半透明，否则圈几乎看不见 */
 .ui-btn.is-loading:disabled {

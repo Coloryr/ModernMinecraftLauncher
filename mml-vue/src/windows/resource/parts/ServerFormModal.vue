@@ -34,16 +34,18 @@ function updateForm<K extends keyof ServerFormDraft>(key: K, value: ServerFormDr
   <BaseModal :title="form.edit ? t('resource.serverEdit') : t('resource.serverAdd')" :closable="false"
     @close="emit('close')">
     <div class="form-grid grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5">
-      <label class="form-label text-body text-dim">{{ t("resource.serverName") }}</label>
-      <input :value="form.name" class="form-input min-h-ctl min-w-0 rounded-ctl border border-border bg-side px-2.5 py-[3px] text-ctl text-fg [font-family:inherit]" type="text"
+      <label class="field-label" for="resource-server-name">{{ t("resource.serverName") }}</label>
+      <!-- 输入框直接用全局 .field-input：原先这一份把控件外观（底 / 边 / 圆角 / 内边距 / 字号）
+           在模板里重抄了一遍，缺悬停与禁用态，和同窗口其它输入框长得不一样 -->
+      <input id="resource-server-name" :value="form.name" class="field-input" type="text"
         @input="updateForm('name', ($event.target as HTMLInputElement).value)" />
-      <label class="form-label text-body text-dim">{{ t("resource.serverIp") }}</label>
-      <input :value="form.ip" class="form-input min-h-ctl min-w-0 rounded-ctl border border-border bg-side px-2.5 py-[3px] text-ctl text-fg [font-family:inherit]" type="text"
+      <label class="field-label" for="resource-server-ip">{{ t("resource.serverIp") }}</label>
+      <input id="resource-server-ip" :value="form.ip" class="field-input" type="text"
         @input="updateForm('ip', ($event.target as HTMLInputElement).value)" />
       <!-- 接受材质是客户端选项，只在编辑已有条目时出现（新增走客户端默认） -->
       <template v-if="form.edit">
-        <label class="form-label text-body text-dim">{{ t("resource.acceptTextures") }}</label>
-        <input :checked="form.acceptTextures" class="form-check m-0 h-[15px] w-[15px] cursor-pointer justify-self-start accent-accent" type="checkbox"
+        <label class="field-label" for="resource-server-textures">{{ t("resource.acceptTextures") }}</label>
+        <input id="resource-server-textures" :checked="form.acceptTextures" class="form-check m-0 h-[15px] w-[15px] cursor-pointer justify-self-start accent-accent" type="checkbox"
           @change="updateForm('acceptTextures', ($event.target as HTMLInputElement).checked)" />
       </template>
     </div>
@@ -56,11 +58,12 @@ function updateForm<K extends keyof ServerFormDraft>(key: K, value: ServerFormDr
   </BaseModal>
 </template>
 
-<!-- 弹窗内容是 Teleport 到 body 的，不在 .resource-layout 里，所以这几条自带 scoped 样式 -->
+<!-- 弹窗内容是 Teleport 到 body 的，不在 .resource-layout 里，所以样式一律取全局类。
+     控件外观（.field-input 的悬停 / 聚焦 / 禁用态）只在 controls.css 定义一份，这里不再自画 -->
 <style scoped>
-/* 聚焦态留在 CSS：伪类是工具类表达不了的那一档。 */
-.form-input:focus {
-  outline: none;
-  border-color: var(--accent);
+/* .field-label 自带 12/6 的上下外边距（controls.css 的无层规则），在栅格里会和 gap-y
+   叠成三段间距；这里归零，行距只由 .form-grid 的 gap 给 */
+.form-grid .field-label {
+  margin: 0;
 }
 </style>

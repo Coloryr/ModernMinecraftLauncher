@@ -57,26 +57,24 @@ function removeMirror(index: number) {
       </div>
     </section>
 
-    <!-- 发布地址：地址、清单源、镜像与切片都属于发布侧配置 -->
+    <!-- 发布地址：第一行是发布地址，下面逐行追加清单源；镜像与切片同属发布侧配置 -->
     <section class="page-group">
       <h3 class="page-group-title">{{ t("serverInstance.secPublish") }}</h3>
       <div class="si-field">
-        <input id="si-url" v-model="url" class="field-input" :disabled="busy" spellcheck="false"
-          :aria-label="t('serverInstance.url')"
-          :placeholder="t('serverInstance.urlPlaceholder')" />
-        <p class="field-hint">{{ t("serverInstance.urlHint") }}</p>
-      </div>
-
-      <div class="si-field">
-        <span class="field-label">{{ t("serverInstance.secSources") }}</span>
-        <p class="field-hint">{{ t("serverInstance.secSourcesHint") }}</p>
-        <div v-for="(_, index) in sources" :key="index" class="si-row">
-          <input v-model="sources[index]" class="field-input" spellcheck="false"
-            :placeholder="t('serverInstance.sourcePlaceholder')" :disabled="busy" />
-          <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
-            :aria-label="t('serverInstance.remove')" @click="removeSource(index)">
-            <GlyphIcon name="trash" :size="14" />
-          </button>
+        <div class="si-address-list">
+          <div class="si-row">
+            <input id="si-url" v-model="url" class="field-input" :disabled="busy" spellcheck="false"
+              :aria-label="t('serverInstance.url')"
+              :placeholder="t('serverInstance.urlPlaceholder')" />
+          </div>
+          <div v-for="(_, index) in sources" :key="index" class="si-row">
+            <input v-model="sources[index]" class="field-input" spellcheck="false"
+              :placeholder="t('serverInstance.sourcePlaceholder')" :disabled="busy" />
+            <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
+              :aria-label="t('serverInstance.remove')" @click="removeSource(index)">
+              <GlyphIcon name="close" :size="14" />
+            </button>
+          </div>
         </div>
         <BaseButton size="sm" :disabled="busy" @click="addSource">
           {{ t("serverInstance.addSource") }}
@@ -93,7 +91,7 @@ function removeMirror(index: number) {
             :placeholder="t('serverInstance.mirrorTo')" :disabled="busy" />
           <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
             :aria-label="t('serverInstance.remove')" @click="removeMirror(index)">
-            <GlyphIcon name="trash" :size="14" />
+            <GlyphIcon name="close" :size="14" />
           </button>
         </div>
         <BaseButton size="sm" :disabled="busy" @click="addMirror">

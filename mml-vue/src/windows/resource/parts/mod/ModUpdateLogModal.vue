@@ -264,7 +264,7 @@ function shortSha1(value: string): string {
 
       <div class="log-summary mb-2 flex items-center justify-between gap-2">
         <p class="log-count m-0 text-meta text-dim">{{ t("resource.updateLogCount", { n: totalCount }) }}</p>
-        <button v-if="hasFilter" class="log-clear cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-0.5 text-meta text-accent transition-colors duration-100 hover:bg-hover [font-family:inherit]" @click="clearFilters">
+        <button v-if="hasFilter" class="log-clear cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-0.5 text-meta text-accent transition-colors duration-150 hover:bg-hover [font-family:inherit]" @click="clearFilters">
           {{ t("resource.updateLogClear") }}
         </button>
       </div>
@@ -273,9 +273,9 @@ function shortSha1(value: string): string {
       <div v-else class="log-list mr-[-8px] flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2">
         <section v-for="group in visibleGroups" :key="group.projectId" class="log-group">
           <!-- 组头整行可点：箭头 + 模组名（没记过就退回项目编号）+ 该组的条数；右键只看这一个 -->
-          <button class="log-group-head flex w-full cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-1.5 py-1 text-left text-body font-semibold text-fg transition-colors duration-100 hover:bg-hover [font-family:inherit]" :class="{ collapsed: isCollapsed(group.projectId) }"
+          <button class="log-group-head flex w-full cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-1.5 py-1 text-left text-body font-semibold text-fg transition-colors duration-150 hover:bg-hover [font-family:inherit]" :class="{ collapsed: isCollapsed(group.projectId) }"
             @click="toggleGroup(group.projectId)" @contextmenu.prevent="onlyProject(group.projectId)">
-            <GlyphIcon name="chevron-down" :size="12" class="log-group-caret transition-transform duration-100" />
+            <GlyphIcon name="chevron-down" :size="12" class="log-group-caret transition-transform duration-150" />
             <span class="log-group-name break-all">
               <HighlightText :text="group.name || group.projectId" :query="keyword" />
             </span>

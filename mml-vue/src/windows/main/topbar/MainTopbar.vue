@@ -159,7 +159,8 @@ const emit = defineEmits<{
 
       <!-- 启动器主页（切换按钮） -->
       <button class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
-        v-tip="homeLocked ? t('home.locked') : t('home.entry')" @click="emit('toggle-news')">
+        v-tip="homeLocked ? t('home.locked') : t('home.entry')"
+        :aria-label="homeLocked ? t('home.locked') : t('home.entry')" @click="emit('toggle-news')">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
           stroke-linecap="round" stroke-linejoin="round">
           <path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V10z" />
@@ -168,8 +169,9 @@ const emit = defineEmits<{
       </button>
 
       <!-- 功能入口 -->
+      <!-- 只有图标：v-tip 之外补 aria-label，读屏与自动化只看得到后者 -->
       <button v-for="f in features" :key="f.id" class="topbar-icon-btn" v-tip="t('features.' + f.id)"
-        @click="emit('feature', f.id)">
+        :aria-label="t('features.' + f.id)" @click="emit('feature', f.id)">
         <svg v-if="f.icon === 'gear'" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
           stroke-width="1.5">
           <circle cx="12" cy="12" r="3.2" />

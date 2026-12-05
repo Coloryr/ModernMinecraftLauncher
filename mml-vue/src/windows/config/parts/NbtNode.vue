@@ -278,11 +278,15 @@ const kindClass = computed(() => {
     <div class="nbt-row" :class="{ branch: isBranch, edited: node.touched }" @click="toggle">
       <!-- 键列：箭头 + 键名 + 类型。缩进给在这一列里，竖线才能在各级之间对齐 -->
       <div class="nbt-key" :style="{ paddingLeft: `${indent}px` }">
-        <span class="nbt-caret" :class="{ open: showChildren }">
-          <GlyphIcon v-if="isBranch" name="chevron-down" :size="12" />
-        </span>
-        <input v-if="renaming" ref="nameInputEl" v-model="draftName" class="nbt-input" spellcheck="false" @click.stop
-          @dblclick.stop @keydown.enter.prevent="commitRename" @keydown.esc="cancelRename" @blur="commitRename" />
+        <!-- 展开键本身是 button：整行点击只服务鼠标，键盘用户得有个可聚焦的入口 -->
+        <button v-if="isBranch" type="button" class="nbt-caret" :class="{ open: showChildren }"
+          :aria-expanded="showChildren" :aria-label="node.name" @click.stop="toggle">
+          <GlyphIcon name="chevron-down" :size="12" />
+        </button>
+        <span v-else class="nbt-caret" />
+        <input v-if="renaming" ref="nameInputEl" v-model="draftName" class="nbt-input" spellcheck="false"
+          :aria-label="t('config.nbtRename')" @click.stop @dblclick.stop @keydown.enter.prevent="commitRename"
+          @keydown.esc="cancelRename" @blur="commitRename" />
         <span v-else class="nbt-name" :class="{ renamable: !!renameSelf }" v-tip="nameTip" @dblclick.stop="startRename">
           <HighlightText :text="node.name" :query="query" />
         </span>
@@ -291,11 +295,13 @@ const kindClass = computed(() => {
       <!-- 值列：与键列之间由一条竖线分开，谁属于谁一眼看得出来 -->
       <div class="nbt-val">
         <!-- 输入框吞掉点击：别让点它把行当成"展开 / 收起" -->
-        <input v-if="editing" ref="inputEl" v-model="draft" class="nbt-input" spellcheck="false" @click.stop
-          @keydown.enter.prevent="commitEdit" @keydown.esc="cancelEdit" @blur="commitEdit" />
+        <input v-if="editing" ref="inputEl" v-model="draft" class="nbt-input" spellcheck="false"
+          :aria-label="t('config.nbtEdit')" @click.stop @keydown.enter.prevent="commitEdit" @keydown.esc="cancelEdit"
+          @blur="commitEdit" />
         <!-- 不 stop：值列也属于整行，点分支的个数那一格同样该展开 / 收起 -->
         <span v-else class="nbt-value" :class="{ editable }" v-tip="editable ? t('config.nbtEdit') : ''"
-          @click="startEdit">{{ shown }}</span>
+          :tabindex="editable ? 0 : undefined" @click="startEdit"
+          @keydown.enter.prevent="startEdit">{{ shown }}</span>
         <!-- 行尾操作：悬停才出现，不占常驻宽度；点它们不能顺带展开 / 收起这一行 -->
         <span class="nbt-acts">
           <button v-if="canAdd" class="nbt-act" v-tip="t('config.nbtAddChild')" :aria-label="t('config.nbtAddChild')"
@@ -314,13 +320,15 @@ const kindClass = computed(() => {
       <!-- 新增行贴在这一层的第一个子行位置：不用先滚到底就能填 -->
       <div v-if="adding" class="nbt-add" :style="{ paddingLeft: `${indent + 14}px` }">
         <input v-if="!anonymous" v-model="draftKey" class="nbt-input nbt-add-key" spellcheck="false"
-          :placeholder="t('config.nbtNewKey')" @keydown.enter.prevent="confirmAdd" @keydown.esc="cancelAdd" />
+          :placeholder="t('config.nbtNewKey')" :aria-label="t('config.nbtNewKey')"
+          @keydown.enter.prevent="confirmAdd" @keydown.esc="cancelAdd" />
         <select v-model="draftKind" class="field-select nbt-add-kind" :disabled="kindLocked"
           :aria-label="t('config.nbtNewKind')" v-tip="t('config.nbtNewKind')">
           <option v-for="kind in ADDABLE_KINDS" :key="kind" :value="kind">{{ kind }}</option>
         </select>
         <input v-if="needsValue" v-model="draftValue" class="nbt-input nbt-add-value" spellcheck="false"
-          :placeholder="t('config.nbtNewValue')" @keydown.enter.prevent="confirmAdd" @keydown.esc="cancelAdd" />
+          :placeholder="t('config.nbtNewValue')" :aria-label="t('config.nbtNewValue')"
+          @keydown.enter.prevent="confirmAdd" @keydown.esc="cancelAdd" />
         <button class="nbt-act ok" v-tip="t('config.nbtAddConfirm')" :aria-label="t('config.nbtAddConfirm')"
           @click="confirmAdd">
           <GlyphIcon name="check" :size="12" />
@@ -379,9 +387,23 @@ const kindClass = computed(() => {
   justify-content: center;
   width: 12px;
   flex-shrink: 0;
+  /* 分支的展开键是 button：清掉 UA 外观，只留 12px 热区 */
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--text-dim);
   transform: rotate(-90deg);
   transition: transform 0.12s;
+}
+
+.nbt-row.branch .nbt-caret {
+  cursor: pointer;
+}
+
+.nbt-caret:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 .nbt-caret.open {
@@ -461,6 +483,11 @@ const kindClass = computed(() => {
   cursor: text;
 }
 
+.nbt-value:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .nbt-value.editable:hover {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
@@ -510,6 +537,7 @@ const kindClass = computed(() => {
   pointer-events: auto;
 }
 
+/* 行尾图标键：树行只有 22px 高，32px 的控件会把行撑开，这里保留 16px 小热区 */
 .nbt-act {
   display: flex;
   align-items: center;

@@ -11,7 +11,8 @@ use mml_downloader::{
 };
 
 use super::serverpack_obj::{
-    ServerChunkFileObj, ServerDownloadSourceObj, ServerPackObj, ServerUpdateOnceObj,
+    ServerChunkFileObj, ServerDownloadSourceObj, ServerPackObj, ServerUpdateOnceAction,
+    ServerUpdateOnceObj,
 };
 
 /// 单片上限，单位字节
@@ -263,10 +264,17 @@ pub fn update_once_paths(packs: &[&ServerPackObj]) -> HashSet<String> {
 ///
 /// - rule: 清单条目
 fn rule_valid(rule: &ServerUpdateOnceObj) -> bool {
-    !rule.file.trim().is_empty()
-        && rule.generation >= 1
-        && !rule.url.trim().is_empty()
-        && (non_empty(rule.sha1.as_deref()) || non_empty(rule.sha256.as_deref()))
+    if rule.file.trim().is_empty() || rule.generation < 1 {
+        return false;
+    }
+    match rule.action {
+        // 删除条目只认路径与轮次，不下载也不校验哈希
+        ServerUpdateOnceAction::Delete => true,
+        ServerUpdateOnceAction::Add => {
+            !rule.url.trim().is_empty()
+                && (non_empty(rule.sha1.as_deref()) || non_empty(rule.sha256.as_deref()))
+        }
+    }
 }
 
 /// 字符串字段是否有内容

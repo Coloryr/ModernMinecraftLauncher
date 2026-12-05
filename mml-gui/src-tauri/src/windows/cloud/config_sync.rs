@@ -180,13 +180,14 @@ pub async fn resource_cloud_status(
             used: snapshot.used,
             quota: snapshot.quota,
             instance: match snapshot.config {
-                Some(info) => CloudInstanceDto {
+                // 只有身份文件时算"云端还没有配置"：那是新建实例自己传上去的，下载它没有意义
+                Some(info) if info.owned > 0 => CloudInstanceDto {
                     exists: true,
                     time: info.time,
                     size: info.size,
                     files: info.files,
                 },
-                None => CloudInstanceDto {
+                _ => CloudInstanceDto {
                     exists: false,
                     time: String::new(),
                     size: 0,

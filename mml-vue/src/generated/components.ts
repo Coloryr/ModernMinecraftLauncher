@@ -59,6 +59,8 @@ export { default as CompUiBootErrorPage } from "../components/ui/BootErrorPage.v
 export { default as CompUiDatePickerPopover } from "../components/ui/DatePickerPopover.vue";
 export { default as CompUiDragGhost } from "../components/ui/DragGhost.vue";
 export { default as CompUiDropOverlay } from "../components/ui/DropOverlay.vue";
+export { default as CompUiFileTreeRow } from "../components/ui/FileTreeRow.vue";
+export { default as CompUiFileTreeSkeleton } from "../components/ui/FileTreeSkeleton.vue";
 export { default as CompUiFormattedText } from "../components/ui/FormattedText.vue";
 export { default as CompUiHighlightText } from "../components/ui/HighlightText.vue";
 export { default as CompUiIconTabs } from "../components/ui/IconTabs.vue";

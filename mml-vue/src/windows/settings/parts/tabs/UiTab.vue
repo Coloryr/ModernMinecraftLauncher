@@ -129,17 +129,18 @@ function pageFileCount(id: string): number {
     <!-- 语言 / 字体：两个下拉并排一行 -->
     <div class="general-row flex gap-3.5">
       <div class="general-col flex-1 min-w-0">
-        <label class="field-label">{{ t("winSettings.language") }}</label>
-        <select class="field-select lang-select" :value="locale"
+        <label class="field-label" for="set-language">{{ t("winSettings.language") }}</label>
+        <select id="set-language" class="field-select lang-select" :value="locale"
           @change="onLangChange(($event.target as HTMLSelectElement).value)">
           <option value="zh_cn">{{ t("winSettings.langZhCn") }}</option>
           <option value="en_us">{{ t("winSettings.langEnUs") }}</option>
         </select>
       </div>
       <div class="general-col flex-1 min-w-0">
-        <label class="field-label">{{ t("winSettings.font") }}</label>
+        <label class="field-label" for="set-font">{{ t("winSettings.font") }}</label>
         <div class="font-row flex items-center gap-2.5">
-          <select v-model="fontPick" class="field-select font-select flex-1" @change="setFontFamily(fontPick)">
+          <select id="set-font" v-model="fontPick" class="field-select font-select flex-1"
+            @change="setFontFamily(fontPick)">
             <option value="">{{ t("winSettings.fontDefault") }}</option>
             <!-- 每个名字用它自己的字体渲染：挑字体时直接看字形，不用先选中再试 -->
             <option v-for="f in fonts" :key="f" :value="f" :style="{ fontFamily: fontStack(f) }">{{ f }}</option>
@@ -152,7 +153,7 @@ function pageFileCount(id: string): number {
 
   <SettingsGroup v-if="!locked" id="theme" title-key="winSettings.secTheme" :flash="flashGroup === 'theme'">
     <!-- 主题：跟随系统 / 浅色 / 深色 -->
-    <label class="field-label">{{ t("winSettings.theme") }}</label>
+    <span class="field-label">{{ t("winSettings.theme") }}</span>
     <SegmentedTabs :model-value="themeValue" :options="[
       { value: 'System', label: t('winSettings.themeSystem') },
       { value: 'Light', label: t('winSettings.themeLight') },
@@ -160,7 +161,7 @@ function pageFileCount(id: string): number {
     ]" @update:model-value="onThemeChange" />
 
     <!-- 强调色 -->
-    <label class="field-label">{{ t("winSettings.accent") }}</label>
+    <span class="field-label">{{ t("winSettings.accent") }}</span>
     <p class="field-desc">{{ t("winSettings.accentDesc") }}</p>
     <div class="accent-list flex flex-wrap gap-3">
       <button v-for="a in ACCENTS" :key="a.id"
@@ -183,6 +184,7 @@ function pageFileCount(id: string): number {
           <path d="m5 13 4 4L19 7" />
         </svg>
         <input class="absolute inset-0 opacity-0 cursor-pointer" type="color" :value="customAccent"
+          :aria-label="t('winSettings.accent.custom')"
           @input="setCustomAccent(($event.target as HTMLInputElement).value)" />
       </label>
     </div>
@@ -194,7 +196,7 @@ function pageFileCount(id: string): number {
     <div class="bg-buttons flex items-stretch gap-2.5">
       <!-- 图片地址：本地文件路径或网址 -->
       <input v-model="bgSourceInput" class="field-input bg-url-input flex-1 min-w-0"
-        :placeholder="t('winSettings.bgUrlPlaceholder')"
+        :placeholder="t('winSettings.bgUrlPlaceholder')" :aria-label="t('winSettings.bgImage')"
         spellcheck="false" autocomplete="off" @keydown.enter="loadBgSource" />
       <BaseButton size="sm" variant="accent" :disabled="bgLoading" @click="loadBgSource">
         {{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgLoad") }}
@@ -213,12 +215,14 @@ function pageFileCount(id: string): number {
       <div class="range-row row-card is-plain flex items-center gap-3">
         <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgOpacity") }}</span>
         <input class="range" type="range" min="5" max="100" :value="bgOpacity"
+          :aria-label="t('winSettings.bgOpacity')"
           @input="setBgOpacity(Number(($event.target as HTMLInputElement).value))" />
         <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgOpacity }}%</span>
       </div>
       <div class="range-row row-card is-plain flex items-center gap-3">
         <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgBlur") }}</span>
         <input class="range" type="range" min="0" max="40" :value="bgBlur"
+          :aria-label="t('winSettings.bgBlur')"
           @input="setBgBlur(Number(($event.target as HTMLInputElement).value))" />
         <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBlur }}px</span>
       </div>
@@ -227,6 +231,7 @@ function pageFileCount(id: string): number {
       <div class="range-row row-card is-plain flex items-center gap-3">
         <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgNativeSize") }}</span>
         <input class="range" type="range" min="10" max="100" :value="bgSizeDraft"
+          :aria-label="t('winSettings.bgNativeSize')"
           @input="bgSizeDraft = Number(($event.target as HTMLInputElement).value)" />
         <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgSizeDraft }}%</span>
         <!-- 行内文字按钮：标准按钮 32px 会把这一行撑高，三条滑杆的 4px 行距就乱了 -->
@@ -288,7 +293,8 @@ function pageFileCount(id: string): number {
     <!-- 已安装的样式：一行一条，开关 / 文件名 / 上移下移 / 删除；列表顺序即注入顺序 -->
     <ul v-if="client.customCss.length" class="custom-css-list mt-2 p-0 list-none flex flex-col gap-1.5">
       <li v-for="(item, index) in client.customCss" :key="item.id" class="custom-css-item flex items-center gap-2.5">
-        <BaseSwitch :model-value="item.enabled" @update:model-value="(v) => setCustomCssEnabled(item.id, v)" />
+        <BaseSwitch :model-value="item.enabled" :aria-label="item.name"
+          @update:model-value="(v) => setCustomCssEnabled(item.id, v)" />
         <span class="custom-css-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-body" :title="item.name">{{ item.name }}</span>
         <!-- 上移 / 下移：排在第一个 / 最后一个时对应的按钮禁用 -->
         <button class="ui-btn-icon" :disabled="index === 0" v-tip="t('winSettings.customCssMoveUp')"
@@ -317,7 +323,7 @@ function pageFileCount(id: string): number {
 
   <SettingsGroup id="window" title-key="winSettings.secWindow" :flash="flashGroup === 'window'">
     <!-- 窗口模式：与主窗口启动页同一套两态分段选择 -->
-    <label class="field-label">{{ t("winSettings.windowMode") }}</label>
+    <span class="field-label">{{ t("winSettings.windowMode") }}</span>
     <SegmentedTabs :model-value="windowMode" :options="[
       { value: 'Single', label: t('winSettings.single') },
       { value: 'Multi', label: t('winSettings.multi') },
@@ -329,7 +335,8 @@ function pageFileCount(id: string): number {
     <div v-if="!locked" class="look-row">
       <div v-if="supportsMaterial" class="look-item">
         <span class="look-label">{{ t("winSettings.windowEffect") }}</span>
-        <select v-model="client.windowEffect" class="field-select look-select" @change="applyWindowEffect">
+        <select v-model="client.windowEffect" class="field-select look-select"
+          :aria-label="t('winSettings.windowEffect')" @change="applyWindowEffect">
           <option value="none">{{ t("winSettings.windowEffectNone") }}</option>
           <option value="mica">{{ t("winSettings.windowEffectMica") }}</option>
           <option value="acrylic">{{ t("winSettings.windowEffectAcrylic") }}</option>
@@ -374,7 +381,7 @@ function pageFileCount(id: string): number {
 
   <SettingsGroup id="mainWindow" title-key="winSettings.secMainWindow" :flash="flashGroup === 'mainWindow'">
     <!-- 启动页：启动器启动后主窗口先落到哪一屏 -->
-    <label class="field-label">{{ t("winSettings.startupPage") }}</label>
+    <span class="field-label">{{ t("winSettings.startupPage") }}</span>
     <SegmentedTabs :model-value="startup" :options="[
       { value: 'Home', label: t('winSettings.startupHome') },
       { value: 'List', label: t('winSettings.startupList') },
@@ -383,14 +390,14 @@ function pageFileCount(id: string): number {
     <!-- 实例列表显示模式 + 侧栏：并排一行。列表模式没有侧栏，那一列整块不显示 -->
     <div class="pair-row">
       <div class="pair-item">
-        <label class="field-label">{{ t("winSettings.viewMode") }}</label>
+        <span class="field-label">{{ t("winSettings.viewMode") }}</span>
         <SegmentedTabs :model-value="view" :options="[
           { value: 'group', label: t('mode.group') },
           { value: 'list', label: t('mode.list') },
         ]" @update:model-value="onViewModeChange" />
       </div>
       <div v-if="view === 'group'" class="pair-item">
-        <label class="field-label">{{ t("winSettings.sidebar") }}</label>
+        <span class="field-label">{{ t("winSettings.sidebar") }}</span>
         <SegmentedTabs :model-value="side" :options="[
           { value: 'Left', label: t('winSettings.sidebarLeft') },
           { value: 'Right', label: t('winSettings.sidebarRight') },

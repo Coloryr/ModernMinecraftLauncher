@@ -22,6 +22,8 @@ import {
 } from "../../lib/api";
 import { loadGuiConfig } from "../../lib/guiConfig";
 import { buildConfigTree, visibleConfigRows, type ConfigTreeRow } from "./configTree";
+import { useModalKeys } from "../../composables/useModalKeys";
+import { usePageActive } from "../../lib/pageActive";
 import { configClosePrompt, registerConfigEditor } from "./closeGuard";
 import { applyHunks, diffLines, joinLines, splitLines } from "../../lib/textDiff";
 import { familyInstanceFromLabel, multiWindow, targetSaveDir, targetUuid, windowParams } from "../windowManager";
@@ -125,6 +127,14 @@ function answerDiscard(discard: boolean) {
   pendingDiscard.value = null;
   resolve?.(discard);
 }
+
+// BaseModal 不处理键盘：放弃改动确认框开着时 Esc 按"继续编辑"处理。
+// 页面被 KeepAlive 缓存时弹窗已被隐藏，不能再抢别的页面的 Esc
+const pageActive = usePageActive();
+useModalKeys((e) => {
+  if (!pageActive.value) return;
+  if (e.key === "Escape" && pendingDiscard.value) answerDiscard(false);
+});
 
 /** 当前文件该用哪种 Monaco 语言 */
 function langOf(file: FileItemDto): string {
@@ -827,7 +837,7 @@ useWindowRefresh(() => {
 
     <!-- 切换上下文前确认是否放弃文本改动 -->
     <BaseModal v-if="pendingDiscard" :title="t('config.unsaved')" @close="answerDiscard(false)">
-      <p>{{ t("config.discardChanges") }}</p>
+      <p class="modal-text">{{ t("config.discardChanges") }}</p>
       <div class="modal-actions">
         <BaseButton @click="answerDiscard(false)">{{ t("config.keepEditing") }}</BaseButton>
         <BaseButton variant="danger" :disabled="busy" @click="answerDiscard(true)">{{ t("config.discard") }}
@@ -848,6 +858,16 @@ useWindowRefresh(() => {
 /* 标题栏那一排在工具类上；这里只留"有未保存改动"的状态色 */
 .head-status.is-dirty {
   color: var(--yellow);
+}
+
+/* 背景图模式下窗口根透明，左栏小字直接压在图上读不清：补回一层 --bg，
+   与设置窗口的 .tab-content 同一口径 */
+html.has-bg .cfg-list {
+  background: var(--bg);
+}
+
+html.has-material .cfg-list {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
 }
 
 /* 侧栏：只留"统一行高"这个与脚本/实测对齐的口径变量 */
@@ -876,6 +896,13 @@ useWindowRefresh(() => {
 
 .cfg-row:hover {
   background: var(--bg-hover);
+}
+
+/* 键盘聚焦与选中态同一圈描边，按钮默认的外圈会被侧栏裁掉 */
+.cfg-dir:focus-visible,
+.cfg-row:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* 选中态：强调色底 + 一圈描边 */

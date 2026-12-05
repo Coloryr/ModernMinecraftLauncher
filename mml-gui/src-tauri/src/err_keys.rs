@@ -188,6 +188,8 @@ pub const EXPORT_PACK_TYPE: &str = "err.exportPackType";
 
 /// 发布地址为空或不是 http(s) 地址
 pub const SERVER_INSTANCE_URL: &str = "err.serverInstanceUrl";
+/// 外链基础压缩包地址不是 http(s) 地址
+pub const SERVER_INSTANCE_BASE_ARCHIVE: &str = "err.serverInstanceBaseArchive";
 /// 输出文件夹为空、创建失败或落在实例目录里
 pub const SERVER_INSTANCE_FOLDER: &str = "err.serverInstanceFolder";
 /// 实例里没有可同步的模组或配置

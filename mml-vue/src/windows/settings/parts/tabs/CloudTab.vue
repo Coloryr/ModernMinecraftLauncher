@@ -3,7 +3,8 @@
 //
 // 三类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
 // OneDrive 直接在弹窗里走微软设备码登录，登录成功由后端写入列表。
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
+import { useModalKeys } from "../../../../composables/useModalKeys";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -53,6 +54,13 @@ const kinds = computed(() => [
   { value: "openlist" as const, label: t("winSettings.cloudKindOpenlist") },
   { value: "onedrive" as const, label: t("winSettings.cloudKindOnedrive") },
 ]);
+
+/** 必填项没填时把添加键置灰：submit 里直接 return 会让点击毫无反馈 */
+const canSubmit = computed(() => {
+  if (kind.value === "mml") return !!mmlKey.value.trim();
+  if (kind.value === "openlist") return !!olServer.value.trim();
+  return true;
+});
 
 /**
  * 读取服务器列表与状态
@@ -123,6 +131,26 @@ function linkOf(server: CloudServerDto): { text: string; tone: string } {
     ? { text: t("winSettings.cloudLinked"), tone: "is-ok" }
     : { text: t("winSettings.cloudLinkFailed"), tone: "is-fail" };
 }
+
+/** 添加弹窗的类型下拉：打开即聚焦，键盘用户不用先 Tab 过去 */
+const addKindSelect = ref<HTMLSelectElement | null>(null);
+watch(addOpen, async (open) => {
+  if (!open) return;
+  await nextTick();
+  addKindSelect.value?.focus();
+});
+
+// BaseModal 不处理键盘：弹窗开着时 Esc 等价于取消，正在提交则不动
+useModalKeys((e) => {
+  if (e.key !== "Escape" || busy.value) return;
+  if (addOpen.value) {
+    closeAdd();
+  } else if (removing.value) {
+    removing.value = null;
+  } else if (login.value) {
+    stopLogin();
+  }
+});
 
 /** 打开添加弹窗，清掉上一次的输入 */
 function openAdd() {
@@ -265,6 +293,12 @@ function detailOf(server: CloudServerDto): string {
 
 onMounted(load);
 onUnmounted(stopLogin);
+
+// 单窗口模式切走时窗口被缓存：添加 / 删除弹窗与 OneDrive 轮询都别留在后台
+onDeactivated(() => {
+  closeAdd();
+  removing.value = null;
+});
 </script>
 
 <template>
@@ -288,8 +322,9 @@ onUnmounted(stopLogin);
           <GlyphIcon :name="kindIcon(server.kind)" :size="15" />
         </span>
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <strong class="truncate">{{ server.name }}</strong>
+          <div class="flex min-w-0 items-center gap-2">
+            <!-- 名字与地址都允许压缩：flex 子项默认 min-width:auto，不补 min-w-0 时长名字会把地址顶出卡片 -->
+            <strong class="min-w-0 truncate" :title="server.name">{{ server.name }}</strong>
             <span class="cloud-address truncate" :title="detailOf(server)">{{ detailOf(server) }}</span>
           </div>
           <dl class="cloud-stats">
@@ -328,7 +363,7 @@ onUnmounted(stopLogin);
     @close="closeAdd">
     <div class="flex flex-col gap-2">
       <label class="field-label" for="cloud-kind">{{ t("winSettings.cloudKind") }}</label>
-      <select id="cloud-kind" v-model="kind" class="field-select" :disabled="busy">
+      <select id="cloud-kind" ref="addKindSelect" v-model="kind" class="field-select" :disabled="busy">
         <option v-for="item in kinds" :key="item.value" :value="item.value">{{ item.label }}</option>
       </select>
 
@@ -351,7 +386,7 @@ onUnmounted(stopLogin);
         <label class="field-label" for="cloud-ol-token">{{ t("winSettings.openlistToken") }}</label>
         <input id="cloud-ol-token" v-model="olToken" class="field-input" :disabled="busy" spellcheck="false"
           autocomplete="off" :placeholder="t('winSettings.openlistTokenHint')" />
-        <div class="grid-2">
+        <div class="field-row-2">
           <div class="flex flex-col gap-2">
             <label class="field-label" for="cloud-ol-user">{{ t("winSettings.openlistUser") }}</label>
             <input id="cloud-ol-user" v-model="olUser" class="field-input" :disabled="busy" autocomplete="off"
@@ -373,7 +408,7 @@ onUnmounted(stopLogin);
     </div>
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="closeAdd">{{ t("actions.cancel") }}</BaseButton>
-      <BaseButton variant="primary" :disabled="busy" @click="submit">
+      <BaseButton variant="primary" :disabled="busy || !canSubmit" @click="submit">
         {{ kind === "onedrive" ? t("winSettings.cloudOnedriveLogin") : t("winSettings.cloudAdd") }}
       </BaseButton>
     </div>

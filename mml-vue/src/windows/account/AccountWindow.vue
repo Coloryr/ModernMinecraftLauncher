@@ -824,16 +824,17 @@ function tokenLabel(acc: AccountStoreDto): string {
 
     <!-- 添加账户弹窗（按类型显示不同输入框）：不遮标题栏 -->
     <BaseModal v-if="showAdd" :title="t('account.addTitle')" :closable="false" below-titlebar @close="showAdd = false">
-      <label class="field-label">{{ t("account.type") }}</label>
-      <select v-model="addType" class="field-select"
+      <label class="field-label" for="acc-add-type">{{ t("account.type") }}</label>
+      <!-- autofocus：弹窗一开就能直接选类型 / 填字段 -->
+      <select id="acc-add-type" v-model="addType" class="field-select" autofocus
         @change="onAddTypeChange(($event.target as HTMLSelectElement).value)">
         <option v-for="x in addTypeOptions" :key="x.value" :value="x.value">{{ t(x.labelKey) }}</option>
       </select>
 
       <!-- 锁定了服务器条目的类型：选登录模型，服务器由条目决定，不再显示服务器输入框 -->
       <template v-if="lockServerEntries.length">
-        <label class="field-label">{{ t("account.loginModel") }}</label>
-        <select class="field-select" :value="selectedLockServer"
+        <label class="field-label" for="acc-login-model">{{ t("account.loginModel") }}</label>
+        <select id="acc-login-model" class="field-select" :value="selectedLockServer"
           @change="onSelectLockServer(($event.target as HTMLSelectElement).value)">
           <option v-for="e in lockServerEntries" :key="e.server" :value="e.server">
             {{ e.name || e.server }}
@@ -842,15 +843,15 @@ function tokenLabel(acc: AccountStoreDto): string {
       </template>
 
       <template v-for="f in addFormFields" :key="f.key">
-        <label class="field-label">{{ t(f.labelKey) }}</label>
-        <input v-model="addFields[f.key]" class="field-input" :class="{ 'is-invalid': addInvalid.includes(f.key) }"
-          :type="f.password ? 'password' : 'text'" spellcheck="false" @input="clearInvalid(f.key)"
-          @keyup.enter="confirmAdd" />
+        <label class="field-label" :for="'acc-field-' + f.key">{{ t(f.labelKey) }}</label>
+        <input :id="'acc-field-' + f.key" v-model="addFields[f.key]" class="field-input"
+          :class="{ 'is-invalid': addInvalid.includes(f.key) }" :type="f.password ? 'password' : 'text'"
+          spellcheck="false" @input="clearInvalid(f.key)" @keyup.enter="confirmAdd" />
       </template>
 
       <p v-if="addInvalid.length" class="error-text">{{ t("account.fieldsRequired") }}</p>
 
-      <p v-if="addType === 'microsoft'" class="hint mt-2.5 text-[12px] text-dim">{{ t("account.loginHint") }}</p>
+      <p v-if="addType === 'microsoft'" class="mt-2.5 text-body text-dim">{{ t("account.loginHint") }}</p>
 
       <div class="modal-actions">
         <!-- 统一通行证 / LittleSkin 有现成的注册页：没有账户时不必关掉弹窗再去开浏览器 -->
@@ -864,19 +865,27 @@ function tokenLabel(acc: AccountStoreDto): string {
 
     <!-- 微软登录：请求码 + 地址 + 打开浏览器 / 取消 -->
     <BaseModal v-if="showOauth" :title="t('account.oauthTitle')" :closable="false" below-titlebar @close="cancelLogin">
-      <label class="field-label">{{ t("account.oauthCode") }}</label>
-      <div class="oauth-code copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-center text-display font-extrabold tracking-[4px] text-accent transition-[border-color] duration-150 hover:border-accent [font-family:Cascadia_Code,Consolas,monospace]" v-tip="t('account.copy')" @click="copyOauthValue(oauthCode)">
+      <!-- 下面那块是只读值，不是表单控件：用 span 而不是 label（label 没有可关联的目标） -->
+      <span class="field-label">{{ t("account.oauthCode") }}</span>
+      <!-- 整块可点复制：div 不是按钮，补 role / tabindex / 回车，键盘才用得上 -->
+      <div class="oauth-code copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-center text-display font-extrabold tracking-[4px] text-accent transition-[border-color] duration-150 hover:border-accent [font-family:Cascadia_Code,Consolas,monospace]"
+        role="button" tabindex="0" v-tip="t('account.copy')" :aria-label="t('account.oauthCode')"
+        @click="copyOauthValue(oauthCode)" @keydown.enter.prevent="copyOauthValue(oauthCode)"
+        @keydown.space.prevent="copyOauthValue(oauthCode)">
         {{ oauthCode }}
                 <GlyphIcon name="copy" :size="14" class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" />
       </div>
 
-      <label class="field-label">{{ t("account.oauthUrl") }}</label>
-      <div class="oauth-url copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-title text-accent break-all transition-[border-color] duration-150 hover:border-accent" v-tip="t('account.copy')" @click="copyOauthValue(oauthUrl)">
+      <span class="field-label">{{ t("account.oauthUrl") }}</span>
+      <div class="oauth-url copyable group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-title text-accent break-all transition-[border-color] duration-150 hover:border-accent"
+        role="button" tabindex="0" v-tip="t('account.copy')" :aria-label="t('account.oauthUrl')"
+        @click="copyOauthValue(oauthUrl)" @keydown.enter.prevent="copyOauthValue(oauthUrl)"
+        @keydown.space.prevent="copyOauthValue(oauthUrl)">
         <span class="oauth-url-text text-left">{{ oauthUrl }}</span>
                 <GlyphIcon name="copy" :size="14" class="copy-ico shrink-0 opacity-[0.55] group-hover:opacity-100" />
       </div>
 
-      <p class="hint mt-2.5 text-[12px] text-dim">{{ t("account.oauthHint") }}</p>
+      <p class="mt-2.5 text-body text-dim">{{ t("account.oauthHint") }}</p>
 
       <div class="modal-actions">
         <BaseButton @click="cancelLogin">{{ t("add.cancel") }}</BaseButton>
@@ -886,7 +895,7 @@ function tokenLabel(acc: AccountStoreDto): string {
 
     <BaseModal v-if="showOauthRun" :title="t('account.oauthTitle')" :closable="false" below-titlebar
       @close="cancelLogin">
-      <p class="hint mt-2.5 text-[12px] text-dim">{{ oauthState }}</p>
+      <p class="mt-2.5 text-body text-dim">{{ oauthState }}</p>
 
       <div class="modal-actions">
         <BaseButton @click="cancelLogin">{{ t("add.cancel") }}</BaseButton>
@@ -897,7 +906,7 @@ function tokenLabel(acc: AccountStoreDto): string {
     <BaseModal v-if="deleteTarget" :title="t('account.delete')" :closable="false" below-titlebar
       @close="deleteTarget = null">
       <div class="delete-tip mx-0 mb-4 mt-1 flex flex-col gap-1.5">
-        <span class="delete-name text-[14px] font-bold break-all">{{ deleteTarget.userName }} - {{ t(typeLabelKey(deleteTarget.authType)) }}</span>
+        <span class="delete-name text-title font-bold break-all">{{ deleteTarget.userName }} - {{ t(typeLabelKey(deleteTarget.authType)) }}</span>
         <span class="delete-uuid text-meta text-dim break-all [font-family:Cascadia_Code,Consolas,monospace]">{{ deleteTarget.uuid }}</span>
       </div>
       <div class="modal-actions">
@@ -911,20 +920,23 @@ function tokenLabel(acc: AccountStoreDto): string {
     <BaseModal v-if="reloginTarget" :title="t('account.reloginTitle')" :closable="false" below-titlebar
       @close="reloginTarget = null">
       <template v-if="reloginTarget.server">
-        <label class="field-label">
+        <label class="field-label" for="acc-relogin-server">
           {{ reloginTarget.authType === "nide8" ? t("account.serverId") : t("account.server") }}
         </label>
-        <input class="field-input" :value="reloginTarget.server" disabled spellcheck="false" />
+        <input id="acc-relogin-server" class="field-input" :value="reloginTarget.server" disabled
+          spellcheck="false" />
         <div class="field-hint">{{ t("account.reloginServerLocked") }}</div>
       </template>
 
-      <label class="field-label">{{ t("account.username") }}</label>
-      <input v-model="reloginFields.name" class="field-input" spellcheck="false" />
+      <label class="field-label" for="acc-relogin-name">{{ t("account.username") }}</label>
+      <input id="acc-relogin-name" v-model="reloginFields.name" class="field-input" spellcheck="false" />
 
-      <label class="field-label">{{ t("account.password") }}</label>
-      <input v-model="reloginFields.pass" class="field-input" type="password" @keyup.enter="confirmRelogin" />
+      <label class="field-label" for="acc-relogin-pass">{{ t("account.password") }}</label>
+      <!-- autofocus 落在密码框：重新登录要重输的就是它 -->
+      <input id="acc-relogin-pass" v-model="reloginFields.pass" class="field-input" type="password" autofocus
+        @keyup.enter="confirmRelogin" />
 
-      <p class="hint mt-2.5 text-[12px] text-dim">{{ t("account.reloginHint") }}</p>
+      <p class="mt-2.5 text-body text-dim">{{ t("account.reloginHint") }}</p>
 
       <div class="modal-actions">
         <BaseButton @click="reloginTarget = null">{{ t("add.cancel") }}</BaseButton>
@@ -935,12 +947,12 @@ function tokenLabel(acc: AccountStoreDto): string {
     <!-- 编辑离线账户：改名 / 改 UUID -->
     <BaseModal v-if="editTarget" :title="t('account.editOffline')" :closable="false" below-titlebar
       @close="editTarget = null">
-      <label class="field-label">{{ t("account.name") }}</label>
-      <input v-model="editFields.name" class="field-input" spellcheck="false" />
+      <label class="field-label" for="acc-edit-name">{{ t("account.name") }}</label>
+      <input id="acc-edit-name" v-model="editFields.name" class="field-input" autofocus spellcheck="false" />
 
-      <label class="field-label">{{ t("account.uuid") }}</label>
+      <label class="field-label" for="acc-edit-uuid">{{ t("account.uuid") }}</label>
       <div class="uuid-row flex items-center gap-2">
-        <input v-model="editFields.uuid" class="field-input field-grow" spellcheck="false" />
+        <input id="acc-edit-uuid" v-model="editFields.uuid" class="field-input field-grow" spellcheck="false" />
         <BaseButton size="sm" @click="randomUuid">{{ t("account.randomUuid") }}</BaseButton>
       </div>
 

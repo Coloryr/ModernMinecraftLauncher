@@ -50,8 +50,8 @@ interface TreeRow {
   depth: number;
 }
 
-/** 行高，单位 px：与 .tree-row 的 height 一致，吸顶行按它换算 */
-const ROW_H = 27;
+/** 行高，单位 px：与 FileTreeRow 的 height 一致，吸顶行按它换算 */
+const ROW_H = 26;
 
 const rows = computed<TreeRow[]>(() => {
   const list: TreeRow[] = [];
@@ -179,7 +179,7 @@ watch(
 </script>
 
 <template>
-  <div class="tree" :aria-busy="selectionLoading || loading.has('')">
+  <div class="tree file-tree-box" :aria-busy="selectionLoading || loading.has('')">
     <!-- 吸顶行画在滚动区之外，滚动时由前面的脚本换成当前那一层目录 -->
     <div v-if="pinned && !selectionLoading" class="tree-pin">
       <FileTreeRow :entry="pinned.entry" :depth="pinned.depth" :open="opened.has(pinned.entry.path)"
@@ -190,7 +190,7 @@ watch(
     </div>
     <div ref="scrollEl" class="tree-scroll" @scroll="onScroll">
       <div v-if="selectionLoading || loading.has('')" class="px-2" role="status" :aria-label="t('winExport.loadingFiles')">
-        <div v-for="row in 8" :key="row" class="flex h-[27px] items-center gap-2" aria-hidden="true">
+        <div v-for="row in 8" :key="row" class="flex h-[26px] items-center gap-2" aria-hidden="true">
           <span class="sk size-3.5" />
           <span class="sk sk-line" :class="row % 2 ? 'w40' : 'w60'" />
         </div>
@@ -210,14 +210,11 @@ watch(
 </template>
 
 <style scoped>
-/* 外框只管边框与圆角，滚动交给里面那层；圆角裁掉滚动条与吸顶行 */
+/* 外框（描边 / 圆角 / 底色）走 .file-tree-box，滚动交给里面那层；圆角裁掉滚动条与吸顶行 */
 .tree {
   position: relative;
   flex: 1;
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-solid, var(--bg-card));
   overflow: hidden;
 }
 

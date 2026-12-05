@@ -744,7 +744,9 @@ async function openDeps(pid: string, file: FileListItemDto) {
   } catch (e) {
     if (mine !== depsSeq) return;
     showToast(tErr(e));
-    // 解析失败不能当成“没有前置”：直接放弃这次下载，避免静默漏装必装前置
+    // 解析失败不能当成"没有前置"：直接放弃这次下载，避免静默漏装必装前置。
+    // 弹窗已经在请求前打开，这里连它一起收起，否则留下一个空白的前置列表
+    closeDeps();
     return;
   } finally {
     if (mine === depsSeq) depsLoading.value = false;
@@ -1228,6 +1230,8 @@ onActivated(async () => {
                   <AsyncImage v-if="dep.icon" class="dep-icon" :src="dep.icon" alt="" />
                   <span v-else class="dep-icon dep-icon-fallback">{{ (dep.name || dep.pid).slice(0, 1).toUpperCase()
                     }}</span>
+                  <!-- 名字是这一行唯一的身份：少了它只剩图标与可选/必选标签，看不出是哪个前置 -->
+                  <span class="dep-name" :title="dep.name || dep.pid">{{ dep.name || dep.pid }}</span>
                   <span class="dep-tag">
                     {{ dep.optional ? t("addResource.depsOptional") : t("addResource.depsRequired") }}
                   </span>

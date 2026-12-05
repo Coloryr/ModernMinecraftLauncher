@@ -141,19 +141,54 @@ pub async fn install_server_pack_from_url_with_skip(
         return Err(ErrorType::TaskCancel);
     }
 
-    let obj = InstanceSettingObj {
-        name: name.unwrap_or(pack_name),
-        version,
-        loader,
-        loader_version,
-        is_modpack: true,
-        modpack_type: ModPackType::ServerPack,
-        server_url: Some(base_url.clone()),
-        ..Default::default()
+    // 清单带外链基础压缩包时，实例改由它按导入压缩包的方式建好，再登记成在线服务器实例；
+    // 后面的清单同步与普通导入完全一致
+    let archive = pack.base_archive.trim().to_string();
+    let archive_type = super::PackType::from_id(pack.base_archive_type.trim());
+    let (uuid, snapshot) = if archive.is_empty() {
+        let obj = InstanceSettingObj {
+            name: name.unwrap_or(pack_name),
+            version,
+            loader,
+            loader_version,
+            is_modpack: true,
+            modpack_type: ModPackType::ServerPack,
+            server_url: Some(base_url.clone()),
+            ..Default::default()
+        };
+        let game = obj.create_instance_in_group(instance_gui, group).await?;
+        let uuid = game.read().unwrap().uuid;
+        let snapshot = game.read().unwrap().clone();
+        (uuid, snapshot)
+    } else {
+        let display = name.or_else(|| {
+            let text = pack_name.trim();
+            (!text.is_empty()).then(|| text.to_string())
+        });
+        let uuid = super::install_archive_from_url_auto(
+            &archive,
+            display,
+            group,
+            instance_gui,
+            pack_gui.clone(),
+            None,
+            archive_type,
+            cancel.clone(),
+        )
+        .await?;
+        let Some(game) = crate::get_instance(&uuid) else {
+            return Err(ErrorType::InvalidOperation);
+        };
+        {
+            let mut game = game.write().unwrap();
+            game.modpack_type = ModPackType::ServerPack;
+            game.is_modpack = true;
+            game.server_url = Some(base_url.clone());
+            game.save();
+        }
+        let snapshot = game.read().unwrap().clone();
+        (uuid, snapshot)
     };
-    let game = obj.create_instance_in_group(instance_gui, group).await?;
-    let uuid = game.read().unwrap().uuid;
-    let snapshot = game.read().unwrap().clone();
 
     let total = pack.online_list.len() + pack.archive_list.len();
     if let Some(gui) = &pack_gui {

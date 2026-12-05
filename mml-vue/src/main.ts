@@ -85,8 +85,11 @@ function isInspectKey(e: KeyboardEvent): boolean {
 function shouldBlockKey(e: KeyboardEvent): boolean {
   // 测试版与预发布版要能开控制台；正式发布的 F12 仍然拦掉
   if (isInspectKey(e)) return !devtoolsAllowed();
+  // Monaco 自己处理编辑器内的按键（含取消补全的那一下 Esc），不在这里拦
+  if (e.target instanceof Element && e.target.closest(".monaco-editor")) return false;
+  // Esc 一律吞掉：启动器里它不关窗、不关弹窗、也不收浮层
+  if (e.key === "Escape") return true;
   if (e.target instanceof Element) {
-    if (e.target.closest(".monaco-editor")) return false;
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       const shortcuts = e.target.closest("[aria-keyshortcuts]")?.getAttribute("aria-keyshortcuts");
       if (shortcuts?.split(" ").includes(e.key === " " ? "Space" : e.key)) return false;
@@ -95,7 +98,7 @@ function shouldBlockKey(e: KeyboardEvent): boolean {
   const editable = editableTarget(e.target);
   if (editable) {
     if (e.ctrlKey || e.metaKey) return !EDIT_KEYS.has(e.key.toLowerCase());
-    if (e.key === "Escape" || e.key === "F5") return true;
+    if (e.key === "F5") return true;
     // 单行输入框的 Enter 是提交快捷键；textarea 的 Enter 是换行，保留
     if (e.key === "Enter" && !editable.isContentEditable && editable.tagName !== "TEXTAREA") return true;
     return false;

@@ -286,7 +286,10 @@ function startResize(event: PointerEvent) {
   event.preventDefault();
   resizing.value = true;
   const startX = event.clientX;
-  const startWidth = keyWidth.value || 0;
+  // 默认档是 42%，没有像素值；先量出当前键列宽度，否则第一次拖动会从 0 跳到下限
+  const tree = (event.currentTarget as HTMLElement | null)?.parentElement;
+  const keyEl = tree?.querySelector<HTMLElement>(".nbt-key");
+  const startWidth = keyWidth.value || keyEl?.getBoundingClientRect().width || 0;
 
   function onMove(e: PointerEvent) {
     const next = Math.min(
@@ -354,8 +357,10 @@ watch(key, () => void activate(), { immediate: true });
   position: absolute;
   top: 0;
   bottom: 0;
-  /* 10px 是 .nbt-tree 的左右内边距：竖线画在行内，热区得跟着内缩同样的距离 */
-  left: calc(10px + var(--nbt-key-w, 42%) - 3px);
+  /* 10px 是 .nbt-tree 的左右内边距：竖线画在行内，热区得跟着内缩同样的距离。
+     默认档不能直接写 42%：绝对定位的百分比按 padding box 算，比行的内容宽多出左右各 10px，
+     42% 会落在线右边约 8.4px；扣掉这 8.4px 才与 NbtNode 的 42% 键列对齐 */
+  left: calc(10px + var(--nbt-key-w, calc(42% - 8.4px)) - 3px);
   width: 6px;
   cursor: col-resize;
   z-index: 1;

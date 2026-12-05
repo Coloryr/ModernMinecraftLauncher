@@ -85,7 +85,7 @@ function pick(item: FileListItemDto) {
     </p>
 
     <div v-else class="rep-list mr-[-8px] mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
-      <button v-for="item in list" :key="item.source.fid" class="rep-row flex w-full cursor-pointer items-start gap-2.5 rounded-ctl border border-border bg-card px-2.5 py-2 text-left text-fg transition-all duration-100 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft"
+      <button v-for="item in list" :key="item.source.fid" class="rep-row flex w-full cursor-pointer items-start gap-2.5 rounded-ctl border border-border bg-card px-2.5 py-2 text-left text-fg transition-all duration-150 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft"
         :class="{ 'rep-row-current cursor-default opacity-60': isCurrent(item) }" :disabled="isCurrent(item)" @click="pick(item)">
         <span class="rep-body flex min-w-0 flex-col">
           <span class="rep-head flex flex-wrap items-baseline gap-x-2.5 gap-y-[3px]">

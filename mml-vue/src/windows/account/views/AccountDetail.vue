@@ -99,7 +99,7 @@ function isCurrent(acc: AccountStoreDto): boolean {
               </td>
               <td>{{ acc.loginTime }}</td>
               <td>
-                <span class="token-tag shrink-0 whitespace-nowrap rounded-pill px-[9px] py-0.5" :class="acc.tokenStatus">{{ tokenLabel(acc) }}</span>
+                <span class="token-tag shrink-0 whitespace-nowrap rounded-pill px-2 py-0.5" :class="acc.tokenStatus">{{ tokenLabel(acc) }}</span>
               </td>
               <td class="cell-ext max-w-[180px] overflow-hidden text-ellipsis text-meta [font-family:Cascadia_Code,Consolas,monospace]" v-tip="acc.ext1 ?? ''">{{ acc.ext1 ?? "—" }}</td>
               <td class="cell-ext max-w-[180px] overflow-hidden text-ellipsis text-meta [font-family:Cascadia_Code,Consolas,monospace]" v-tip="acc.ext2 ?? ''">{{ acc.ext2 ?? "—" }}</td>
@@ -154,9 +154,9 @@ function isCurrent(acc: AccountStoreDto): boolean {
   font-size: 11.5px;
 }
 
-/* 11px 不在六档字号里，保留原值 */
+/* 令牌标记与平铺 / 列表视图同一档字号（caption） */
 .token-tag {
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 /* 令牌状态色：语义态，主题可覆盖 */

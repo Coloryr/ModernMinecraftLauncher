@@ -15,7 +15,8 @@ use mml_game::launcher::instance_setting_obj::InstanceSettingObj;
 use mml_game::launcher::ModPackType;
 use mml_game::loader::LoaderType;
 use mml_game::serverpack::serverpack_obj::{
-    ServerArchiveItemObj, ServerBaseObj, ServerItemObj, ServerPackObj,
+    ServerArchiveItemObj, ServerBaseObj, ServerItemObj, ServerPackObj, ServerUpdateOnceAction,
+    ServerUpdateOnceObj,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -1178,4 +1179,137 @@ fn wait_pack_version(snapshot: &InstanceSettingObj, version: &str) -> ServerPack
         std::thread::sleep(Duration::from_millis(20));
     }
     panic!("本地清单没有落到版本 {version}");
+}
+
+/// 清单带外链基础压缩包时，不下载 base.zip，改为下载该压缩包并导入成实例
+#[test]
+fn base_archive_url_creates_instance() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _run = ensure_init();
+    let (routes, port) = Routes::start();
+
+    // 直接解压类型要带 game.json，内核按它认识实例包
+    let game_json = serde_json::to_vec(&InstanceSettingObj::default()).unwrap();
+    let archive = zip_bytes(&[
+        ("game.json", game_json.as_slice()),
+        ("server.properties", b"motd=archive"),
+        ("config/a.toml", b"a = 1"),
+    ]);
+    let base = zip_bytes(&[("server.properties", b"motd=base")]);
+    let mut v1 = manifest("1.0.0", "21.1.259", Vec::new());
+    v1.base = Some(ServerBaseObj {
+        file: "base.zip".to_string(),
+        url: format!("http://127.0.0.1:{port}/pack/base.zip"),
+        sha1: Some(gen_hash(HashType::Sha1, &base)),
+        ..Default::default()
+    });
+    v1.base_archive = format!("http://127.0.0.1:{port}/pack/base-archive.zip");
+    routes.set(vec![
+        ("/pack/server.json", manifest_bytes(&v1)),
+        ("/pack/base.zip", base),
+        ("/pack/base-archive.zip", archive),
+    ]);
+
+    let uuid = block_on(mml_game::add_game::install_server_pack_from_url(
+        &format!("http://127.0.0.1:{port}/pack"),
+        None,
+        None,
+        None,
+        None,
+        CancellationToken::new(),
+    ))
+    .expect("带外链基础压缩包的导入应成功");
+    let game = mml_game::get_instance(&uuid).expect("实例应已登记");
+    let snapshot = game.read().unwrap().clone();
+    let base_path = snapshot.get_base_path();
+    assert_eq!(
+        std::fs::read(base_path.join("server.properties")).unwrap(),
+        b"motd=archive",
+        "实例内容应来自外链压缩包，而不是 base.zip"
+    );
+    assert_eq!(snapshot.modpack_type, ModPackType::ServerPack);
+}
+
+/// 清单声明了外链压缩包类型时按它导入，不再按包内元数据识别
+#[test]
+fn base_archive_url_uses_declared_type() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _run = ensure_init();
+    let (routes, port) = Routes::start();
+
+    let game_json = serde_json::to_vec(&InstanceSettingObj::default()).unwrap();
+    let archive = zip_bytes(&[
+        ("game.json", game_json.as_slice()),
+        ("server.properties", b"motd=typed"),
+    ]);
+    let mut v1 = manifest("1.0.0", "21.1.259", Vec::new());
+    v1.base_archive = format!("http://127.0.0.1:{port}/pack/base-archive.zip");
+    v1.base_archive_type = "archive".to_string();
+    routes.set(vec![
+        ("/pack/server.json", manifest_bytes(&v1)),
+        ("/pack/base-archive.zip", archive),
+    ]);
+
+    let uuid = block_on(mml_game::add_game::install_server_pack_from_url(
+        &format!("http://127.0.0.1:{port}/pack"),
+        None,
+        None,
+        None,
+        None,
+        CancellationToken::new(),
+    ))
+    .expect("按声明类型导入应成功");
+    let game = mml_game::get_instance(&uuid).expect("实例应已登记");
+    let base = game.read().unwrap().get_base_path();
+    assert_eq!(
+        std::fs::read(base.join("server.properties")).unwrap(),
+        b"motd=typed"
+    );
+}
+
+/// 一次更新的删除条目：轮次到了就把客户端上的文件移走，不下载
+#[test]
+fn update_once_delete_rule_removes_file() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _run = ensure_init();
+    let (routes, port) = Routes::start();
+
+    let v1 = manifest("1.0.0", "21.1.259", Vec::new());
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v1))]);
+    let uuid = block_on(mml_game::add_game::install_server_pack_from_url(
+        &format!("http://127.0.0.1:{port}/pack"),
+        None,
+        None,
+        None,
+        None,
+        CancellationToken::new(),
+    ))
+    .expect("导入应成功");
+    let game = mml_game::get_instance(&uuid).expect("实例应已登记");
+    let snapshot = game.read().unwrap().clone();
+    let game_path = snapshot.get_game_path();
+    std::fs::create_dir_all(game_path.join("config")).unwrap();
+    std::fs::write(game_path.join("config/once.toml"), b"x = 1").unwrap();
+
+    let mut v2 = manifest("1.0.1", "21.1.259", Vec::new());
+    v2.update_once = vec![ServerUpdateOnceObj {
+        file: "config/once.toml".to_string(),
+        generation: 1,
+        enabled: true,
+        action: ServerUpdateOnceAction::Delete,
+        ..Default::default()
+    }];
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v2))]);
+
+    block_on(mml_game::add_game::upgrade_server_pack(
+        &snapshot,
+        None,
+        CancellationToken::new(),
+        &[],
+    ))
+    .expect("升级应成功");
+    assert!(
+        !game_path.join("config/once.toml").exists(),
+        "删除条目应把客户端上的文件移走"
+    );
 }

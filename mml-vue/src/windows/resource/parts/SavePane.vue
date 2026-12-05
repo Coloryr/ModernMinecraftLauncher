@@ -554,7 +554,8 @@ function saveTip(item: SaveItemDto): string {
           <!-- 实例配了启动后自动进入这个存档，给个标记 -->
           <span v-if="item.autoEnter" class="badge badge-on shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.autoEnter") }}</span>
           <span v-if="item.broken" class="badge badge-red shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.broken") }}</span>
-          <span v-if="item.hardCore" class="badge badge-red shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">Hardcore</span>
+          <!-- 极限模式：复用编辑弹窗里那条既有文案，不再写死英文 -->
+          <span v-if="item.hardCore" class="badge badge-red shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.saveHardcoreField") }}</span>
           <!-- 有备份才给还原入口：没有备份的存档点还原只会弹一句"还没有备份" -->
           <span v-if="item.backups" class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">
             {{ t("resource.backupCount", { n: item.backups }) }}
@@ -591,15 +592,16 @@ function saveTip(item: SaveItemDto): string {
     </p>
     <p class="save-edit-dir m-0 overflow-hidden text-ellipsis whitespace-nowrap text-meta text-dim" :title="editForm.item.dir">{{ editForm.item.dir }}</p>
 
-    <label class="field-label">{{ t("resource.saveNameField") }}</label>
-    <input v-model="editForm.levelName" class="field-input" :class="{ 'is-invalid': editTouched && !!editNameError }"
-      spellcheck="false" @input="editTouched = true" @keydown.enter="saveEdit" />
+    <label class="field-label" for="resource-save-name">{{ t("resource.saveNameField") }}</label>
+    <input id="resource-save-name" v-model="editForm.levelName" class="field-input"
+      :class="{ 'is-invalid': editTouched && !!editNameError }" spellcheck="false" @input="editTouched = true"
+      @keydown.enter="saveEdit" />
     <p v-if="editTouched && editNameError" class="error-text">{{ editNameError }}</p>
 
     <div class="field-row-2">
       <div>
-        <label class="field-label">{{ t("resource.saveModeField") }}</label>
-        <select v-model.number="editForm.gameType" class="field-select"
+        <label class="field-label" for="resource-save-mode">{{ t("resource.saveModeField") }}</label>
+        <select id="resource-save-mode" v-model.number="editForm.gameType" class="field-select"
           :class="{ 'is-invalid': editTouched && !isKnownValue(editForm.gameType) }" @change="editTouched = true">
           <option v-if="!isKnownValue(editForm.gameType)" :value="-1" disabled>
             {{ t("resource.saveValueUnknown") }}
@@ -610,8 +612,8 @@ function saveTip(item: SaveItemDto): string {
         </select>
       </div>
       <div>
-        <label class="field-label">{{ t("resource.saveDifficultyField") }}</label>
-        <select v-model.number="editForm.difficulty" class="field-select"
+        <label class="field-label" for="resource-save-difficulty">{{ t("resource.saveDifficultyField") }}</label>
+        <select id="resource-save-difficulty" v-model.number="editForm.difficulty" class="field-select"
           :class="{ 'is-invalid': editTouched && !isKnownValue(editForm.difficulty) }" @change="editTouched = true">
           <option v-if="!isKnownValue(editForm.difficulty)" :value="-1" disabled>
             {{ t("resource.saveValueUnknown") }}
@@ -624,11 +626,12 @@ function saveTip(item: SaveItemDto): string {
     </div>
     <p v-if="editTouched && editModeUnknown" class="error-text">{{ t("resource.saveEditUnknown") }}</p>
 
-    <label class="field-label">{{ t("resource.saveSeedField") }}</label>
+    <label class="field-label" for="resource-save-seed">{{ t("resource.saveSeedField") }}</label>
     <!-- 输入框 + 随机：`.path-row` 是"输入框 + 按钮一行"的通用写法，按钮靠它跟输入框等高 -->
     <div class="path-row">
-      <input v-model="editForm.seed" class="field-input" :class="{ 'is-invalid': editTouched && !!editSeedError }"
-        spellcheck="false" @input="editTouched = true" @keydown.enter="saveEdit" />
+      <input id="resource-save-seed" v-model="editForm.seed" class="field-input"
+        :class="{ 'is-invalid': editTouched && !!editSeedError }" spellcheck="false" @input="editTouched = true"
+        @keydown.enter="saveEdit" />
       <BaseButton size="sm" class="pick-btn" @click="randomSeed">
         {{ t("resource.saveSeedRandom") }}
       </BaseButton>
@@ -651,7 +654,7 @@ function saveTip(item: SaveItemDto): string {
   <!-- 选一个备份来还原（破坏性，选中后还会再确认一次） -->
   <BaseModal v-if="restorePick" :title="t('resource.restorePickTitle')" :closable="false" @close="restorePick = null">
     <div class="backup-pick-list mr-[-8px] flex max-h-[320px] flex-col gap-1 overflow-y-auto pr-2">
-      <button v-for="b in restorePick.list" :key="b.file" class="backup-pick-row flex w-full cursor-pointer items-center gap-2.5 rounded-ctl border border-border bg-hover p-[8px_12px] text-left text-body text-fg transition-all duration-100 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-50" :disabled="busy"
+      <button v-for="b in restorePick.list" :key="b.file" class="backup-pick-row flex w-full cursor-pointer items-center gap-2.5 rounded-ctl border border-border bg-hover p-[8px_12px] text-left text-body text-fg transition-all duration-150 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-50" :disabled="busy"
         @click="pickRestore(b.file)">
         <span class="backup-pick-name min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" :title="b.file">{{ b.file }}</span>
         <span class="backup-pick-meta shrink-0 text-meta text-dim">{{ formatTime(b.time) }} · {{ formatSize(b.size) }}</span>

@@ -3,7 +3,7 @@
 //
 // 游戏标题那组的数据属于 `window`，由 useSettingsLaunch 持有，所以这里额外接一个 `win`。
 // 窗口外观（材质 / 透明度）属 gui_config.client，但显示在界面页，见 UiTab。
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onDeactivated, ref, watch } from "vue";
 import { t } from "../../../../lib/i18n";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
@@ -13,6 +13,7 @@ import InstanceSelect from "../../../../components/InstanceSelect.vue";
 import NumberStepper from "../../../../components/ui/NumberStepper.vue";
 import SettingsGroup from "../SettingsGroup.vue";
 import { selectedInstance } from "../../../../lib/settings";
+import { useModalKeys } from "../../../../composables/useModalKeys";
 import { openWindow } from "../../../../windows/windowManager";
 import type { useSettingsClient } from "../../composables/useSettingsClient";
 import type { WindowSettingDto } from "../../../../lib/bindings";
@@ -102,6 +103,27 @@ const lockPassword = ref("");
 const lockConfirm = ref("");
 const lockError = ref("");
 
+/** 密码弹窗的第一格：打开即聚焦，少点一下 */
+const lockInput = ref<HTMLInputElement | null>(null);
+watch(lockOpen, async (open) => {
+  if (!open) return;
+  await nextTick();
+  lockInput.value?.focus();
+});
+
+// BaseModal 不处理键盘：弹窗开着时 Esc 关掉它，别让用户只能去找取消键
+useModalKeys((e) => {
+  if (e.key === "Escape" && lockOpen.value) lockOpen.value = false;
+});
+
+// 单窗口模式切走时窗口被缓存：密码弹窗不能留在缓存里，回来时自动弹出来
+onDeactivated(() => {
+  lockOpen.value = false;
+  lockPassword.value = "";
+  lockConfirm.value = "";
+  lockError.value = "";
+});
+
 /** 打开设置 / 修改密码弹窗 */
 function openLock() {
   lockPassword.value = "";
@@ -154,8 +176,8 @@ watch(lockServerError, async (msg) => {
 <template>
   <SettingsGroup id="servers" title-key="winSettings.secServers" :flash="flashGroup === 'servers'">
     <!-- 服务器地址：自动进服与 MOTD 显示共用 -->
-    <label class="field-label">{{ t("winSettings.serverAddress") }}</label>
-    <input v-model="serverAddr" class="field-input" spellcheck="false" autocomplete="off"
+    <label class="field-label" for="set-server-address">{{ t("winSettings.serverAddress") }}</label>
+    <input id="set-server-address" v-model="serverAddr" class="field-input" spellcheck="false" autocomplete="off"
       placeholder="mc.example.com:25565" v-tip="t('winSettings.serverAddressHint')"
         @change="applyClient" />
     <p class="field-desc">{{ t("winSettings.serverAddressHint") }}</p>
@@ -225,10 +247,12 @@ watch(lockServerError, async (msg) => {
           </option>
         </select>
         <input v-if="addLockHasServer" v-model="addLockName" class="field-input lock-add-name" spellcheck="false"
-          autocomplete="off" :placeholder="t('winSettings.lockModelName')" />
+          autocomplete="off" :placeholder="t('winSettings.lockModelName')"
+          :aria-label="t('winSettings.lockModelName')" />
         <input v-if="addLockHasServer" :ref="(el) => (lockServerInput = el as HTMLInputElement | null)"
           v-model="addLockServer" class="field-input lock-add-server" :class="{ 'lock-server-error': lockServerError }"
-          spellcheck="false" autocomplete="off" :placeholder="lockServerPlaceholder" @input="lockServerError = ''"
+          spellcheck="false" autocomplete="off" :placeholder="lockServerPlaceholder"
+          :aria-label="lockServerPlaceholder" @input="lockServerError = ''"
           @blur="checkLockServerUuid" />
         <BaseButton size="sm" variant="accent" class="lock-add-btn" @click="addLock">
           <GlyphIcon name="plus" :size="13" /> {{ t("winSettings.loginLockAdd") }}
@@ -263,9 +287,9 @@ watch(lockServerError, async (msg) => {
     </div>
 
     <!-- 来源：本地文件或 http(s) 直链；填完回车 / 失焦才落盘，别每敲一个字存一次 -->
-    <label class="field-label">{{ t("winSettings.musicSource") }}</label>
+    <label class="field-label" for="set-music-source">{{ t("winSettings.musicSource") }}</label>
     <div class="path-row">
-      <input v-model="client.musicSource" class="field-input" spellcheck="false" autocomplete="off"
+      <input id="set-music-source" v-model="client.musicSource" class="field-input" spellcheck="false" autocomplete="off"
         :placeholder="t('winSettings.musicSourcePlaceholder')" @change="applyClient" />
       <BaseButton size="sm" @click="pickMusicFile">{{ t("winSettings.musicPick") }}</BaseButton>
     </div>
@@ -295,7 +319,7 @@ watch(lockServerError, async (msg) => {
     <div v-if="importingCustomHome" class="java-progress">
       <span class="java-progress-label">{{ t("winSettings.customHomeImporting") }}</span>
       <div class="java-progress-track">
-        <div class="java-progress-fill rolling" />
+        <div class="java-progress-fill is-roll" />
       </div>
     </div>
   </SettingsGroup>
@@ -339,12 +363,12 @@ watch(lockServerError, async (msg) => {
       {{ t("winSettings.gameTitleAsm") }}
     </p>
     <template v-if="win.editTitle">
-      <label class="field-label">{{ t("winSettings.gameTitle") }}</label>
-      <input :value="win.gameTitle" class="field-input" spellcheck="false" autocomplete="off"
+      <label class="field-label" for="set-game-title">{{ t("winSettings.gameTitle") }}</label>
+      <input id="set-game-title" :value="win.gameTitle" class="field-input" spellcheck="false" autocomplete="off"
         @input="updateWindow('gameTitle', ($event.target as HTMLInputElement).value)" />
     </template>
     <template v-if="win.editTitle && win.cycleTitle">
-      <label class="field-label">{{ t("winSettings.titleDelay") }}</label>
+      <span class="field-label">{{ t("winSettings.titleDelay") }}</span>
       <NumberStepper :model-value="win.titleDelay" :min="100" :max="600000" :step="100"
         @update:model-value="updateWindow('titleDelay', $event)" />
     </template>
@@ -378,14 +402,15 @@ watch(lockServerError, async (msg) => {
 
   <!-- 设置 / 修改解锁密码 -->
   <BaseModal v-if="lockOpen" :title="t('winSettings.clientLockSet')" @close="lockOpen = false">
-    <p v-if="!client.loginLockOn || !client.lockInstance" class="field-desc">
+    <p v-if="!client.loginLockOn || !client.lockInstance" class="modal-text">
       {{ t("winSettings.clientLockNoLockHint") }}
     </p>
-    <label class="field-label">{{ t("winSettings.clientLockPassword") }}</label>
-    <input v-model="lockPassword" class="field-input" type="password" spellcheck="false" autocomplete="new-password" />
-    <label class="field-label">{{ t("winSettings.clientLockConfirm") }}</label>
-    <input v-model="lockConfirm" class="field-input" type="password" spellcheck="false" autocomplete="new-password"
-      @keyup.enter="saveLock" />
+    <label class="field-label" for="set-client-lock-password">{{ t("winSettings.clientLockPassword") }}</label>
+    <input id="set-client-lock-password" ref="lockInput" v-model="lockPassword" class="field-input" type="password"
+      spellcheck="false" autocomplete="new-password" />
+    <label class="field-label" for="set-client-lock-confirm">{{ t("winSettings.clientLockConfirm") }}</label>
+    <input id="set-client-lock-confirm" v-model="lockConfirm" class="field-input" type="password" spellcheck="false"
+      autocomplete="new-password" @keyup.enter="saveLock" />
     <p v-if="lockError" class="error-text">{{ lockError }}</p>
     <div class="modal-actions">
       <BaseButton @click="lockOpen = false">{{ t("actions.cancel") }}</BaseButton>

@@ -55,6 +55,22 @@ pub struct ServerPackObj {
     /// 基础文件包：解压到实例根目录，导入时下载一次，后续版本不再下载
     #[serde(rename = "Base")]
     pub base: Option<ServerBaseObj>,
+    /// 外链基础压缩包：填写时客户端改下载它，按导入压缩包的方式新建实例，
+    /// 不再下载 [`ServerBaseObj`] 里的 base.zip
+    #[serde(
+        rename = "BaseArchive",
+        default,
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub base_archive: String,
+    /// 外链基础压缩包的包类型 ID，取值同添加实例的压缩包类型；
+    /// 空表示按包内元数据自动识别
+    #[serde(
+        rename = "BaseArchiveType",
+        default,
+        skip_serializing_if = "String::is_empty"
+    )]
+    pub base_archive_type: String,
 
     /// 候选清单源，顺序即优先级；旧包可能包在 `Sync` 里
     #[serde(rename = "Sources", default, skip_serializing_if = "Vec::is_empty")]
@@ -232,6 +248,24 @@ pub struct ServerChunkPartObj {
     pub sha256: String,
 }
 
+/// 一次更新条目的动作
+#[derive(Serialize, Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ServerUpdateOnceAction {
+    /// 下载并写入文件；老清单没有 `Action` 时按它处理
+    #[default]
+    Add,
+    /// 删除客户端上的这个文件，不下载
+    Delete,
+}
+
+impl ServerUpdateOnceAction {
+    /// 是否为添加；只有删除条目才需要写 `Action`
+    pub fn is_add(&self) -> bool {
+        matches!(self, Self::Add)
+    }
+}
+
 /// 一条一次更新规则
 #[derive(Serialize, Deserialize, Debug, Default, Clone)]
 #[serde(default)]
@@ -245,6 +279,13 @@ pub struct ServerUpdateOnceObj {
     /// 是否启用；缺省为 true
     #[serde(rename = "Enabled", default = "default_true")]
     pub enabled: bool,
+    /// 动作：添加（默认）或删除；删除条目不需要地址与哈希
+    #[serde(
+        rename = "Action",
+        default,
+        skip_serializing_if = "ServerUpdateOnceAction::is_add"
+    )]
+    pub action: ServerUpdateOnceAction,
     /// 绝对下载地址
     #[serde(rename = "Url")]
     pub url: String,

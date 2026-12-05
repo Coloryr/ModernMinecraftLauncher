@@ -51,6 +51,9 @@ pub struct ConfigInfo {
     /// 文件数量。
     #[serde(default)]
     pub files: u32,
+    /// 除实例身份文件外由用户上传的条目数：为 0 说明云端只有新建实例时自动传的身份文件
+    #[serde(default)]
+    pub owned: u32,
     /// 清单修订号，用于拒绝并发覆盖。
     #[serde(default)]
     pub revision: String,

@@ -4,7 +4,7 @@
 // 打开时先把手柄当前按住的键记进来（比如已经按着 LT），之后每按下一次追加到顺序末尾；
 // 顺序的第一颗当修饰键、最后一颗当主键，和后端 modifier + button 的口径一致。
 // 图上也能直接点，点中的键同样进顺序。
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, onDeactivated, ref } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import GamepadDiagram from "./GamepadDiagram.vue";
@@ -155,6 +155,9 @@ function reset() {
 }
 
 onBeforeUnmount(close);
+
+// 切走时窗口被缓存：弹窗看不见了，但 100ms 采样不能继续在后台跑
+onDeactivated(close);
 </script>
 
 <template>
@@ -166,7 +169,7 @@ onBeforeUnmount(close);
     </button>
 
     <BaseModal v-if="open" :title="t('winGamepad.pickTitle')" :width="560" :closable="false" @close="close">
-      <p class="field-desc">{{ t("winGamepad.pickHint") }}</p>
+      <p class="modal-text">{{ t("winGamepad.pickHint") }}</p>
 
       <GamepadDiagram :state="state" :layout="layout" :swap-ab="swapAb" interactive
         @pick="record" />
@@ -182,7 +185,7 @@ onBeforeUnmount(close);
         </template>
         <span v-else class="pk-order-empty">{{ t("winGamepad.pickEmpty") }}</span>
         <span class="pk-gap" />
-        <BaseButton v-if="order.length" size="sm" variant="ghost" @click="reset">
+        <BaseButton v-if="order.length" size="sm" @click="reset">
           {{ t("winGamepad.pickReset") }}
         </BaseButton>
       </div>
@@ -198,35 +201,10 @@ onBeforeUnmount(close);
 </template>
 
 <style scoped>
-.pk-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--ctl-h);
-  width: 100%;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--ctl-radius);
-  background: var(--bg-card);
-  color: var(--text);
-  font-size: var(--ctl-font);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.pk-chip:hover {
-  border-color: var(--accent);
-}
-
+/* 带修饰键的组合（外观共用 settings.css 里 .ap-chip / .pk-chip 那一份） */
 .pk-chip-combo {
   color: var(--accent);
   font-weight: 600;
-}
-
-.pk-chip-hint {
-  margin-left: auto;
-  color: var(--text-dim);
 }
 
 /* 顺序行：记录下来的按键按按下顺序横排 */

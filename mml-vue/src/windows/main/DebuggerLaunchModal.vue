@@ -223,6 +223,11 @@ async function generate() {
   font-size: 13px;
 }
 
+/* 这一行是 flex：.field-label 的全局上下外边距（12 / 6）会把标签顶得比复制键低 */
+.dbg-field-head .field-label {
+  margin: 0;
+}
+
 .dbg-hint {
   margin: 4px 0 0;
   color: var(--text-dim);

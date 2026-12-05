@@ -138,6 +138,11 @@ html.has-bg .cloud-empty {
   background: var(--bg);
 }
 
+/* 材质模式同理：不让提示文字直接压在云母 / 亚克力上 */
+html.has-material .cloud-empty {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
 .cloud-empty {
   padding: 22px 26px;
 }

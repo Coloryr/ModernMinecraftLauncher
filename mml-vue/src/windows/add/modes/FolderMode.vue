@@ -21,6 +21,8 @@ const props = defineProps<{
   checked: Set<string>;
   /** 已展开的目录 key */
   expanded: Set<string>;
+  /** 正在读取子节点的目录 key */
+  loading?: Set<string>;
   /** 扫描出的可导入实例；空表示目录本身就是实例目录，走内容树那条路 */
   found: FolderInstanceDto[];
   /** 已勾选要导入的实例路径 */
@@ -72,14 +74,14 @@ watch(
 </script>
 
 <template>
-  <label class="field-label">{{ t("add.folder") }} <span class="req">*</span></label>
+  <label class="field-label" for="add-folder">{{ t("add.folder") }} <span class="req">*</span></label>
   <div class="path-row">
-    <input ref="pathInput" :value="path" class="field-input" :class="{ 'is-invalid': invalid }"
+    <input id="add-folder" ref="pathInput" :value="path" class="field-input" :class="{ 'is-invalid': invalid }"
       :placeholder="t('add.folderPlaceholder')" spellcheck="false" autocomplete="off"
       @input="emit('update:path', ($event.target as HTMLInputElement).value)" />
     <BaseButton class="pick-btn" size="sm" variant="accent" @click="emit('pick')">{{ t("add.browse") }}</BaseButton>
     <!-- 手动输入 / 粘贴路径后用它触发扫描（选目录走确认框，不用点这里） -->
-    <BaseButton v-if="path.trim()" size="sm" variant="ghost" :disabled="scanning" @click="emit('rescan')">
+    <BaseButton v-if="path.trim()" size="sm" :disabled="scanning" @click="emit('rescan')">
       {{ t("add.folderScan") }}
     </BaseButton>
   </div>
@@ -101,17 +103,17 @@ watch(
     <div class="found-head mt-3 flex items-center justify-between">
       <span class="found-title text-body font-semibold text-dim">{{ t("add.folderFound", { n: found.length }) }}</span>
       <span class="found-actions flex gap-2.5">
-        <button type="button" class="found-link cursor-pointer border-0 bg-transparent p-0 text-[12px] text-accent [font-family:inherit]" @click="emit('set-all-instances', true)">
+        <button type="button" class="found-link cursor-pointer border-0 bg-transparent p-0 text-meta text-accent [font-family:inherit]" @click="emit('set-all-instances', true)">
           {{ t("add.filesAll") }}
         </button>
-        <button type="button" class="found-link cursor-pointer border-0 bg-transparent p-0 text-[12px] text-accent [font-family:inherit]" @click="emit('set-all-instances', false)">
+        <button type="button" class="found-link cursor-pointer border-0 bg-transparent p-0 text-meta text-accent [font-family:inherit]" @click="emit('set-all-instances', false)">
           {{ t("add.filesNone") }}
         </button>
       </span>
     </div>
     <div class="found-list mt-1.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-scroll [scrollbar-gutter:stable]">
       <label v-for="item in found" :key="item.path"
-        class="found-item flex cursor-pointer items-center gap-2 rounded-[7px] px-2 py-[5px]">
+        class="found-item flex cursor-pointer items-center gap-2 rounded-ctl px-2 py-1">
         <input type="checkbox" :checked="picked.has(item.path)"
           @change="emit('toggle-instance', item.path, ($event.target as HTMLInputElement).checked)" />
         <span class="found-name shrink-0 text-title text-fg">{{ item.name }}</span>
@@ -122,7 +124,8 @@ watch(
 
   <!-- 没扫到实例：目录本身就是实例目录，退回内容树（整目录作为一个实例导入） -->
   <template v-else-if="tree.length">
-    <FileTreePanel :tree="tree" :checked="checked" :expanded="expanded" @toggle-file="emit('toggle-file', $event)"
+    <FileTreePanel :tree="tree" :checked="checked" :expanded="expanded" :loading="loading"
+      @toggle-file="emit('toggle-file', $event)"
       @toggle-dir="(n: FileNode, on: boolean) => emit('toggle-dir', n, on)"
       @toggle-expand="emit('toggle-expand', $event)" @lazy-load="emit('lazy-load', $event)"
       @set-all="emit('set-all', $event)" />

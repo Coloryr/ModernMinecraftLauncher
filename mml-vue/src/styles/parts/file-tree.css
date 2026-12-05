@@ -1,0 +1,8 @@
+/* 文件树外框：添加实例 / 云同步 / 导出 / 生成服务器实例四个窗口共用一套边线、圆角与底色。
+   滚动与内边距由各窗口自己给（云同步与导出是内层滚动，其余是外层滚动）。 */
+.file-tree-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 上万行的清单压在背景图上会花：用不透明底；没有 --bg-solid 时退回卡片色 */
+  background: var(--bg-solid, var(--bg-card));
+}

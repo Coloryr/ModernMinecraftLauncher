@@ -234,3 +234,116 @@ pub async fn install_archive_from_url(
     )
     .await
 }
+
+/// 从在线网址安装压缩包，按包内元数据自动识别类型
+///
+/// 调用方不知道包类型时用这个：先下载到临时文件，识别出类型再交给对应格式的导入，
+/// 装完删掉临时包。
+///
+/// - `url`: 压缩包下载地址
+/// - `name`: 实例名，`None` 表示按包内元数据定
+/// - `group`: 目标分组 uuid，`None` 表示默认分组
+/// - `instance_gui`: 实例创建界面回调
+/// - `pack_gui`: 安装进度回调
+/// - `archive_gui`: 解压进度回调
+/// - `pack_type`: 已确定的包类型；`None` 时下载后按包内元数据识别
+/// - `cancel`: 取消令牌
+///
+/// # 返回值
+///
+/// 新实例 uuid；下载、识别或安装失败返回对应错误
+pub async fn install_archive_from_url_auto(
+    url: &str,
+    name: Option<String>,
+    group: Option<Uuid>,
+    instance_gui: AddInstanceGui,
+    pack_gui: AddModPackGui,
+    archive_gui: mml_base::archives::BaseArchiveGui,
+    pack_type: Option<PackType>,
+    cancel: CancellationToken,
+) -> CoreResult<Uuid> {
+    let file = mml_downloader::gen_temp_file().with_extension(archive_ext(url));
+    let res = mml_downloader::start_download_task(vec![FileItemObj {
+        name: i18::get_info(InfoType::TempFile),
+        file: file.clone(),
+        url: url.to_string(),
+        hash: FileHash::None,
+        later: LaterRun::None,
+    }])
+    .await;
+    if !res {
+        return Err(ErrorType::DownloadFileFail);
+    }
+
+    // 清单声明了包类型就按它导入，不再读包内元数据
+    let result = match pack_type {
+        Some(pack_type) => {
+            install_archive_from_file(
+                &file,
+                name,
+                group,
+                None,
+                instance_gui,
+                pack_gui,
+                archive_gui,
+                pack_type,
+                cancel,
+            )
+            .await
+        }
+        None => match super::detect::detect_pack(&file) {
+            Ok(detected) => {
+                install_archive_from_file(
+                    &file,
+                    name,
+                    group,
+                    None,
+                    instance_gui,
+                    pack_gui,
+                    archive_gui,
+                    detected.pack_type,
+                    cancel,
+                )
+                .await
+            }
+            Err(err) => Err(err),
+        },
+    };
+    // 临时包只用来安装：成功、失败都删，别把下载缓存撑大
+    let _ = mml_sys::path_helper::delete(&file);
+    result
+}
+
+/// 从下载地址取压缩包后缀
+///
+/// 临时文件本来没有扩展名，而内核按扩展名分派压缩包格式，所以先按地址补一个；
+/// 查询串与锚点不参与判断。
+///
+/// - `url`: 压缩包下载地址
+///
+/// # 返回值
+///
+/// 不带点的扩展名；认不出时按 `zip` 处理
+fn archive_ext(url: &str) -> &'static str {
+    let path = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .to_ascii_lowercase();
+    for (suffix, ext) in [
+        (".tar.gz", "tar.gz"),
+        (".tgz", "tgz"),
+        (".tar.xz", "tar.xz"),
+        (".txz", "txz"),
+        (".mrpack", "mrpack"),
+        (".7z", "7z"),
+        (".tar", "tar"),
+        (".zip", "zip"),
+        (".jar", "jar"),
+    ] {
+        if path.ends_with(suffix) {
+            return ext;
+        }
+    }
+    "zip"
+}

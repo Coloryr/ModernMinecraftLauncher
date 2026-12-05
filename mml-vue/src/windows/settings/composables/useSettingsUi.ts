@@ -168,6 +168,11 @@ export function useSettingsUi() {
   // 回显已设置的来源（打开窗口时不再是空的）；清除背景时输入框跟着清空
   watch(bgSource, (v) => (bgSourceInput.value = v), { immediate: true });
 
+  // 实际分辨率被别处改掉（恢复默认 / 重新加载图片）时草稿跟上，滑杆别停在旧值上
+  watch(bgNativeSize, (v) => {
+    bgSizeDraft.value = v;
+  });
+
   /** 选择图片：Tauri 用系统文件对话框，拿到真实路径回填输入框后走统一加载管线；
    *  浏览器回退到文件输入 */
   async function pickBgImage() {

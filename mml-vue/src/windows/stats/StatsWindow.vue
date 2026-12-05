@@ -601,7 +601,7 @@ function instanceLabel(inst: StatsInstanceDto): string {
 </script>
 
 <template>
-  <WindowFrame ref="frame" :title="t('features.stats')" body-gutter @close="$emit('close')">
+  <WindowFrame ref="frame" class="stats-frame" :title="t('features.stats')" body-gutter @close="$emit('close')">
     <div class="summary mb-4 flex flex-wrap gap-3.5">
       <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
         <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ currentCount }}</span>
@@ -779,31 +779,31 @@ function instanceLabel(inst: StatsInstanceDto): string {
         <span role="columnheader" :aria-sort="ariaSort('name')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('name')">
             {{ t("winStats.colInstance") }}
-            <span v-if="sortKey === 'name'" class="sort-arrow inline-block w-2.5 text-[9px] text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            <span v-if="sortKey === 'name'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
           </button>
         </span>
         <span role="columnheader" :aria-sort="ariaSort('count')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('count')">
             {{ t("winStats.colCount") }}
-            <span v-if="sortKey === 'count'" class="sort-arrow inline-block w-2.5 text-[9px] text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            <span v-if="sortKey === 'count'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
           </button>
         </span>
         <span role="columnheader" :aria-sort="ariaSort('failed')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('failed')">
             {{ t("winStats.colFailed") }}
-            <span v-if="sortKey === 'failed'" class="sort-arrow inline-block w-2.5 text-[9px] text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            <span v-if="sortKey === 'failed'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
           </button>
         </span>
         <span role="columnheader" :aria-sort="ariaSort('seconds')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('seconds')">
             {{ t("winStats.colHours") }}
-            <span v-if="sortKey === 'seconds'" class="sort-arrow inline-block w-2.5 text-[9px] text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            <span v-if="sortKey === 'seconds'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
           </button>
         </span>
         <span role="columnheader" :aria-sort="ariaSort('last')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('last')">
             {{ t("winStats.colLast") }}
-            <span v-if="sortKey === 'last'" class="sort-arrow inline-block w-2.5 text-[9px] text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            <span v-if="sortKey === 'last'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
           </button>
         </span>
       </div>
@@ -832,6 +832,12 @@ function instanceLabel(inst: StatsInstanceDto): string {
 <style scoped>
 /* 排版 / 间距 / 字号 / 颜色都在模板的工具类上；这里只留动画、状态与伪类 ——
    关键帧名会被 scoped 重写，工具类里引用不到，所以动效整条留在 CSS */
+/* 背景图模式下窗口根是透明的：页脚那行说明与卡片外的留白直接压在图上读不了，
+   补回单层 --bg，与设置、导出、日志窗口同一口径 */
+html.has-bg .window-frame.stats-frame {
+  background: var(--bg);
+}
+
 .play-panel {
   /* 图表区高度：纵轴、柱状区、空状态与骨架四处共用，改一处四处一起变 */
   --chart-h: 150px;

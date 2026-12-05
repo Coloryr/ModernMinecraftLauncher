@@ -35,9 +35,11 @@ function submit() {
 
 <template>
   <BaseModal :title="t('blocks.addSkin')" :closable="false" @close="!busy && emit('close')">
-    <label class="field-label">{{ t("blocks.skinInput") }}</label>
-    <input v-model="input" class="field-input" :placeholder="t('blocks.skinInputHint')" spellcheck="false"
-      autocomplete="off" :disabled="busy" @keyup.enter="submit" />
+    <label class="field-label" for="skin-add-input">{{ t("blocks.skinInput") }}</label>
+    <!-- autofocus：弹窗只有这一格，打开就能敲 -->
+    <input id="skin-add-input" v-model="input" class="field-input" autofocus
+      :placeholder="t('blocks.skinInputHint')" spellcheck="false" autocomplete="off" :disabled="busy"
+      @keyup.enter="submit" />
 
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="emit('close')">{{ t("blocks.cancel") }}</BaseButton>

@@ -2271,7 +2271,8 @@ onBeforeUnmount(() => {
 
   <!-- 模组备注：文件名只读展示；用户认的是名字，落盘的键是文件名 -->
   <BaseModal v-if="noteForm" :title="t('resource.modNoteTitle')" :closable="false" @close="noteForm = null">
-    <label class="field-label">{{ noteForm.item.name || noteForm.item.file }}</label>
+    <!-- 这行只是标题，没有对应控件：用 p，不用 <label> -->
+    <p class="field-label">{{ noteForm.item.name || noteForm.item.file }}</p>
     <p class="mod-note-file m-0 mb-2 overflow-hidden text-ellipsis whitespace-nowrap text-meta text-dim" :title="noteForm.item.file">{{ noteForm.item.file }}</p>
     <textarea v-model="noteForm.text" class="field-input mod-note-input" :placeholder="t('resource.modNotePlaceholder')"
       spellcheck="false" @keydown.ctrl.enter="saveNote(noteForm.text)" />
@@ -2298,7 +2299,7 @@ onBeforeUnmount(() => {
   -->
   <BaseModal v-if="groupPickOpen" :closable="false" @close="closeGroupPick" :title="groupPickTitle">
     <div class="group-pick-list mr-[-8px] flex max-h-[320px] flex-col gap-1 overflow-y-auto pr-2">
-      <button v-for="g in groupPickTargets" :key="g.uuid" class="group-pick-row flex w-full cursor-pointer items-center gap-2 rounded-ctl border border-border bg-hover p-[9px_11px] text-left text-body text-fg transition-all duration-100 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-50" :disabled="busy"
+      <button v-for="g in groupPickTargets" :key="g.uuid" class="group-pick-row flex w-full cursor-pointer items-center gap-2 rounded-ctl border border-border bg-hover p-[9px_11px] text-left text-body text-fg transition-all duration-150 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-50" :disabled="busy"
         @click="pickGroup(g.uuid)">
         <GlyphIcon name="folder" :size="14" />
         <span class="group-pick-name min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{{ g.name }}</span>
@@ -2372,7 +2373,7 @@ onBeforeUnmount(() => {
     <div class="dep-list mr-[-8px] flex max-h-[52vh] flex-col gap-2.5 overflow-y-auto pr-2">
       <div v-for="g in depGroups" :key="g.kind" class="dep-group">
         <button class="dep-group-head flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-0 py-0.5 text-left text-body font-semibold text-fg" :class="{ collapsed: !isDepOpen(g.kind) }" @click="toggleDepGroup(g.kind)">
-          <GlyphIcon class="dep-group-caret transition-transform duration-100" name="chevron-down" :size="13" />
+          <GlyphIcon class="dep-group-caret transition-transform duration-150" name="chevron-down" :size="13" />
           <span class="dep-group-label">{{ t(DEP_KIND_LABEL[g.kind]) }}</span>
           <span class="dep-group-count text-meta font-normal text-dim">{{ g.items.length }}</span>
         </button>
@@ -2421,7 +2422,9 @@ onBeforeUnmount(() => {
   <BaseModal v-if="modDuplicates.length" :title="t('resource.modDupTitle')" :width="640" :closable="false"
     @close="dismissModDuplicates">
     <p class="dep-note break-all text-meta text-dim">{{ t("resource.modDupHint") }}</p>
-    <div class="dep-list mod-dup-list mr-[-8px] flex max-h-[52vh] flex-col gap-2.5 overflow-y-auto pr-2 max-h-[46vh]">
+    <!-- 高度只留一档：同一元素上原来写了 52vh 与 46vh 两个 max-h，实际生效的一直是 52vh
+         （同一条工具类按值排序，大的在后），46vh 那条从来没起过作用，已删 -->
+    <div class="dep-list mod-dup-list mr-[-8px] flex max-h-[52vh] flex-col gap-2.5 overflow-y-auto pr-2">
       <div v-for="d in modDuplicates" :key="d.modid" class="dep-row flex items-start gap-2.5">
         <span class="dep-modid break-all text-body font-semibold text-fg">{{ d.modid }}</span>
         <div class="dep-body min-w-0">

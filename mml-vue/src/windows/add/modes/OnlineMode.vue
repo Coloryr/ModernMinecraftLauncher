@@ -49,8 +49,8 @@ function fillManifest() {
 </script>
 
 <template>
-  <label class="field-label">{{ t("add.url") }} <span class="req">*</span></label>
-  <input ref="urlInput" :value="url" class="field-input" :class="{ 'is-invalid': invalid }"
+  <label class="field-label" for="add-url">{{ t("add.url") }} <span class="req">*</span></label>
+  <input id="add-url" ref="urlInput" :value="url" class="field-input" :class="{ 'is-invalid': invalid }"
     :placeholder="t('add.urlPlaceholder')" spellcheck="false" autocomplete="off"
     @input="emit('update:url', ($event.target as HTMLInputElement).value)" @blur="fillManifest" />
 

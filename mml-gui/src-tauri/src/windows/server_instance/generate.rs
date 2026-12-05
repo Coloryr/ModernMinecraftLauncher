@@ -21,7 +21,7 @@ use mml_game::{
         serverpack_obj::{
             ServerArchiveAction, ServerArchiveItemObj, ServerBaseObj, ServerChunkFileObj,
             ServerChunkIndexObj, ServerChunkPartObj, ServerDownloadSourceObj, ServerInfoObj,
-            ServerItemObj, ServerUpdateOnceObj,
+            ServerItemObj, ServerUpdateOnceAction, ServerUpdateOnceObj,
         },
     },
 };
@@ -68,6 +68,16 @@ pub(super) fn generate(
         return Err(err_keys::SERVER_INSTANCE_FROM_SERVER.to_string());
     }
     let url = normalize_url(&options.url)?;
+    let base_archive = options.base_archive.trim();
+    if !base_archive.is_empty() {
+        if !(base_archive.starts_with("http://") || base_archive.starts_with("https://")) {
+            return Err(err_keys::SERVER_INSTANCE_BASE_ARCHIVE.to_string());
+        }
+        // 包类型由前端选择，后端只认协议里那几个 ID
+        if !mml_game::add_game::PackType::ids().contains(&options.base_archive_type.trim()) {
+            return Err(err_keys::UNKNOWN_PACK_TYPE.to_string());
+        }
+    }
     let base = game.get_game_path();
     let out = prepare_folder(&game.get_base_path(), &options.folder)?;
 
@@ -126,6 +136,7 @@ pub(super) fn generate(
                 path,
                 action,
                 content,
+                generation: item.generation.max(1),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -135,6 +146,7 @@ pub(super) fn generate(
         && packs.is_empty()
         && custom.is_empty()
         && options.base_files.is_empty()
+        && options.base_archive.trim().is_empty()
     {
         return Err(err_keys::SERVER_INSTANCE_EMPTY.to_string());
     }
@@ -250,7 +262,13 @@ pub(super) fn generate_mml(
 
     // 基础文件：实例根目录下、与 .minecraft 同级的文件，打成一个固定包。
     // 客户端只在第一次同步时解压，后续版本不再拉取。
-    let base_files = files::base_files(&game.get_base_path(), &options.base_files)?;
+    // 填了外链基础压缩包时整块让位：不打包 base.zip，客户端改导入那个包
+    let base_from_archive = !options.base_archive.trim().is_empty();
+    let base_files = if base_from_archive {
+        Vec::new()
+    } else {
+        files::base_files(&game.get_base_path(), &options.base_files)?
+    };
     let base_count = base_files.len();
     let base_item = if base_files.is_empty() {
         None
@@ -502,55 +520,7 @@ pub(super) fn generate_mml(
     let pack_changes = compare_packs(&ids, &pack_snapshot);
     ids.set_packs(pack_snapshot);
 
-    // 自定义条目：添加的当普通文件托管，删除的写 DeleteFile 条目
-    for pick in &contents.custom {
-        let wire = files::wire_path(&pick.path);
-        progress(now, total, wire.clone());
-        now += 1;
-        match pick.action {
-            CustomAction::Add => {
-                if items.iter().any(|item| item.file == wire) {
-                    continue;
-                }
-                let mut item = match &pick.content {
-                    Some(text) => {
-                        files::write_into(&out.join("files"), &pick.path, text)?;
-                        content_item(out, &pick.path, url)?
-                    }
-                    None => hosted_item(base, out, &pick.path, url, true, "", "")?,
-                };
-                let assigned = ids.assign(
-                    &format!("custom:add:{wire}"),
-                    &wire,
-                    item.sha1.as_deref().unwrap_or_default(),
-                );
-                item.pid = Some(assigned.project_id);
-                item.fid = Some(assigned.file_id);
-                if assigned.changed {
-                    changed.insert(wire.clone());
-                }
-                items.push(item);
-    
-            }
-            CustomAction::Delete => {
-                if deletions.iter().any(|rel| files::wire_path(rel) == wire)
-                    || archives.iter().any(|item| item.dir == wire)
-                {
-                    continue;
-                }
-                archives.push(ServerArchiveItemObj {
-                    action: ServerArchiveAction::DeleteFile,
-                    file: String::new(),
-                    dir: wire.clone(),
-                    delete_old: false,
-                    url: None,
-                    sha1: None,
-                    sha256: None,
-                });
-                changed.insert(wire);
-            }
-        }
-    }
+
 
     // 托管文件都在 files/ 下：按 URL 认哪些条目是本轮发布会托管的
     let files_root = out.join("files");
@@ -593,7 +563,66 @@ pub(super) fn generate_mml(
             sha1: Some(sha1),
             sha256: Some(sha256),
             optional: false,
+            action: ServerUpdateOnceAction::Add,
         });
+    }
+
+    // 自定义文件也按一次更新下发：添加的复制 / 写入 files/ 并带地址与哈希，删除的只带路径
+    for pick in &contents.custom {
+        let wire = files::wire_path(&pick.path);
+        if wire.is_empty() || pick.generation < 1 || rules.iter().any(|rule| rule.file == wire) {
+            continue;
+        }
+        // 普通文件 / 配置删除已经覆盖的路径不再重复生成一次更新规则
+        if pick.action == CustomAction::Add && items.iter().any(|item| item.file == wire) {
+            continue;
+        }
+        if pick.action == CustomAction::Delete
+            && (deletions.iter().any(|rel| files::wire_path(rel) == wire)
+                || archives.iter().any(|item| item.dir == wire))
+        {
+            continue;
+        }
+        progress(now, total, wire.clone());
+        now += 1;
+        match pick.action {
+            CustomAction::Add => {
+                let source = match &pick.content {
+                    Some(text) => {
+                        files::write_into(&out.join("files"), &pick.path, text)?;
+                        files_root.join(&wire)
+                    }
+                    None => {
+                        files::copy_into(base, &files_root, &pick.path)?;
+                        base.join(&pick.path)
+                    }
+                };
+                rules.push(ServerUpdateOnceObj {
+                    file: wire.clone(),
+                    generation: pick.generation,
+                    enabled: true,
+                    url: format!("{url}/files/{}", files::encode_url_path(&wire)),
+                    sha1: Some(files::sha1(&source)?),
+                    sha256: Some(
+                        gen_hash_from_file(HashType::Sha256, &source).map_err(|e| e.to_string())?,
+                    ),
+                    optional: false,
+                    action: ServerUpdateOnceAction::Add,
+                });
+            }
+            CustomAction::Delete => {
+                rules.push(ServerUpdateOnceObj {
+                    file: wire.clone(),
+                    generation: pick.generation,
+                    enabled: true,
+                    url: String::new(),
+                    sha1: None,
+                    sha256: None,
+                    optional: false,
+                    action: ServerUpdateOnceAction::Delete,
+                });
+            }
+        }
     }
     if !rules.is_empty() {
         written.insert("files".to_string());
@@ -668,6 +697,8 @@ pub(super) fn generate_mml(
     let mut pack = generate::build_server_pack(game, "", "", &options.text, items, archives);
     pack.icon = icon;
     pack.base = base_item;
+    pack.base_archive = options.base_archive.trim().to_string();
+    pack.base_archive_type = options.base_archive_type.trim().to_string();
     pack.sources = sources;
     pack.download_sources = mirrors;
     pack.update_once = rules;
@@ -703,7 +734,13 @@ pub(super) fn generate_mml(
         text: options.text.clone(),
         url: url.to_string(),
         folder: options.folder.clone(),
-        base_files: options.base_files.clone(),
+        base_files: if base_from_archive {
+            Vec::new()
+        } else {
+            options.base_files.clone()
+        },
+        base_archive: options.base_archive.trim().to_string(),
+        base_archive_type: options.base_archive_type.trim().to_string(),
         configs: Some(
             options
                 .configs
@@ -731,6 +768,7 @@ pub(super) fn generate_mml(
                 path: item.path.trim().to_string(),
                 action: item.action.trim().to_string(),
                 content: item.content.clone(),
+                generation: item.generation.max(1),
             })
             .collect(),
         sources: options.sources.clone(),
@@ -988,29 +1026,6 @@ fn hosted_item(
         Some(format!("{url}/files/{}", files::encode_url_path(&wire))),
         files::sha1(&base.join(rel))?,
         custom,
-    ))
-}
-
-/// 内容由发布者填写、直接写进输出文件夹的条目
-///
-/// - `out`: 输出文件夹
-/// - `rel`: 相对游戏目录的路径，文件已经写好
-/// - `url`: 发布地址
-///
-/// # 返回值
-///
-/// 见 [`ServerItemObj`]；算哈希失败返回错误文案
-fn content_item(out: &Path, rel: &Path, url: &str) -> Result<ServerItemObj, String> {
-    let wire = files::wire_path(rel);
-    let encoded = files::encode_url_path(&wire);
-    let (pid, fid) = custom_ids(&wire);
-    Ok(manifest_item(
-        wire,
-        Some(pid),
-        Some(fid),
-        Some(format!("{url}/files/{encoded}")),
-        files::sha1(&out.join("files").join(rel))?,
-        true,
     ))
 }
 

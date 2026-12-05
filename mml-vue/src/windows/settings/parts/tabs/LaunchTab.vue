@@ -7,6 +7,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { t } from "../../../../lib/i18n";
 import { memoryLabel } from "../../../../lib/format";
 import { COMMON_MEMORY, COMMON_MIN_MEMORY, COMMON_RESOLUTIONS } from "../../../../lib/resolutions";
+import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseSwitch from "../../../../components/ui/BaseSwitch.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
 import MemoryHint from "../../../../components/MemoryHint.vue";
@@ -325,7 +326,7 @@ watch(memoryConflict, async (bad) => {
           </select>
         </div>
 
-        <label class="args-label">{{ t("winSettings.jvmEnv") }}</label>
+        <span class="args-label">{{ t("winSettings.jvmEnv") }}</span>
         <div class="dns-lines">
           <div v-for="(_, i) in envLines" :key="envKeys.keys[i]" class="line-row"
             :ref="(el) => setRowRef('env', i, el)">
@@ -333,48 +334,48 @@ watch(memoryConflict, async (bad) => {
               :placeholder="t('winSettings.envKey')" @change="commitEnvLines" @blur="dropEmptyLine('env', i)" />
             <input v-model="envLines[i].value" class="field-input field-grow" spellcheck="false" autocomplete="off"
               :placeholder="t('winSettings.envValue')" />
-            <button class="line-del" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
+            <button class="ui-btn-icon" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
               @click="removeEnvLine(i)">
               <GlyphIcon name="close" :size="13" />
             </button>
           </div>
-          <button class="line-add" @click="addEnv">
+          <BaseButton size="sm" block @click="addEnv">
             <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
-          </button>
+          </BaseButton>
         </div>
 
-        <label class="args-label">{{ t("winSettings.jvmArgs") }}</label>
+        <span class="args-label">{{ t("winSettings.jvmArgs") }}</span>
         <div class="dns-lines">
           <div v-for="(_, i) in jvmArgLines" :key="jvmArgKeys.keys[i]" class="line-row"
             :ref="(el) => setRowRef('jvm', i, el)">
             <input v-model="jvmArgLines[i]" class="field-input field-grow" spellcheck="false" autocomplete="off"
               :placeholder="t('winSettings.jvmArgPlaceholder')" @change="commitJvmArgLines"
               @blur="dropEmptyLine('jvm', i)" />
-            <button class="line-del" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
+            <button class="ui-btn-icon" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
               @click="removeJvmArgLine(i)">
               <GlyphIcon name="close" :size="13" />
             </button>
           </div>
-          <button class="line-add" @click="addJvmArg">
+          <BaseButton size="sm" block @click="addJvmArg">
             <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
-          </button>
+          </BaseButton>
         </div>
 
-        <label class="args-label">{{ t("winSettings.gameArgs") }}</label>
+        <span class="args-label">{{ t("winSettings.gameArgs") }}</span>
         <div class="dns-lines">
           <div v-for="(_, i) in gameArgLines" :key="gameArgKeys.keys[i]" class="line-row"
             :ref="(el) => setRowRef('game', i, el)">
             <input v-model="gameArgLines[i]" class="field-input field-grow" spellcheck="false" autocomplete="off"
               :placeholder="t('winSettings.gameArgPlaceholder')" @change="commitGameArgLines"
               @blur="dropEmptyLine('game', i)" />
-            <button class="line-del" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
+            <button class="ui-btn-icon" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
               @click="removeGameArgLine(i)">
               <GlyphIcon name="close" :size="13" />
             </button>
           </div>
-          <button class="line-add" @click="addGameArg">
+          <BaseButton size="sm" block @click="addGameArg">
             <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
-          </button>
+          </BaseButton>
         </div>
       </div>
     </SettingsGroup>
@@ -390,8 +391,8 @@ watch(memoryConflict, async (bad) => {
         <span>{{ t("winSettings.preLaunch") }}</span>
         <BaseSwitch v-model="run!.launchPreRun" />
       </div>
-      <label class="field-label">{{ t("winSettings.preCmd") }}</label>
-      <textarea v-model="run!.preRunArg" class="cmd-text" rows="2" spellcheck="false"
+      <label class="field-label" for="set-pre-cmd">{{ t("winSettings.preCmd") }}</label>
+      <textarea id="set-pre-cmd" v-model="run!.preRunArg" class="cmd-text" rows="2" spellcheck="false"
         :disabled="!run.launchPreRun"></textarea>
       <div class="switch-row" :class="{ dim: !run.launchPreRun }">
         <span>{{ t("winSettings.preSameTime") }}</span>
@@ -401,8 +402,8 @@ watch(memoryConflict, async (bad) => {
         <span>{{ t("winSettings.postLaunch") }}</span>
         <BaseSwitch v-model="run!.launchPostRun" />
       </div>
-      <label class="field-label">{{ t("winSettings.postCmd") }}</label>
-      <textarea v-model="run!.postRunArg" class="cmd-text" rows="2" spellcheck="false"
+      <label class="field-label" for="set-post-cmd">{{ t("winSettings.postCmd") }}</label>
+      <textarea id="set-post-cmd" v-model="run!.postRunArg" class="cmd-text" rows="2" spellcheck="false"
         :disabled="!run.launchPostRun"></textarea>
     </SettingsGroup>
 
@@ -431,9 +432,8 @@ watch(memoryConflict, async (bad) => {
   flex: none;
 }
 
-/* 这两条在设置页各带上边距（列表 10px、添加按钮 6px），进容器后归零 */
-.tight-stack>.dns-lines,
-.tight-stack .line-add {
+/* 列表在设置页带 10px 上边距，进容器后归零（间距由上面的 6px 竖排统一给） */
+.tight-stack>.dns-lines {
   margin-top: 0;
 }
 </style>

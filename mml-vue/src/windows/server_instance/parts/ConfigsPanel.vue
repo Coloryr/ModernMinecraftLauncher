@@ -45,38 +45,13 @@ const {
   configRowChange,
   configSearchRows,
   configGroups,
-  customEntries,
-  addCustomEntry,
-  removeCustomEntry,
   refreshConfigs,
 } = ctx;
 
-/** 两个分组的展开状态：现有文件 / 自定义文件 */
+/** 分组「现有文件」的展开状态 */
 const filesOpen = ref(true);
-const customOpen = ref(true);
 /** 分组收起时不渲染这一组的行 */
 const filesShown = computed(() => (filesOpen.value ? configRows.value : []));
-const customShown = computed(() => (customOpen.value ? customEntries.value : []));
-
-/** 自定义条目的路径与动作 */
-const customPath = ref("");
-const customAction = ref<"add" | "delete">("add");
-/** 添加方式：从实例选现有文件，或直接写内容 */
-const customMode = ref<"file" | "content">("file");
-const customContent = ref("");
-const customModeOptions = computed(() => [
-  { value: "file", label: t("serverInstance.customFromFile") },
-  { value: "content", label: t("serverInstance.customFromContent") },
-]);
-
-/** 加一条自定义条目；成功后清空路径与内容 */
-function addCustom() {
-  const content =
-    customAction.value === "add" && customMode.value === "content" ? customContent.value : null;
-  if (!addCustomEntry(customPath.value, customAction.value, content)) return;
-  customPath.value = "";
-  customContent.value = "";
-}
 
 /** 下拉里的同步方式，顺序与产品口径一致 */
 const MODES: ConfigMode[] = ["none", "archiveAll", "archiveSelf", "filesAll", "filesSelf", "delete"];
@@ -327,69 +302,6 @@ function sizeText(size: number): string {
           </div>
         </div>
 
-        <div class="si-config-row si-config-group-row">
-          <div class="si-config-name">
-            <button type="button" class="si-config-caret" @click="customOpen = !customOpen">
-              <GlyphIcon class="si-caret-icon" :class="{ collapsed: !customOpen }"
-                name="chevron-down" :size="13" />
-            </button>
-            <span class="si-config-group-label" @click="customOpen = !customOpen">
-              {{ t("serverInstance.customTitle") }}
-            </span>
-            <span class="si-config-group-count">
-              {{ t("serverInstance.configGroupItems", { n: customEntries.length }) }}
-            </span>
-          </div>
-          <span class="si-config-size"></span>
-          <div class="si-config-mode-cell"></div>
-          <div class="si-config-delete-cell"></div>
-        </div>
-        <!-- 添加条放在分组第一行：跟着表体一起滚，不再钉在卡片底部 -->
-        <template v-if="customOpen">
-          <div class="si-custom-add si-custom-add-row">
-            <input v-model="customPath" class="field-input" :disabled="busy" spellcheck="false"
-              :title="t('serverInstance.customHint')" :placeholder="t('serverInstance.customPath')"
-              @keydown.enter="addCustom" />
-            <select v-model="customAction" class="field-select" :disabled="busy">
-              <option value="add">{{ t("serverInstance.customAdd") }}</option>
-              <option value="delete">{{ t("serverInstance.customDelete") }}</option>
-            </select>
-            <SegmentedTabs v-if="customAction === 'add'" v-model="customMode" :options="customModeOptions" />
-            <BaseButton size="sm" :disabled="busy || !customPath.trim()" @click="addCustom">
-              {{ t("serverInstance.customAddBtn") }}
-            </BaseButton>
-          </div>
-          <!-- 输入内容：这段文字会作为客户端上的那个文件下发 -->
-          <div v-if="customAction === 'add' && customMode === 'content'" class="si-custom-add-row is-content">
-            <textarea v-model="customContent" class="field-input si-custom-content" :disabled="busy"
-              spellcheck="false" :placeholder="t('serverInstance.customContentHint')"></textarea>
-          </div>
-        </template>
-        <p v-if="customOpen && !customEntries.length" class="empty-tip">
-          {{ t("serverInstance.customEmpty") }}
-        </p>
-        <!-- 行的底色直接表示动作：添加绿、删除红，与改动对比同一套色 -->
-        <div v-for="(item, index) in customShown" :key="`${item.action}:${item.path}`"
-          class="si-config-row si-custom-row" :class="item.action === 'add' ? 'is-add' : 'is-del'">
-          <div class="si-config-name">
-            <span class="si-name" :title="item.path">{{ item.path }}</span>
-          </div>
-          <span class="si-config-size"></span>
-          <div class="si-config-mode-cell">
-            <span v-if="item.content !== null" class="si-tag content">
-              {{ t("serverInstance.customContentTag") }}
-            </span>
-            <span class="si-tag" :class="item.action">
-              {{ t(item.action === "add" ? "serverInstance.customAdd" : "serverInstance.customDelete") }}
-            </span>
-          </div>
-          <div class="si-config-delete-cell si-custom-remove">
-            <button class="ui-btn ui-btn-icon" :disabled="busy"
-              :title="t('serverInstance.customRemove')" @click="removeCustomEntry(index)">
-              <GlyphIcon name="close" :size="12" />
-            </button>
-          </div>
-        </div>
       </template>
     </div>
 

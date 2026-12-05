@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // 基础文件树：根条目由窗口层给，目录按需向 Rust 要子项；勾选是精确路径，勾目录表示整目录进包
+// 行外观统一由 components/ui/FileTreeRow.vue 提供
 import { computed, ref, watch } from "vue";
+import FileTreeRow from "../../../components/ui/FileTreeRow.vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { api } from "../../../lib/api";
 import type { ExportEntryDto } from "../../../lib/bindings";
-import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 
 const props = defineProps<{
   /** 实例 uuid */
@@ -49,7 +50,8 @@ const rows = computed<Row[]>(() => {
   const walk = (entries: ExportEntryDto[], depth: number) => {
     for (const entry of entries) {
       list.push({ entry, depth });
-      if (entry.dir && opened.value.has(entry.path)) {
+      // 子项还在读时不展开：读取中的提示显示在文件夹行上
+      if (entry.dir && opened.value.has(entry.path) && !loading.value.has(entry.path)) {
         walk(children.value.get(entry.path) ?? [], depth + 1);
       }
     }
@@ -106,18 +108,13 @@ watch(
 <template>
   <div v-if="!rows.length" class="empty-tip">{{ t("serverInstance.baseEmpty") }}</div>
   <template v-else>
-    <div v-for="row in rows" :key="row.entry.path" class="si-row-item"
-      :style="{ paddingLeft: `${8 + row.depth * 16}px` }">
-      <span class="si-caret" :class="{ open: opened.has(row.entry.path) }" @click="toggleDir(row.entry.path)">
-        <GlyphIcon v-if="row.entry.dir" name="chevron-down" :size="12" />
-      </span>
-      <input type="checkbox" class="si-box" :checked="picked.has(row.entry.path)" :disabled="disabled"
-        @change="emit('toggle', row.entry.path)" />
-      <span class="si-name" :class="{ dir: row.entry.dir }" :title="row.entry.path"
-        @click="row.entry.dir ? toggleDir(row.entry.path) : emit('toggle', row.entry.path)">
-        {{ row.entry.path.split("/").pop() }}{{ row.entry.dir ? "/" : "" }}
-      </span>
-      <span class="si-counter shrink-0 text-meta text-dim [font-variant-numeric:tabular-nums]">{{ row.entry.dir ? "—" : sizeText(row.entry.size) }}</span>
-    </div>
+    <FileTreeRow v-for="row in rows" :key="row.entry.path"
+      :name="row.entry.path.split('/').pop() ?? row.entry.path"
+      :is-dir="row.entry.dir" :depth="row.depth"
+      :checked="picked.has(row.entry.path)" :disabled="disabled"
+      :open="opened.has(row.entry.path)" :loading="loading.has(row.entry.path)"
+      :size="row.entry.dir ? undefined : sizeText(row.entry.size)"
+      :title="row.entry.path"
+      @toggle="emit('toggle', row.entry.path)" @open="toggleDir(row.entry.path)" />
   </template>
 </template>

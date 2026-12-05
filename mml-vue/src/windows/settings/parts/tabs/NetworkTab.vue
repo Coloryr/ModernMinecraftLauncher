@@ -42,12 +42,12 @@ const {
     <SettingsGroup id="download" title-key="winSettings.secDownload" :flash="flashGroup === 'download'">
       <div class="grid-2 dl-grid">
         <div>
-          <label class="field-label">{{ t("winSettings.downloadSource") }}</label>
+          <span class="field-label">{{ t("winSettings.downloadSource") }}</span>
           <SegmentedTabs :model-value="network.source" :options="sourceOptions"
             @update:model-value="(v) => { network!.source = v; applyNetwork(); }" />
         </div>
         <div>
-          <label class="field-label">{{ t("winSettings.downloadThread") }}</label>
+          <span class="field-label">{{ t("winSettings.downloadThread") }}</span>
           <NumberStepper :model-value="network.downloadThread" :min="1" :max="64"
             @update:model-value="(v) => { network!.downloadThread = v; applyNetwork(); }" />
         </div>
@@ -71,11 +71,11 @@ const {
     <SettingsGroup id="proxy" title-key="winSettings.secProxy" :flash="flashGroup === 'proxy'">
       <div class="grid-2">
         <div>
-          <label class="field-label">{{ t("winSettings.proxyWork") }}</label>
+          <span class="field-label">{{ t("winSettings.proxyWork") }}</span>
           <SegmentedTabs v-model="proxy.workProxy" :options="proxyModeOptions" />
         </div>
         <div>
-          <label class="field-label">{{ t("winSettings.proxyLogin") }}</label>
+          <span class="field-label">{{ t("winSettings.proxyLogin") }}</span>
           <SegmentedTabs v-model="proxy.loginProxy" :options="proxyModeOptions" />
         </div>
       </div>
@@ -84,28 +84,31 @@ const {
       <template v-if="proxyDetailVisible">
         <div class="grid-2">
           <div>
-            <label class="field-label">{{ t("winSettings.proxyType") }}</label>
+            <span class="field-label">{{ t("winSettings.proxyType") }}</span>
             <SegmentedTabs v-model="proxy.workProxyType" :options="proxyTypeOptions"
               @update:model-value="(v) => (proxy.loginProxyType = v)" />
           </div>
         </div>
         <div class="grid-2">
           <div>
-            <label class="field-label">{{ t("winSettings.proxyIp") }}</label>
-            <input v-model="proxy.proxyIp" class="field-input" spellcheck="false" autocomplete="off" />
+            <label class="field-label" for="set-proxy-ip">{{ t("winSettings.proxyIp") }}</label>
+            <input id="set-proxy-ip" v-model="proxy.proxyIp" class="field-input" spellcheck="false"
+              autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">{{ t("winSettings.proxyPort") }}</label>
-            <input :value="proxy.proxyPort" class="field-input" type="number"
+            <label class="field-label" for="set-proxy-port">{{ t("winSettings.proxyPort") }}</label>
+            <input id="set-proxy-port" :value="proxy.proxyPort" class="field-input" type="number"
               @change="proxy.proxyPort = Number(($event.target as HTMLInputElement).value) || 0" />
           </div>
           <div>
-            <label class="field-label">{{ t("winSettings.proxyUsername") }}</label>
-            <input v-model="proxy.proxyUser" class="field-input" spellcheck="false" autocomplete="off" />
+            <label class="field-label" for="set-proxy-user">{{ t("winSettings.proxyUsername") }}</label>
+            <input id="set-proxy-user" v-model="proxy.proxyUser" class="field-input" spellcheck="false"
+              autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">{{ t("winSettings.proxyPassword") }}</label>
-            <input v-model="proxy.proxyPassword" class="field-input" type="password" autocomplete="off" />
+            <label class="field-label" for="set-proxy-password">{{ t("winSettings.proxyPassword") }}</label>
+            <input id="set-proxy-password" v-model="proxy.proxyPassword" class="field-input" type="password"
+              autocomplete="off" />
           </div>
         </div>
       </template>
@@ -130,21 +133,22 @@ const {
         </div>
       </div>
       <template v-if="network.dns.enable">
-        <label class="field-label">{{ t("winSettings.dnsHttps") }}</label>
+        <span class="field-label">{{ t("winSettings.dnsHttps") }}</span>
         <!-- 编辑中只改本地草稿，失焦 / 回车才落盘 -->
         <div class="dns-lines">
           <div v-for="(line, i) in dnsLines" :key="dnsKeys.keys[i]" class="line-row">
             <input class="field-input field-grow" :value="line" spellcheck="false" autocomplete="off"
+              :aria-label="t('winSettings.dnsHttps')"
               @input="setDnsLine(i, ($event.target as HTMLInputElement).value)" @change="commitDns(); applyNetwork();"
               @keydown.enter="($event.target as HTMLInputElement).blur()" />
-            <button class="line-del" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
+            <button class="ui-btn-icon" :aria-label="t('args.removeLine')" v-tip="t('args.removeLine')"
               @click="removeDnsLine(i)">
               <GlyphIcon name="close" :size="13" />
             </button>
           </div>
-          <button class="line-add" @click="addDnsLine">
+          <BaseButton size="sm" block @click="addDnsLine">
             <GlyphIcon name="plus" :size="13" /> {{ t("args.addLine") }}
-          </button>
+          </BaseButton>
         </div>
       </template>
     </SettingsGroup>

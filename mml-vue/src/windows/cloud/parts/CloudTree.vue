@@ -3,8 +3,9 @@
 //
 // 上万文件时普通递归渲染会一次建出几万个 DOM 节点，滚动直接卡死；这里每行固定高度，
 // 由 VirtualList 按行高算窗口。目录的勾选态在拍平那一趟里一并算出来，滚动时不再遍历。
+// 行外观统一由 components/ui/FileTreeRow.vue 提供。
 import { computed } from "vue";
-import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
+import FileTreeRow from "../../../components/ui/FileTreeRow.vue";
 import VirtualList from "../../../components/ui/VirtualList.vue";
 import { collectFileKeys, type FileNode } from "../../../lib/fileTree";
 
@@ -93,8 +94,7 @@ function onChevron(node: FileNode) {
   emit("toggle-expand", node.key);
 }
 
-function onCheck(row: Row, event: Event) {
-  const on = (event.target as HTMLInputElement).checked;
+function onCheck(row: Row, on: boolean) {
   if (row.node.isDir) emit("toggle-dir", row.node, on);
   else emit("toggle-file", row.node.key);
 }
@@ -104,25 +104,16 @@ function onCheck(row: Row, event: Event) {
   <!-- 行距给 0：每行自带 26px 高度，默认的 6px 行距会把列表撑得比原来稀 -->
   <VirtualList :count="rows.length" :row-h="26" :row-gap="0" class="cloud-tree-list">
     <template #default="{ start, end }">
-      <div v-for="row in rows.slice(start, end)" :key="row.node.key" class="ct-row"
-        :style="{ paddingLeft: 8 + row.depth * 16 + 'px' }">
-        <span v-if="row.node.isDir" class="ct-chevron" :class="{ open: expanded.has(row.node.key) }"
-          @click="onChevron(row.node)">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-        <span v-else class="ct-chevron"></span>
-        <input type="checkbox" :checked="row.node.isDir ? row.state === 'on' : checked.has(row.node.key)"
-          :disabled="!row.node.isDir && (!!locked?.(row.node.key) || !!disabled?.(row.node.key))"
-          :indeterminate="row.node.isDir && row.state === 'ind'" @change="onCheck(row, $event)" />
-        <GlyphIcon :name="row.node.isDir ? 'folder' : 'document'" :size="14"
-          :class="row.node.isDir ? 'ct-folder' : 'ct-file'" />
-        <span class="ct-name">{{ row.node.name }}</span>
-        <span v-if="!row.node.isDir && meta" class="ct-meta">{{ meta(row.node.key) }}</span>
-        <span v-if="markOf(row)" class="ct-mark">{{ markOf(row) }}</span>
-      </div>
+      <FileTreeRow v-for="row in rows.slice(start, end)" :key="row.node.key"
+        :name="row.node.name" :is-dir="row.node.isDir" :depth="row.depth"
+        :checked="row.node.isDir ? row.state === 'on' : checked.has(row.node.key)"
+        :indeterminate="row.node.isDir && row.state === 'ind'"
+        :disabled="!row.node.isDir && !!disabled?.(row.node.key)"
+        :locked="!row.node.isDir && !!locked?.(row.node.key)"
+        :open="expanded.has(row.node.key)"
+        :size="!row.node.isDir && meta ? meta(row.node.key) : undefined"
+        :mark="markOf(row) || undefined"
+        @toggle="(on: boolean) => onCheck(row, on)" @open="onChevron(row.node)" />
     </template>
   </VirtualList>
 </template>
@@ -133,82 +124,5 @@ function onCheck(row: Row, event: Event) {
   min-height: 0;
   overflow-y: auto;
   padding: 4px 0;
-}
-
-.ct-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 26px;
-  padding-right: 8px;
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 12.5px;
-}
-
-.ct-row:hover {
-  background: var(--bg-hover);
-}
-
-.ct-chevron {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--text-dim);
-  transition: transform 0.12s;
-}
-
-.ct-chevron.open {
-  transform: rotate(180deg);
-}
-
-.ct-chevron:hover {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.ct-row input[type="checkbox"] {
-  flex-shrink: 0;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-/* 目录图标跟主题的强调黄走，文件图标用暗色 */
-.ct-folder {
-  flex-shrink: 0;
-  stroke: var(--yellow);
-}
-
-.ct-file {
-  flex-shrink: 0;
-  color: var(--text-dim);
-}
-
-.ct-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ct-meta {
-  flex-shrink: 0;
-  color: var(--text-dim);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ct-mark {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
-  border-radius: 999px;
-  color: var(--green);
-  font-size: 10.5px;
 }
 </style>

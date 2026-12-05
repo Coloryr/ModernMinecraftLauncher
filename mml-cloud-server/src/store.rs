@@ -116,34 +116,32 @@ fn remove(path: &Path) -> Result<()> {
 
 /// 配置清单文件名，放在实例根
 const CONFIG_MANIFEST: &str = "config.json";
-/// 配置数据目录名，放在实例根
+/// 旧布局的配置目录名，只在迁移时读取；新布局的配置项直接在实例根
 const CONFIG_DIR: &str = "config";
 /// 模组清单文件名
 const MODS_MANIFEST: &str = "mods.json";
 /// 模组在线信息文件名
 const MODINFO_FILE: &str = "modinfo.json";
-/// 模组 / 资源包本体目录名
+/// 旧布局的模组 / 资源包本体目录名，只在迁移时读取
 const MODS_DIR: &str = "files";
 
-/// 实例身份文件：存在实例根，不放在 config 目录里
+/// 实例身份文件：存在实例根，不放在配置目录里
 const IDENTITY_FILES: [&str; 3] = ["game.json", "gui_setting.json", "icon.png"];
 
 /// 一个配置清单键对应的实际文件位置
 ///
-/// 身份文件在实例根，其余（`.minecraft/…`）在 config 目录下。
+/// 清单键就是实例相对路径，文件直接落在实例根下的同名位置；身份文件不再特殊。
 fn config_file(instance: &Path, key: &str) -> PathBuf {
-    if IDENTITY_FILES.contains(&key) {
-        instance.join(key)
-    } else {
-        instance.join(CONFIG_DIR).join(key)
-    }
+    instance.join(key)
 }
 
-/// 身份文件当前占用的字节数
-fn identity_size(instance: &Path) -> u64 {
-    IDENTITY_FILES
-        .iter()
-        .filter_map(|name| fs::metadata(instance.join(name)).ok())
+/// 清单里各键对应文件的字节数之和
+///
+/// 配置项散落在实例根，只能按清单累加；扫整棵实例树会把存档和备份也算进来。
+fn manifest_size(root: &Path, manifest: &Manifest) -> u64 {
+    manifest
+        .keys()
+        .filter_map(|key| fs::metadata(root.join(key)).ok())
         .map(|meta| meta.len())
         .sum()
 }
@@ -151,27 +149,47 @@ fn identity_size(instance: &Path) -> u64 {
 /// 模组 / 资源包在云端的落盘路径
 ///
 /// 清单里的键是实例相对路径（`.minecraft/mods/a.jar`），存储时去掉游戏目录那层：
-/// 同一个实例只可能有一个游戏目录，再套一层没意义。
+/// 同一个实例只可能有一个游戏目录，再套一层没意义。落到实例根，不另开一级目录。
 fn mod_file(instance: &Path, relative: &str) -> PathBuf {
     let game = mml_names::names::GAME_DIR;
     let prefix = format!("{game}/");
     let flat = relative.strip_prefix(prefix.as_str()).unwrap_or(relative);
-    instance.join(MODS_DIR).join(flat)
+    instance.join(flat)
 }
 
-/// 把一个目录里的条目搬到另一个目录，同名的不动
-fn move_children(from: &Path, to: &Path) {
+/// 把一个目录树并进另一个目录，同名文件保留已有的
+///
+/// 两边都有同名目录时递归合并：迁移时 `files/.minecraft/mods` 与 `files/mods` 可能同时存在。
+fn move_tree(from: &Path, to: &Path) {
     let _ = fs::create_dir_all(to);
     let Ok(entries) = fs::read_dir(from) else {
         return;
     };
     for entry in entries.flatten() {
+        let source = entry.path();
         let target = to.join(entry.file_name());
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
         if target.exists() {
+            if is_dir && target.is_dir() {
+                move_tree(&source, &target);
+            }
             continue;
         }
-        let _ = fs::rename(entry.path(), &target);
+        let _ = fs::rename(&source, &target);
     }
+}
+
+/// 递归删掉已经空了的目录，还有内容的留着等下次启动再迁
+fn remove_empty_tree(path: &Path) {
+    let Ok(entries) = fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            remove_empty_tree(&entry.path());
+        }
+    }
+    let _ = fs::remove_dir(path);
 }
 
 fn header(headers: &HeaderMap, key: &str) -> Result<String> {
@@ -268,11 +286,11 @@ impl Store {
         Ok(store)
     }
 
-    /// 把旧布局迁成扁平结构
+    /// 把旧布局迁成实例根镜像
     ///
-    /// 旧：`config/files/…` + `config/config.json`、`mods/files/…` + `mods/manifest.json`、
-    /// 更早还有 `files/` 与 `files-meta/`。新布局一个实例根下只有：
-    /// `instance.json`、`config.json`、`config/…`、`mods.json`、`modinfo.json`、`files/…`、`saves/`。
+    /// 老数据把配置放在 `config/`（更早还有 `config/files/`）、模组本体放在 `files/`
+    /// （更早是 `files/.minecraft/`）；新布局里清单键就是实例相对路径，文件直接在实例根。
+    /// 每次启动都跑，同名文件一律保留已有的一份，失败不致命。
     fn migrate_layout(&self) {
         let Ok(accounts) = fs::read_dir(self.root.join("accounts")) else {
             return;
@@ -290,14 +308,14 @@ impl Store {
                 let config = dir.join(CONFIG_DIR);
                 let nested = config.join("files");
                 if nested.is_dir() {
-                    move_children(&nested, &config);
-                    let _ = fs::remove_dir_all(&nested);
+                    move_tree(&nested, &config);
+                    remove_empty_tree(&nested);
                 }
                 let old_manifest = config.join(CONFIG_MANIFEST);
                 if old_manifest.is_file() && !dir.join(CONFIG_MANIFEST).exists() {
                     let _ = fs::rename(&old_manifest, dir.join(CONFIG_MANIFEST));
                 }
-                // 身份文件从 config 目录挪回实例根
+                // 身份文件曾在 config 目录里，现在直接在实例根
                 for name in IDENTITY_FILES {
                     let source = config.join(name);
                     if source.is_file() && !dir.join(name).exists() {
@@ -324,17 +342,11 @@ impl Store {
                 let files = dir.join(MODS_DIR);
                 if mod_files.is_dir() {
                     if files.is_dir() {
-                        let _ = archive::copy_tree(&mod_files, &files);
-                        let _ = fs::remove_dir_all(&mod_files);
+                        move_tree(&mod_files, &files);
+                        remove_empty_tree(&mod_files);
                     } else {
                         let _ = fs::rename(&mod_files, &files);
                     }
-                }
-                // 最老的布局：files/.minecraft/…
-                let game_dir = files.join(mml_names::names::GAME_DIR);
-                if game_dir.is_dir() {
-                    move_children(&game_dir, &files);
-                    let _ = fs::remove_dir_all(&game_dir);
                 }
                 for (from, to) in [
                     ("manifest.json", MODS_MANIFEST),
@@ -345,9 +357,24 @@ impl Store {
                         let _ = fs::rename(&source, dir.join(to));
                     }
                 }
-                if mods.is_dir() && fs::read_dir(&mods).map(|mut it| it.next().is_none()).unwrap_or(false) {
-                    let _ = fs::remove_dir_all(&mods);
+                remove_empty_tree(&mods);
+                // 最老的布局把模组放在 files/.minecraft/ 下：先并进 files/，再和 files/* 一起上提
+                let game_dir = files.join(mml_names::names::GAME_DIR);
+                if game_dir.is_dir() {
+                    move_tree(&game_dir, &files);
+                    remove_empty_tree(&game_dir);
                 }
+                // 配置项回到实例根：`.minecraft` 与实例根级的 libraries / patches
+                for name in [mml_names::names::GAME_DIR, "libraries", "patches"] {
+                    let source = config.join(name);
+                    if source.try_exists().unwrap_or(false) {
+                        move_tree(&source, &dir.join(name));
+                    }
+                }
+                remove_empty_tree(&config);
+                // 模组本体回到实例根：files/mods → mods、files/resourcepacks → resourcepacks
+                move_tree(&files, &dir);
+                remove_empty_tree(&files);
             }
         }
     }
@@ -891,22 +918,29 @@ impl Store {
             return Ok(ok());
         }
         if action == "getconfiginfo" {
-            let dir = instance.join(CONFIG_DIR);
             let manifest = instance.join(CONFIG_MANIFEST);
             let mut config_meta: ConfigMeta = load(&manifest)?;
-            if !dir.is_dir() || config_meta.files.is_empty() {
+            if config_meta.files.is_empty() {
                 return Err(Error::new("err.cloudMissing"));
             }
-            // 老数据没记体积：算一次写回去，之后查询不再全盘扫
+            // 老数据没记体积：按清单累加一次写回去，之后查询不再逐个文件统计
             if config_meta.size == 0 {
-                config_meta.size = archive::disk_usage(&dir)? + identity_size(&instance);
+                config_meta.size = manifest_size(&instance, &config_meta.files);
                 fs::write(&manifest, serde_json::to_vec(&config_meta)?)?;
             }
+            // 身份文件是新建实例时启动器自己传的：只有它们说明还没有人传过配置，
+            // 界面据 "owned" 决定「下载配置」能不能点
+            let owned = config_meta
+                .files
+                .keys()
+                .filter(|key| !IDENTITY_FILES.contains(&key.as_str()))
+                .count();
             return Ok(Reply::Json(json!({
                 "res": 100,
                 "time": config_meta.time,
                 "size": config_meta.size,
                 "files": config_meta.files.len(),
+                "owned": owned,
                 "revision": revision(&config_meta.files),
             })));
         }
@@ -918,7 +952,6 @@ impl Store {
             return Ok(Reply::Json(json!({"res":100,"list":config_meta.files})));
         }
         if action == "putconfig" {
-            let dir = instance.join(CONFIG_DIR);
             let manifest = instance.join(CONFIG_MANIFEST);
             let current: ConfigMeta = load(&manifest)?;
             if let Some(expected) = headers.get("if-match").and_then(|v| v.to_str().ok())
@@ -927,46 +960,49 @@ impl Store {
                 return Err(Error::new("err.cloudConflict"));
             }
             let stage = self.staging()?;
-            let files = stage.0.join(CONFIG_DIR);
-            if dir.is_dir() {
-                archive::copy_tree(&dir, &files)?;
-            } else {
-                fs::create_dir_all(&files)?;
-            }
-            // 身份文件平时在实例根，先拷进 stage 才好一起应用差异、统一扫描
-            for name in IDENTITY_FILES {
-                let source = instance.join(name);
-                if source.is_file() {
-                    let _ = fs::copy(&source, files.join(name));
+            // 配置项散落在实例根，不能整目录替换：按当前清单把已有文件拷进暂存树再应用差异
+            let tree = stage.0.join("tree");
+            fs::create_dir_all(&tree)?;
+            for key in current.files.keys() {
+                let source = config_file(&instance, key);
+                if !source.is_file() {
+                    continue;
                 }
+                let target = tree.join(archive::relative_path(key)?);
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                fs::copy(&source, &target)?;
             }
-            archive::apply(&files, body, &stage.0.join("apply-backup"))?;
+            archive::apply(&tree, body, &stage.0.join("apply-backup"))?;
+            let files = archive::scan(&tree)?;
+            let size = manifest_size(&tree, &files);
             let config_meta = ConfigMeta {
                 time: Utc::now().to_rfc3339(),
-                files: archive::scan(&files)?,
-                size: archive::disk_usage(&files)?,
+                files,
+                size,
             };
-            // 身份文件搬回实例根，config 目录里只留游戏目录
-            let root_stage = stage.0.join("root");
-            fs::create_dir_all(&root_stage)?;
-            for name in IDENTITY_FILES {
-                let source = files.join(name);
-                if source.is_file() {
-                    let _ = fs::rename(&source, root_stage.join(name));
+            self.check_quota(
+                &account,
+                quota,
+                manifest_size(&instance, &current.files),
+                config_meta.size,
+            )?;
+            // 逐文件搬回实例根。清单最后写：中途失败时旧清单仍指向完整的一份
+            for key in config_meta.files.keys() {
+                let target = instance.join(archive::relative_path(key)?);
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
                 }
+                fs::rename(tree.join(archive::relative_path(key)?), target)?;
             }
-            let old = if dir.is_dir() {
-                archive::disk_usage(&dir)?
-            } else {
-                0
-            } + identity_size(&instance);
-            self.check_quota(&account, quota, old, config_meta.size)?;
-            self.replace(&stage, &files, &dir)?;
-            for name in IDENTITY_FILES {
-                let source = root_stage.join(name);
-                if source.is_file() {
-                    let _ = fs::remove_file(instance.join(name));
-                    let _ = fs::rename(&source, instance.join(name));
+            for key in current.files.keys() {
+                if config_meta.files.contains_key(key) {
+                    continue;
+                }
+                let target = instance.join(archive::relative_path(key)?);
+                if target.is_file() {
+                    fs::remove_file(target)?;
                 }
             }
             fs::write(&manifest, serde_json::to_vec(&config_meta)?)?;

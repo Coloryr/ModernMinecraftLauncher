@@ -300,7 +300,7 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
             :swap-ab="config.swapAb" @update:button="(value) => setRuleButton(rule, value)"
             @update:modifier="(value) => setRuleModifier(rule, value)" />
           <GamepadActionPicker v-model="rule.action" :actions="actions" />
-          <select v-model="rule.mode" class="field-select gp-mode">
+          <select v-model="rule.mode" class="field-select gp-mode" :aria-label="t('winGamepad.mode')">
             <option v-for="item in MODES" :key="item" :value="item">{{ modeLabel(item) }}</option>
           </select>
           <button class="ui-btn-icon gp-remove justify-self-end" v-tip="t('winGamepad.removeBinding')"
@@ -313,7 +313,7 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
             :swap-ab="config.swapAb" @update:button="(value) => newButton.button = value ?? 'south'"
             @update:modifier="(value) => newButton.modifier = value" />
           <GamepadActionPicker v-model="newButton.action" :actions="actions" />
-          <select v-model="newButton.mode" class="field-select gp-mode">
+          <select v-model="newButton.mode" class="field-select gp-mode" :aria-label="t('winGamepad.mode')">
             <option v-for="item in MODES" :key="item" :value="item">{{ modeLabel(item) }}</option>
           </select>
           <button class="ui-btn-icon"
@@ -336,11 +336,13 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         </div>
         <template v-for="(rule, index) in config.axes" :key="rule.axis">
           <div class="gp-row gp-row-axis grid items-center gap-2 py-1">
-            <select v-model="rule.axis" class="field-select">
+            <select v-model="rule.axis" class="field-select" :aria-label="t('winGamepad.axis')">
               <option v-for="axis in ALL_AXES" :key="axis" :value="axis">{{ axisName(axis) }}</option>
             </select>
-            <input v-model.number="rule.from" class="field-input" type="number" step="0.05" min="-1" max="1" />
-            <input v-model.number="rule.to" class="field-input" type="number" step="0.05" min="-1" max="1" />
+            <input v-model.number="rule.from" class="field-input" type="number" step="0.05" min="-1" max="1"
+              :aria-label="t('winGamepad.from')" />
+            <input v-model.number="rule.to" class="field-input" type="number" step="0.05" min="-1" max="1"
+              :aria-label="t('winGamepad.to')" />
             <GamepadActionPicker v-model="rule.action" :actions="actions" />
             <button class="ui-btn-icon gp-remove justify-self-end" v-tip="t('winGamepad.removeBinding')"
               :aria-label="t('winGamepad.removeBinding')" @click="config.axes.splice(index, 1)">
@@ -351,11 +353,13 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
           <AxisRangeBar :from="rule.from" :to="rule.to" :value="axisValue(rule.axis)" />
         </template>
         <div class="gp-row gp-row-add-axis grid items-center gap-2 py-1">
-          <select v-model="newAxis.axis" class="field-select">
+          <select v-model="newAxis.axis" class="field-select" :aria-label="t('winGamepad.axis')">
             <option v-for="axis in ALL_AXES" :key="axis" :value="axis">{{ axisName(axis) }}</option>
           </select>
-          <input v-model.number="newAxis.from" class="field-input" type="number" step="0.05" min="-1" max="1" />
-          <input v-model.number="newAxis.to" class="field-input" type="number" step="0.05" min="-1" max="1" />
+          <input v-model.number="newAxis.from" class="field-input" type="number" step="0.05" min="-1" max="1"
+            :aria-label="t('winGamepad.from')" />
+          <input v-model.number="newAxis.to" class="field-input" type="number" step="0.05" min="-1" max="1"
+            :aria-label="t('winGamepad.to')" />
           <GamepadActionPicker v-model="newAxis.action" :actions="actions" />
           <button class="ui-btn-icon" v-tip="t('winGamepad.addAxis')" :aria-label="t('winGamepad.addAxis')"
             @click="addAxis">
@@ -369,31 +373,33 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         <h3 class="gp-sec-title">{{ t("winGamepad.mouse") }}</h3>
         <div class="gp-field-row flex gap-2.5">
           <div class="gp-field flex flex-col flex-1 min-w-0">
-            <label class="field-label">{{ t("winGamepad.cursorStick") }}</label>
-            <select v-model="config.mouse.cursorStick" class="field-select">
+            <label class="field-label" for="set-gamepad-cursor-stick">{{ t("winGamepad.cursorStick") }}</label>
+            <select id="set-gamepad-cursor-stick" v-model="config.mouse.cursorStick" class="field-select">
               <option value="left">{{ t("winGamepad.stickLeft") }}</option>
               <option value="right">{{ t("winGamepad.stickRight") }}</option>
             </select>
           </div>
           <div class="gp-field flex flex-col flex-1 min-w-0">
-            <label class="field-label">{{ t("winGamepad.turnStick") }}</label>
-            <select v-model="config.mouse.turnStick" class="field-select">
+            <label class="field-label" for="set-gamepad-turn-stick">{{ t("winGamepad.turnStick") }}</label>
+            <select id="set-gamepad-turn-stick" v-model="config.mouse.turnStick" class="field-select">
               <option value="left">{{ t("winGamepad.stickLeft") }}</option>
               <option value="right">{{ t("winGamepad.stickRight") }}</option>
             </select>
           </div>
           <div class="gp-field flex flex-col flex-1 min-w-0">
-            <label class="field-label">{{ t("winGamepad.cursorSpeed") }}</label>
-            <input v-model.number="config.mouse.cursorSpeed" class="field-input" type="number" step="50" min="0" />
+            <label class="field-label" for="set-gamepad-cursor-speed">{{ t("winGamepad.cursorSpeed") }}</label>
+            <input id="set-gamepad-cursor-speed" v-model.number="config.mouse.cursorSpeed" class="field-input"
+              type="number" step="50" min="0" />
           </div>
           <div class="gp-field flex flex-col flex-1 min-w-0">
-            <label class="field-label">{{ t("winGamepad.turnSpeed") }}</label>
-            <input v-model.number="config.mouse.turnSpeed" class="field-input" type="number" step="50" min="0" />
+            <label class="field-label" for="set-gamepad-turn-speed">{{ t("winGamepad.turnSpeed") }}</label>
+            <input id="set-gamepad-turn-speed" v-model.number="config.mouse.turnSpeed" class="field-input"
+              type="number" step="50" min="0" />
           </div>
           <div class="gp-field flex flex-col flex-1 min-w-0">
-            <label class="field-label">{{ t("winGamepad.deadzone") }}</label>
-            <input v-model.number="config.mouse.deadzone" class="field-input" type="number" step="0.05" min="0"
-              max="1" />
+            <label class="field-label" for="set-gamepad-deadzone">{{ t("winGamepad.deadzone") }}</label>
+            <input id="set-gamepad-deadzone" v-model.number="config.mouse.deadzone" class="field-input"
+              type="number" step="0.05" min="0" max="1" />
           </div>
         </div>
       </section>
@@ -404,8 +410,8 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
       <label class="field-label" for="gamepad-profile-name">{{ t("winGamepad.nameLabel") }}</label>
       <input id="gamepad-profile-name" ref="createInput" v-model="createName" class="field-input"
         spellcheck="false" autocomplete="off" maxlength="32" @keydown.enter="submitCreate" />
-      <p v-if="copySource" class="field-desc">{{ t("winGamepad.createCopy", { name: copySource }) }}</p>
-      <p class="field-desc">{{ t("winGamepad.nameHint") }}</p>
+      <p v-if="copySource" class="modal-text">{{ t("winGamepad.createCopy", { name: copySource }) }}</p>
+      <p class="modal-text">{{ t("winGamepad.nameHint") }}</p>
       <p v-if="createError" class="error-text">{{ createError }}</p>
       <div class="modal-actions">
         <BaseButton @click="createOpen = false">{{ t("actions.cancel") }}</BaseButton>

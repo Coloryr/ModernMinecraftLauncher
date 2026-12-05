@@ -385,7 +385,10 @@ function onDocKey(e: KeyboardEvent) {
 }
 
 onMounted(() => document.addEventListener("keydown", onDocKey));
-onUnmounted(() => document.removeEventListener("keydown", onDocKey));
+onUnmounted(() => {
+  document.removeEventListener("keydown", onDocKey);
+  window.clearTimeout(gridAnimTimer);
+});
 
 // ---------- 内容区工具栏：搜索 / 玩家皮肤 / 尺寸滑杆 ----------
 
@@ -607,7 +610,6 @@ async function onDetailRemove() {
       @set-icon="openDetailIconPick" @set-group="onDetailSetGroup" />
 
     <!-- 分组右键菜单：改名 / 删除；点空白处关掉 -->
-    <!-- 分组右键菜单：改名 / 删除 -->
     <RowMenu v-if="groupMenu" :x="groupMenu.x" :y="groupMenu.y" :items="groupMenuItems" @pick="onGroupPick"
       @close="groupMenu = null" />
 
@@ -619,8 +621,8 @@ async function onDetailRemove() {
     <BaseModal v-if="groupPickOpen" :title="t('blocks.menuSetGroup')" :width="380" :closable="false"
       @close="groupTargets = []">
       <p class="group-pick-name mb-2.5 break-all text-body text-dim">{{ groupPickName }}</p>
-      <label class="field-label">{{ t("blocks.detailGroups") }}</label>
-      <select class="field-select" :value="groupPickMixed ? '__mixed__' : groupPickValue"
+      <label class="field-label" for="block-group-pick">{{ t("blocks.detailGroups") }}</label>
+      <select id="block-group-pick" class="field-select" :value="groupPickMixed ? '__mixed__' : groupPickValue"
         @change="onGroupPickChange(($event.target as HTMLSelectElement).value)">
         <option v-if="groupPickMixed" value="__mixed__" disabled>{{ t("blocks.groupMixed") }}</option>
         <option value="">{{ t("blocks.groupNone") }}</option>
@@ -638,8 +640,8 @@ async function onDetailRemove() {
     <!-- 新建 / 改名分组 -->
     <BaseModal v-if="groupForm" :closable="false"
       :title="groupForm.uuid ? t('blocks.groupRename') : t('blocks.groupAdd')" @close="groupForm = null">
-      <input v-model="groupForm.name" class="field-input" :placeholder="t('blocks.groupName')" spellcheck="false"
-        @keydown.enter="saveGroupForm" />
+      <input v-model="groupForm.name" class="field-input" autofocus :placeholder="t('blocks.groupName')"
+        spellcheck="false" @keydown.enter="saveGroupForm" />
       <div class="modal-actions">
         <BaseButton @click="groupForm = null">{{ t("add.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="!groupForm.name.trim()" @click="saveGroupForm">

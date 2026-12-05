@@ -99,6 +99,23 @@ html.has-material .si-content {
   gap: 10px;
 }
 
+/* 发布地址列表：第一行是发布地址，下面每行追加一个清单源 */
+.si-address-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.si-address-list .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 字段里的操作按钮按内容宽度靠左，不被 flex 列拉满整行 */
+.si-section .si-field > .ui-btn {
+  align-self: flex-start;
+}
+
 /* 总体设定里的多输入行：两个地址框平分，按钮不缩 */
 .si-mirror-row .field-input {
   flex: 1;
@@ -143,23 +160,6 @@ html.has-material .si-content {
 /* 计数靠左、按钮靠右：第一个元素吃掉剩余宽度 */
 .si-section-head> :first-child {
   flex: 1;
-}
-
-.si-row-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  /* 基础文件列表的行高 */
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.si-row-item:hover {
-  background: var(--bg-hover);
 }
 
 /* 目录树的展开箭头：文件行也占同样宽度，名字才对得齐。收起朝右、展开朝下 */
@@ -457,47 +457,10 @@ html.has-material .si-content {
   line-height: 1.5;
 }
 
-/* 自定义文件的添加条：作为分组第一行，跟着表体一起滚动 */
-.si-custom-add-row {
-  padding: 8px 10px;
+/* 自定义条目：路径占满，动作标签与删除键靠右；与一次更新行同一档行距 */
+.si-custom-entry {
+  padding: 4px 0;
   border-bottom: 1px solid var(--border);
-}
-
-/* 内容输入框紧跟在添加行下面，两行不留双份间距 */
-.si-custom-add-row.is-content {
-  padding-top: 0;
-}
-
-.si-custom-add-row .si-custom-content {
-  width: 100%;
-}
-
-/* 自定义条目的动作标签放在"同步方式"列，靠右对齐 */
-.si-custom-row .si-config-mode-cell {
-  align-items: center;
-  gap: 6px;
-}
-
-/* 移除按钮放在末列右侧 */
-.si-config-delete-cell.si-custom-remove {
-  justify-content: flex-end;
-}
-
-/* 移除按钮按全 app 行内删除键的样子：1px 描边方块、悬停转红（同 .line-del） */
-.si-custom-remove .ui-btn {
-  width: var(--ctl-h);
-  height: var(--ctl-h);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--ctl-radius);
-  background: var(--bg-raised);
-  color: var(--text-dim);
-}
-
-.si-custom-remove .ui-btn:hover:not(:disabled) {
-  color: var(--red);
-  border-color: var(--red);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
 }
 
 .si-tag.add {
@@ -602,14 +565,12 @@ html.has-material .si-content {
 }
 
 .si-mod-row.is-changed,
-.si-table-row.is-changed,
-.si-row-item.is-changed {
+.si-table-row.is-changed {
   background: color-mix(in srgb, var(--yellow) 16%, transparent);
 }
 
 .si-mod-row.is-changed:hover,
-.si-table-row.is-changed:hover,
-.si-row-item.is-changed:hover {
+.si-table-row.is-changed:hover {
   background: color-mix(in srgb, var(--yellow) 24%, transparent);
 }
 

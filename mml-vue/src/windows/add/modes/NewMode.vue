@@ -164,11 +164,11 @@ function onLoaderPathPick(e: Event) {
 <template>
   <div class="field-row-2">
     <div class="add-field">
-      <label class="field-label">{{ t("add.verType") }}</label>
+      <label class="field-label" for="add-ver-type">{{ t("add.verType") }}</label>
       <!-- 多选下拉：展开后是复选项，勾选不关闭，点外部关闭 -->
       <div ref="comboEl" class="type-combo relative">
         <!-- 查询期间不给改：与版本下拉同一口径，见 versionBusy -->
-        <button type="button" class="field-select type-trigger flex w-full cursor-pointer items-center justify-between gap-1.5 text-left" :aria-expanded="typeOpen" :disabled="versionBusy"
+        <button id="add-ver-type" type="button" class="field-select type-trigger flex w-full cursor-pointer items-center justify-between gap-1.5 text-left" :aria-expanded="typeOpen" :disabled="versionBusy"
           @click="typeOpen = !typeOpen">
           <span class="type-label truncate">{{ typeLabel }}</span>
         </button>
@@ -182,11 +182,11 @@ function onLoaderPathPick(e: Event) {
       </div>
     </div>
     <div class="add-field">
-      <label class="field-label">{{ t("add.version") }} <span class="req">*</span></label>
+      <label class="field-label" for="add-version">{{ t("add.version") }} <span class="req">*</span></label>
       <div class="path-row">
         <!-- 选中多个版本类型时按类型分组展示 -->
         <!-- 版本改了加载器就回到原版，见 onVersionChange；三种刷新期间都不给改 -->
-        <select ref="versionSelect" :value="newVersion" class="field-select" :class="{ 'is-invalid': invalidVersion }"
+        <select id="add-version" ref="versionSelect" :value="newVersion" class="field-select" :class="{ 'is-invalid': invalidVersion }"
           :disabled="versionBusy" @change="onVersionChange">
           <optgroup v-for="grp in groupedVersions" :key="grp.type" :label="t(`add.type.${grp.type}`)">
             <option v-for="v in grp.items" :key="v.id" :value="v.id">{{ v.id }}</option>
@@ -210,10 +210,10 @@ function onLoaderPathPick(e: Event) {
 
   <div class="field-row-2">
     <div class="add-field">
-      <label class="field-label">{{ t("add.loader") }}</label>
+      <label class="field-label" for="add-loader">{{ t("add.loader") }}</label>
       <div class="path-row">
         <!-- 未选中版本或查询支持列表期间禁用 -->
-        <select :value="loader" class="field-select" :disabled="!newVersion || loaderLoading || loaderVerLoading"
+        <select id="add-loader" :value="loader" class="field-select" :disabled="!newVersion || loaderLoading || loaderVerLoading"
           @change="onLoaderChange">
           <option v-for="l in loaders" :key="l" :value="l">{{ t(`add.loader.${l}`) }}</option>
         </select>
@@ -228,10 +228,10 @@ function onLoaderPathPick(e: Event) {
       <div v-else-if="!newVersion" class="field-hint">{{ t("add.pickVersionFirst") }}</div>
     </div>
     <div class="add-field">
-      <label class="field-label">{{ t("add.loaderVersion") }}</label>
+      <label class="field-label" for="add-loader-version">{{ t("add.loaderVersion") }}</label>
       <div class="path-row">
         <!-- 始终显示：拉取中 / 原版、自定义等无版本列表的加载器置灰 -->
-        <select :value="loaderVersion" class="field-select"
+        <select id="add-loader-version" :value="loaderVersion" class="field-select"
           :disabled="loaderVerLoading || !loaderVersions.length || loaderLoading" @change="onLoaderVersionChange">
           <option v-for="lv in loaderVersions" :key="lv" :value="lv">{{ lv }}</option>
         </select>
@@ -248,11 +248,13 @@ function onLoaderPathPick(e: Event) {
 
   <!-- 自定义加载器：提供路径选择 -->
   <template v-if="loader === 'custom'">
-    <label class="field-label">{{ t("add.loaderPath") }}</label>
+    <label class="field-label" for="add-loader-path">{{ t("add.loaderPath") }}</label>
     <div class="path-row">
-      <input :value="loaderPath" class="field-input" :placeholder="t('add.loaderPathPlaceholder')" spellcheck="false"
+      <input id="add-loader-path" :value="loaderPath" class="field-input" :placeholder="t('add.loaderPathPlaceholder')" spellcheck="false"
         autocomplete="off" @input="emit('update:loaderPath', ($event.target as HTMLInputElement).value)" />
-      <BaseButton size="sm" variant="accent" @click="loaderPathInput?.click()">…</BaseButton>
+      <!-- 只有省略号，读屏与悬停都得靠 aria-label / v-tip 说清是"选文件" -->
+      <BaseButton size="sm" variant="accent" v-tip="t('add.loaderPath')" :aria-label="t('add.loaderPath')"
+        @click="loaderPathInput?.click()">…</BaseButton>
       <input ref="loaderPathInput" type="file" accept=".jar" class="hidden-input" @change="onLoaderPathPick" />
     </div>
   </template>

@@ -13,7 +13,8 @@ import { collectFileKeys, type FileNode } from "../lib/fileTree";
  * - `tree`: 根节点列表，懒加载时子节点随展开补齐
  * - `checked`: 已勾选的叶子文件 key
  * - `expanded`: 已展开的目录 key
- * - `reset` / `setAll` / `toggleFile` / `toggleDir` / `toggleExpand`: 状态操作方法
+ * - `loading`: 正在读取子节点的目录 key，界面据此显示骨架行
+ * - `reset` / `setAll` / `toggleFile` / `toggleDir` / `toggleExpand` / `setLoading`: 状态操作方法
  * - `unselectedKeys`: 未勾选的文件 key，调用方据此决定要不要传排除名单
  */
 export function useFileTree() {
@@ -23,12 +24,23 @@ export function useFileTree() {
   const checked = ref<Set<string>>(new Set());
   /** 已展开的目录 key */
   const expanded = ref<Set<string>>(new Set());
+  /** 正在读取子节点的目录 key */
+  const loading = ref<Set<string>>(new Set());
 
   /** 用新节点替换整棵树；`checkedAll` 决定默认是否全选，展开态一律复位 */
   function reset(nodes: FileNode[] = [], checkedAll = false) {
     tree.value = nodes;
     checked.value = checkedAll ? new Set(collectFileKeys(nodes)) : new Set();
     expanded.value = new Set();
+    loading.value = new Set();
+  }
+
+  /** 标记 / 取消「这个目录正在读子项」，界面据此显示骨架行 */
+  function setLoading(key: string, on: boolean) {
+    const s = new Set(loading.value);
+    if (on) s.add(key);
+    else s.delete(key);
+    loading.value = s;
   }
 
   /** 全选 / 全不选；只针对已加载的节点，懒加载目录展开后需再点一次 */
@@ -65,5 +77,8 @@ export function useFileTree() {
     return collectFileKeys(tree.value).filter((k) => !checked.value.has(k));
   }
 
-  return { tree, checked, expanded, reset, setAll, toggleFile, toggleDir, toggleExpand, unselectedKeys };
+  return {
+    tree, checked, expanded, loading, setLoading,
+    reset, setAll, toggleFile, toggleDir, toggleExpand, unselectedKeys,
+  };
 }

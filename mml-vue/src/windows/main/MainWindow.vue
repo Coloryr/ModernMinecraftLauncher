@@ -1585,6 +1585,22 @@ const effectiveMode = computed<ViewMode>(() => (lockActive.value ? "list" : mode
 // 显示模式切换（设置里改 / 锁定生效）时整块淡入，侧栏同时从 0 宽展开
 watch(effectiveMode, () => playModeSwap());
 
+/**
+ * 分组模式下把选中的实例滚进侧栏视野
+ *
+ * 选中项不一定来自点侧栏某一行：启动时恢复上次选中、新建 / 导入实例后自动选中、
+ * 命令行或 `mml:` 协议指定实例、从列表模式切回分组模式，都可能把选中项设到列表可视区
+ * 下方。`nearest` 只在看不见时滚，所以点已经露出来的行不会跟着跳。
+ */
+watch(
+  [() => selected.value?.uuid, effectiveMode],
+  ([uuid, current]) => {
+    if (!uuid || current !== "group") return;
+    // 等侧栏按新的分组展开状态重算行表后再滚
+    void nextTick(() => sidebarRef.value?.scrollToInstance(uuid, "nearest"));
+  },
+);
+
 // 锁定生效时把选中实例压到锁定实例：切换入口已隐藏，若还停在别处（比如上次退出时选的是另一个）
 // 就会启动错的实例。不走 select()——那会关掉启动器主页。
 watch(
@@ -2654,6 +2670,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   gone = true;
+  // 三个过渡开关的定时器：组件没了就别再回调改 ref
+  window.clearTimeout(sidebarAnimTimer);
+  window.clearTimeout(paneAbsoluteTimer);
+  window.clearTimeout(modeSwapTimer);
   window.removeEventListener("focus", onWindowFocus);
   unlistens.forEach((fn) => fn());
   document.removeEventListener("click", onDocClick);
@@ -2922,7 +2942,8 @@ onMounted(async () => {
               @collapse="collapseSidebar(true)" />
 
             <!-- 展开把手：绝对定位在槽位外缘，收起时淡入（不占位，避免展开瞬间内容跳动） -->
-            <button class="sidebar-expand" v-tip="t('sidebar.expand')" @click="collapseSidebar(false)">
+            <button class="sidebar-expand" v-tip="t('sidebar.expand')" :aria-label="t('sidebar.expand')"
+              @click="collapseSidebar(false)">
               <GlyphIcon name="chevron-right" :size="18" />
             </button>
           </div>
@@ -3019,30 +3040,37 @@ onMounted(async () => {
                         <span>{{ t("detail.launchCount", { count: statsOf(selected.uuid)?.count ?? 0 }) }}</span>
                       </span>
                       <!-- 小图标快捷操作（单色 SVG） -->
+                      <!-- 只有图标：v-tip 之外还要 aria-label，读屏与自动化只看得到后者 -->
                       <div class="meta-actions">
-                        <button class="icon-btn" v-tip="t('actions.openFolder')" @click="onAction('openFolder')">
-                                                    <GlyphIcon name="folder" :size="15" />
+                        <button class="icon-btn" v-tip="t('actions.openFolder')" :aria-label="t('actions.openFolder')"
+                          @click="onAction('openFolder')">
+                          <GlyphIcon name="folder" :size="15" />
                         </button>
-                        <button class="icon-btn" v-tip="t('actions.export')" @click="openExportWindow">
-                                                    <GlyphIcon name="export" :size="15" />
+                        <button class="icon-btn" v-tip="t('actions.export')" :aria-label="t('actions.export')"
+                          @click="openExportWindow">
+                          <GlyphIcon name="export" :size="15" />
                         </button>
                         <!-- 实例云同步：有可用云服务器时才出现 -->
                         <button v-if="cloudReady" class="icon-btn" v-tip="t('actions.cloudSync')"
-                          @click="openCloudWindow">
+                          :aria-label="t('actions.cloudSync')" @click="openCloudWindow">
                           <GlyphIcon name="cloud" :size="15" />
                         </button>
                         <!-- 实例日志窗口：与列表模式的「日志」按钮同一个图标，两种模式里认得出来 -->
-                        <button class="icon-btn" v-tip="t('actions.viewLog')" @click="onAction('viewLog')">
+                        <button class="icon-btn" v-tip="t('actions.viewLog')" :aria-label="t('actions.viewLog')"
+                          @click="onAction('viewLog')">
                           <GlyphIcon name="log" :size="15" />
                         </button>
-                        <button class="icon-btn" v-tip="t('actions.editConfig')" @click="onAction('editConfig')">
+                        <button class="icon-btn" v-tip="t('actions.editConfig')" :aria-label="t('actions.editConfig')"
+                          @click="onAction('editConfig')">
                           <GlyphIcon name="sliders" :size="15" />
                         </button>
-                        <button class="icon-btn" v-tip="t('actions.rename')" @click="onAction('rename')">
-                                                    <GlyphIcon name="pencil" :size="15" />
+                        <button class="icon-btn" v-tip="t('actions.rename')" :aria-label="t('actions.rename')"
+                          @click="onAction('rename')">
+                          <GlyphIcon name="pencil" :size="15" />
                         </button>
-                        <button class="icon-btn danger" v-tip="t('actions.delete')" @click="onAction('delete')">
-                                                    <GlyphIcon name="trash" :size="15" />
+                        <button class="icon-btn danger" v-tip="t('actions.delete')" :aria-label="t('actions.delete')"
+                          @click="onAction('delete')">
+                          <GlyphIcon name="trash" :size="15" />
                         </button>
                       </div>
                     </div>
@@ -3206,9 +3234,10 @@ onMounted(async () => {
     <!-- ===== 重命名实例弹窗 ===== -->
     <BaseModal v-if="showRename && selected" :title="t('actions.renameTitle')" :closable="false"
       @close="showRename = false">
-      <label class="field-label">{{ t("add.name") }}</label>
-      <input v-model="renameName" class="field-input" :class="{ 'is-invalid': renameConflict }" @keyup.enter="doRename"
-        spellcheck="false" />
+      <label class="field-label" for="inst-rename">{{ t("add.name") }}</label>
+      <!-- autofocus：弹窗一开就能直接改名字，不用先点一下输入框 -->
+      <input id="inst-rename" v-model="renameName" class="field-input" autofocus
+        :class="{ 'is-invalid': renameConflict }" @keyup.enter="doRename" spellcheck="false" />
       <p v-if="renameConflict" class="error-text" role="alert">{{ t("actions.nameExists") }}</p>
 
       <div class="modal-actions">
@@ -3221,9 +3250,9 @@ onMounted(async () => {
 
     <!-- ===== 复制实例：整份实例目录复制到新名字下 ===== -->
     <BaseModal v-if="copyInst" :title="t('actions.copyInstance')" :closable="false" @close="closeCopy">
-      <label class="field-label">{{ t("copy.nameLabel") }}</label>
-      <input v-model="copyName" class="field-input" :class="{ 'is-invalid': copyConflict }" :disabled="copyBusy"
-        @keyup.enter="doCopy" spellcheck="false" />
+      <label class="field-label" for="inst-copy-name">{{ t("copy.nameLabel") }}</label>
+      <input id="inst-copy-name" v-model="copyName" class="field-input" autofocus
+        :class="{ 'is-invalid': copyConflict }" :disabled="copyBusy" @keyup.enter="doCopy" spellcheck="false" />
       <p v-if="copyConflict" class="error-text" role="alert">{{ t("actions.nameExists") }}</p>
       <p v-else class="field-hint">{{ t("copy.hint") }}</p>
 
@@ -3357,8 +3386,9 @@ onMounted(async () => {
 
     <!-- ===== 添加分组弹窗 ===== -->
     <BaseModal v-if="showAddGroup" :title="t('group.addGroup')" :closable="false" @close="showAddGroup = false">
-      <label class="field-label">{{ t("group.namePlaceholder") }}</label>
-      <input v-model="groupName" class="field-input" @keyup.enter="createGroup" spellcheck="false" />
+      <label class="field-label" for="inst-group-name">{{ t("group.namePlaceholder") }}</label>
+      <input id="inst-group-name" v-model="groupName" class="field-input" autofocus @keyup.enter="createGroup"
+        spellcheck="false" />
 
       <p v-if="groupError" class="error-text">{{ groupError }}</p>
 

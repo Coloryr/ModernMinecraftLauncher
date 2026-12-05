@@ -6,7 +6,7 @@
 // 实例列表走虚拟滚动（components/ui/VirtualList）：实例上百时只渲染视口附近
 // 那几行。行高按行种钉死（分组标题 / 添加 / 实例各一档，见 ROW_H_*），窗口与
 // 滚动条长度都按常量算，不用渲染出来再量。
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import DragGhost from "../../../components/ui/DragGhost.vue";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
@@ -228,7 +228,7 @@ type Row =
 /** 滚动容器（VirtualList 的根），按行滚动都通过它 */
 const listRef = ref<{
   el: HTMLElement | null;
-  scrollToIndex: (index: number, align?: "nearest" | "center") => void;
+  scrollToIndex: (index: number, align?: "nearest" | "center", topInset?: number) => void;
 } | null>(null);
 
 /** 滚动容器去掉左右内边距后的宽度，单位 px；占满时的列数按它算 */
@@ -591,22 +591,56 @@ watch(
   () => updateStickyIndex(),
 );
 
+/** 待滚进视野的实例：目标分组正在做高度动画时行高每帧都在变，等动画落定再算位置 */
+let revealJob: { uuid: string; align: "nearest" | "center" } | null = null;
+
 /**
- * 把某个实例滚进视野
+ * 实例在行表里的下标
  *
- * 虚拟列表里被藏起来的行没有 DOM，scrollIntoView 找不到，所以按行表下标滚。
+ * - `uuid`: 实例 uuid
  *
- * - `uuid`: 实例 uuid；行表里没有（分组收起 / 搜索过滤掉）时什么都不做
+ * # 返回值
+ *
+ * 行号；不在行表里（分组收起 / 搜索过滤掉）时为 -1
  */
-function scrollToInstance(uuid: string) {
+function rowIndexOfInstance(uuid: string): number {
   // 占满时实例在多列行里，按"这一行里有它"找行号
-  const index = rows.value.findIndex((row) =>
+  return rows.value.findIndex((row) =>
     row.kind === "inst"
       ? row.inst.uuid === uuid
       : row.kind === "grid" &&
       row.cells.some((cell) => cell.kind === "instance" && cell.inst.uuid === uuid),
   );
-  if (index >= 0) listRef.value?.scrollToIndex(index, "center");
+}
+
+/** 滚到待定位的实例；目标分组还在高度动画里就先记着，落定后再滚 */
+function applyReveal() {
+  if (!revealJob || animatingGroups.value.size) return;
+  const { uuid, align } = revealJob;
+  const index = rowIndexOfInstance(uuid);
+  // 动画结束时列表可能已经变了：找不到就丢掉，不能留到下一次滚动再跳
+  revealJob = null;
+  // 向上滚时多让出吸顶分组头的高度，否则目标行正好被它盖住
+  if (index >= 0) listRef.value?.scrollToIndex(index, align, align === "nearest" ? ROW_H_GROUP : 0);
+}
+
+// 展开动画落定后再算位置：动画期间行高是缩着的，此刻滚只会算到分组标题附近
+watch(animatingGroups, (animating) => {
+  if (!animating.size) void nextTick(applyReveal);
+});
+
+/**
+ * 把某个实例滚进视野
+ *
+ * 虚拟列表里被藏起来的行没有 DOM，scrollIntoView 找不到，所以按行表下标滚。
+ * 目标分组正在展开 / 收起时等动画落定再滚，见 `applyReveal`。
+ *
+ * - `uuid`: 实例 uuid；行表里没有（分组收起 / 搜索过滤掉）时什么都不做
+ * - `align`: `nearest` 只在看不见时滚，`center` 居中
+ */
+function scrollToInstance(uuid: string, align: "nearest" | "center" = "center") {
+  revealJob = { uuid, align };
+  applyReveal();
 }
 
 /**
@@ -722,13 +756,16 @@ defineExpose({ scrollToInstance });
                       :size="38" />
                     <span class="inst-name">{{ dragActive?.instance?.name ?? "" }}</span>
                   </div>
-                  <div v-else class="inst-row" :data-uuid="cell.inst.uuid" :data-idx="cell.idx"
+                  <!-- 占满时的格子与列表行是同一个角色：键盘也要能选中，故带 role / tabindex -->
+                  <div v-else class="inst-row" role="button" tabindex="0" :data-uuid="cell.inst.uuid" :data-idx="cell.idx"
                     :data-group="row.groupId" :class="{
                       active: selected?.uuid === cell.inst.uuid,
                       'multi-checked': multiSelect && selectedIds.has(cell.inst.uuid),
                       running: cell.inst.running,
                     }" @pointerdown="onGridPointerDown($event, cell.inst)"
-                    @click="onInstClick(cell.inst, $event)" @contextmenu.prevent="onInstContext($event, cell.inst)">
+                    @click="onInstClick(cell.inst, $event)" @keydown.enter.prevent="onInstClick(cell.inst)"
+                    @keydown.space.prevent="onInstClick(cell.inst)"
+                    @contextmenu.prevent="onInstContext($event, cell.inst)">
                     <span v-if="multiSelect" class="row-check" :class="{ on: selectedIds.has(cell.inst.uuid) }">
                       <GlyphIcon name="check" :size="12" />
                     </span>
@@ -864,7 +901,8 @@ defineExpose({ scrollToInstance });
   height: var(--ctl-h);
   border-radius: var(--ctl-radius);
   border: 1px solid var(--border);
-  background: var(--bg-card);
+  /* 背景图模式下 --bg-card 是半透明的，输入框跟 .field-input 一样取不透明底，否则文字压在图上 */
+  background: var(--bg-solid, var(--bg-card));
   color: var(--text-dim);
 }
 
@@ -892,10 +930,15 @@ defineExpose({ scrollToInstance });
   color: var(--text-dim);
 }
 
+/* 与主窗口的 .icon-btn 同一副外观；方形键里的图标必须居中，
+   少了这三条会按行盒基线摆放，图标整体偏下 2px */
 .icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: var(--ctl-h);
   height: var(--ctl-h);
-  border-radius: 8px;
+  border-radius: var(--ctl-radius);
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text);
@@ -1023,6 +1066,14 @@ defineExpose({ scrollToInstance });
 .group-title:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+
+/* 分组名是用户填的，可以很长：不给收缩与省略号就会把计数和箭头挤出侧栏 */
+.group-title > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .group-chevron {
@@ -1153,13 +1204,19 @@ defineExpose({ scrollToInstance });
   background: var(--bg-hover);
 }
 
+/* 行可 Tab 进入（列表行 role=button，占满时的行同款），焦点要看得见 */
+.inst-row:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
 .inst-row.active {
   background: var(--accent-soft);
   outline: 1px solid var(--accent-border);
 }
 
 .inst-name {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -1198,105 +1255,12 @@ defineExpose({ scrollToInstance });
   outline-offset: -1px;
 }
 
-/* ----- 向右占满时的平铺卡片 ----- */
+/* 占满时每行仍是 .inst-row，只是按容器宽度一行排多个（见模板的 .inst-grid），
+   这里不再有单独的平铺卡片外观 */
 
-.tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  height: 112px;
-  padding: 16px 8px 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tile:hover {
-  background: var(--bg-hover);
-  transform: translateY(-2px);
-}
-
-/* 拖动落点占位：虚线框 + 淡化内容，与列表模式的 .drop-ghost-row 同一套口径。
-   pointer-events: none：落点靠指针下方的真实元素算，占位自己不能接事件 */
-.tile-ghost {
-  border: 1.5px dashed var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--text-dim);
-  opacity: 0.75;
-  cursor: grabbing;
-  pointer-events: none;
-}
-
-.tile.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.tile.multi-checked {
-  background: var(--accent-soft);
-  outline: 1px solid var(--accent-border);
-  outline-offset: -1px;
-}
-
-.tile.add-tile {
-  justify-content: center;
-}
-
-.tile.add-tile:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.add-plus {
-  font-size: 26px;
-  line-height: 1;
-  color: var(--text-dim);
-}
-
-.tile.add-tile:hover .add-plus {
-  color: var(--accent);
-}
-
-.add-tile .tile-name {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* 加载器角标钉在左上角；多选勾选圈也在左上，两个错开 */
-.loader-corner {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-}
-
-.tile .row-check ~ .loader-corner {
-  left: 30px;
-}
-
-.tile-name {
-  font-size: 12px;
-  text-align: center;
-  line-height: 1.3;
-  word-break: break-all;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.tile .run-dot {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-}
-
+/* 加载器角标：字号取 caption 档 */
 .loader-text {
-  font-size: 10px;
+  font-size: 10.5px;
   padding: 1px 7px;
   border-radius: 8px;
   /* 实心色（同账户窗口的「当前」角标）：选中态用的是**淡**强调色底 --accent-soft，

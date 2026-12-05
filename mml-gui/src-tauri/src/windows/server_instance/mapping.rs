@@ -67,6 +67,10 @@ pub(super) struct Meta {
     pub(super) folder: String,
     /// 勾选的基础文件，相对实例根目录
     pub(super) base_files: Vec<String>,
+    /// 外链基础压缩包地址
+    pub(super) base_archive: String,
+    /// 外链基础压缩包的包类型 ID
+    pub(super) base_archive_type: String,
     /// 上次生成用的配置目录；老数据为 `None`
     pub(super) configs: Option<Vec<MetaConfig>>,
     /// 模组说明：相对游戏目录的路径 → 发布端填的文字
@@ -119,6 +123,14 @@ pub(super) struct MetaCustom {
     pub(super) action: String,
     /// 添加时直接写成客户端文件的内容；老数据没有这一项
     pub(super) content: Option<String>,
+    /// 一次更新的轮次；老数据没有这一项，按 1 处理
+    #[serde(default = "default_generation")]
+    pub(super) generation: i64,
+}
+
+/// 一次更新轮次的缺省值
+fn default_generation() -> i64 {
+    1
 }
 
 /// 上次生成时保存的一个配置目录

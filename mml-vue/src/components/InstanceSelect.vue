@@ -344,10 +344,10 @@ function addNew() {
   emit("add");
 }
 
-/** 浮层内的键盘：上下选、回车确认、Esc 收起 */
+/** 浮层内的键盘：上下选、回车确认（Esc 全局禁用，浮层靠点外面收起） */
 function onMenuKeydown(e: KeyboardEvent) {
   if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  // 浮层盖在弹窗上：这里吞掉的键不能再落到底下的弹窗（否则 Esc 会把弹窗一起关掉）
+  // 浮层盖在弹窗上：这里吞掉的键不能再落到底下的弹窗
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     e.stopPropagation();
@@ -362,11 +362,6 @@ function onMenuKeydown(e: KeyboardEvent) {
     const row = rows.value[activeIndex.value];
     if (row?.kind === "item") pick(row.inst);
     return;
-  }
-  if (e.key === "Escape") {
-    e.preventDefault();
-    e.stopPropagation();
-    close(true);
   }
 }
 
@@ -459,7 +454,7 @@ watch(
     <Teleport to="body">
       <Transition name="drop">
         <div v-if="open" ref="menuEl" class="select-menu" :style="menuStyle"
-          aria-keyshortcuts="ArrowUp ArrowDown Enter Escape Space" @keydown="onMenuKeydown">
+          aria-keyshortcuts="ArrowUp ArrowDown Enter Space" @keydown="onMenuKeydown">
           <div class="menu-search">
             <SearchBox ref="searchRef" v-model="query" width="100%" :placeholder="t('search.placeholder')" />
           </div>

@@ -186,14 +186,14 @@ async function onConfirmClear() {
          清理流程里不压暗 —— 那一行自己有转圈，压暗只会把它一起糊掉 -->
     <div v-else class="local-files-list flex flex-col gap-2" :class="{ 'is-loading-dim': loading && !clearing }">
       <div v-for="e in entries" :key="e.id" class="local-file-block flex flex-col">
-        <div class="local-file-row flex cursor-pointer items-center gap-3 py-2.5 px-3 bg-raised border border-border rounded-card"
+        <div class="local-file-row flex cursor-pointer items-center gap-3 py-2.5 px-3 bg-raised hover:bg-hover border border-border rounded-card"
           :style="isExpanded(e.id) ? { borderBottomLeftRadius: '0', borderBottomRightRadius: '0' } : undefined"
           @click="toggle(e.id)">
           <div class="local-file-main flex-1 min-w-0 flex flex-col gap-[2px]">
             <span class="local-file-title flex items-center gap-[4px] min-w-0">
               <!-- 游戏实例与下载内容带明细：箭头在最左，点它或点整行都能展开 -->
               <button
-                class="local-file-icon-btn"
+                class="ui-btn-icon local-file-icon-btn"
                 :class="{ flip: isExpanded(e.id) }"
                 :aria-expanded="isExpanded(e.id)"
                 v-tip="isExpanded(e.id) ? t('winSettings.localFileChildrenCollapse') : t('winSettings.localFileChildrenExpand')"
@@ -234,11 +234,11 @@ async function onConfirmClear() {
                 <span class="local-file-child-name flex-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" :title="child.path">{{ childName(child) }}</span>
                 <span class="local-file-size shrink-0 flex items-center justify-end w-[88px] text-right text-body [font-variant-numeric:tabular-nums]">{{ formatSize(child.size) }}</span>
                 <div class="flex items-center gap-1 shrink-0" @click.stop>
-                  <button class="local-file-icon-btn" v-tip="t('winSettings.localFileOpenFolder')"
+                  <button class="ui-btn-icon local-file-icon-btn" v-tip="t('winSettings.localFileOpenFolder')"
                     :aria-label="t('winSettings.localFileOpenFolder')" @click="openChild(e.id, child)">
                     <GlyphIcon name="folder" :size="14" />
                   </button>
-                  <button class="local-file-icon-btn danger" v-tip="t('winSettings.localFileChildDelete')"
+                  <button class="ui-btn-icon local-file-icon-btn danger" v-tip="t('winSettings.localFileChildDelete')"
                     :aria-label="t('winSettings.localFileChildDelete')"
                     @click="pendingChild = { entry: e.id, child }">
                     <GlyphIcon name="trash" :size="14" />
@@ -279,31 +279,22 @@ async function onConfirmClear() {
 </template>
 
 <style scoped>
-/* 行内小图标键：展开箭头与明细的打开 / 删除共用。
-   正方形边长贴着标题那行字（13px）给，比标题行盒子高出一截会看着没对齐 */
+/* 行内小图标键：外观走全局 .ui-btn-icon，这里只收小热区。
+   标题行要贴着 13px 的字排、明细行本身只有 34px 高，32px 的键塞进去会把行撑开 */
 .local-file-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 20px;
   height: 20px;
-  flex-shrink: 0;
-  padding: 0;
-  border: 0;
+  /* 20px 方块上 8px 圆角过圆，与控件里的 .input-clear 同一档 */
   border-radius: 5px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: transform 0.15s, color 0.15s, background-color 0.15s;
+  flex-shrink: 0;
 }
 
-.local-file-icon-btn:hover {
+.local-file-icon-btn:hover:not(:disabled) {
   color: var(--accent);
-  background: var(--bg-hover);
 }
 
 /* 删除键悬停转红，与列表里的删除动作同一套口径 */
-.local-file-icon-btn.danger:hover {
+.local-file-icon-btn.danger:hover:not(:disabled) {
   color: var(--red);
 }
 

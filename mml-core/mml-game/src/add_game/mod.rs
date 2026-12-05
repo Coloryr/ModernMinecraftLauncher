@@ -15,7 +15,9 @@ mod server_pack;
 
 pub use self::detect::{DetectedPack, PackType, detect_pack, detect_pack_of};
 pub use self::folder::add_game_folder;
-pub use self::install::{install_archive_from_file, install_archive_from_url};
+pub use self::install::{
+    install_archive_from_file, install_archive_from_url, install_archive_from_url_auto,
+};
 pub use self::launcher_pack::{
     LauncherVersion, find_minecraft_prefix, pick_primary, scan_versions, version_folder_has_data,
 };

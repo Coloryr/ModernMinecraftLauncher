@@ -7,6 +7,10 @@
  * 因此即使类名很通用，如 .switch-row / .grid-2 / .panel，也不会影响其它窗口里
  * 同名的 scoped 类。新增规则请保持这个前缀。
  *
+ * 例外：BaseModal 是 Teleport 到 body 的，弹窗里的元素**没有** .settings-layout 祖先，
+ * 挂在它下面的规则对弹窗内容一律不生效（按钮行曾因此退化成裸块）。弹窗内容只用全局类：
+ * 正文 .modal-text、按钮行 .modal-actions、两列表单 .field-row-2。
+ *
  * 口径统一：控件高度一律用全局 `--ctl-h`（controls.css，全 app 一档 32px）；
  * 分组标题、设置行、说明文字只用这里的类，不在组件里另写一套。
  *
@@ -107,21 +111,8 @@
   border-color: var(--red);
 }
 
-/* 没有百分比可报的进度（自定义主页面导入）：不确定滚动条 */
-.settings-layout .java-progress-fill.rolling {
-  width: 40%;
-  animation: settings-rolling 1.1s ease-in-out infinite;
-}
-
-@keyframes settings-rolling {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(300%);
-  }
-}
+/* 没有百分比可报的进度（导入中）复用全局 .java-progress-fill.is-roll（controls.css），
+   这里不再定义第二套同名动画，避免两处滚动节奏 / 宽度各写一份 */
 
 /* ---------- 布局：左标签 + 右内容 ---------- */
 
@@ -211,31 +202,14 @@
   margin-top: 10px;
 }
 
-/* 设置项搜索命中后跳到的分组：短暂高亮，让用户看清落点
- *
- * 必须自己补上下内边距：分组本身没有 padding，组内所有间距都靠子元素的
- * margin-top（见本节开头那条约定），而 **margin 不被背景色覆盖** ——
- * 高亮块会紧贴着首尾两行内容截止，上下看着像被切掉一块（"蓝色底没有往下多几px"）。
- * 负外边距把补进去的空间还回去，闪烁前后布局不跳动。 */
-.settings-layout .setting-group.flash {
-  /* 圆角 / 内边距 / 负外边距在 SettingsGroup.vue 的 :class 上，这里只留脉冲 */
-  animation: set-group-flash 1.1s ease-out;
-}
-
-@keyframes set-group-flash {
-  from {
-    background: var(--accent-soft);
-  }
-
-  to {
-    background: transparent;
-  }
-}
+/* 设置项搜索命中后的高亮在 SettingsGroup.vue 的 scoped 样式里：只画轮廓不改盒模型，
+   同一外观不要在这里再写一份背景动画（两条规则特异性相同，谁后注入谁赢，另一条静默失效） */
 
 /* 设置行卡片：开关 / 滑杆条目有底色有圆角，不再裸排在页面上 */
 .settings-layout .row-card {
   background: var(--bg-side);
   border: 1px solid var(--border);
+  /* 与 styles/parts/page.css 的 .page-row 同一口径（13 / 11），三处不要各自改档 */
   border-radius: 11px;
   padding: 13px 16px;
 }
@@ -423,7 +397,9 @@
   margin-left: auto;
 }
 
-.settings-layout .lock-item>.ui-btn-icon:hover:not(:disabled) {
+/* 移除键悬停转红：锁定条目与逐行编辑（DoH / 环境变量）的删除键同一口径 */
+.settings-layout .lock-item>.ui-btn-icon:hover:not(:disabled),
+.settings-layout .line-row>.ui-btn-icon:hover:not(:disabled) {
   color: var(--red);
 }
 
@@ -477,7 +453,7 @@
 
 .settings-layout .lock-server-hint {
   color: var(--red);
-  font-size: 12px;
+  font-size: 12.5px;
   margin: 6px 0 0;
 }
 
@@ -527,52 +503,8 @@
   min-width: 120px;
 }
 
-.settings-layout .line-del {
-  width: var(--ctl-h);
-  height: var(--ctl-h);
-  /* 图标是 SVG：用 flex 精确居中（原来靠字形在行盒里居中） */
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-raised);
-  color: var(--text-dim);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.settings-layout .line-del:hover {
-  color: var(--red);
-  border-color: var(--red);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
-}
-
-.settings-layout .line-add {
-  /* 铺满整行（父级是 column flex）：与上面的输入框同宽，四个附加参数组看起来是同一列 */
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  /* 图标是 SVG（原来是字形，靠一个空格隔开），间距改由 gap 给 */
-  gap: 6px;
-  height: var(--ctl-h);
-  padding: 0 22px;
-  border-radius: 9px;
-  border: 1px dashed var(--border);
-  background: var(--bg-raised);
-  color: var(--text-dim);
-  cursor: pointer;
-  font-family: inherit;
-  /* 「＋ 添加」是独立操作、不是又一行输入：跟上一行输入拉开一点，
-     否则和上面的行同距（8px）会看着像同一组的一部分 */
-  margin-top: 6px;
-}
-
-.settings-layout .line-add:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
+/* 行尾删除键与「＋ 添加」不再单独定义外观：
+   删除键是 .ui-btn-icon，添加键是 BaseButton size="sm" block，尺寸与字重都取 controls.css */
 
 /* ---------- Java 页 ---------- */
 
@@ -592,7 +524,7 @@
 /* 条数跟名字贴左，收起时也能看出这组有几个；
    用窗口底色而不是 --bg-hover：后者与面板底几乎同色，两套主题下都看不出形状 */
 .settings-layout .java-count {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-dim);
   background: var(--bg);
   border-radius: 999px;
@@ -650,7 +582,7 @@
 }
 
 .settings-layout .java-path {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-dim);
   font-family: "Cascadia Code", Consolas, monospace;
   overflow: hidden;
@@ -660,13 +592,7 @@
 
 .settings-layout .java-add-row {
   display: flex;
-  /* 按钮与同行的输入框一样高（都是 32）：stretch 兜一下，按钮自己不写高度 */
-  align-items: stretch;
   gap: 8px;
-}
-
-.settings-layout .java-add-row .ui-btn {
-  height: auto;
 }
 
 /* 添加行里那枚"添加"图标按钮：这一行的主操作，用强调色与"选择文件"区分 */
@@ -702,7 +628,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .settings-layout .java-progress-label {
@@ -713,14 +639,14 @@
 .settings-layout .java-progress-track {
   flex: 1;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--bg-raised);
   overflow: hidden;
 }
 
 .settings-layout .java-progress-fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--accent);
   transition: width 0.3s var(--ease-out);
 }
@@ -740,11 +666,37 @@
   white-space: nowrap;
 }
 
-/* Java 列表为空时的空状态 */
-.settings-layout .java-empty {
-  padding: 18px 12px;
-  text-align: center;
-  font-size: 12.5px;
+/* Java 列表为空时走全局 .empty-tip，与云同步 / 本地文件同一副空状态 */
+
+/* ---------- 手柄页 ---------- */
+
+/* 按键 / 动作选择器的触发键：一行里显示当前绑定，点开才是选择器。
+   外观照着字段控件（整行、与下拉同高同底色）而不是按钮；两个选择器共用这一份，
+   不要在各自的 scoped 样式里再写一遍 */
+.settings-layout :is(.ap-chip, .pk-chip) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ctl-h);
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--ctl-radius);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: var(--ctl-font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.settings-layout :is(.ap-chip, .pk-chip):hover {
+  border-color: var(--accent);
+}
+
+/* 行尾的下拉箭头 */
+.settings-layout :is(.ap-chip-hint, .pk-chip-hint) {
+  margin-left: auto;
   color: var(--text-dim);
 }
 
@@ -758,7 +710,7 @@
 }
 
 .settings-layout .custom-home-state {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-dim);
 }
 
@@ -783,15 +735,6 @@
   background: var(--bg-card);
   overflow: hidden;
   color: var(--text-dim);
-}
-
-/* 自定义主页面与程序图标两行的操作按钮统一按控件高度：
-   不同变体（默认 / danger）与周围行高都不该把按钮撑出两种高度 */
-.settings-layout .custom-home-row .ui-btn,
-.settings-layout .program-icon-row .ui-btn {
-  height: var(--ctl-h);
-  min-height: var(--ctl-h);
-  line-height: 1;
 }
 
 .settings-layout .program-icon-preview img {

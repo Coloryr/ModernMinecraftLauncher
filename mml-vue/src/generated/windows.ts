@@ -33,6 +33,7 @@ export { default as WinBlockPartsInstancePickModal } from "../windows/block/part
 export { default as WinBlockPartsSkinAddModal } from "../windows/block/parts/SkinAddModal.vue";
 export { default as WinCloudCloudPanel } from "../windows/cloud/CloudPanel.vue";
 export { default as CloudWindow } from "../windows/cloud/CloudWindow.vue";
+export { default as WinCloudPartsCloudTree } from "../windows/cloud/parts/CloudTree.vue";
 export { default as CollectWindow } from "../windows/collect/CollectWindow.vue";
 export { default as WinCollectPartsInstallModal } from "../windows/collect/parts/InstallModal.vue";
 export { default as ConfigWindow } from "../windows/config/ConfigWindow.vue";

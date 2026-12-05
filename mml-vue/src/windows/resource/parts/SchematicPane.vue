@@ -294,13 +294,14 @@ function metaLabel(item: SchematicItemDto): string {
       </p>
 
       <template v-if="detail.description">
-        <label class="field-label">{{ t("resource.detailDescription") }}</label>
+        <!-- 这两个只是小标题，没有对应的输入控件：用 p，不用 <label>（无 for 的 label 不会关联任何东西） -->
+        <p class="field-label">{{ t("resource.detailDescription") }}</p>
         <p class="schem-desc m-0 text-body text-fg leading-[1.5]">
           <FormattedText :text="detail.description" />
         </p>
       </template>
 
-      <label class="field-label">{{ t("resource.detailBlocks") }}</label>
+      <p class="field-label">{{ t("resource.detailBlocks") }}</p>
       <div v-if="detail.blocks.length" class="schem-blocks mr-[-8px] flex max-h-[260px] flex-col gap-0.5 overflow-y-auto pr-2">
         <div v-for="block in detail.blocks" :key="block.id" class="schem-block flex items-center gap-2.5 rounded-ctl p-[4px_8px] text-body hover:bg-hover">
           <span class="schem-block-id min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-fg" :title="block.id">{{ block.id }}</span>

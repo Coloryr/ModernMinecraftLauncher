@@ -13,6 +13,8 @@ const props = defineProps<{
   checked: Set<string>;
   /** 已展开的目录 key */
   expanded: Set<string>;
+  /** 正在读取子节点的目录 key */
+  loading?: Set<string>;
 }>();
 
 const emit = defineEmits<{
@@ -36,14 +38,15 @@ const total = computed(() => collectFileKeys(props.tree).length);
   <div class="files-panel flex min-h-0 flex-1 flex-col">
     <div class="files-head mx-0 mb-1.5 mt-2.5 flex items-center gap-2.5">
       <span class="files-label shrink-0 text-body font-semibold text-fg">{{ t("add.files") }}</span>
-      <span class="files-note min-w-0 flex-1 truncate text-[12px] text-dim">{{ t("add.filesSelected", { n: checked.size, total }) }}</span>
+      <span class="files-note min-w-0 flex-1 truncate text-meta text-dim">{{ t("add.filesSelected", { n: checked.size, total }) }}</span>
       <span class="files-actions flex shrink-0 gap-2">
         <button type="button" class="files-btn h-ctl cursor-pointer rounded-ctl border border-border bg-raised px-3.5 text-ctl font-semibold text-accent transition-[border-color,background] duration-150" @click="emit('set-all', true)">{{ t("add.filesAll") }}</button>
         <button type="button" class="files-btn h-ctl cursor-pointer rounded-ctl border border-border bg-raised px-3.5 text-ctl font-semibold text-accent transition-[border-color,background] duration-150" @click="emit('set-all', false)">{{ t("add.filesNone") }}</button>
       </span>
     </div>
-    <div class="file-list mb-2 min-h-0 flex-1 overflow-y-scroll rounded-card border border-border bg-bg p-1.5 [scrollbar-gutter:stable]">
-      <FileTree :nodes="tree" :checked="checked" :expanded="expanded" @toggle-file="emit('toggle-file', $event)"
+    <div class="file-tree-box mb-2 min-h-0 flex-1 overflow-y-scroll p-1.5 [scrollbar-gutter:stable]">
+      <FileTree :nodes="tree" :checked="checked" :expanded="expanded" :loading="loading"
+        @toggle-file="emit('toggle-file', $event)"
         @toggle-dir="(n: FileNode, on: boolean) => emit('toggle-dir', n, on)"
         @toggle-expand="emit('toggle-expand', $event)" @lazy-load="emit('lazy-load', $event)" />
     </div>

@@ -13,6 +13,8 @@ const {
   pickedPacks,
   packs,
   configCount,
+  baseArchive,
+  baseMode,
   folder,
   busy,
   ready,
@@ -67,6 +69,10 @@ const {
           <span class="si-change del">-{{ packChanges.removed.length }}</span>
           <span class="si-change mod">·{{ packChanges.modified.length }}</span>
         </div>
+        <div v-if="baseMode === 'archive' && baseArchive.trim()" class="si-line">
+          {{ t("serverInstance.summaryBaseArchive") }}{{ t("common.detailSep") }}
+          <code>{{ baseArchive }}</code>
+        </div>
         <div class="si-line">
           {{ t("serverInstance.folder") }}{{ t("common.detailSep") }}
           <code>{{ folder || "—" }}</code>
@@ -91,8 +97,9 @@ const {
       </div>
       <p class="field-hint">{{ t("serverInstance.packHint") }}</p>
 
-      <!-- 导出服务器包：进度条 + 当前写入的文件 -->
-      <template v-if="packing">
+      <!-- 生成与导出共用一条进度：两个任务互斥（各自的入口都先挡掉对方），
+           写成两段一模一样的标注只会在导出时跟着结果区多画一条 -->
+      <template v-if="busy || packing">
         <div class="progress-track">
           <div class="progress-fill" :class="{ 'is-roll': percent < 0 }"
             :style="percent < 0 ? undefined : { width: percent + '%' }" />
@@ -105,22 +112,8 @@ const {
         </div>
       </template>
 
-      <!-- 生成中：进度条 + 当前文件 -->
-      <template v-if="busy">
-        <div class="progress-track">
-          <div class="progress-fill" :class="{ 'is-roll': percent < 0 }"
-            :style="percent < 0 ? undefined : { width: percent + '%' }" />
-        </div>
-        <div class="run-info">
-          <span v-if="progress && progress.total > 0">
-            {{ progress.now }} / {{ progress.total }}
-          </span>
-          <span class="cur">{{ progress?.text }}</span>
-        </div>
-      </template>
-
-      <!-- 结果 -->
-      <template v-else-if="result">
+      <!-- 结果：导出期间保留上一轮结果，与进度条并列 -->
+      <template v-if="result">
         <div class="si-result">
           <div class="si-line">
             {{ t("serverInstance.manifest") }}{{ t("common.detailSep") }}<code>{{ result.manifest }}</code>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // OpenList 下载源窗口：选服务器 → 浏览目录 → 下载；压缩包交给「添加实例」导入。
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -134,6 +134,12 @@ async function download(node: OpenListNodeDto) {
   }
 }
 
+/** 打开「新建实例」弹窗：顺手清掉上一次浏览 / 下载留下的错误，别让旧提示落进这个弹窗 */
+function openRecord() {
+  error.value = "";
+  recordOpen.value = true;
+}
+
 /** 往 /mml/instances.json 追加一条实例记录。 */
 async function createRecord() {
   if (!recordName.value.trim() || recordBusy.value) return;
@@ -182,6 +188,14 @@ watch(serverId, async () => {
   await loadPath();
 });
 
+/** 新实例弹窗的名字输入框：打开就聚焦，省掉一次点击（弹窗里只有一个输入项） */
+const recordInput = ref<HTMLInputElement | null>(null);
+watch(recordOpen, async (open) => {
+  if (!open) return;
+  await nextTick();
+  recordInput.value?.focus();
+});
+
 useWindowRefresh(async () => {
   await loadServers();
   await loadPath();
@@ -219,7 +233,7 @@ onMounted(async () => {
           <input v-model="path" class="field-input min-w-0 flex-1" :disabled="busy || loading" spellcheck="false"
             @keyup.enter="loadPath" />
           <BaseButton size="sm" :disabled="busy || loading" @click="loadPath">{{ t("openlist.refresh") }}</BaseButton>
-          <BaseButton size="sm" :disabled="busy || loading" @click="recordOpen = true">{{ t("openlist.newInstance") }}</BaseButton>
+          <BaseButton size="sm" :disabled="busy || loading" @click="openRecord">{{ t("openlist.newInstance") }}</BaseButton>
           <BaseButton size="sm" :disabled="busy || loading" @click="showRecords">{{ t("openlist.instances") }}</BaseButton>
         </div>
 
@@ -252,7 +266,7 @@ onMounted(async () => {
     <BaseModal v-if="recordOpen" :title="t('openlist.newInstanceTitle')" :close-disabled="recordBusy"
       @close="recordOpen = false">
       <p class="modal-text">{{ t("openlist.newInstanceText") }}</p>
-      <input v-model="recordName" class="field-input" :disabled="recordBusy" maxlength="60"
+      <input ref="recordInput" v-model="recordName" class="field-input" :disabled="recordBusy" maxlength="60"
         :placeholder="t('openlist.instanceNamePlaceholder')" />
       <div class="modal-actions">
         <BaseButton :disabled="recordBusy" @click="recordOpen = false">{{ t("actions.cancel") }}</BaseButton>
@@ -282,6 +296,11 @@ onMounted(async () => {
 <style scoped>
 .openlist-window {
   padding: 14px 16px 16px;
+}
+
+/* 背景图模式下窗口根是透明的：列表只有描边没有底色，行文字直接压在图上读不了 */
+html.has-bg .openlist-list {
+  background: var(--bg);
 }
 
 .openlist-row {

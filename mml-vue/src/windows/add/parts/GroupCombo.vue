@@ -45,7 +45,8 @@ function pick(name: string) {
 
 <template>
   <div class="group-combo relative">
-    <input :value="modelValue" class="field-input" :placeholder="t('add.groupPlaceholder')" spellcheck="false"
+    <!-- 本组件只在添加实例窗口出现一次，固定 id 给外层 label 的 for 用 -->
+    <input id="add-group" :value="modelValue" class="field-input" :placeholder="t('add.groupPlaceholder')" spellcheck="false"
       autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="open" @input="onInput"
       @focus="emit('update:open', true)" @blur="emit('update:open', false)" />
     <Transition name="drop">

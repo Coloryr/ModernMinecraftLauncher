@@ -44,7 +44,7 @@ const subRolling = computed(() => !!props.progress.subText && props.progress.sub
           :style="mainRolling ? undefined : { width: percent + '%' }" />
       </div>
       <template v-if="progress.subText || progress.subTotal">
-        <div class="install-sub mt-1 truncate text-[12px] text-dim" v-tip="progress.subText || ''">{{ shortPath(progress.subText || "") }}</div>
+        <div class="install-sub mt-1 truncate text-meta text-dim" v-tip="progress.subText || ''">{{ shortPath(progress.subText || "") }}</div>
         <div class="progress-track sub">
           <div class="progress-fill" :class="{ 'is-roll': subRolling }"
             :style="subRolling ? undefined : { width: subPercent + '%' }" />
@@ -58,14 +58,14 @@ const subRolling = computed(() => !!props.progress.subText && props.progress.sub
 
 .progress-track {
   height: 8px;
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--bg-hover);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--accent-grad);
   transition: width 0.3s;
 }

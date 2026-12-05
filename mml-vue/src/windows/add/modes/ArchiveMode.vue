@@ -61,9 +61,9 @@ watch(
 </script>
 
 <template>
-  <label class="field-label">{{ t("add.archive") }} <span class="req">*</span></label>
+  <label class="field-label" for="add-archive">{{ t("add.archive") }} <span class="req">*</span></label>
   <div class="path-row">
-    <input ref="pathInput" :value="path" class="field-input" :class="{ 'is-invalid': invalid }"
+    <input id="add-archive" ref="pathInput" :value="path" class="field-input" :class="{ 'is-invalid': invalid }"
       :placeholder="t('add.archivePlaceholder')" spellcheck="false" autocomplete="off"
       @input="emit('update:path', ($event.target as HTMLInputElement).value)" />
     <BaseButton class="pick-btn" size="sm" variant="accent" @click="emit('pick')">{{ t("add.browse") }}</BaseButton>
@@ -79,8 +79,8 @@ watch(
 
   <template v-if="phase === 'idle' && tree.length">
     <!-- 压缩包类型决定按普通包还是整合包安装，放到文件列表上面 -->
-    <label class="field-label">{{ t("add.packType") }}</label>
-    <select :value="packType" class="field-select pack-type mb-2"
+    <label class="field-label" for="add-pack-type">{{ t("add.packType") }}</label>
+    <select id="add-pack-type" :value="packType" class="field-select pack-type mb-2"
       @change="emit('update:packType', ($event.target as HTMLSelectElement).value)">
       <option v-for="p in packTypes" :key="p" :value="p">{{ t(`add.pack.${p}`) }}</option>
     </select>

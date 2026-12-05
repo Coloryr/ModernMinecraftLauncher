@@ -9,6 +9,8 @@ export type ServerInstanceOptionsDto = {
   mods: ServerInstancePickDto[],
   configs: ServerInstanceConfigDto[],
   baseFiles: string[],
+  baseArchive: string,
+  baseArchiveType: string,
   resourcePacks: ServerInstancePickDto[],
   custom: ServerInstanceCustomDto[],
   sources: string[],
@@ -33,6 +35,7 @@ export type ServerInstanceCustomDto = {
   path: string,
   action: string,
   content: string | null,
+  generation: number,
 };
 
 export type ServerInstancePickDto = {
@@ -83,6 +86,8 @@ export type ServerInstanceMetaDto = {
   url: string,
   folder: string,
   baseFiles: string[],
+  baseArchive: string,
+  baseArchiveType: string,
   configs: ServerInstanceConfigDto[] | null,
   modTexts: Record<string, string>,
   custom: ServerInstanceCustomDto[],

@@ -162,6 +162,8 @@ async function onSourceChange() {
 async function loadSources() {
   const mine = ++sourcesSeq;
   if (!inTauri) return;
+  // 挂载到候选回来这段也按"加载中"算：否则会先闪一句"没有匹配的包"，马上又变回加载中
+  optionsLoading.value = true;
   try {
     const list = await commands.javaDownload.getTypes();
     if (mine !== sourcesSeq) return;
@@ -173,6 +175,9 @@ async function loadSources() {
   } catch (e) {
     if (mine !== sourcesSeq) return;
     showToast(tErr(e));
+  } finally {
+    // 没拿到任何源（或拉失败）时不会有 loadOptions 来收尾，这里保住"加载中"不会一直挂着
+    if (mine === sourcesSeq && !source.value) optionsLoading.value = false;
   }
 }
 
@@ -326,36 +331,36 @@ async function loadList() {
     <div class="java-download-body flex h-full flex-col overflow-y-auto">
       <div class="field-row flex flex-wrap gap-2.5">
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
-          <label class="field-label whitespace-nowrap">{{ t("winJavaDownload.source") }}</label>
-          <select v-model="source" class="field-select" :disabled="optionsLoading" @change="onSourceChange">
+          <label class="field-label whitespace-nowrap" for="java-source">{{ t("winJavaDownload.source") }}</label>
+          <select id="java-source" v-model="source" class="field-select" :disabled="optionsLoading" @change="onSourceChange">
             <option v-for="s in sources" :key="s" :value="s">{{ sourceLabel(s) }}</option>
           </select>
         </div>
 
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
-          <label class="field-label whitespace-nowrap">{{ t("winJavaDownload.type") }}</label>
-          <select v-model="javaType" class="field-select" :disabled="optionsLoading" @change="loadList">
+          <label class="field-label whitespace-nowrap" for="java-type">{{ t("winJavaDownload.type") }}</label>
+          <select id="java-type" v-model="javaType" class="field-select" :disabled="optionsLoading" @change="loadList">
             <option v-for="tp in options?.types ?? []" :key="tp" :value="tp">{{ typeLabel(tp) }}</option>
           </select>
         </div>
 
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
-          <label class="field-label whitespace-nowrap">{{ t("winJavaDownload.major") }}</label>
-          <select v-model="major" class="field-select" :disabled="optionsLoading" @change="loadList">
+          <label class="field-label whitespace-nowrap" for="java-major">{{ t("winJavaDownload.major") }}</label>
+          <select id="java-major" v-model="major" class="field-select" :disabled="optionsLoading" @change="loadList">
             <option v-for="m in options?.majors ?? []" :key="m" :value="m">{{ m }}</option>
           </select>
         </div>
 
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
-          <label class="field-label whitespace-nowrap">{{ t("winJavaDownload.system") }}</label>
-          <select v-model="system" class="field-select" :disabled="optionsLoading" @change="loadList">
+          <label class="field-label whitespace-nowrap" for="java-system">{{ t("winJavaDownload.system") }}</label>
+          <select id="java-system" v-model="system" class="field-select" :disabled="optionsLoading" @change="loadList">
             <option v-for="s in options?.systems ?? []" :key="s" :value="s">{{ systemLabel(s) }}</option>
           </select>
         </div>
 
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
-          <label class="field-label whitespace-nowrap">{{ t("winJavaDownload.arch") }}</label>
-          <select v-model="arch" class="field-select" :disabled="optionsLoading" @change="loadList">
+          <label class="field-label whitespace-nowrap" for="java-arch">{{ t("winJavaDownload.arch") }}</label>
+          <select id="java-arch" v-model="arch" class="field-select" :disabled="optionsLoading" @change="loadList">
             <option v-for="a in options?.archs ?? []" :key="a" :value="a">{{ a }}</option>
           </select>
         </div>

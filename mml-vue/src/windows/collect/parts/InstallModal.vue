@@ -111,7 +111,8 @@ function summary(list: string[], limited: boolean): string {
     <p class="inst-line">{{ t("collect.installLoaders", { value: summary(loaders, hasLoaderLimit) }) }}</p>
     <p class="inst-line">{{ t("collect.installVersions", { value: summary(versions, hasVersionLimit) }) }}</p>
     <template v-if="candidates.length">
-      <label class="field-label inst-label">{{ t("collect.installTo") }}</label>
+      <!-- 目标是组件内自管的输入框，label 关联不到它：用 span，文案仍在那里 -->
+      <span class="field-label inst-label">{{ t("collect.installTo") }}</span>
       <InstanceSelect :instances="candidates" :model-value="pick" @update:model-value="pick = $event" />
     </template>
     <p v-else class="empty-tip">{{ t("collect.installNoFit") }}</p>

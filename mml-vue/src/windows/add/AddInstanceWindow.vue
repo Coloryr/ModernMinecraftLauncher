@@ -375,11 +375,13 @@ const {
   tree: folderTree,
   checked: folderChecked,
   expanded: folderExpanded,
+  loading: folderLoading,
   reset: resetFolder,
   setAll: setAllFolder,
   toggleFile: onFolderToggleFile,
   toggleDir: onFolderToggleDir,
   toggleExpand: onFolderToggleExpand,
+  setLoading: setFolderLoading,
 } = useFileTree();
 
 /** 浏览器回退：借 webkitRelativePath 拼出占位目录，内容树交给路径 watch 生成 */
@@ -656,6 +658,7 @@ async function loadFolderTree(rootPath: string) {
 /** 懒加载：展开目录时读取其子节点 */
 async function onFolderLazyLoad(node: FileNode) {
   node.lazy = false;
+  setFolderLoading(node.key, true);
   const dirPath = folderPathOf(node.key);
   try {
     node.children = await listDirNodes(dirPath, node.key);
@@ -663,6 +666,8 @@ async function onFolderLazyLoad(node: FileNode) {
     node.children = [];
     // 读失败恢复 lazy：下次展开再试一次，否则这个目录会一直是空的
     node.lazy = true;
+  } finally {
+    setFolderLoading(node.key, false);
   }
 }
 
@@ -1176,7 +1181,7 @@ onUnmounted(() => {
       <IconTabs :model-value="addMode" :tabs="ADD_TABS" :disabled="busy" @update:model-value="onTabChange" />
 
       <!-- 实例名称 + 分组 -->
-      <div class="add-card mb-3.5 rounded-[14px] border border-border bg-card px-[18px] py-4">
+      <div class="add-card mb-3.5 rounded-panel border border-border bg-card px-[18px] py-4">
         <div class="field-row-2">
           <div class="add-field">
             <label class="field-label" for="add-name">
@@ -1192,14 +1197,14 @@ onUnmounted(() => {
             <p v-if="folderScanned" class="field-hint">{{ t("add.folderNameHint") }}</p>
           </div>
           <div class="add-field">
-            <label class="field-label">{{ t("add.group") }}</label>
+            <label class="field-label" for="add-group">{{ t("add.group") }}</label>
             <GroupCombo v-model="addGroup" v-model:open="groupOpen" :groups="groups" />
           </div>
         </div>
       </div>
 
       <!-- 模式内容（各模式组件见 modes/ 目录） -->
-      <div class="add-card add-card-content mb-3.5 min-h-[180px] rounded-[14px] border border-border bg-card px-[18px] py-4"
+      <div class="add-card add-card-content mb-3.5 min-h-[180px] rounded-panel border border-border bg-card px-[18px] py-4"
         :class="{ 'flex min-h-0 flex-1 flex-col': addMode === 'archive' || addMode === 'folder' }">
         <NewMode v-if="addMode === 'new'" :versions="filteredVersions" :versions-loaded="versions.length > 0"
           :ver-loading="verLoading" :ver-types="verTypes" :version-types="versionTypes" :new-version="newVersion"
@@ -1219,7 +1224,8 @@ onUnmounted(() => {
           @pick="pickArchive" @toggle-file="onArchiveToggleFile" @toggle-dir="onArchiveToggleDir"
           @toggle-expand="onArchiveToggleExpand" @set-all="setAllArchive" @update:pack-type="addPackType = $event" />
         <FolderMode v-else-if="addMode === 'folder'" :path="addFolderPath" :tree="folderTree" :checked="folderChecked"
-          :expanded="folderExpanded" :found="folderFound" :picked="folderPicked" :scanning="folderScanning"
+          :expanded="folderExpanded" :loading="folderLoading" :found="folderFound" :picked="folderPicked"
+          :scanning="folderScanning"
           :scan-error="folderScanError" :invalid="addErrorField === 'folder'"
           :error="addErrorField === 'folder' ? addError : ''" @update:path="addFolderPath = $event" @pick="pickFolder"
           @rescan="scanFolder" @toggle-instance="toggleFoundInstance" @set-all-instances="setAllFoundInstances"
@@ -1254,9 +1260,9 @@ onUnmounted(() => {
 
     <!-- 选完目录的二次确认：读目录 = 读磁盘，先问一句再扫 -->
     <BaseModal v-if="scanAsk" :title="t('add.folderAskTitle')" :closable="false" @close="scanAsk = ''">
-      <p class="confirm-text m-0 break-all text-title leading-[1.6] text-fg">{{ t("add.folderAskText", { path: scanAsk }) }}</p>
+      <p class="modal-text break-all">{{ t("add.folderAskText", { path: scanAsk }) }}</p>
       <div class="modal-actions">
-        <BaseButton variant="accent" @click="scanAsk = ''">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton @click="scanAsk = ''">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="confirmScan">{{ t("add.folderAllow") }}</BaseButton>
       </div>
     </BaseModal>
@@ -1264,7 +1270,7 @@ onUnmounted(() => {
     <!-- 导入文件夹前：源目录带 assets / libraries，问是否合并进启动器自己的目录 -->
     <BaseModal v-if="folderDataAsk" :title="t('add.folderDataTitle')" :closable="false"
       @close="folderDataAsk = null">
-      <p class="confirm-text m-0 break-all text-title leading-[1.6] text-fg">{{ folderDataText }}</p>
+      <p class="modal-text break-all">{{ folderDataText }}</p>
       <div class="modal-actions">
         <BaseButton @click="resolveFolderData(false)">{{ t("add.folderDataSkip") }}</BaseButton>
         <BaseButton variant="primary" @click="resolveFolderData(true)">{{ t("add.folderDataCopy") }}</BaseButton>

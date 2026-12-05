@@ -98,8 +98,9 @@ function offsetOf(index: number): number {
  *
  * - `index`: 行下标，越界时什么都不做
  * - `align`: `nearest` 只在看不见时滚，`center` 居中
+ * - `topInset`: 顶部被吸顶头挡住的像素数，单位 px；`nearest` 向上滚时多让出这段
  */
-function scrollToIndex(index: number, align: "nearest" | "center" = "nearest") {
+function scrollToIndex(index: number, align: "nearest" | "center" = "nearest", topInset = 0) {
   const box = container.value;
   const rows = root.value;
   if (!box || !rows || index < 0 || index >= props.count) return;
@@ -110,7 +111,8 @@ function scrollToIndex(index: number, align: "nearest" | "center" = "nearest") {
   if (align === "center") {
     box.scrollTop = top + h / 2 - box.clientHeight / 2;
   } else if (top < box.scrollTop) {
-    box.scrollTop = top;
+    // 从下方往上滚时目标行会贴到顶部，被吸顶头盖住；多让出 topInset 才看得见
+    box.scrollTop = Math.max(0, top - topInset);
   } else if (top + h > box.scrollTop + box.clientHeight) {
     box.scrollTop = top + h - box.clientHeight;
   }

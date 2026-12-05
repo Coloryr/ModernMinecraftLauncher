@@ -1138,12 +1138,12 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
                 </div>
                 <div class="card-text min-w-0 flex-1">
                   <!-- 搜索命中的那截给底色：看不出"为什么这条被搜出来"最难用 -->
-                  <div class="card-name truncate text-[13.5px] font-semibold leading-[1.35] text-fg" v-tip="item.name">
+                  <div class="card-name truncate text-title font-semibold leading-[1.35] text-fg" v-tip="item.name">
                     <HighlightText :text="item.name" :query="keyword" />
                   </div>
-                  <div class="card-meta mt-1 text-[12px] text-dim">{{ item.source }} · {{ item.fileType }}</div>
+                  <div class="card-meta mt-1 text-body text-dim">{{ item.source }} · {{ item.fileType }}</div>
                   <!-- 项目 ID 与收藏时间：ID 用来回源对项目，时间是"多早收的"的线索 -->
-                  <div class="card-sub mt-0.5 flex items-center justify-between gap-2 text-[11px] text-dim">
+                  <div class="card-sub mt-0.5 flex items-center justify-between gap-2 text-meta text-dim">
                     <span class="card-pid truncate font-[Cascadia_Code,Consolas,monospace]" v-tip="item.pid">{{ item.pid }}</span>
                     <span v-if="item.favTime" class="card-time shrink-0 whitespace-nowrap">
                       {{ t("collect.favTime", { time: formatMinute(item.favTime) }) }}
@@ -1151,9 +1151,10 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
                   </div>
                 </div>
                 <span class="card-acts flex shrink-0 items-center gap-0.5" @pointerdown.stop>
+                  <!-- 只有图标：v-tip 之外补 aria-label -->
                   <button
                     class="card-act flex h-ctl w-ctl cursor-pointer items-center justify-center rounded-ctl border-0 bg-transparent p-0 text-dim transition-colors duration-[120ms]"
-                    v-tip="t('collect.openUrl')" @click.stop="openUrl(item)">
+                    v-tip="t('collect.openUrl')" :aria-label="t('collect.openUrl')" @click.stop="openUrl(item)">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"
                       stroke-linecap="round" stroke-linejoin="round">
                       <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
@@ -1174,7 +1175,7 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
               <AsyncImage v-if="iconOf(collectDragItem)" :src="iconOf(collectDragItem)" />
               <GlyphIcon v-else class="card-icon-none text-dim" name="image" :size="22" />
             </div>
-            <span class="card-name truncate text-[13.5px] font-semibold leading-[1.35] text-fg">{{ collectDragItem.name }}</span>
+            <span class="card-name truncate text-title font-semibold leading-[1.35] text-fg">{{ collectDragItem.name }}</span>
           </DragGhost>
         </div>
       </div>
@@ -1197,8 +1198,8 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
       <!-- 纯文本输入：用 .field-input。别挂 .field-select —— 那个类除了尺寸还带
            右侧下拉箭头，即 padding-right: 28px 加 --select-arrow 背景图，输入框上会
            凭空多出一个"能点开下拉"的箭头；主窗口同款弹窗用的就是 .field-input -->
-      <input v-model="newGroupName" class="field-input" :placeholder="t('collect.groupPlaceholder')" spellcheck="false"
-        @keydown.enter="confirmAddGroup" />
+      <input v-model="newGroupName" class="field-input" autofocus :placeholder="t('collect.groupPlaceholder')"
+        spellcheck="false" @keydown.enter="confirmAddGroup" />
       <div class="modal-actions">
         <BaseButton @click="cancelAddGroup">{{ t("add.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="confirmAddGroup">{{ t("actions.confirm") }}</BaseButton>

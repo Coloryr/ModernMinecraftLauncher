@@ -48,10 +48,12 @@ function submit() {
 
 <template>
   <BaseModal :title="t('resource.renameTitle')" :closable="false" @close="emit('close')">
-    <label class="field-label">{{ t("resource.renameName") }}</label>
-    <input ref="input" v-model="value" class="field-input" spellcheck="false" autocomplete="off"
-      @keydown.enter.prevent="submit" @keydown.esc.prevent="emit('close')" />
-    <p class="field-desc">{{ t("resource.renameDesc", { name: props.name }) }}</p>
+    <label class="field-label" for="resource-rename-input">{{ t("resource.renameName") }}</label>
+    <input id="resource-rename-input" ref="input" v-model="value" class="field-input" spellcheck="false"
+      autocomplete="off" @keydown.enter.prevent="submit" @keydown.esc.prevent="emit('close')" />
+    <!-- 这里是全局 .field-hint：.field-desc 只在设置窗口的 .settings-layout 下定义过，
+         弹窗是 Teleport 到 body 的，挂着它等于没有样式 -->
+    <p class="field-hint">{{ t("resource.renameDesc", { name: props.name }) }}</p>
     <div class="modal-actions">
       <BaseButton @click="emit('close')">{{ t("resource.cancel") }}</BaseButton>
       <BaseButton variant="accent" @click="submit">{{ t("resource.renameOk") }}</BaseButton>

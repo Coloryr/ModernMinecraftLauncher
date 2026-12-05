@@ -164,7 +164,7 @@ async function copyId() {
             <div class="detail-id">
               <code class="detail-code"><HighlightText :text="block.id" :query="keyword" /></code>
               <BaseButton class="detail-copy" size="sm" variant="ghost" v-tip="t('blocks.copyId')"
-                @click="copyId">
+                :aria-label="t('blocks.copyId')" @click="copyId">
                                 <GlyphIcon name="copy" :size="14" />
               </BaseButton>
             </div>
@@ -190,10 +190,11 @@ async function copyId() {
       <BaseButton v-if="removable" class="detail-remove" variant="danger" @click="emit('remove')">
         {{ t("blocks.remove") }}
       </BaseButton>
+      <!-- 与其它弹窗同一口径：次要在前、主操作排最右 -->
+      <BaseButton @click="emit('close')">{{ t("blocks.close") }}</BaseButton>
       <BaseButton variant="primary" :disabled="busy" @click="emit('set-icon', iconFace())">
         {{ t("blocks.setIcon") }}
       </BaseButton>
-      <BaseButton @click="emit('close')">{{ t("blocks.close") }}</BaseButton>
     </div>
   </BaseModal>
 </template>

@@ -4,7 +4,7 @@
 // 选中规则与后端一致：修饰键按 Control → Shift → Alt 的顺序排在前面，主键放最后，
 // 存成加号连接的字符串；后端按下按这个顺序发、松开按反序发。
 // 键盘键可以直接按物理键盘选中，按住修饰键再按主键就是组合；鼠标与滚轮只能点选。
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import { t } from "../../../lib/i18n";
@@ -347,6 +347,10 @@ watch(open, (value) => {
 
 onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 
+// 单窗口模式切走时窗口被缓存：弹窗被 pageActive 藏起来，但捕获阶段的键盘监听还在，
+// 不关掉的话在别的页面上所有按键都会被它吞掉
+onDeactivated(close);
+
 </script>
 <template>
   <div class="ap">
@@ -357,7 +361,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 
     <BaseModal v-if="open" :title="t('winGamepad.actionTitle')" :width="720" :closable="false"
       @close="close">
-      <p class="field-desc">{{ t("winGamepad.actionHint") }}</p>
+      <p class="modal-text">{{ t("winGamepad.actionHint") }}</p>
 
       <div class="ap-layout">
         <!-- 主键盘：按真实键盘的行与宽度排，后端不支持的键只占位 -->
@@ -418,7 +422,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
         <span v-if="order.length" class="ap-order-key">{{ orderText }}</span>
         <span v-else class="ap-order-empty">{{ t("winGamepad.pickEmpty") }}</span>
         <span class="ap-gap" />
-        <BaseButton v-if="order.length" size="sm" variant="ghost" @click="reset">
+        <BaseButton v-if="order.length" size="sm" @click="reset">
           {{ t("winGamepad.pickReset") }}
         </BaseButton>
       </div>
@@ -434,32 +438,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 </template>
 
 <style scoped>
-.ap-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--ctl-h);
-  width: 100%;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--ctl-radius);
-  background: var(--bg-card);
-  color: var(--text);
-  font-size: var(--ctl-font);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.ap-chip:hover {
-  border-color: var(--accent);
-}
-
-.ap-chip-hint {
-  margin-left: auto;
-  color: var(--text-dim);
-}
-
 /* 三块并排：主键盘 / 编辑键 / 方向键 */
 .ap-layout {
   display: flex;
@@ -502,7 +480,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
   transition: border-color 0.12s, background 0.12s, color 0.12s;
 }
 
-.ap-key:hover {
+.ap-key:hover:not(:disabled) {
   border-color: var(--accent);
 }
 

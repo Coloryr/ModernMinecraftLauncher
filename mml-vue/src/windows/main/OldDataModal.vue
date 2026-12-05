@@ -113,7 +113,7 @@ function onSkip(which: "colormc" | "minecraft") {
 /* 来源路径：等宽 + 任意位置断行（长路径不该撑破弹窗） */
 .old-modal :deep(.src) {
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text);
   word-break: break-all;
 }
@@ -174,14 +174,14 @@ function onSkip(which: "colormc" | "minecraft") {
 .old-modal :deep(.bar) {
   height: 6px;
   margin: 10px 0 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   overflow: hidden;
   background: var(--bg-hover);
 }
 
 .old-modal :deep(.bar-fill) {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--accent-grad, var(--accent));
   transition: width 0.15s ease;
 }
@@ -205,7 +205,7 @@ function onSkip(which: "colormc" | "minecraft") {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-dim);
 }
 
@@ -241,7 +241,7 @@ function onSkip(which: "colormc" | "minecraft") {
 }
 
 .old-modal :deep(.compat-head) {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-dim);
   margin-bottom: 4px;
 }
@@ -255,9 +255,9 @@ function onSkip(which: "colormc" | "minecraft") {
 
 .old-modal :deep(.tag) {
   flex: none;
-  padding: 1px 7px;
-  border-radius: 6px;
-  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
   background: var(--bg-hover);
   color: var(--text-dim);
   white-space: nowrap;
@@ -275,7 +275,7 @@ function onSkip(which: "colormc" | "minecraft") {
 
 .old-modal :deep(.names) {
   min-width: 0;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-dim);
   line-height: 1.7;
 }

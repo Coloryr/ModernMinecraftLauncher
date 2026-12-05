@@ -96,9 +96,9 @@ async function removeGroup() {
       <!-- 手动添加：输入名字和路径 -->
       <div class="java-add-row">
         <input v-model="newJavaName" class="field-input java-add-name" :placeholder="t('winSettings.javaName')"
-          spellcheck="false" autocomplete="off" />
+          :aria-label="t('winSettings.javaName')" spellcheck="false" autocomplete="off" />
         <input v-model="newJavaPath" class="field-input field-grow" :placeholder="t('winSettings.javaPath')"
-          spellcheck="false" autocomplete="off" />
+          :aria-label="t('winSettings.javaPath')" spellcheck="false" autocomplete="off" />
         <!-- 这两枚只放图标：文字走 tooltip 与读屏名，输入框才有地方 -->
         <button class="ui-btn-icon" :disabled="scanning || scanningDir" v-tip="t('args.browse')"
           :aria-label="t('args.browse')" @click="browseJava">
@@ -133,7 +133,7 @@ async function removeGroup() {
       <div v-if="importingJava || importProgress" class="java-progress">
         <span class="java-progress-label">{{ t("winSettings.javaImporting") }}</span>
         <div class="java-progress-track">
-          <div class="java-progress-fill" :class="{ rolling: !importProgress?.total }"
+          <div class="java-progress-fill" :class="{ 'is-roll': !importProgress?.total }"
           :style="importProgress?.total ? { width: importPercent + '%' } : undefined" />
         </div>
         <span class="java-progress-text">{{ importProgress ? `${importProgress.now}/${importProgress.total}` : ""
@@ -142,7 +142,7 @@ async function removeGroup() {
           importProgress.subText }}</span>
       </div>
 
-      <div v-if="javaList.length === 0" class="java-empty">{{ t("winSettings.javaNone") }}</div>
+      <div v-if="javaList.length === 0" class="empty-tip">{{ t("winSettings.javaNone") }}</div>
       <!-- 按发行商分组：每组是一条与实例设置同款的折叠卡片，不再套一层白底面板 -->
       <template v-else>
         <div v-for="g in javaGroups" :key="g.vendor" class="java-type collapse-card">
@@ -190,22 +190,22 @@ async function removeGroup() {
     <BaseModal v-if="confirmRemoveGroup" :title="t('winSettings.javaRemoveGroup', { vendor: confirmRemoveGroup.vendor })"
       below-titlebar :closable="false"
       @close="confirmRemoveGroup = null">
-      <p class="field-desc">
+      <p class="modal-text">
         {{ t("winSettings.javaRemoveGroupConfirm", { vendor: confirmRemoveGroup.vendor, n: confirmRemoveGroup.names.length }) }}
       </p>
-      <div class="set-save-row">
-        <BaseButton size="sm" @click="confirmRemoveGroup = null">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton size="sm" variant="danger" @click="removeGroup">{{ t("actions.confirm") }}</BaseButton>
+      <div class="modal-actions">
+        <BaseButton @click="confirmRemoveGroup = null">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton variant="danger" @click="removeGroup">{{ t("actions.confirm") }}</BaseButton>
       </div>
     </BaseModal>
 
     <!-- 删除全部确认 -->
     <BaseModal v-if="confirmRemoveAll" :title="t('winSettings.javaRemoveAll')" below-titlebar :closable="false"
       @close="confirmRemoveAll = false">
-      <p class="field-desc">{{ t("winSettings.javaRemoveAllConfirm") }}</p>
-      <div class="set-save-row">
-        <BaseButton size="sm" @click="confirmRemoveAll = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton size="sm" variant="danger" @click="removeAllJava">{{ t("actions.confirm") }}</BaseButton>
+      <p class="modal-text">{{ t("winSettings.javaRemoveAllConfirm") }}</p>
+      <div class="modal-actions">
+        <BaseButton @click="confirmRemoveAll = false">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton variant="danger" @click="removeAllJava">{{ t("actions.confirm") }}</BaseButton>
       </div>
     </BaseModal>
 

@@ -1091,20 +1091,20 @@ onBeforeUnmount(() => {
             <template v-if="shownTab === 'meta'">
               <div class="grid-2">
                 <div>
-                  <label class="field-label">{{ t("winExport.metaName") }}</label>
-                  <input v-model="packName" class="field-input" spellcheck="false" />
+                  <label class="field-label" for="export-meta-name">{{ t("winExport.metaName") }}</label>
+                  <input id="export-meta-name" v-model="packName" class="field-input" spellcheck="false" />
                 </div>
                 <div>
-                  <label class="field-label">{{ t("winExport.metaAuthor") }}</label>
-                  <input v-model="author" class="field-input" spellcheck="false" />
+                  <label class="field-label" for="export-meta-author">{{ t("winExport.metaAuthor") }}</label>
+                  <input id="export-meta-author" v-model="author" class="field-input" spellcheck="false" />
                 </div>
                 <div>
-                  <label class="field-label">{{ t("winExport.metaVersion") }}</label>
-                  <input v-model="version" class="field-input" spellcheck="false" />
+                  <label class="field-label" for="export-meta-version">{{ t("winExport.metaVersion") }}</label>
+                  <input id="export-meta-version" v-model="version" class="field-input" spellcheck="false" />
                 </div>
                 <div>
-                  <label class="field-label">{{ t("winExport.metaSummary") }}</label>
-                  <input v-model="summary" class="field-input" spellcheck="false" />
+                  <label class="field-label" for="export-meta-summary">{{ t("winExport.metaSummary") }}</label>
+                  <input id="export-meta-summary" v-model="summary" class="field-input" spellcheck="false" />
                 </div>
               </div>
             </template>
@@ -1223,7 +1223,7 @@ onBeforeUnmount(() => {
         {{ t("winExport.progressSaved", { file: progress.file }) }}
       </p>
       <p v-else class="error-text">{{ progress.error || t("winExport.failed") }}</p>
-      <div class="prog-actions">
+      <div class="modal-actions">
         <BaseButton v-if="!running" size="sm" variant="primary" @click="progress = null">
           {{ t("winExport.close") }}
         </BaseButton>
@@ -1234,7 +1234,7 @@ onBeforeUnmount(() => {
     <BaseModal v-if="confirmClose" :title="t('winExport.closeRunningTitle')" :closable="false"
       @close="confirmClose = false">
       <p class="delete-tip">{{ t("winExport.closeRunningConfirm") }}</p>
-      <div class="prog-actions">
+      <div class="modal-actions">
         <BaseButton @click="confirmClose = false">{{ t("winExport.keepExporting") }}</BaseButton>
         <BaseButton variant="danger" @click="cancelAndClose">{{ t("winExport.cancelExport") }}</BaseButton>
       </div>
@@ -1512,7 +1512,7 @@ html.has-bg .window-frame.export-frame {
 /* 进度弹窗：当前文件一行、进度条一行、结果另起一行 */
 .prog-file {
   margin: 0 0 10px;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1532,12 +1532,6 @@ html.has-bg .window-frame.export-frame {
   font-size: 12.5px;
   color: var(--text-dim);
   word-break: break-all;
-}
-
-.prog-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
 }
 
 .progress-track {
