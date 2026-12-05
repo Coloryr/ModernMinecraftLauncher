@@ -3,7 +3,7 @@
 use crate::{DELETE_FILE, Error, MAX_ARCHIVE, MAX_FILES, MAX_PACKAGE, MAX_UNPACKED, Manifest, Result};
 use sha1::{Digest, Sha1};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     fs::{self, File},
     io::{self, Cursor, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -349,34 +349,78 @@ fn delta_inner(
     delta_resolved(local, remote, &|name| Ok(root.join(relative_path(name)?)), verify)
 }
 
+/// 按小写去重一份清单，顺便做结构校验
+///
+/// Windows 不区分大小写：清单里只差大小写的两条指向同一个文件，不能当成两个路径。
+/// `validate_manifest` 会把它们判成重复路径，所以差异比较前先按这里去重。
+///
+/// - `manifest`: 本地清单
+///
+/// # 返回值
+///
+/// 去重后的清单；路径或哈希非法时报协议错误
+fn dedupe_case(manifest: &Manifest) -> Result<Manifest> {
+    let mut seen = HashSet::new();
+    let mut files = Manifest::new();
+    for (name, hash) in manifest {
+        relative_path(name)?;
+        if hash.len() != 40 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::new("err.cloudProtocol"));
+        }
+        if seen.insert(name.to_lowercase()) {
+            files.insert(name.clone(), hash.clone());
+        }
+    }
+    if files.len() > MAX_FILES {
+        return Err(Error::new("err.cloudLimit"));
+    }
+    Ok(files)
+}
+
 fn delta_resolved(
     local: &Manifest,
     remote: &Manifest,
     resolve: &dyn Fn(&str) -> Result<PathBuf>,
     verify: bool,
 ) -> Result<Option<Vec<u8>>> {
-    validate_manifest(local)?;
     validate_manifest(remote)?;
-    let changed: Vec<_> = local
-        .iter()
-        .filter(|(name, hash)| remote.get(*name) != Some(*hash))
-        .collect();
-    let deleted: Vec<_> = remote
+    // 同一份清单里只差大小写的两条是同一个文件（Windows 上就是同一个），保留一条
+    let local = dedupe_case(local)?;
+    // Windows 不区分大小写：两边只差大小写的记录是同一个文件，不能当成"新增一个 + 删掉一个"。
+    // 内容变了就按云端原来的写法重写那一份，键名保持不变，免得同一文件在清单里裂成两条。
+    let mut remote_lower: HashMap<String, (&String, &String)> = HashMap::new();
+    for (name, hash) in remote {
+        remote_lower.insert(name.to_lowercase(), (name, hash));
+    }
+    let local = &local;
+    // (源文件键, 包内键名, SHA1)
+    let mut changed: Vec<(&String, &String, &String)> = Vec::new();
+    for (name, hash) in local {
+        match remote_lower.get(&name.to_lowercase()) {
+            Some((remote_name, remote_hash)) if *remote_hash != hash => {
+                changed.push((name, remote_name, hash));
+            }
+            Some(_) => {}
+            None => changed.push((name, name, hash)),
+        }
+    }
+    let local_lower: HashSet<String> = local.keys().map(|name| name.to_lowercase()).collect();
+    let deleted: Vec<&String> = remote
         .keys()
-        .filter(|name| !local.contains_key(*name))
+        .filter(|name| !local_lower.contains(&name.to_lowercase()))
         .collect();
     if changed.is_empty() && deleted.is_empty() {
         return Ok(None);
     }
     let mut zip = ZipWriter::new(LimitedWriter(Cursor::new(Vec::new())));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    for (name, hash) in changed {
-        let path = resolve(name)?;
+    for (source, entry, hash) in changed {
+        let path = resolve(source)?;
         let meta = fs::symlink_metadata(&path)?;
         if meta.file_type().is_symlink() || !meta.is_file() {
             return Err(Error::new("err.cloudPath"));
         }
-        zip.start_file(name, options)?;
+        zip.start_file(entry.as_str(), options)?;
         let mut file = File::open(path)?;
         let mut hasher = Sha1::new();
         let mut buffer = [0u8; 64 * 1024];

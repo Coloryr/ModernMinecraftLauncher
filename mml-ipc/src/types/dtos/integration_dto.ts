@@ -95,5 +95,6 @@ export type CloudUploadProgressDto = {
   stage: string,
   done: number,
   total: number,
+  name: string,
 };
 

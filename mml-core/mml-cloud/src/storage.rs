@@ -555,6 +555,25 @@ impl SyncStore {
         paths: &[&str],
         name: &str,
     ) -> Result<bool> {
+        self.upload_config_selected_with(root, paths, name, &|_, _, _| {})
+            .await
+    }
+
+    /// 只上传选中的文件，并把每个文件的进度报出来
+    ///
+    /// 网盘是逐文件 PUT，几千个文件要跑几分钟，界面需要知道现在传到哪了。
+    ///
+    /// - `root`: 本地实例根目录
+    /// - `paths`: 选中的相对路径
+    /// - `name`: 实例名，写进 meta.json
+    /// - `progress`: 进度回调，参数是已完成、总数、当前文件
+    pub async fn upload_config_selected_with(
+        &self,
+        root: &Path,
+        paths: &[&str],
+        name: &str,
+        progress: &(dyn Fn(u32, u32, &str) + Sync),
+    ) -> Result<bool> {
         if paths.is_empty() {
             return Ok(false);
         }
@@ -562,9 +581,11 @@ impl SyncStore {
         if selected.is_empty() {
             return Err(Error::new("err.cloudMissing"));
         }
+        let total = selected.len() as u32;
         let mut index = self.read_config_index().await?;
         let mut changed = false;
-        for (relative, sha1) in &selected {
+        for (index_done, (relative, sha1)) in selected.iter().enumerate() {
+            progress(index_done as u32 + 1, total, relative);
             let full = root.join(archive::relative_path(relative)?);
             let size = std::fs::metadata(&full).map(|meta| meta.len()).unwrap_or(0);
             if index.files.get(relative).map(|item| &item.sha1) != Some(sha1) {

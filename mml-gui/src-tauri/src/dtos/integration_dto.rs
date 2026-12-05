@@ -194,4 +194,6 @@ pub struct CloudUploadProgressDto {
     pub done: u32,
     /// 总数；0 表示不定进度
     pub total: u32,
+    /// 当前正在传的文件（相对实例根目录）；没有具体文件时为空串
+    pub name: String,
 }

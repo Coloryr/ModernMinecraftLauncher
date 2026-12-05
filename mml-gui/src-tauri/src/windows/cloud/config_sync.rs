@@ -503,7 +503,13 @@ pub async fn resource_cloud_upload_config(
 }
 
 /// 上传进度的回报入口，没有窗口句柄时什么都不做（自动同步就是这种）
-fn report(app: &Option<AppHandle>, stage: &str, done: u32, total: u32) {
+///
+/// - `app`: 窗口句柄，空表示没有界面在等
+/// - `stage`: pack / upload / finish
+/// - `done`: 已完成数量
+/// - `total`: 总数，0 表示不定进度
+/// - `name`: 当前处理的文件，没有具体文件时传空串
+fn report(app: &Option<AppHandle>, stage: &str, done: u32, total: u32, name: &str) {
     if let Some(app) = app {
         emit_cloud_upload_progress(
             app,
@@ -511,6 +517,7 @@ fn report(app: &Option<AppHandle>, stage: &str, done: u32, total: u32) {
                 stage: stage.to_string(),
                 done,
                 total,
+                name: name.to_string(),
             },
         );
     }
@@ -523,7 +530,7 @@ pub(super) async fn upload_config_inner(
     config: CloudConfigDto,
     paths: Vec<String>,
 ) -> Result<bool, String> {
-    report(&app, "pack", 0, 0);
+    report(&app, "pack", 0, 0, "");
     let config = normalize(config)?;
     // 实例身份文件始终跟着传：界面没勾也补进来，少了它们另一台电脑拿到的是空壳
     let mut paths = paths;
@@ -558,7 +565,9 @@ pub(super) async fn upload_config_inner(
         let handle = app.clone();
         let owner = uuid.clone();
         let runtime = tokio::runtime::Handle::current();
-        let progress = move |stage: &str, done: u32, total: u32| report(&handle, stage, done, total);
+        let progress = move |stage: &str, done: u32, total: u32| {
+            report(&handle, stage, done, total, "")
+        };
         // 闭包要拿走清单，外面还要用它记账
         let batch = files.clone();
         let job = tauri::async_runtime::spawn_blocking(move || {
@@ -575,7 +584,7 @@ pub(super) async fn upload_config_inner(
         changed |= result?;
         mark_synced(&uuid, &batch)?;
     }
-    report(&app, "finish", 1, 1);
+    report(&app, "finish", 1, 1, "");
     Ok(changed)
 }
 
@@ -593,7 +602,7 @@ async fn upload_plain(
         let sync = launch_gate::begin_sync(id)?;
         let op = begin_op();
         let cancel = op.token();
-        report(app, "upload", 0, 0);
+        report(app, "upload", 0, 0, "");
         let owner = uuid.to_string();
         let remote = config.clone();
         let server = entry.clone();
@@ -611,7 +620,7 @@ async fn upload_plain(
             })
         });
         let result = job.await.map_err(|_| "err.cloudIo".to_string())?;
-        report(app, "finish", 1, 1);
+        report(app, "finish", 1, 1, "");
         return result;
     }
     let task = instance_task::begin(uuid)?;
@@ -630,7 +639,7 @@ async fn upload_plain(
         let (_task, _sync, _op) = (task, sync, op);
         runtime.block_on(async move {
             let progress = |stage: &str, done: u32, total: u32| {
-                report(&handle, stage, done, total);
+                report(&handle, stage, done, total, "");
             };
             let request = client.upload_config_selected_with(&remote, &root, &paths, &progress);
             tokio::select! {

@@ -379,14 +379,6 @@ pub(super) async fn save_download(
         .pull_save_base(&save.uuid)
         .await
         .map_err(key)?;
-    if dir.is_dir() {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|item| item.as_millis() as u64)
-            .unwrap_or(0);
-        let target = mml_cloud::backup::backup_path(&dirs.backup_saves, &save.uuid, stamp);
-        mml_cloud::backup::archive_save(&dir, &target).map_err(key)?;
-    }
     let temp = dirs.backup_saves.join(format!("restore-{}.zip", Uuid::new_v4()));
     std::fs::create_dir_all(&dirs.backup_saves).map_err(|error| error.to_string())?;
     std::fs::write(&temp, &bytes).map_err(|error| error.to_string())?;

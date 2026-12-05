@@ -64,6 +64,8 @@ const bindList = ref<CloudRemoteInstanceDto[]>([]);
 const bindLoading = ref(false);
 const expanded = ref("");
 const backups = ref<CloudBackupDto[]>([]);
+/** 备份备注：可选，填了就带着上传 */
+const backupNote = ref("");
 const configFiles = ref<CloudConfigFileDto[]>([]);
 
 type CloudTab = "instance" | "mods" | "packs" | "worlds";
@@ -619,6 +621,7 @@ async function toggleBackups(name: string, remote = "") {
   }
   expanded.value = name;
   backups.value = [];
+  backupNote.value = "";
   await run(async () => { await loadBackups(name, remote); });
 }
 
@@ -636,8 +639,9 @@ async function uploadLocalBackup(name: string, remote = "") {
 async function uploadBackup(name: string, remote = "") {
   await run(async () => {
     const current = snapshot();
-    // 备份不再要求填名字：备注留空，列表里只显示时间与体积
-    await commands.cloud.uploadBackup(props.uuid, current, name, "");
+    // 备注可选：填了带着上传，空着就直接传
+    await commands.cloud.uploadBackup(props.uuid, current, name, backupNote.value.trim());
+    backupNote.value = "";
     showToast(t("cloud.backupUploaded"));
     await loadBackups(name, remote);
     status.value = await commands.cloud.status(props.uuid, current);
@@ -956,8 +960,10 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                 <div class="cloud-backups-head">
                   <strong>{{ t("cloud.backupsTitle") }}</strong>
                   <span class="cloud-group-count">{{ t("cloud.backupCount", { backups: row.remote?.backups ?? 0 }) }}</span>
-                  <BaseButton size="sm" class="ml-auto" :disabled="busy"
-                    @click="uploadBackup(row.name, row.remote?.uuid ?? '')">
+                  <!-- 备注可选：填了就带着上传，不填直接传，列表里只显示时间与体积 -->
+                  <input v-model="backupNote" class="field-input cloud-backup-note" :disabled="busy" maxlength="80"
+                    :aria-label="t('cloud.backupNote')" :placeholder="t('cloud.backupNotePlaceholder')" />
+                  <BaseButton size="sm" :disabled="busy" @click="uploadBackup(row.name, row.remote?.uuid ?? '')">
                     {{ t("cloud.backupUpload") }}
                   </BaseButton>
                 </div>
@@ -1274,6 +1280,18 @@ html.has-material .cloud-body {
   align-items: center;
   gap: 8px;
   padding-bottom: 2px;
+}
+
+/* 备份备注输入框：可选，宽度收窄，左侧自动顶开 */
+.cloud-backup-note {
+  flex: 0 1 190px;
+  min-width: 96px;
+  margin-left: auto;
+  height: var(--ctl-h);
+}
+
+.cloud-backups-head .ui-btn {
+  flex-shrink: 0;
 }
 
 .cloud-backup {

@@ -90,13 +90,9 @@ pub async fn resource_cloud_transfer(
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(id)?;
     let instance = parse_instance(&uuid)?;
-    let (dir, base, backup_root) = {
+    let (dir, base) = {
         let game = instance.read().unwrap();
-        (
-            game.get_saves_path().join(&name),
-            game.get_base_path(),
-            game.get_backup_path(),
-        )
+        (game.get_saves_path().join(&name), game.get_base_path())
     };
     let client = client(&config)?;
     let op = begin_op();
@@ -143,17 +139,6 @@ pub async fn resource_cloud_transfer(
                                 })
                             })
                             .ok_or_else(|| "err.cloudMissing".to_string())?;
-                        // 覆盖前先在本机留一份压缩包，压缩包直接落盘，不占内存
-                        if dir.is_dir() {
-                            let stamp = std::time::SystemTime::now()
-                                .duration_since(std::time::UNIX_EPOCH)
-                                .map(|item| item.as_millis() as u64)
-                                .unwrap_or(0);
-                            let target =
-                                mml_cloud::backup::backup_path(&backup_root, &meta.uuid, stamp);
-                            mml_cloud::backup::archive_save(&dir, &target)
-                                .map_err(|error| error.text())?;
-                        }
                         // 大存档按文件清单逐个取，只下载变化的文件
                         let changed = client
                             .download_save(&config.remote_uuid, &meta.uuid, &dir)

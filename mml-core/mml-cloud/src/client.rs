@@ -535,6 +535,14 @@ impl Client {
             if !meta.is_file() {
                 continue;
             }
+            // 云端已有只差大小写的记录时把它换成这一份：同一个文件不能占两条键
+            if let Some(old) = effective
+                .keys()
+                .find(|key| key.eq_ignore_ascii_case(name))
+                .cloned()
+            {
+                effective.remove(&old);
+            }
             effective.insert(name.clone(), archive::hash_file(&path)?);
         }
         // 上面刚把每个选中文件的哈希算过一遍，这里不再重复读文件校验

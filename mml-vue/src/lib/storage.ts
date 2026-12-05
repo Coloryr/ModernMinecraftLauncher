@@ -69,6 +69,12 @@ export const KEYS = {
   locale: "mml.locale",
   /** 设置窗口上次所在的页签 */
   settingsTab: "mml.settingsTab",
+  /**
+   * 云同步窗口每台实例上次选中的服务器（JSON，键是实例 uuid，值是服务器 id）
+   *
+   * 选择本身不改绑定，所以不记一份的话，窗口每次打开都会按绑定回到原来那台服务器。
+   */
+  cloudServerPick: "mml.cloudServerPick",
   /** 图标裁剪上次选的边长 */
   iconPickSize: "mml.iconPickSize",
   /** 左侧分类栏宽度，单位 px（资源管理 / 资源收藏 / 方块列表共用一份） */
