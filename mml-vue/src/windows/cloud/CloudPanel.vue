@@ -299,14 +299,17 @@ const rows = computed(() => {
   return [...names].sort((a, b) => a.localeCompare(b)).map((name) => {
     const local = saves.value.find((save) => save.dir === name);
     const remote = status.value?.worlds.find((world) => world.name === name);
-    // 有云端就以云端更新时间为准，只有本地时退到上次游玩时间
-    const updatedAt = remote ? Date.parse(remote.time) : (local?.lastPlayed ?? 0);
+    // 云端只有历史备份时存档内容是空的：这种记录不算云端有这份存档
+    const content = remote && (remote.files > 0 || remote.size > 0) ? remote : undefined;
+    // 有云端内容就以云端更新时间为准；只有备份或只有本地时退到上次游玩时间
+    const updatedAt = content ? Date.parse(content.time) : (local?.lastPlayed ?? 0);
     const title = stripFormatting(local?.levelName || name);
     return {
       name,
       local,
       remote,
-      state: stateOf(local, remote),
+      content: !!content,
+      state: stateOf(local, content),
       icon: remote?.icon || local?.icon || "",
       // 云端没有显示名时用目录名，目录名就是存档名
       title,
@@ -526,13 +529,8 @@ async function setEnabled(enabled: boolean) {
 const running = computed(() => status.value?.running ?? false);
 const lockReason = computed(() => (running.value ? t("cloud.instanceRunningHint") : ""));
 
-/** 新建云端实例：先弹确认，再显示创建中的动画，失败走错误弹窗 */
-const createOpen = ref(false);
+/** 新建云端实例：直接建，创建中的提示挂在按钮旁边，失败走错误弹窗 */
 const creating = ref(false);
-
-function openCreate() {
-  createOpen.value = true;
-}
 
 async function createInstance() {
   if (creating.value) return;
@@ -542,7 +540,6 @@ async function createInstance() {
       config.value = await commands.cloud.newInstance(props.uuid, props.serverId);
       status.value = await commands.cloud.status(props.uuid, snapshot());
       await syncConfigFiles();
-      createOpen.value = false;
       showToast(t("cloud.created"));
     });
   } finally {
@@ -632,6 +629,8 @@ async function toggleBackups(name: string, remote = "") {
   expanded.value = name;
   backups.value = [];
   backupNote.value = "";
+  // 云端还没有这份存档就没有备份可列，省掉一次必然失败的请求
+  if (!remote) return;
   await run(async () => { await loadBackups(name, remote); });
 }
 
@@ -639,11 +638,14 @@ async function uploadBackup(name: string, remote = "") {
   await run(async () => {
     const current = snapshot();
     // 备注可选：填了带着上传，空着就直接传
-    await commands.cloud.uploadBackup(props.uuid, current, name, backupNote.value.trim());
+    const note = backupNote.value.trim();
+    // 云端还没有存档内容时服务端没有东西可另存，改按本地目录打包并建出记录
+    if (remote) await commands.cloud.uploadBackup(props.uuid, current, name, note);
+    else await commands.cloud.uploadLocalBackup(props.uuid, current, name, note);
     backupNote.value = "";
     showToast(t("cloud.backupUploaded"));
-    await loadBackups(name, remote);
     status.value = await commands.cloud.status(props.uuid, current);
+    await loadBackups(name, remote);
   });
 }
 
@@ -805,9 +807,10 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
               <p class="field-hint">{{ t("cloud.bindHint") }}</p>
               <div class="cloud-actions flex flex-wrap gap-2">
                 <BaseButton size="sm" :disabled="busy || running" :aria-label="t('cloud.createInstance')"
-                  v-tip="lockReason" @click="openCreate">{{ t("cloud.createInstance") }}</BaseButton>
+                  v-tip="lockReason" @click="createInstance">{{ t("cloud.createInstance") }}</BaseButton>
                 <BaseButton size="sm" :disabled="busy || running" :aria-label="t('cloud.bindExisting')"
                   v-tip="lockReason" @click="openBind">{{ t("cloud.bindExisting") }}</BaseButton>
+                <p v-if="creating" class="field-hint" role="status">{{ t("cloud.creating") }}</p>
               </div>
             </div>
 
@@ -938,28 +941,29 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   </div>
                   <div class="cloud-world-foot">
                     <p class="cloud-world-sum">
-                      <template v-if="row.remote">
-                        {{ row.remote.files === 0
-                          ? t("cloud.remoteSizeOnly", { size: formatSize(row.remote.size) })
-                          : t("cloud.remoteSize", { size: formatSize(row.remote.size), files: row.remote.files }) }}
-                        <template v-if="row.remote.backups">
-                          · {{ t("cloud.backupCount", { backups: row.remote.backups }) }}
-                        </template>
+                      <template v-if="row.content">
+                        {{ row.remote?.files === 0
+                          ? t("cloud.remoteSizeOnly", { size: formatSize(row.remote?.size ?? 0) })
+                          : t("cloud.remoteSize", { size: formatSize(row.remote?.size ?? 0), files: row.remote?.files ?? 0 }) }}
                       </template>
                       <template v-else>{{ t("cloud.notUploaded") }}</template>
+                      <!-- 备份数与存档内容分开算：只传过备份时也要显示 -->
+                      <template v-if="row.remote?.backups">
+                        · {{ t("cloud.backupCount", { backups: row.remote.backups }) }}
+                      </template>
                     </p>
                     <!-- 只留这份存档当前能做的操作：只在本地就没有下载与删除云端 -->
                     <div class="cloud-actions">
                       <BaseButton v-if="row.local" size="sm" :disabled="busy || running" v-tip="lockReason"
-                        @click="row.remote
+                        @click="row.content
                           ? request(row.name, 'upload', undefined, row.remote?.uuid ?? '')
                           : transferNow(row.name, 'upload', '')">{{
                           t("cloud.upload") }}</BaseButton>
-                      <BaseButton v-if="kind === 'mml' && row.remote" size="sm"
+                      <BaseButton v-if="kind === 'mml'" size="sm"
                         :class="{ 'is-open': expanded === row.name }" :disabled="busy" @click="toggleBackups(row.name, row.remote?.uuid ?? '')">
-                        {{ t("cloud.showBackups") }} ({{ row.remote.backups }})
+                        {{ t("cloud.showBackups") }}<template v-if="row.remote"> ({{ row.remote.backups }})</template>
                       </BaseButton>
-                      <BaseButton v-if="row.remote" size="sm" :disabled="busy || running" v-tip="lockReason"
+                      <BaseButton v-if="row.content" size="sm" :disabled="busy || running" v-tip="lockReason"
                         @click="row.local
                           ? request(row.name, 'download', undefined, row.remote?.uuid ?? '')
                           : transferNow(row.name, 'download', row.remote?.uuid ?? '')">{{
@@ -978,7 +982,9 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   <!-- 备注可选：填了就带着上传，不填直接传，列表里只显示时间与体积 -->
                   <input v-model="backupNote" class="field-input cloud-backup-note" :disabled="busy" maxlength="80"
                     :aria-label="t('cloud.backupNote')" :placeholder="t('cloud.backupNotePlaceholder')" />
-                  <BaseButton size="sm" :disabled="busy" @click="uploadBackup(row.name, row.remote?.uuid ?? '')">
+                  <!-- 云端没有内容时这份备份要从本地目录打包，游戏跑着就不让点 -->
+                  <BaseButton size="sm" :disabled="busy || (running && !row.content)" v-tip="lockReason"
+                    @click="uploadBackup(row.name, row.content ? row.remote?.uuid ?? '' : '')">
                     {{ t("cloud.backupUpload") }}
                   </BaseButton>
                 </div>
@@ -1019,20 +1025,6 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       <div class="modal-actions">
         <BaseButton :disabled="cancelling" @click="cancelUpload">
           {{ t(cancelling ? "cloud.cancelling" : "actions.cancel") }}
-        </BaseButton>
-      </div>
-    </BaseModal>
-
-    <BaseModal v-if="createOpen" :title="t('cloud.createTitle')" :close-disabled="busy" @close="createOpen = false">
-      <p class="modal-text">{{ t("cloud.createText") }}</p>
-      <p v-if="creating" class="cloud-loading field-hint">
-        <span class="cloud-loading-bar" aria-hidden="true" />
-        {{ t("cloud.creating") }}
-      </p>
-      <div class="modal-actions">
-        <BaseButton :disabled="busy" @click="createOpen = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton variant="primary" :disabled="busy" @click="createInstance">
-          {{ t("cloud.createAction") }}
         </BaseButton>
       </div>
     </BaseModal>

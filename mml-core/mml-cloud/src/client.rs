@@ -961,7 +961,9 @@ impl Client {
     ///
     /// - uuid: 云端实例 UUID
     /// - save: 存档 UUID
+    /// - name: 存档目录名，云端还没这份存档时服务端用它建记录
     /// - path: 已经打好的 ZIP
+    /// - note: 备注，空串表示不写
     ///
     /// # 返回值
     ///
@@ -972,10 +974,13 @@ impl Client {
         save: &str,
         name: &str,
         path: &Path,
+        note: &str,
     ) -> Result<CloudBackup> {
+        let encoded: String = url::form_urlencoded::byte_serialize(note.as_bytes()).collect();
         let value = Self::json_request(
             self.request("putbackup", uuid, name)
                 .header("save", save)
+                .header("note", encoded)
                 .header("content-type", "application/zip")
                 .body(Self::body_from_file(path)?),
         )

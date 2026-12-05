@@ -317,6 +317,95 @@ pub async fn resource_cloud_upload_backup(
     }
 }
 
+/// 把本地存档打包成一份历史备份直接上传。
+///
+/// 云端还没有这份存档时先按本地目录分配存档 UUID 并把记录建出来，
+/// 所以「上传备份」不需要先上传存档本身。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+/// - `note`: 备份备注，空串表示不写
+///
+/// # 返回值
+///
+/// 服务端生成的备份元数据
+#[gui_macros::ipc_group("cloud")]
+#[gui_macros::command]
+pub async fn resource_cloud_upload_local_backup(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+    note: String,
+) -> Result<CloudBackupDto, String> {
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
+    let entry = server_entry(&config)?;
+    if is_storage(&entry) {
+        // 网盘没有历史备份这套（备份按存档 uuid 归档），只走 MML 服务端
+        return Err("err.cloudProtocol".into());
+    }
+    let (dir, base) = {
+        let instance = parse_instance(&uuid)?;
+        let game = instance.read().unwrap();
+        (game.get_saves_path().join(&name), game.get_base_path())
+    };
+    if !dir.is_dir() {
+        return Err("err.cloudMissing".into());
+    }
+    // 运行中不许打包：游戏还在往 region 里写，打出来的备份可能是半截的
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    if mml_game::is_running(&id) {
+        return Err(err_keys::INSTANCE_RUNNING.to_string());
+    }
+    let task = instance_task::begin(&uuid)?;
+    let client = client(&config)?;
+    let remote = config.remote_uuid.clone();
+    let op = begin_op();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    // 打包要整份读盘，放阻塞线程；取消只打断网络等待
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _op) = (task, op);
+        runtime.block_on(async move {
+            // 没上传过存档的本地目录先分配一个云端 uuid，之后上传存档会复用它
+            let meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
+                .map_err(|error| error.text())?;
+            let mut index = mml_cloud::saves::SaveIndex::read(&base);
+            index.bind(&meta.uuid, &name);
+            index.write(&base).map_err(|error| error.text())?;
+            let manifest = archive::scan(&dir).map_err(|error| error.text())?;
+            if manifest.is_empty() {
+                return Err("err.cloudMissing".to_string());
+            }
+            // 大存档的包先落盘再流式上传，整份不进内存
+            let temp = std::env::temp_dir().join(format!("mml-backup-{}.zip", Uuid::new_v4()));
+            let result = async {
+                archive::zip_manifest_to(&dir, &manifest, &temp)
+                    .map_err(|error| error.text())?;
+                tokio::select! {
+                    _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                    result = client.put_save_backup_file(&remote, &meta.uuid, &name, &temp, &note) => result
+                        .map(|backup| CloudBackupDto {
+                            id: backup.name,
+                            time: backup.time,
+                            note: note.clone(),
+                            size: backup.size,
+                            files: 0,
+                            icon: String::new(),
+                        })
+                        .map_err(|error| error.text()),
+                }
+            }
+            .await;
+            let _ = std::fs::remove_file(&temp);
+            result
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// 下载一份云端备份并还原到本地存档目录。
 ///
 /// - `uuid`: 本地实例 UUID
