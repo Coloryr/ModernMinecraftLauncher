@@ -7,7 +7,8 @@
 import { useLineKeys } from "../../../composables/useLineKeys";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { commands } from "../../../lib/bindings";
 import type { RunArgSettingDto, WindowSettingDto } from "../../../lib/bindings";
 import { useSaveState } from "./useSaveState";
@@ -146,7 +147,7 @@ export function useSettingsLaunch() {
       markError();
       if (!conflictNotified) {
         conflictNotified = true;
-        showToast(t("winSettings.memoryConflict"));
+        showError(t("winSettings.memoryConflict"));
       }
       return;
     }
@@ -157,7 +158,7 @@ export function useSettingsLaunch() {
       commitGameArgLines();
       await track(() => commands.settings.saveLaunch(run.value!, win.value!));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

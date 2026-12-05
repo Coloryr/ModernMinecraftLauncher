@@ -1,6 +1,6 @@
 //! 跨平台路径校验与差异包。先完整验证压缩包，再在隔离目录应用并替换。
 
-use crate::{DELETE_FILE, Error, MAX_ARCHIVE, MAX_FILES, MAX_UNPACKED, Manifest, Result};
+use crate::{DELETE_FILE, Error, MAX_ARCHIVE, MAX_FILES, MAX_PACKAGE, MAX_UNPACKED, Manifest, Result};
 use sha1::{Digest, Sha1};
 use std::{
     collections::{BTreeMap, HashSet},
@@ -387,7 +387,7 @@ fn delta_resolved(
                 break;
             }
             count += n as u64;
-            if count > MAX_UNPACKED {
+            if count > MAX_PACKAGE {
                 return Err(Error::new("err.cloudLimit"));
             }
             hasher.update(&buffer[..n]);
@@ -402,6 +402,157 @@ fn delta_resolved(
         zip.write_all(&serde_json::to_vec(&deleted)?)?;
     }
     Ok(Some(zip.finish()?.0.into_inner()))
+}
+
+/// 把一份清单直接打成 ZIP 写进文件，大存档的本地备份走这里（不进内存）。
+///
+/// - root: 清单对应的目录
+/// - manifest: 要打包的文件清单
+/// - target: 目标 ZIP 路径，父目录会自动创建
+///
+/// # 返回值
+///
+/// 写入成功返回空结果；清单里的文件消失或被换成链接时报错
+pub fn zip_manifest_to(root: &Path, manifest: &Manifest, target: &Path) -> Result<()> {
+    validate_manifest(manifest)?;
+    let parent = target.parent().ok_or_else(|| Error::new("err.cloudPath"))?;
+    fs::create_dir_all(parent)?;
+    let mut zip = ZipWriter::new(io::BufWriter::new(File::create(target)?));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for name in manifest.keys() {
+        let path = root.join(relative_path(name)?);
+        let meta = fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return Err(Error::new("err.cloudPath"));
+        }
+        zip.start_file(name.as_str(), options)?;
+        let mut file = File::open(&path)?;
+        io::copy(&mut file, &mut zip)?;
+    }
+    zip.finish()?;
+    Ok(())
+}
+
+/// 大存档的分批上传计划：差异按体积切成多个包，删除清单只进第一包。
+pub struct DeltaPlan {
+    /// 每批装进同一个包的文件与 SHA1。
+    batches: Vec<Vec<(String, String)>>,
+    /// 相对源目录的待删除文件。
+    deleted: Vec<String>,
+}
+
+impl DeltaPlan {
+    /// 包数，至少一个。
+    pub fn len(&self) -> usize {
+        self.batches.len()
+    }
+
+    /// 没有要传的文件内容，只删云端多出来的文件。
+    pub fn is_empty(&self) -> bool {
+        self.batches.iter().all(|batch| batch.is_empty())
+    }
+
+    /// 生成第 index 个包并写到文件，体积不受内存上限限制。
+    ///
+    /// - root: 源目录
+    /// - index: 包序号，从 0 开始；删除清单只写进第 0 个包
+    /// - target: 目标 ZIP 路径
+    ///
+    /// # 返回值
+    ///
+    /// 包内文件总字节数；打包期间文件被改动报 cloudConflict。
+    pub fn pack_to(&self, root: &Path, index: usize, target: &Path) -> Result<u64> {
+        let batch = self
+            .batches
+            .get(index)
+            .ok_or_else(|| Error::new("err.cloudProtocol"))?;
+        let parent = target.parent().ok_or_else(|| Error::new("err.cloudPath"))?;
+        fs::create_dir_all(parent)?;
+        let mut total = 0u64;
+        let mut zip = ZipWriter::new(io::BufWriter::new(File::create(target)?));
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        for (name, hash) in batch {
+            let path = root.join(relative_path(name)?);
+            let meta = fs::symlink_metadata(&path)?;
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(Error::new("err.cloudPath"));
+            }
+            zip.start_file(name.as_str(), options)?;
+            let mut file = File::open(&path)?;
+            let mut hasher = Sha1::new();
+            let mut buffer = [0u8; 64 * 1024];
+            loop {
+                let n = file.read(&mut buffer)?;
+                if n == 0 {
+                    break;
+                }
+                total = total.saturating_add(n as u64);
+                hasher.update(&buffer[..n]);
+                zip.write_all(&buffer[..n])?;
+            }
+            if &crate::hex(&hasher.finalize()) != hash {
+                return Err(Error::new("err.cloudConflict"));
+            }
+        }
+        if index == 0 && !self.deleted.is_empty() {
+            zip.start_file(DELETE_FILE, options)?;
+            zip.write_all(&serde_json::to_vec(&self.deleted)?)?;
+        }
+        zip.finish()?;
+        Ok(total)
+    }
+}
+
+/// 按单包字节预算把差异切成多批，供大存档分批上传。
+///
+/// - root: 源目录，用来读每个文件的体积
+/// - local: 源清单
+/// - remote: 目标清单
+/// - budget: 单个包里源文件的字节预算
+///
+/// # 返回值
+///
+/// 没有差异时返回 None；只有删除时返回一个不含文件的计划。
+pub fn plan_delta(
+    root: &Path,
+    local: &Manifest,
+    remote: &Manifest,
+    budget: u64,
+) -> Result<Option<DeltaPlan>> {
+    validate_manifest(local)?;
+    validate_manifest(remote)?;
+    let deleted: Vec<String> = remote
+        .keys()
+        .filter(|name| !local.contains_key(*name))
+        .cloned()
+        .collect();
+    let mut batches: Vec<Vec<(String, String)>> = Vec::new();
+    let mut current: Vec<(String, String)> = Vec::new();
+    let mut size = 0u64;
+    for (name, hash) in local {
+        if remote.get(name) == Some(hash) {
+            continue;
+        }
+        let meta = fs::metadata(root.join(relative_path(name)?))?;
+        // 单个文件比预算还大时独占一包，装不下由 pack 报上限
+        if !current.is_empty() && size.saturating_add(meta.len()) > budget {
+            batches.push(std::mem::take(&mut current));
+            size = 0;
+        }
+        size = size.saturating_add(meta.len());
+        current.push((name.clone(), hash.clone()));
+    }
+    if !current.is_empty() {
+        batches.push(current);
+    }
+    if batches.is_empty() && deleted.is_empty() {
+        return Ok(None);
+    }
+    if batches.is_empty() {
+        batches.push(Vec::new());
+    }
+    Ok(Some(DeltaPlan { batches, deleted }))
 }
 
 /// 已验证的差异包，内容在写磁盘前全部读取完成。
@@ -440,15 +591,15 @@ fn unpack(bytes: &[u8]) -> Result<Patch> {
         if item.is_dir() {
             continue;
         }
-        if item.size() > MAX_UNPACKED.saturating_sub(total) {
+        if item.size() > MAX_PACKAGE.saturating_sub(total) {
             return Err(Error::new("err.cloudLimit"));
         }
         let mut data = Vec::new();
         (&mut item)
-            .take(MAX_UNPACKED.saturating_sub(total) + 1)
+            .take(MAX_PACKAGE.saturating_sub(total) + 1)
             .read_to_end(&mut data)?;
         total = total.saturating_add(data.len() as u64);
-        if total > MAX_UNPACKED {
+        if total > MAX_PACKAGE {
             return Err(Error::new("err.cloudLimit"));
         }
         if name == DELETE_FILE {
@@ -505,6 +656,94 @@ fn clear_staging(backup_root: &Path) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
+}
+
+/// 从磁盘上的 ZIP 应用差异包，条目逐个流式写盘，整包不进内存。
+///
+/// - target: 目标存档或配置目录
+/// - zip: 已经落盘的 ZIP
+/// - backup_root: 原目录备份的父目录
+///
+/// # 返回值
+///
+/// 存在旧目录时返回备份路径；任一步失败不覆盖原目录。
+pub fn apply_file(target: &Path, zip: &Path, backup_root: &Path) -> Result<Option<PathBuf>> {
+    let file = File::open(zip)?;
+    let mut archive = ZipArchive::new(io::BufReader::new(file))?;
+    if archive.len() > MAX_FILES {
+        return Err(Error::new("err.cloudLimit"));
+    }
+    let parent = target.parent().ok_or_else(|| Error::new("err.cloudPath"))?;
+    fs::create_dir_all(parent)?;
+    fs::create_dir_all(backup_root)?;
+    clear_staging(backup_root);
+    let staging = backup_root.join(format!(".cloud-stage-{}", Uuid::new_v4()));
+    let result = (|| {
+        copy_tree(target, &staging)?;
+        let mut total = 0u64;
+        let mut names = HashSet::new();
+        for index in 0..archive.len() {
+            let mut item = archive.by_index(index)?;
+            let name = item.name()?.trim_end_matches('/').to_string();
+            relative_path(&name)?;
+            if !names.insert(name.to_lowercase())
+                || item
+                    .unix_mode()
+                    .is_some_and(|mode| mode & 0o170000 == 0o120000)
+            {
+                return Err(Error::new("err.cloudPath"));
+            }
+            if item.is_dir() {
+                continue;
+            }
+            if name == DELETE_FILE {
+                let mut data = Vec::new();
+                (&mut item).take(MAX_PACKAGE).read_to_end(&mut data)?;
+                let deleted: Vec<String> = serde_json::from_slice(&data)?;
+                if deleted.len() > MAX_FILES {
+                    return Err(Error::new("err.cloudLimit"));
+                }
+                for key in deleted {
+                    let path = staging.join(relative_path(&key)?);
+                    if path.is_file() {
+                        fs::remove_file(path)?;
+                    }
+                }
+                continue;
+            }
+            if name == "session.lock" {
+                continue;
+            }
+            total = total.saturating_add(item.size());
+            if total > MAX_UNPACKED {
+                return Err(Error::new("err.cloudLimit"));
+            }
+            let path = staging.join(relative_path(&name)?);
+            fs::create_dir_all(path.parent().ok_or_else(|| Error::new("err.cloudPath"))?)?;
+            let mut output = File::create(&path)?;
+            io::copy(&mut item, &mut output)?;
+        }
+        scan(&staging)?;
+        let backup = if target.try_exists()? {
+            regular_root(target)?;
+            let backup = backup_root.join(Uuid::new_v4().to_string());
+            fs::rename(target, &backup)?;
+            Some(backup)
+        } else {
+            None
+        };
+        if let Err(err) = fs::rename(&staging, target) {
+            if let Some(path) = &backup {
+                fs::rename(path, target)?;
+            }
+            return Err(err.into());
+        }
+        Ok(backup)
+    })();
+    if staging.exists() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    result
 }
 
 /// 在备份目录的中转副本上应用差异包，完整成功后整体替换；原目录保留为备份。

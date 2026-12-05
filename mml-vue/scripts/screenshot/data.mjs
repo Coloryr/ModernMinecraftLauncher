@@ -647,18 +647,37 @@ export const serverInstanceMeta = {
   ],
   modTexts: {
     "mods/minecolonies-1.1.1420-1.21.1-snapshot.jar": "殖民地核心，首次进服会在聊天栏提示",
+    "mods/towntalk-1.2.0.jar": "聊天频道扩展，装了更好用",
+    "resourcepacks/Neo Vitae - Bloodborn.zip": "血族材质包，建议开启",
   },
-  custom: [
-    { path: "config/atm10-server/motd.txt", action: "add", content: "欢迎来到 All the Mods 10 服务器\n", generation: 1 },
-    { path: "mods/oculus-1.8.0.jar", action: "delete", content: null, generation: 2 },
-  ],
+  custom: [],
   sources: ["https://mirror.example.com/mml/atm10/server.json"],
   mirrors: [{ from: "", to: "https://cdn.example.com/mml/atm10" }],
   chunkThreshold: 64,
   chunkSize: 8,
   updateOnce: [
-    { file: "server.properties", generation: 1, enabled: true },
-    { file: "config/atm10-server/packmenu.json", generation: 2, enabled: true },
+    {
+      file: "server.properties", generation: 1, enabled: true, action: "add",
+      content: null, optional: false, sha1: "", sha256: "",
+    },
+    {
+      file: "config/atm10-server/local-override.cfg", generation: 1, enabled: true, action: "add",
+      content: null, local: "D:\\server-files\\local-override.cfg", optional: false, sha1: "", sha256: "",
+    },
+    {
+      file: "config/atm10-server/packmenu.json", generation: 2, enabled: true, action: "delete",
+      content: null, optional: false,
+      sha1: "9f2c5d8a4b7e1c0d3a6f9e2b5c8d1a4f7b0e3c6d", sha256: "",
+    },
+    {
+      file: "packs/update.zip", generation: 3, enabled: true, action: "add",
+      content: null, local: "D:\\server-files\\update.zip", archive: true,
+      unpack: "config/atm10-server", over: true, optional: false, text: "", sha1: "", sha256: "",
+    },
+    {
+      file: "config/atm10-server/motd.txt", generation: 1, enabled: true, action: "add",
+      content: "欢迎来到 All the Mods 10 服务器\n", optional: true, text: "服务器 MOTD，玩家可以自己改", sha1: "", sha256: "",
+    },
   ],
 };
 
@@ -681,7 +700,7 @@ export const serverInstanceSnapshot = {
     { path: "mods/oculus-1.8.0.jar", sha1: "3b1d2c4e5f60718293a4b5c6d7e8f9012345678a", optional: false },
   ],
   packs: [
-    { path: "resourcepacks/Neo Vitae - Bloodborn.zip", sha1: "887c2beae2a7fab26ac4307ecdfa06dd2b05cc46", optional: false },
+    { path: "resourcepacks/Neo Vitae - Bloodborn.zip", sha1: "887c2beae2a7fab26ac4307ecdfa06dd2b05cc46", optional: true },
     { path: "resourcepacks/FreshAnimations-1.8.6.zip", sha1: "4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d6e7f", optional: false },
   ],
 };

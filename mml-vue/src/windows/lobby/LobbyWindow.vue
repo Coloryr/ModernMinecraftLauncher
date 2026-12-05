@@ -18,6 +18,7 @@ import {
 } from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { isTauri, multiWindow, prepareLobby, releaseLobby } from "../windowManager";
 import { copyText } from "../../lib/clipboard";
 
@@ -369,7 +370,7 @@ async function run(operation: () => Promise<unknown>) {
   } catch (cause) {
     if (active && ticket === generation) {
       error.value = tErr(cause);
-      showToast(tErr(cause));
+      showError(tErr(cause));
     }
   } finally {
     if (active && ticket === generation) busy.value = false;
@@ -399,7 +400,7 @@ async function copyLog() {
   const text = view.value?.frp.log.join("\n") ?? "";
   if (!text) return;
   if (await copyText(text)) showToast(t("account.copied"));
-  else showToast(t("account.copyFail"));
+  else showError(t("account.copyFail"));
 }
 
 /** 下载并校验陶瓦，不启动；装好后再由用户点「启动陶瓦」 */
@@ -477,7 +478,7 @@ async function refreshAccount(kind: "natfrp" | "openfrp") {
     else openfrpAccount.value = account;
   } catch (cause) {
     error.value = tErr(cause);
-    showToast(tErr(cause));
+    showError(tErr(cause));
   } finally {
     busy.value = false;
     refreshingAccount.value = "";
@@ -555,7 +556,7 @@ async function removeTunnel() {
     showToast(t("lobby.frp.deleted", { name: pending.tunnel.name }));
   } catch (cause) {
     error.value = tErr(cause);
-    showToast(tErr(cause));
+    showError(tErr(cause));
   } finally {
     busy.value = false;
   }
@@ -593,7 +594,7 @@ async function loginOpenfrp() {
     await fetchTunnels("openfrp");
   } catch (cause) {
     error.value = tErr(cause);
-    showToast(tErr(cause));
+    showError(tErr(cause));
   } finally {
     busy.value = false;
     loggingIn.value = false;
@@ -611,7 +612,7 @@ async function saveFrpKeys() {
   try {
     await commands.lobby.frpKeysSave(natfrpToken.value, openfrpAuth.value);
   } catch (cause) {
-    showToast(tErr(cause));
+    showError(tErr(cause));
   }
   // 离开大厅时只保存，不再发请求
   if (!active) return;
@@ -658,7 +659,7 @@ async function createTunnel(kind: "natfrp" | "openfrp") {
     showToast(t("lobby.frp.created", { name: tunnel.name }));
   } catch (cause) {
     error.value = tErr(cause);
-    showToast(tErr(cause));
+    showError(tErr(cause));
   } finally {
     creating.value = false;
   }
@@ -675,7 +676,7 @@ async function loadCustom() {
     customEntries.value = await commands.lobby.frpCustomList();
     customLoaded.value = true;
   } catch (cause) {
-    showToast(tErr(cause));
+    showError(tErr(cause));
   }
 }
 
@@ -716,7 +717,7 @@ async function saveCustom() {
     showToast(t(updating ? "lobby.frp.customUpdated" : "lobby.frp.customSaved"));
     resetCustomForm();
   } catch (cause) {
-    showToast(tErr(cause));
+    showError(tErr(cause));
   } finally {
     savingCustom.value = false;
   }
@@ -730,7 +731,7 @@ async function removeCustom(entry: LobbyCustomFrpDto) {
     if (customId.value === entry.id) resetCustomForm();
     showToast(t("lobby.frp.customRemoved"));
   } catch (cause) {
-    showToast(tErr(cause));
+    showError(tErr(cause));
   }
 }
 
@@ -805,7 +806,7 @@ watch(
  */
 async function copy(value: string) {
   if (await copyText(value)) showToast(t("account.copied"));
-  else showToast(t("account.copyFail"));
+  else showError(t("account.copyFail"));
 }
 
 onMounted(activate);
@@ -967,7 +968,7 @@ onBeforeUnmount(deactivate);
                 </section>
 
                 <button class="credit cursor-pointer self-center border-0 bg-transparent p-1 text-body text-accent"
-                  @click="commands.main.openUrl('https://github.com/burningtnt/Terracotta').catch(cause => showToast(tErr(cause)))">
+                  @click="commands.main.openUrl('https://github.com/burningtnt/Terracotta').catch(cause => showError(tErr(cause)))">
                   Terracotta / 陶瓦联机 © burningtnt · AGPL-3.0 + IPC exception
                 </button>
               </template>

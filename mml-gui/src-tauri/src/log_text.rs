@@ -51,6 +51,13 @@ pub enum LogText {
         /// 失败原因，多为错误键
         error: String,
     },
+    /// 退出游戏后自动打开云同步窗口失败
+    CloudWindowOpenFailed {
+        /// 实例 UUID
+        uuid: String,
+        /// 失败原因
+        error: String,
+    },
     /// 系统托盘建不起来，后台将没有托盘可用
     TrayInitFailed {
         /// 失败原因
@@ -796,6 +803,9 @@ impl LogText {
             LogText::CloudAutoSyncFailed { uuid, error } => {
                 format!("[cloud] 自动上传失败 实例 {uuid}：{error}")
             }
+            LogText::CloudWindowOpenFailed { uuid, error } => {
+                format!("[cloud] 退出游戏后打开云同步窗口失败 实例 {uuid}：{error}")
+            }
             LogText::TrayInitFailed { error } => {
                 format!("[tray] 建系统托盘失败，后台将没有托盘可用：{error}")
             }
@@ -1174,6 +1184,9 @@ impl LogText {
             }
             LogText::CloudAutoSyncFailed { uuid, error } => format!(
                 "[cloud] automatic upload failed for instance {uuid}: {error}"
+            ),
+            LogText::CloudWindowOpenFailed { uuid, error } => format!(
+                "[cloud] failed to open the cloud window after the game exited for instance {uuid}: {error}"
             ),
             LogText::TrayInitFailed { error } => format!(
                 "[tray] failed to create the tray icon, there will be no tray in the background: {error}"

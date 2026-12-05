@@ -4,6 +4,8 @@
 import { computed, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { commands } from "../../../lib/bindings";
 import type { LocalFileEntryDto } from "../../../lib/bindings";
 import { useDownloadProgress } from "../../../composables/useDownloadProgress";
@@ -41,7 +43,7 @@ export function useSettingsLocalFiles() {
     try {
       entries.value = await commands.settings.getLocalFiles();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       loading.value = false;
     }
@@ -67,7 +69,7 @@ export function useSettingsLocalFiles() {
       // 界面数据由 WebView2 异步回收，删完不会立刻反映到目录大小上
       if (id === "webview") await new Promise((resolve) => setTimeout(resolve, 1200));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       await load();
       clearing.value = "";
@@ -85,7 +87,7 @@ export function useSettingsLocalFiles() {
     try {
       await commands.settings.openLocalFile(id);
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

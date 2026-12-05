@@ -16,6 +16,8 @@ import BaseButton from "../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { commands, type ModItemDto } from "../../lib/bindings";
 import { useFileDrop } from "../../composables/useFileDrop";
 import type { FileDropPayload } from "../../composables/useFileDrop";
@@ -250,12 +252,12 @@ async function onFilesDropped(payload: FileDropPayload) {
       }
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
   if (!paths.length) {
     // 悬停时没认出目录、松手才滤空的，即 `webkitGetAsEntry` 拿不到：给一句说明，别静默
-    showToast(t("resource.dropUnsupported"));
+    showError(t("resource.dropUnsupported"));
     return;
   }
 
@@ -267,7 +269,7 @@ async function onFilesDropped(payload: FileDropPayload) {
     }
     await runImport(kind, parent, paths, "overwrite");
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -285,7 +287,7 @@ async function runImport(kind: string, parent: string | null, paths: string[], m
     // 磁盘上多/换了文件：重拉当前分类；模组会重解析 jar，但这是导入后必须付的代价
     await data.reloadCurrent();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     dropBusy.value = false;
   }

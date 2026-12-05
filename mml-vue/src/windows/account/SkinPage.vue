@@ -8,6 +8,7 @@ import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { currentAccount } from "../../lib/accountStore";
 import { getImageBaseUrl } from "../../lib/api";
 import { commands, type TexturesDto, type TextureItemDto } from "../../lib/bindings";
@@ -134,7 +135,7 @@ async function openSkinSite() {
   try {
     await commands.account.openSkinSite(acc.authType, acc.uuid);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -286,7 +287,7 @@ async function doUpload(variant: "classic" | "slim") {
     if (target.value?.uuid === acc.uuid) textures.value = data;
     showToast(t("account.uploadOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     uploading.value = false;
   }
@@ -311,7 +312,7 @@ async function saveSkinFile() {
     await commands.account.saveSkin(item.sha1, path);
     showToast(t("account.saveSkinOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     savingSkin.value = false;
   }
@@ -334,7 +335,7 @@ async function unequip(kind: "skin" | "cape") {
     if (target.value?.uuid === acc.uuid) textures.value = data;
     showToast(t("account.unequipOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     unequipBusy.value = false;
   }
@@ -356,7 +357,7 @@ async function equip(kind: "skin" | "cape", item: TextureItemDto) {
     if (target.value?.uuid === acc.uuid) textures.value = data;
     showToast(t("account.equipOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     equipBusy.value = "";
   }

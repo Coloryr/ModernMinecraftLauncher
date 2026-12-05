@@ -40,7 +40,8 @@ import {
   type Theme,
 } from "../../../lib/theme";
 import { fontFamily, setFontFamily } from "../../../lib/fonts";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { isTauri, multiWindow, resetToMain, setMultiWindow } from "../../windowManager";
 import { commands } from "../../../lib/bindings";
 
@@ -121,7 +122,7 @@ export function useSettingsUi() {
       try {
         await commands.windows.closeOtherWindows();
       } catch (e) {
-        showToast(tErr(e));
+        showError(tErr(e));
       }
     }
     // 切到多窗口：当前这一页会变成主窗口里的一页，先回主页面 ——
@@ -252,7 +253,7 @@ export function useSettingsUi() {
       try {
         target = await copyBgSource(source);
       } catch (err) {
-        showToast(`${t("winSettings.bgCopyFailed")}${t("common.detailSep")}${String(err)}`);
+        showError(`${t("winSettings.bgCopyFailed")}${t("common.detailSep")}${String(err)}`);
         return;
       }
       bgSourceInput.value = target;

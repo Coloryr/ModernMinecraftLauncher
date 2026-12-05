@@ -11,6 +11,7 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { api, onServerInstanceFocus, onServerInstanceProgress } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 import { useInstanceChange } from "../../composables/useInstanceChange";
 import { targetUuid, windowParams } from "../windowManager";
@@ -32,16 +33,36 @@ export const CONFIG_MODE_INHERIT = "inherit";
 /** 单个文件的处理方式：跟随目录同步 / 不进包 / 下次同步删掉 */
 export type ConfigFileAction = "sync" | "skip" | "delete";
 
-/** 一条自定义文件：额外纳入同步，或让客户端删掉 */
-export interface CustomEntry {
-  /** 相对游戏目录的路径；添加内容时是客户端上的目标位置 */
+/** 一条一次更新：添加或删除客户端上的文件 */
+export interface OnceEntry {
+  /** 相对游戏目录的路径；删除时是客户端上的目标位置 */
   path: string;
-  /** 动作：纳入同步 / 删除客户端文件 */
+  /** 动作：下发文件 / 删除客户端文件 */
   action: "add" | "delete";
-  /** 添加时直接写成客户端文件的内容；null 表示从实例里取现有文件 */
-  content: string | null;
-  /** 一次更新的轮次，从 1 开始；同路径再下发一次要把轮次提高 */
+  /** 添加时的内容来源：取实例里的文件、本机文件，或直接写文字 */
+  mode: "file" | "local" | "content";
+  /** 本机文件绝对路径；只在本机文件模式使用 */
+  local: string;
+  /** 直接写文字时的内容 */
+  text: string;
+  /** 轮次，从 1 开始；同路径再下发一次要把轮次提高 */
   generation: number;
+  /** 是否启用 */
+  enabled: boolean;
+  /** 添加的条目是否可选：客户端首次下发时装成禁用 */
+  optional: boolean;
+  /** 说明，玩家选择可选条目时展示；没勾可选时只读但保留 */
+  desc: string;
+  /** 条目是压缩包：下发后由客户端解压到 unpack */
+  archive: boolean;
+  /** 压缩包的解压目标目录，相对游戏目录 */
+  unpack: string;
+  /** 解压前先删掉目标目录 */
+  over: boolean;
+  /** 删除时的校验 SHA1；与客户端文件不一致时不删 */
+  sha1: string;
+  /** 删除时的校验 SHA256；与客户端文件不一致时不删 */
+  sha256: string;
 }
 
 /** 文件夹的同步方式 */
@@ -148,7 +169,7 @@ const chunkOn = computed({
   },
 });
 /** 一次更新条目 */
-const updateOnce = ref<Array<{ file: string; generation: number; enabled: boolean }>>([]);
+const updateOnce = ref<OnceEntry[]>([]);
 
 // ---------------- 勾选 ----------------
 
@@ -168,6 +189,8 @@ const mods = ref<ExportEntryDto[]>([]);
 const pickedMods = ref(new Set<string>());
 /** 标成可选的模组路径：客户端首次同步时装成禁用，玩家可自行启用 */
 const optionalMods = ref(new Set<string>());
+/** 标成可选的资源包路径：口径与模组相同 */
+const optionalPacks = ref(new Set<string>());
 /** 每个模组的下载地址，路径 → 地址；载入时用实例记录的那份铺底 */
 const modUrls = ref(new Map<string, string>());
 /** 每个模组的说明，路径 → 文字；生成时写进清单的 Text */
@@ -225,8 +248,6 @@ const configsRestored = ref(false);
 const configView = ref<"normal" | "group">("normal");
 /** 配置文件搜索词；非空时显示跨目录的扁平结果 */
 const configQuery = ref("");
-/** 自定义条目：额外纳入同步或删除的路径 */
-const customEntries = ref<CustomEntry[]>([]);
 
 // ---------------- 运行状态 ----------------
 
@@ -541,44 +562,32 @@ function setModUrl(path: string, event: Event) {
   modUrls.value = next;
 }
 
-/**
- * 加一条自定义条目
- *
- * 同路径同动作的条目直接替换：改内容不用先删再加。
- *
- * - `path`: 相对游戏目录的路径
- * - `action`: `add` 纳入同步 / `delete` 删除客户端文件
- * - `content`: 添加时直接写进客户端文件的内容；`null` 表示从实例里取现有文件
- * - `generation`: 一次更新的轮次，小于 1 时按 1 处理
- *
- * # 返回值
- *
- * 加入成功返回 true；空路径返回 false
- */
-function addCustomEntry(
-  path: string,
-  action: "add" | "delete",
-  content: string | null = null,
-  generation = 1,
-): boolean {
-  const value = path.trim().replace(/\\/g, "/");
-  if (!value) return false;
-  const entry: CustomEntry = {
-    path: value,
-    action,
-    content: action === "add" ? content : null,
-    generation: Math.max(1, Math.trunc(generation)),
-  };
-  const rest = customEntries.value.filter(
-    (item) => !(item.path === value && item.action === action),
-  );
-  customEntries.value = [...rest, entry];
-  return true;
+/** 追加一条一次更新，默认添加实例里的文件 */
+function addOnceEntry() {
+  updateOnce.value = [
+    ...updateOnce.value,
+    {
+      path: "",
+      action: "add",
+      mode: "file",
+      local: "",
+      text: "",
+      generation: 1,
+      enabled: true,
+      optional: false,
+      desc: "",
+      archive: false,
+      unpack: "",
+      over: false,
+      sha1: "",
+      sha256: "",
+    },
+  ];
 }
 
-/** 删掉第几条第自定义条目 */
-function removeCustomEntry(index: number) {
-  customEntries.value = customEntries.value.filter((_, item) => item !== index);
+/** 删掉第几条一次更新 */
+function removeOnceEntry(index: number) {
+  updateOnce.value = updateOnce.value.filter((_, item) => item !== index);
 }
 
 /** 改模组说明；生成时写进清单的 Text */
@@ -691,6 +700,16 @@ function optionalOf(path: string): boolean {
 /** 勾选 / 取消可选标记 */
 function toggleModOptional(path: string) {
   optionalMods.value = toggled(optionalMods.value, path);
+}
+
+/** 这个资源包有没有标成可选 */
+function optionalPackOf(path: string): boolean {
+  return optionalPacks.value.has(path);
+}
+
+/** 勾选 / 取消资源包的可选标记 */
+function togglePackOptional(path: string) {
+  optionalPacks.value = toggled(optionalPacks.value, path);
 }
 
 /** 全选 / 全不选模组 */
@@ -1101,7 +1120,7 @@ async function loadConfigChildren(path: string) {
     next.set(path, list);
     configChildren.value = next;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     const done = new Set(configLoading.value);
     done.delete(path);
@@ -1158,9 +1177,21 @@ async function loadInstance(uuid: string) {
     lastChunkThreshold.value = chunkThreshold.value > 0 ? chunkThreshold.value : 8;
     chunkSize.value = meta.chunkSize || 8;
     updateOnce.value = (meta.updateOnce ?? []).map((item) => ({
-      file: item.file,
-      generation: item.generation,
+      path: item.file,
+      action: item.action === "delete" ? "delete" : "add",
+      // 老数据没有 content 字段：当作从实例里取文件
+      mode: item.content !== null ? "content" : item.local ? "local" : "file",
+      local: item.local ?? "",
+      text: item.content ?? "",
+      generation: item.generation > 0 ? item.generation : 1,
       enabled: item.enabled,
+      optional: !!item.optional,
+      desc: item.text ?? "",
+      archive: !!item.archive,
+      unpack: item.unpack ?? "",
+      over: !!item.over,
+      sha1: item.sha1 ?? "",
+      sha256: item.sha256 ?? "",
     }));
   } else {
     version.value = "1.0.0";
@@ -1203,7 +1234,7 @@ async function loadInstance(uuid: string) {
     pickedMods.value = new Set();
     modUrls.value = new Map();
     modTexts.value = new Map();
-    showToast(tErr(e));
+    showError(tErr(e));
   }
   // 没有保存过名字时，用刚读到的实例名补上
   if (!meta?.name) {
@@ -1261,6 +1292,13 @@ async function loadInstance(uuid: string) {
         : (item.fileId ?? ""),
     ]),
   );
+  // 资源包与模组共用一张说明表，路径互不重复
+  const texts = new Map(modTexts.value);
+  for (const item of packs.value) {
+    const saved = meta?.modTexts?.[item.path];
+    if (saved) texts.set(item.path, saved);
+  }
+  modTexts.value = texts;
   packIdEdits.value = new Set();
   packPidEdits.value = new Set();
   packIdTypes.value = new Map(
@@ -1272,6 +1310,9 @@ async function loadInstance(uuid: string) {
   // 可选标记跟着上次生成走：生成窗口关掉再开，服务端发布者的选择要还在
   optionalMods.value = new Set(
     (snapshot?.mods ?? []).filter((item) => item.optional).map((item) => item.path),
+  );
+  optionalPacks.value = new Set(
+    (snapshot?.packs ?? []).filter((item) => item.optional).map((item) => item.path),
   );
 
   let dirsNext: ExportEntryDto[] = [];
@@ -1356,16 +1397,30 @@ async function loadInstance(uuid: string) {
   if (seq !== loadSeq) return;
   configQuery.value = "";
   configView.value = "normal";
-  // 自定义条目跟着上次生成走
-  customEntries.value = (meta?.custom ?? [])
+  // 老版本把自定义文件单独存了一份：读的时候并进同一条一次更新列表
+  const legacyCustom = (meta?.custom ?? [])
     .filter((item) => item.path.trim() && (item.action === "add" || item.action === "delete"))
     .map((item) => ({
       path: item.path.trim(),
       action: item.action as "add" | "delete",
-      // 老数据没有内容：按"实例里的现有文件"处理
-      content: item.content ?? null,
+      mode: item.content === null ? ("file" as const) : ("content" as const),
+      local: "",
+      text: item.content ?? "",
       generation: item.generation && item.generation > 0 ? item.generation : 1,
+      enabled: true,
+      optional: false,
+      desc: "",
+      archive: false,
+      unpack: "",
+      over: false,
+      sha1: "",
+      sha256: "",
     }));
+  const known = new Set(updateOnce.value.map((item) => item.path));
+  updateOnce.value = [
+    ...updateOnce.value,
+    ...legacyCustom.filter((item) => !known.has(item.path)),
+  ];
   result.value = null;
   progress.value = null;
   changedPaths.value = new Set();
@@ -1387,7 +1442,7 @@ async function refreshBase() {
     result.value = null;
     changedPaths.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -1438,7 +1493,7 @@ async function refreshMods() {
     result.value = null;
     changedPaths.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -1488,7 +1543,7 @@ async function refreshPacks() {
     result.value = null;
     changedPaths.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -1591,6 +1646,7 @@ function clearInstance() {
   baseMode.value = "package";
   pickedMods.value = new Set();
   optionalMods.value = new Set();
+  optionalPacks.value = new Set();
   modUrls.value = new Map();
   modPids.value = new Map();
   modFids.value = new Map();
@@ -1619,7 +1675,7 @@ function clearInstance() {
   configsRestored.value = false;
   configQuery.value = "";
   configView.value = "normal";
-  customEntries.value = [];
+  updateOnce.value = [];
   configDirs.value = [];
   configChildren.value = new Map();
   configOpened.value = new Set();
@@ -1663,7 +1719,34 @@ async function pickFolder() {
     });
     if (typeof picked === "string") folder.value = picked;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
+  }
+}
+
+/**
+ * 从本机任意位置挑一个文件，作为一次更新的添加来源
+ *
+ * 只记路径，生成时复制进输出文件夹；客户端上的目标路径用上面那行填，
+ * 没填时默认用文件名放到游戏目录根下。
+ *
+ * - `index`: 一次更新条目的下标
+ */
+async function pickOnceLocalFile(index: number) {
+  try {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({
+      title: t("serverInstance.oncePickLocal"),
+      multiple: false,
+      directory: false,
+    });
+    if (typeof picked !== "string") return;
+    const entry = updateOnce.value[index];
+    entry.local = picked;
+    if (!entry.path.trim()) {
+      entry.path = picked.replace(/\\/g, "/").split("/").pop() ?? "";
+    }
+  } catch (e) {
+    showError(tErr(e));
   }
 }
 
@@ -1688,12 +1771,12 @@ async function pickOnceFile(index: number) {
     const root = dir.replace(/\\/g, "/").replace(/\/+$/, "") + "/";
     const file = picked.replace(/\\/g, "/");
     if (!file.toLocaleLowerCase().startsWith(root.toLocaleLowerCase())) {
-      showToast(t("serverInstance.onceOutside"));
+      showError(t("serverInstance.onceOutside"));
       return;
     }
-    updateOnce.value[index].file = file.slice(root.length);
+    updateOnce.value[index].path = file.slice(root.length);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -1817,12 +1900,7 @@ function buildOptions(): ServerInstanceOptionsDto {
           (path) => configFileOwner(path)?.dir === dir,
         ),
       })),
-    custom: customEntries.value.map((item) => ({
-      path: item.path,
-      action: item.action,
-      content: item.content,
-      generation: item.generation,
-    })),
+    custom: [],
     baseFiles: [...pickedBase.value],
     baseArchive: baseMode.value === "archive" ? baseArchive.value.trim() : "",
     baseArchiveType: baseMode.value === "archive" ? baseArchiveType.value : "",
@@ -1834,9 +1912,21 @@ function buildOptions(): ServerInstanceOptionsDto {
     chunkSize: chunkSize.value > 0 ? Math.min(8, chunkSize.value) : 8,
     updateOnce: updateOnce.value
       .map((item) => ({
-        file: item.file.trim(),
+        file: item.path.trim(),
         generation: item.generation,
         enabled: item.enabled,
+        action: item.action,
+        // 删除条目只带路径与校验哈希，不写内容
+        content: item.action === "add" && item.mode === "content" ? item.text : null,
+        local: item.action === "add" && item.mode === "local" ? item.local.trim() : "",
+        optional: item.action === "add" && item.optional,
+        sha1: item.action === "delete" ? item.sha1.trim() : "",
+        sha256: item.action === "delete" ? item.sha256.trim() : "",
+        // 说明跟着添加条目走；删除条目没有
+        text: item.action === "add" ? item.desc.trim() : "",
+        archive: item.action === "add" && item.archive,
+        unpack: item.action === "add" && item.archive ? item.unpack.trim() : "",
+        over: item.action === "add" && item.archive ? item.over : false,
       }))
       .filter((item) => item.file),
     resourcePacks: packs.value
@@ -1847,14 +1937,13 @@ function buildOptions(): ServerInstanceOptionsDto {
           path: row.path,
           exclude: false,
           url: packUrlOf(row.path),
-          text: "",
           pid: edited ? packPidOf(row.path) : "",
           fid: edited ? packFidOf(row.path) : "",
+          text: modTextOf(row.path),
           custom: isPackCustomType(row.path, row.customId),
           edited,
           typeChanged: packIdTypeEdits.value.has(row.path),
-          // 可选只对模组生效，资源包一律照常启用
-          optional: false,
+          optional: optionalPacks.value.has(row.path),
         };
       }),
   };
@@ -1865,7 +1954,7 @@ async function generate() {
   if (busy.value || packing.value || !ready.value) return;
   if (hasDuplicateProjectId()) {
     error.value = t("err.serverInstanceProjectIdDuplicate");
-    showToast(error.value);
+    showError(error.value);
     return;
   }
   busy.value = true;
@@ -1906,7 +1995,7 @@ async function exportPack(complete: boolean) {
       filters: [{ name: "zip", extensions: ["zip"] }],
     });
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
   if (!picked) return;
@@ -1916,7 +2005,7 @@ async function exportPack(complete: boolean) {
     await api.exportServerPack(currentUuid.value, buildOptions(), picked, complete);
     showToast(t("serverInstance.packSaved", { file: picked }));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     packing.value = false;
   }
@@ -1974,12 +2063,13 @@ onBeforeUnmount(() => {
     mods, modsShown, modQuery, modView, modGroups, pickedMods, pickAllMods, toggled, modPidOf, modFidOf, setModId, baseName,
     modIdTypeOf, isCustomType, setModIdType,
     optionalMods, optionalOf, toggleModOptional,
+    optionalPacks, optionalPackOf, togglePackOptional,
     urlOf, setModUrl, modTextOf, setModText, lockedProjectIds, changedPaths,
     packs, pickedPacks, pickAllPacks, packPidOf, packFidOf, packUrlOf,
     setPackId, setPackUrl, packIdTypeOf, isPackCustomType, setPackIdType,
     configDirs, configModes, configRows, configCount, configModeOf, configAncestorLock,
     configDiff, configView, configQuery, configRowChange, configSearchRows, configGroups,
-    customEntries, addCustomEntry, removeCustomEntry,
+    addOnceEntry, removeOnceEntry, pickOnceLocalFile,
     configDeleteLocked, configFileState, setConfigFile, setConfigFileAction, toggleConfigFile,
     configDirOn, configDirEditable, setConfigDir,
     configDeleteOldOf, setConfigDeleteOld, configArchiveOwner, configRowDeleteOld,

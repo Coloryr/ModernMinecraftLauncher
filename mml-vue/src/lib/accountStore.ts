@@ -7,7 +7,8 @@ import type { AccountStoreDto } from "./bindings";
 import { AccountChange } from "./listens";
 import { commands } from "./bindings";
 import { tErr } from "./i18n";
-import { showToast } from "./toast";
+import { showError } from "./errorDialog";
+
 
 /** 全部账户，顺序由后端定 */
 export const accounts = ref<AccountStoreDto[]>([]);
@@ -98,7 +99,7 @@ async function updateSelection(uuid: string): Promise<boolean> {
     await loadAccounts();
     return changed;
   } catch (error) {
-    showToast(tErr(error));
+    showError(tErr(error));
     return false;
   }
 }
@@ -118,7 +119,7 @@ export async function removeAccount(uuid: string): Promise<boolean> {
     await loadAccounts();
     return removed;
   } catch (error) {
-    showToast(tErr(error));
+    showError(tErr(error));
     return false;
   }
 }

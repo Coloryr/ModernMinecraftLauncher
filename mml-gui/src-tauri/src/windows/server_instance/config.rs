@@ -132,6 +132,10 @@ pub(super) struct PackPick {
     pub(super) edited: bool,
     /// 编号类型是否被用户改过
     pub(super) type_changed: bool,
+    /// 是否标成可选：客户端首次同步时装成禁用，玩家可自行启用
+    pub(super) optional: bool,
+    /// 说明，写进清单的 `Text`
+    pub(super) text: String,
 }
 
 /// 校验并规范化配置目录

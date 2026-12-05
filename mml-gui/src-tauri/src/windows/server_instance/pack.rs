@@ -68,6 +68,10 @@ pub(super) fn export_pack(
         return Err(err_keys::FILE_NAME.to_string());
     }
     let base_url = normalize_url(&options.url)?;
+    // 外链基础压缩包只有 M²L 的在线导入会处理；MMC / HMCL 拿到清单也不会去下它
+    if !options.base_archive.trim().is_empty() {
+        return Err(err_keys::SERVER_INSTANCE_PACK_ARCHIVE.to_string());
+    }
     let manifest_url = format!("{base_url}/{}", names::SERVER_FILE);
     let icon = icon_file(game);
     // 包内带一份生成好的清单：导入后第一次同步拿它当旧清单，删除与可选模组状态才对得上

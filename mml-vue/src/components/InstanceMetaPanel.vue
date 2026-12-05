@@ -6,6 +6,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { t, tErr } from "../lib/i18n";
 import { api, modpackCheck, modpackUpdate, onAddLoaderProgress } from "../lib/api";
 import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import BaseButton from "./ui/BaseButton.vue";
 import BaseModal from "./ui/BaseModal.vue";
 import BaseSwitch from "./ui/BaseSwitch.vue";
@@ -119,7 +121,7 @@ async function openSources() {
     sourceTests.value = new Map();
     sourcesOpen.value = true;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     sourcesBusy.value = false;
   }
@@ -206,7 +208,7 @@ async function checkModpack(auto = false) {
     }
     packResult.value = result;
   } catch (e) {
-    if (!auto) showToast(tErr(e));
+    if (!auto) showError(tErr(e));
   } finally {
     packBusy.value = false;
   }
@@ -256,7 +258,7 @@ async function applyModpackUpdate(fileId: string) {
     packResult.value = null;
     showToast(t("detail.modpackUpdating"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     packBusy.value = false;
   }
@@ -326,7 +328,7 @@ async function onRefreshVersions() {
     emit("refreshed", await api.refreshVersions());
     showToast(t("tip.refreshed"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     verLoading.value = false;
   }
@@ -387,7 +389,7 @@ async function onRefreshLoaders() {
     fetchedLoaders.value = await api.addGetSupportLoaders(props.instance.version);
     showToast(t("tip.refreshed"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loadersLoading.value = false;
   }
@@ -416,7 +418,7 @@ async function fetchLoaderVersions(loaderId: string, notify = false) {
     lvLocked.value = false;
     if (notify) showToast(t("tip.refreshed"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     lvLoading.value = false;
   }
@@ -537,7 +539,7 @@ async function onLogAutoShow(on: boolean) {
     await api.setLogAutoShow(props.instance.uuid, on);
   } catch (e) {
     logAutoShow.value = before;
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     logAutoShowBusy.value = false;
   }

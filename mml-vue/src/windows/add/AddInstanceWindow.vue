@@ -35,6 +35,8 @@ import {
   answerNameConflict,
 } from "../../lib/api";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { setTaskbarProgress } from "../../lib/taskbarProgress";
 import { progressPercent } from "../../lib/packProgress";
 import { KEYS, emitChange, writeRaw } from "../../lib/storage";
@@ -291,7 +293,7 @@ async function applyArchivePath(path: string) {
       try {
         await commands.export.importServerPack(path);
       } catch (e) {
-        showToast(tErr(e));
+        showError(tErr(e));
       }
       return;
     }
@@ -582,7 +584,7 @@ async function onFilesDropped(payload: FileDropPayload) {
   // 正在创建 / 扫描 / 读压缩包：模式切换本身就禁用着（busy），
   // 这里也不能把在跑的流程丢在半路，archiveScanning 这类状态是共用的
   if (busy.value) {
-    showToast(t("add.dropBusy"));
+    showError(t("add.dropBusy"));
     return;
   }
   // 本窗口只认文件（整合包 / 文件夹）：网页卡片那种文本是账户窗口的事
@@ -599,16 +601,16 @@ async function onFilesDropped(payload: FileDropPayload) {
   try {
     probe = await commands.windows.probeDrop(first);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
   if (probe.kind === "serverPack") {
     showToast(t("serverPack.importing"));
-    try { await commands.export.importServerPack(first); } catch (e) { showToast(tErr(e)); }
+    try { await commands.export.importServerPack(first); } catch (e) { showError(tErr(e)); }
     return;
   }
   if (probe.kind !== "folder" && probe.kind !== "archive") {
-    showToast(t("drop.notModpack"));
+    showError(t("drop.notModpack"));
     return;
   }
   await applyDrop({ path: first, kind: probe.kind });
@@ -1127,7 +1129,7 @@ onMounted(async () => {
   // 多窗口模式下真实窗口由后端建窗时已经建好，这里是幂等的
   await api.ensureWindowModel("add").catch(() => { });
   // 关闭被拒绝（查询数据期间后端拒关）：弹提示说明原因
-  track(onCloseBlocked(() => showToast(t("add.closeBlocked"))));
+  track(onCloseBlocked(() => showError(t("add.closeBlocked"))));
   // 实例重名确认（后端创建流程暂停等待答复）
   track(
     onAddNameConflict((e) => {
@@ -1136,7 +1138,7 @@ onMounted(async () => {
       nameConflict.value = e;
       // 页面被切走时弹窗要等用户回来才看得见，而后端正停在这一步等答复
       // （安装看着像卡住了）—— 先在当前页面上提示一句，让人知道要回去确认
-      if (!pageActive.value) showToast(t("add.conflictAway"));
+      if (!pageActive.value) showError(t("add.conflictAway"));
     }),
   );
   // 整合包安装进度，压缩包 / 网址 / 在线整合包安装共用

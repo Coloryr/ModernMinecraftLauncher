@@ -12,7 +12,8 @@ import { saveGuiConfig } from "./guiConfig";
 import { KEYS, readFlag, readNumber, readString, writeFlag, writeString } from "./storage";
 import { BgChange, ClientConfigChange } from "./listens";
 import { t } from "./i18n";
-import { showToast } from "./toast";
+import { showError } from "./errorDialog";
+
 
 // ---------------- 动画 ----------------
 
@@ -163,7 +164,7 @@ export async function setBgImageFromOriginal(source: string): Promise<boolean> {
     return true;
   } catch (err) {
     // 带上后端的具体错误，方便定位加载失败的原因
-    showToast(`${t("winSettings.bgLoadFailed")}${t("common.detailSep")}${String(err)}`);
+    showError(`${t("winSettings.bgLoadFailed")}${t("common.detailSep")}${String(err)}`);
     return false;
   } finally {
     bgLoading.value = false;
@@ -187,7 +188,7 @@ export async function resizeBg(percent: number) {
     bgImage.value = dataUrl;
     writeString(KEYS.bgImage, dataUrl);
   } catch (err) {
-    showToast(`${t("winSettings.bgResizeFailed")}${t("common.detailSep")}${String(err)}`);
+    showError(`${t("winSettings.bgResizeFailed")}${t("common.detailSep")}${String(err)}`);
   } finally {
     bgLoading.value = false;
   }

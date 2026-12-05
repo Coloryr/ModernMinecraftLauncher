@@ -9,6 +9,7 @@ import { commands, type ResourceMapProgressDto, type ResourceMapResultDto } from
 import { ResourceMapProgress } from "./listens";
 import { t, tErr } from "./i18n";
 import { showToast } from "./toast";
+import { showError } from "./errorDialog";
 
 /** 是否正在处理 */
 export const mapping = ref(false);
@@ -79,7 +80,7 @@ export async function startMapping(): Promise<void> {
       }),
     );
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     stopPoll();
     unsubscribe();

@@ -8,7 +8,8 @@
 // 「查找实体 / 方块」的入口在窗口标题栏，查到的区块通过 `chunk` 与 `reveal` 传进来。
 import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { readConfigMca } from "../../../lib/api";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
@@ -87,7 +88,7 @@ async function load() {
     dirty.value = false;
   } catch (e) {
     rows.value = [];
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }

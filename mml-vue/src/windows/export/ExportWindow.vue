@@ -23,6 +23,8 @@ import { isPickedPath } from "./picked";
 import InfoExportButton from "./parts/InfoExportButton.vue";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { api, onCloseBlocked, onExportFocus, onExportProgress } from "../../lib/api";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { currentKind, isTauri, multiWindow, targetUuid, windowParams } from "../windowManager";
@@ -387,7 +389,7 @@ async function loadInfo() {
     await applyDefaults(data, uuid, request);
   } catch (e) {
     if (request !== infoRequest || uuid !== currentUuid.value) return;
-    showToast(tErr(e));
+    showError(tErr(e));
     info.value = null;
   } finally {
     if (request === infoRequest) loadingInfo.value = false;
@@ -789,7 +791,7 @@ async function startExport(confirmed = false) {
     progress.value = { state: "running", now: 0, total: 0, text: "", error: null, file: picked };
     await api.runExport(uuid, { ...config, file: picked });
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     progress.value = null;
   } finally {
     preparing.value = false;
@@ -814,7 +816,7 @@ async function cancelAndClose() {
   try {
     await api.cancelExport();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
   emit("close");
 }

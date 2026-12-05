@@ -15,6 +15,8 @@ import VirtualList from "../../../../components/ui/VirtualList.vue";
 import SettingsGroup from "../SettingsGroup.vue";
 import { commands, type LocalFileChildDto } from "../../../../lib/bindings";
 import { showToast } from "../../../../lib/toast";
+import { showError } from "../../../../lib/errorDialog";
+
 import type { useSettingsLocalFiles } from "../../composables/useSettingsLocalFiles";
 
 const props = defineProps<{
@@ -119,7 +121,7 @@ async function openChild(entry: string, child: LocalFileChildDto) {
   try {
     await commands.settings.openLocalChild(entry, child.id);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -137,7 +139,7 @@ async function onConfirmChild() {
     showToast(t("winSettings.localFileCleared"));
     await load();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

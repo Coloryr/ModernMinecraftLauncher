@@ -26,6 +26,8 @@ import { t, tErr } from "../../lib/i18n";
 import { toggleStar } from "../../lib/projectCollect";
 import { useCollectStars } from "../../lib/useCollectStars";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { useResourceStatus } from "../../lib/resourceTasks";
 import { familyInstanceFromLabel, multiWindow, projectParamToItem, targetProject, targetUuid, type WindowProjectParam } from "../windowManager";
 import { useInstanceChange } from "../../composables/useInstanceChange";
@@ -590,7 +592,7 @@ async function pickProjectItem(
   try {
     const real = await api.collectProjectItem(source, pid, type.value);
     if (!real) {
-      showToast(t("addResource.projectUnavailable"));
+      showError(t("addResource.projectUnavailable"));
       return;
     }
     // 名字仍用百科的中文名；详情与下载走选中的源
@@ -600,7 +602,7 @@ async function pickProjectItem(
     real.downloadNow = item.downloadNow;
     showProject(real);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -686,7 +688,7 @@ async function askInstance(file: FileListItemDto) {
     }
   }
   if (!pickableInstances.value.length) {
-    showToast(t("addResource.noInstance"));
+    showError(t("addResource.noInstance"));
     return;
   }
   pendingFile.value = file;
@@ -743,7 +745,7 @@ async function openDeps(pid: string, file: FileListItemDto) {
     );
   } catch (e) {
     if (mine !== depsSeq) return;
-    showToast(tErr(e));
+    showError(tErr(e));
     // 解析失败不能当成"没有前置"：直接放弃这次下载，避免静默漏装必装前置。
     // 弹窗已经在请求前打开，这里连它一起收起，否则留下一个空白的前置列表
     closeDeps();
@@ -826,7 +828,7 @@ async function startDownloads(picked: { pid: string; fid: string }[]) {
       );
       queued += 1;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
   if (queued) {
@@ -895,7 +897,7 @@ async function doDownload(
     closeDetail();
     return true;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return false;
   }
 }
@@ -1174,7 +1176,7 @@ onActivated(async () => {
           <div v-if="savesLoading" class="empty-tip">{{ t("resource.loading") }}</div>
           <div v-else-if="savesError" class="empty-tip">
             <p>{{ savesError }}</p>
-            <BaseButton size="sm" @click="loadSaves">{{ t("modpack.retry") }}</BaseButton>
+            <BaseButton variant="primary" size="sm" @click="loadSaves">{{ t("modpack.retry") }}</BaseButton>
           </div>
           <div v-else-if="saves.length === 0" class="empty-tip">{{ t("resource.empty") }}</div>
           <label v-for="save in saves" :key="save.dir" class="save-row" :class="{ on: pickedSave === save.dir }">
@@ -1281,7 +1283,7 @@ onActivated(async () => {
         <p class="modal-text">{{ t("addResource.chooseProjectHint", { name: projectPickItem.name }) }}</p>
         <div class="modal-actions">
           <BaseButton @click="projectPickItem = null">{{ t("actions.cancel") }}</BaseButton>
-          <BaseButton @click="pickProjectItem('curseforge')">{{ t("modpack.curseforge") }}</BaseButton>
+          <BaseButton variant="accent" @click="pickProjectItem('curseforge')">{{ t("modpack.curseforge") }}</BaseButton>
           <BaseButton variant="accent" @click="pickProjectItem('modrinth')">{{ t("modpack.modrinth") }}</BaseButton>
         </div>
       </BaseModal>

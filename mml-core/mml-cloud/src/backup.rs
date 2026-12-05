@@ -47,12 +47,9 @@ pub fn archive_save(dir: &Path, target: &Path) -> Result<()> {
     if manifest.is_empty() {
         return Err(Error::new("err.cloudMissing"));
     }
-    let bytes = archive::zip_manifest(dir, &manifest)?;
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
+    // 大存档直接流式落盘：整份读进内存会在几个 GB 的存档上爆掉
     let temp = target.with_extension("zip.tmp");
-    std::fs::write(&temp, bytes)?;
+    archive::zip_manifest_to(dir, &manifest, &temp)?;
     std::fs::rename(&temp, target)?;
     Ok(())
 }
@@ -67,12 +64,12 @@ pub fn archive_save(dir: &Path, target: &Path) -> Result<()> {
 ///
 /// 还原成功返回空结果；包不存在或损坏时返回错误
 pub fn restore_save(zip: &Path, dir: &Path, _backup_root: &Path) -> Result<()> {
-    let bytes = std::fs::read(zip)?;
     // 先解到临时目录，再整目录替换：备份包里没有删除清单，直接在原目录上应用会留下多余文件
     let staging = std::env::temp_dir().join(format!("mml-restore-{}", uuid::Uuid::new_v4()));
     let staged = staging.join("files");
     std::fs::create_dir_all(&staged)?;
-    let applied = archive::apply(&staged, &bytes, &staging.join("backup"));
+    // 包可能有几个 GB：按文件流式解，不整份读进内存
+    let applied = archive::apply_file(&staged, zip, &staging.join("backup"));
     if applied.is_err() {
         let _ = std::fs::remove_dir_all(&staging);
         applied?;

@@ -13,6 +13,8 @@ import { computed, provide, ref, watch } from "vue";
 import type { NbtEditDto, NbtKindDto } from "../../../lib/bindings";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { openConfigNbt } from "../../../lib/api";
 import SearchBox from "../../../components/ui/SearchBox.vue";
 import { KEYS, readNumber, writeNumber } from "../../../lib/storage";
@@ -136,7 +138,7 @@ const editApi: NbtEditApi = {
     if (!child || child.name === newName) return;
     // 新键已被别的成员占用：说一声，别让后端白拒一次
     if (container.children.some((item) => item.name === newName)) {
-      showToast(t("config.nbtKeyExists"));
+      showError(t("config.nbtKeyExists"));
       return;
     }
 
@@ -229,7 +231,7 @@ async function load() {
     now.ops = [];
     now.dirty = false;
     now.loaded = false;
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -246,7 +248,7 @@ async function save() {
   try {
     if (await saveSession(session.value)) showToast(t("config.saved"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

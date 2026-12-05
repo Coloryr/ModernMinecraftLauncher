@@ -4,7 +4,7 @@
 import { computed, ref, watch } from "vue";
 import FileTreeRow from "../../../components/ui/FileTreeRow.vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
 import { api } from "../../../lib/api";
 import type { ExportEntryDto } from "../../../lib/bindings";
 
@@ -71,7 +71,7 @@ async function load(dir: string) {
       table.set(dir, list.filter((entry) => !RESERVED.has(entry.path)));
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value.delete(dir);
   }

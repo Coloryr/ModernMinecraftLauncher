@@ -8,7 +8,8 @@
 // 各分类自己的按钮（清空截图 / 添加服务器）走 actions 插槽塞在它们前面。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { openResourceFolder } from "../../../lib/api";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import type { useResourceData } from "../composables/useResourceData";
@@ -50,7 +51,7 @@ async function openCurrentFolder() {
   try {
     await openResourceFolder(instanceUuid.value, folderKind.value, null, folderParent.value);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

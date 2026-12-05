@@ -7,7 +7,8 @@ import { computed } from "vue";
 import { t, tErr } from "../lib/i18n";
 import { isRunning } from "../lib/javaTasks";
 import { commands } from "../lib/bindings";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import BaseButton from "./ui/BaseButton.vue";
 import type { JavaInstallTaskDto } from "../lib/bindings";
 
@@ -68,7 +69,7 @@ async function cancelTask(id: string) {
   try {
     await commands.javaDownload.cancel(id);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -77,7 +78,7 @@ async function clearDone() {
   try {
     await commands.javaDownload.clear();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 </script>

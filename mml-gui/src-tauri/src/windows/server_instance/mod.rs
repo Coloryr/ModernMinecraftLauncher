@@ -251,6 +251,20 @@ pub async fn server_instance_get_meta(
                     file: item.file.clone(),
                     generation: item.generation,
                     enabled: item.enabled,
+                    action: if item.action.trim().is_empty() {
+                        "add".to_string()
+                    } else {
+                        item.action.clone()
+                    },
+                    content: item.content.clone(),
+                    local: item.local.clone(),
+                    optional: item.optional,
+                    sha1: item.sha1.clone(),
+                    sha256: item.sha256.clone(),
+                    text: item.text.clone(),
+                    archive: item.archive,
+                    unpack: item.unpack.clone(),
+                    over: item.over,
                 })
                 .collect(),
         }))

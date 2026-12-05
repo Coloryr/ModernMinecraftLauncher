@@ -4,12 +4,13 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use mml_base::{
     archives::{ArchiveType, BaseArchive},
     file_item::{FileItemObj, LaterRun},
+    hash_helper::{HashType, gen_hash_from_file},
 };
 use mml_names::i18_items::error_type::{CoreResult, ErrorType, FileSystemErrorData};
 use mml_sys::path_helper;
@@ -20,6 +21,7 @@ use crate::{
     launcher::instance_setting_obj::InstanceSettingObj,
     serverpack::serverpack_obj::{
         ServerArchiveItemObj, ServerBaseObj, ServerItemObj, ServerPackObj, ServerUpdateOnceAction,
+        ServerUpdateOnceObj,
     },
 };
 
@@ -320,6 +322,8 @@ impl InstanceSettingObj {
             archives.push((item, Some(temp)));
         }
 
+        // 一次更新里的压缩包：下载到临时文件，等文件下完再解压
+        let mut once_archives: Vec<(&ServerUpdateOnceObj, PathBuf, PathBuf)> = Vec::new();
         // 一次更新：路径不在 Files 里，按轮次单独下发；Optional 装成禁用副本
         for rule in sync_plan::pending_update_once(old.as_ref(), &new_pack, &previous_version) {
             if new_pack
@@ -337,12 +341,26 @@ impl InstanceSettingObj {
             {
                 continue;
             }
-            // 删除条目：把客户端上的这份文件移走，不下载；轮次比对与添加条目一致
+            // 删除条目：把客户端上的这份文件移走，不下载；带校验哈希时只删内容对得上的那份
             if rule.action == ServerUpdateOnceAction::Delete {
                 let target = paths::file_path(&game_path, &rule.file)?;
-                if target.exists() {
+                if target.exists() && once_delete_matches(rule, &target) {
                     path_helper::move_to_trash(&target)?;
                 }
+                continue;
+            }
+            // 压缩包条目：下到临时文件，解压阶段再处理
+            if rule.archive {
+                let temp = paths::file_path(&temp_path, &rule.file)?;
+                downloads.push(FileItemObj {
+                    url: rule.url.clone(),
+                    name: rule.file.clone(),
+                    file: temp.clone(),
+                    hash: plan::make_hash(&rule.sha1, &rule.sha256),
+                    later: LaterRun::None,
+                });
+                let target = paths::file_path(&game_path, &rule.path)?;
+                once_archives.push((rule, temp, target));
                 continue;
             }
             let target = paths::file_path(&game_path, &rule.file)?;
@@ -422,6 +440,24 @@ impl InstanceSettingObj {
             path_helper::delete(temp)?;
         }
 
+        // 一次更新的压缩包：Over 先移走旧目录，再解压到 Path
+        for (rule, temp, target) in &once_archives {
+            if cancel.is_cancelled() {
+                return Err(ErrorType::TaskCancel);
+            }
+            if rule.over && target.exists() {
+                path_helper::move_to_trash(target)?;
+            }
+            let archive_type = ArchiveType::try_from_path(temp).ok_or_else(|| {
+                ErrorType::ArchiveOpenError(FileSystemErrorData {
+                    path: temp.clone(),
+                    error: String::new(),
+                })
+            })?;
+            BaseArchive::decompress(archive_type, temp, target, None)?;
+            path_helper::delete(temp)?;
+        }
+
         // 这次没更新的条目记进实例 GUI 设置：发布方换了内容才失效，确认窗到时再问一次
         let records = skipped_markers(&game_path, old.as_ref(), &new_pack.online_list, &skip_set);
         self.save_skipped_state(&records);
@@ -438,4 +474,26 @@ impl InstanceSettingObj {
 
         Ok(())
     }
+}
+
+/// 删除条目的校验哈希是否对得上
+///
+/// 没填哈希时直接删；填了就逐个比对，任何一个对不上都保留客户端文件。
+///
+/// - `rule`: 一次更新的删除条目
+/// - `path`: 客户端上的目标文件
+///
+/// # 返回值
+///
+/// 可以删除时返回 `true`
+fn once_delete_matches(rule: &ServerUpdateOnceObj, path: &Path) -> bool {
+    let check = |expected: Option<&str>, hash: HashType| {
+        let Some(expected) = expected.map(str::trim).filter(|value| !value.is_empty()) else {
+            return true;
+        };
+        gen_hash_from_file(hash, path)
+            .is_ok_and(|actual| actual.eq_ignore_ascii_case(expected))
+    };
+    check(rule.sha1.as_deref(), HashType::Sha1)
+        && check(rule.sha256.as_deref(), HashType::Sha256)
 }

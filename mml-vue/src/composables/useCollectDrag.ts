@@ -11,7 +11,8 @@
 import { computed, onMounted, onUnmounted, ref, type Ref } from "vue";
 import { api } from "../lib/api";
 import { tErr } from "../lib/i18n";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import type { CollectItemDto } from "../lib/bindings";
 import { elementBeneathShield, useDragGhost } from "./useDragGhost";
 
@@ -158,7 +159,7 @@ export function useCollectDrag(deps: DragDeps) {
       // 移走的项已经不在原来的组里了，勾选跟着清掉（与「移动到分组」弹窗一致）
       deps.checked.value = new Set();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

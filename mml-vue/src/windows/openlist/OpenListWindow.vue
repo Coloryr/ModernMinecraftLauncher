@@ -270,7 +270,7 @@ onMounted(async () => {
         :placeholder="t('openlist.instanceNamePlaceholder')" />
       <div class="modal-actions">
         <BaseButton :disabled="recordBusy" @click="recordOpen = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton :disabled="recordBusy || !recordName.trim()" @click="createRecord">
+        <BaseButton variant="primary" :disabled="recordBusy || !recordName.trim()" @click="createRecord">
           {{ t("openlist.create") }}
         </BaseButton>
       </div>

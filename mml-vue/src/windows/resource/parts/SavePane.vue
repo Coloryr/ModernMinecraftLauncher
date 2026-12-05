@@ -10,6 +10,8 @@ import { computed, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { stripFormatting } from "../../../lib/formatting";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { openWindow } from "../../windowManager";
 import { launchGame } from "../../../lib/launch";
 import {
@@ -335,11 +337,11 @@ async function openEdit(item: SaveItemDto) {
   try {
     const list = await api.getInstances();
     if (list.some((one) => one.uuid === instanceUuid.value && one.running)) {
-      showToast(t("err.instanceRunning"));
+      showError(t("err.instanceRunning"));
       return;
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
 
@@ -440,7 +442,7 @@ async function saveEdit() {
     await reloadCurrent();
     showToast(t("resource.saveEditOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     editBusy.value = false;
   }

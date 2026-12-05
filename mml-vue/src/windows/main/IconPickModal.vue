@@ -14,6 +14,8 @@ import { ref, watch } from "vue";
 import { t, tErr } from "../../lib/i18n";
 import { commands } from "../../lib/bindings";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { KEYS, readNumber, writeNumber } from "../../lib/storage";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -86,7 +88,7 @@ async function loadSource() {
     imgH.value = info.height;
   } catch (err) {
     // 读不出来（格式不支持 / 文件被删）就关掉，让用户重新右键选
-    showToast(tErr(err));
+    showError(tErr(err));
     emit("close");
   } finally {
     reading.value = false;
@@ -115,7 +117,7 @@ async function apply() {
       emit("close");
     }
   } catch (err) {
-    showToast(tErr(err));
+    showError(tErr(err));
   } finally {
     applying.value = false;
   }

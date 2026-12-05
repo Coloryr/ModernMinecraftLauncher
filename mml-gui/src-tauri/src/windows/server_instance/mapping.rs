@@ -111,6 +111,26 @@ pub(super) struct MetaOnce {
     pub(super) generation: i64,
     /// 是否启用
     pub(super) enabled: bool,
+    /// 动作：add / delete；老数据没有这一项，按添加处理
+    pub(super) action: String,
+    /// 添加时直接写成客户端文件的内容
+    pub(super) content: Option<String>,
+    /// 添加时取用的本地文件绝对路径
+    pub(super) local: String,
+    /// 添加的条目是否可选
+    pub(super) optional: bool,
+    /// 删除时的校验 SHA1
+    pub(super) sha1: String,
+    /// 删除时的校验 SHA256
+    pub(super) sha256: String,
+    /// 说明，玩家选择可选条目时展示
+    pub(super) text: String,
+    /// 条目是压缩包
+    pub(super) archive: bool,
+    /// 压缩包的解压目标目录
+    pub(super) unpack: String,
+    /// 解压前先删掉目标目录
+    pub(super) over: bool,
 }
 
 /// 上次生成的一条自定义条目

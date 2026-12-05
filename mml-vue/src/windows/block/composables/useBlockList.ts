@@ -9,6 +9,8 @@
 import { computed, onDeactivated, onMounted, ref, watch } from "vue";
 import { locale, t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { useUnlisteners } from "../../../composables/useUnlisteners";
 import { KEYS, readJson, writeJson } from "../../../lib/storage";
 import {
@@ -163,7 +165,7 @@ export function useBlockList(hooks?: BlockListHooks) {
         // 渲染失败主动弹提示：重新渲染失败时界面停在网格视图，错误没有落点，
         // 只有 toast 能让用户知道；首次渲染失败另有提示卡显示详情
         if (e.error && e.error !== lastError) {
-          showToast(e.error, 4000);
+          showError(e.error);
         }
         lastError = e.error ?? null;
       }),
@@ -202,7 +204,7 @@ export function useBlockList(hooks?: BlockListHooks) {
       const started = await blockRenderStart(force);
       if (!started) showToast(t("blocks.rendering"));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -219,7 +221,7 @@ export function useBlockList(hooks?: BlockListHooks) {
       }
     } catch (e) {
       cancelling.value = false;
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -370,7 +372,7 @@ export function useBlockList(hooks?: BlockListHooks) {
       await loadBlocks();
       return true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       return false;
     }
   }
@@ -383,7 +385,7 @@ export function useBlockList(hooks?: BlockListHooks) {
       if (detailId.value === b.id) closeDetail();
       await loadBlocks();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -405,7 +407,7 @@ export function useBlockList(hooks?: BlockListHooks) {
       showToast(t("blocks.setIconOk", { name: instanceName }));
       return true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       return false;
     }
   }

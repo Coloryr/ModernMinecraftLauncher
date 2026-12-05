@@ -6,7 +6,8 @@ import { computed, ref } from "vue";
 import CollapsePanel from "./ui/CollapsePanel.vue";
 import { api } from "../lib/api";
 import { t, tErr } from "../lib/i18n";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import type { ModPackStatusDto, ModPackTaskDto } from "../lib/bindings";
 import AsyncImage from "./ui/AsyncImage.vue";
 import { isRunning } from "../lib/modpackTasks";
@@ -82,7 +83,7 @@ async function cancel(task: ModPackTaskDto) {
   try {
     await api.cancelModpackInstall(task.pid, task.fid);
   } catch (e) {
-    showToast(t("modpack.bar.cancelFail", { msg: tErr(e) }));
+    showError(t("modpack.bar.cancelFail", { msg: tErr(e) }));
   }
 }
 
@@ -90,7 +91,7 @@ async function clearDone() {
   try {
     await api.clearModpackDone();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 </script>

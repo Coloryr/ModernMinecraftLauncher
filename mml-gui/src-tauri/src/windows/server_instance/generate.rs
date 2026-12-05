@@ -109,6 +109,8 @@ pub(super) fn generate(
                 custom: pick.custom,
                 edited: pick.edited,
                 type_changed: pick.type_changed,
+                optional: pick.optional,
+                text: pick.text.trim().to_string(),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -494,13 +496,16 @@ pub(super) fn generate_mml(
 
             hosted_item(base, out, rel, url, custom, &pack.pid, &pack.fid)?
         };
+        // 可选资源包由清单下发：客户端首次同步时装成禁用副本；说明跟着条目走
+        item.optional = pack.optional;
+        item.text = pack.text.clone();
         let sha1 = item.sha1.clone().unwrap_or_default();
         pack_snapshot.insert(
             key.clone(),
             mapping::EntrySnapshot {
                 path: wire.clone(),
                 sha1: sha1.clone(),
-                optional: false,
+                optional: pack.optional,
             },
         );
         if item.custom {
@@ -540,31 +545,113 @@ pub(super) fn generate_mml(
         written.insert("files".to_string());
     }
 
-    // 一次更新：从实例里取文件、复制进 files/，Url 与哈希都按实际内容现算
+    // 一次更新：添加的复制 / 写入 files/ 并带地址与哈希，删除的只带路径与可选的校验哈希
     let mut rules: Vec<ServerUpdateOnceObj> = Vec::new();
     for entry in &options.update_once {
         let wire = files::wire_path(Path::new(entry.file.trim()));
         if wire.is_empty() || entry.generation < 1 || rules.iter().any(|rule| rule.file == wire) {
             continue;
         }
-        let rel = Path::new(&wire);
-        let source = base.join(rel);
-        if !source.is_file() {
-            continue;
+        let action = match entry.action.trim() {
+            "" | "add" => ServerUpdateOnceAction::Add,
+            "delete" => ServerUpdateOnceAction::Delete,
+            _ => return Err(err_keys::SERVER_INSTANCE_ONCE_ACTION.to_string()),
+        };
+        match action {
+            ServerUpdateOnceAction::Add => {
+                // 压缩包：下发压缩包本身，客户端下载到临时文件后解压到 Path
+                if entry.archive {
+                    let unpack = config_dir(&entry.unpack)?;
+                    let (source, file) = if !entry.local.trim().is_empty() {
+                        let local = Path::new(entry.local.trim());
+                        if !local.is_file() {
+                            continue;
+                        }
+                        files::copy_local(local, &files_root, Path::new(&wire))?;
+                        (files_root.join(&wire), wire.clone())
+                    } else {
+                        let rel = Path::new(&wire);
+                        let source = base.join(rel);
+                        if !source.is_file() {
+                            continue;
+                        }
+                        files::copy_into(base, &files_root, rel)?;
+                        (source, wire.clone())
+                    };
+                    rules.push(ServerUpdateOnceObj {
+                        file,
+                        generation: entry.generation,
+                        enabled: entry.enabled,
+                        url: format!("{url}/files/{}", files::encode_url_path(&wire)),
+                        sha1: Some(files::sha1(&source)?),
+                        sha256: Some(
+                            gen_hash_from_file(HashType::Sha256, &source)
+                                .map_err(|e| e.to_string())?,
+                        ),
+                        optional: false,
+                        text: entry.text.trim().to_string(),
+                        action: ServerUpdateOnceAction::Add,
+                        archive: true,
+                        path: unpack,
+                        over: entry.over,
+                    });
+                    continue;
+                }
+                let source = if let Some(text) = &entry.content {
+                    // 直接写内容：文件落在 files/，同步到客户端就是这段文字
+                    files::write_into(&out.join("files"), Path::new(&wire), text)?;
+                    files_root.join(&wire)
+                } else if !entry.local.trim().is_empty() {
+                    // 发布者本机的文件：复制进 files/ 后按内容算哈希
+                    let local = Path::new(entry.local.trim());
+                    if !local.is_file() {
+                        continue;
+                    }
+                    files::copy_local(local, &files_root, Path::new(&wire))?;
+                    files_root.join(&wire)
+                } else {
+                    // 从实例里取文件：路径写错或文件不在就直接跳过
+                    let rel = Path::new(&wire);
+                    let source = base.join(rel);
+                    if !source.is_file() {
+                        continue;
+                    }
+                    files::copy_into(base, &files_root, rel)?;
+                    source
+                };
+                rules.push(ServerUpdateOnceObj {
+                    file: wire.clone(),
+                    generation: entry.generation,
+                    enabled: entry.enabled,
+                    url: format!("{url}/files/{}", files::encode_url_path(&wire)),
+                    sha1: Some(files::sha1(&source)?),
+                    sha256: Some(
+                        gen_hash_from_file(HashType::Sha256, &source).map_err(|e| e.to_string())?,
+                    ),
+                    optional: entry.optional,
+                    text: entry.text.trim().to_string(),
+                    action: ServerUpdateOnceAction::Add,
+                    ..Default::default()
+                });
+            }
+            ServerUpdateOnceAction::Delete => {
+                // 删除条目只带路径；填了校验哈希时客户端只删内容对得上的那份
+                let sha1 = once_hash(&entry.sha1, 40)?;
+                let sha256 = once_hash(&entry.sha256, 64)?;
+                rules.push(ServerUpdateOnceObj {
+                    file: wire.clone(),
+                    generation: entry.generation,
+                    enabled: entry.enabled,
+                    url: String::new(),
+                    sha1: (!sha1.is_empty()).then_some(sha1),
+                    sha256: (!sha256.is_empty()).then_some(sha256),
+                    optional: false,
+                    text: String::new(),
+                    action: ServerUpdateOnceAction::Delete,
+                    ..Default::default()
+                });
+            }
         }
-        files::copy_into(base, &files_root, rel)?;
-        let sha1 = files::sha1(&source)?;
-        let sha256 = gen_hash_from_file(HashType::Sha256, &source).map_err(|e| e.to_string())?;
-        rules.push(ServerUpdateOnceObj {
-            file: wire.clone(),
-            generation: entry.generation,
-            enabled: entry.enabled,
-            url: format!("{url}/files/{}", files::encode_url_path(&wire)),
-            sha1: Some(sha1),
-            sha256: Some(sha256),
-            optional: false,
-            action: ServerUpdateOnceAction::Add,
-        });
     }
 
     // 自定义文件也按一次更新下发：添加的复制 / 写入 files/ 并带地址与哈希，删除的只带路径
@@ -607,7 +694,9 @@ pub(super) fn generate_mml(
                         gen_hash_from_file(HashType::Sha256, &source).map_err(|e| e.to_string())?,
                     ),
                     optional: false,
+                    text: String::new(),
                     action: ServerUpdateOnceAction::Add,
+                    ..Default::default()
                 });
             }
             CustomAction::Delete => {
@@ -619,7 +708,9 @@ pub(super) fn generate_mml(
                     sha1: None,
                     sha256: None,
                     optional: false,
+                    text: String::new(),
                     action: ServerUpdateOnceAction::Delete,
+                    ..Default::default()
                 });
             }
         }
@@ -757,8 +848,14 @@ pub(super) fn generate_mml(
         mod_texts: contents
             .mods
             .iter()
-            .filter(|item| !item.text.trim().is_empty())
             .map(|item| (files::wire_path(&item.path), item.text.trim().to_string()))
+            .chain(
+                contents
+                    .packs
+                    .iter()
+                    .map(|item| (files::wire_path(&item.path), item.text.trim().to_string())),
+            )
+            .filter(|(_, text)| !text.is_empty())
             .collect(),
         config_files: config_snapshot,
         custom: options
@@ -789,6 +886,16 @@ pub(super) fn generate_mml(
                 file: item.file.clone(),
                 generation: item.generation,
                 enabled: item.enabled,
+                action: item.action.clone(),
+                content: item.content.clone(),
+                local: item.local.clone(),
+                optional: item.optional,
+                sha1: item.sha1.clone(),
+                sha256: item.sha256.clone(),
+                text: item.text.clone(),
+                archive: item.archive,
+                unpack: item.unpack.clone(),
+                over: item.over,
             })
             .collect(),
     });
@@ -804,6 +911,26 @@ pub(super) fn generate_mml(
     })
 }
 
+/// 校验一次更新删除条目里的哈希
+///
+/// 空串表示不校验；否则必须正好是这个长度的十六进制，统一转成小写。
+///
+/// - `value`: 用户填的哈希
+/// - `len`: 期望长度，SHA1 是 40、SHA256 是 64
+///
+/// # 返回值
+///
+/// 规整后的哈希；格式不对返回 `err.serverInstanceHash`
+fn once_hash(value: &str, len: usize) -> Result<String, String> {
+    let text = value.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    if text.len() == len && text.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Ok(text.to_ascii_lowercase());
+    }
+    Err(err_keys::SERVER_INSTANCE_HASH.to_string())
+}
 /// 取手填值，没填就用实例记录的
 ///
 /// - `typed`: 手动填的内容，空串表示没填

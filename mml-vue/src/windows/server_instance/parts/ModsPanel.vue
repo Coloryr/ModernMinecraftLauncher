@@ -43,6 +43,14 @@ const {
   modifiedMods,
 } = ctx;
 
+/** 已删除的模组：上次生成有、这次列表里没有；按搜索词过滤后排在表格末尾 */
+const removedShown = computed(() => {
+  const query = modQuery.value.trim().toLowerCase();
+  return [...removedMods.value]
+    .map((path) => ({ path, name: baseName(path) }))
+    .filter((row) => !query || row.path.toLowerCase().includes(query))
+    .sort((a, b) => a.path.localeCompare(b.path));
+});
 /** 视图切换：普通表格 / 分组按变化 */
 const viewOptions = computed(() => [
   { value: "normal", label: t("serverInstance.viewNormal"), icon: "list" },
@@ -76,9 +84,6 @@ const viewOptions = computed(() => [
     <span class="si-change del" :title="modChanges.removed.join('\n')">-{{ removedMods.size }}</span>
     <span class="si-change mod" :title="modChanges.modified.join('\n')">·{{ modifiedMods.size }}</span>
   </div>
-  <div v-if="modChanges && modChanges.removed.length" class="si-changes si-changes-list">
-    <span v-for="path in modChanges.removed" :key="path" class="si-change del">- {{ baseName(path) }}</span>
-  </div>
   <!-- 一张表：勾选 / 可选 / 文件名 / 编号类型 / 项目编号 / 文件编号 / 下载地址 / 哈希值
        几百个模组逐个渲染太重，行虚拟化只画视口附近那些 -->
   <!-- 分组：按 新增 / 修改 / 删除 回顾，只读 -->
@@ -100,7 +105,7 @@ const viewOptions = computed(() => [
     </template>
   </div>
   <div v-else class="si-table-card">
-    <VirtualList class="si-mod-table" :count="modsShown.length" :row-h="MOD_ROW_H" :row-gap="0">
+    <VirtualList class="si-mod-table" :count="modsShown.length + removedShown.length" :row-h="MOD_ROW_H" :row-gap="0">
       <template #header>
         <div class="si-mod-head">
           <span>{{ t("serverInstance.colSync") }}</span>
@@ -115,7 +120,7 @@ const viewOptions = computed(() => [
         </div>
       </template>
       <template #default="{ start, end }">
-        <p v-if="!modsShown.length" class="empty-tip">
+        <p v-if="!modsShown.length && !removedShown.length" class="empty-tip">
           {{ mods.length ? t("serverInstance.noModMatch") : t("serverInstance.noMods") }}
         </p>
         <div v-for="row in modsShown.slice(start, end)" :key="row.path" class="si-mod-row"
@@ -137,7 +142,8 @@ const viewOptions = computed(() => [
             <em v-else-if="modifiedMods.has(row.path)" class="si-mark mod">·</em>
             {{ baseName(row.path) }}
           </span>
-          <input class="field-input si-cell-control" :value="modTextOf(row.path)" :disabled="busy"
+          <input class="field-input si-cell-control" :value="modTextOf(row.path)"
+            :disabled="busy || !optionalOf(row.path)"
             spellcheck="false" :placeholder="t('serverInstance.cellText')"
             :title="modTextOf(row.path)" @input="setModText(row.path, $event)" />
           <select class="field-select si-cell-control si-id-type" :value="modIdTypeOf(row.path, row.customId)"
@@ -161,6 +167,19 @@ const viewOptions = computed(() => [
             spellcheck="false" :placeholder="t('serverInstance.cellUrl')"
             @input="setModUrl(row.path, $event)" />
           <span class="si-cell-hash" :title="row.sha1">{{ row.sha1 || "—" }}</span>
+        </div>
+        <!-- 上次生成有、这次已经删掉的模组：跟现有条目排在同一张表里，只读 -->
+        <div v-for="row in removedShown.slice(Math.max(0, start - modsShown.length), Math.max(0, end - modsShown.length))"
+          :key="'removed:' + row.path" class="si-mod-row is-removed">
+          <span></span>
+          <span></span>
+          <span class="si-cell-name" :title="row.path"><em class="si-mark del">-</em>{{ row.name }}</span>
+          <span class="si-cell-empty">{{ t("serverInstance.removed") }}</span>
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+          <span class="si-cell-hash">—</span>
         </div>
       </template>
     </VirtualList>

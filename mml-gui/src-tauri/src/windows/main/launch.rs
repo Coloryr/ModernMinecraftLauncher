@@ -759,6 +759,8 @@ pub fn main_get_running() -> Vec<String> {
 pub(crate) fn forward_game_exit(app: &AppHandle, event: &InstanceExit) {
     // 这一局结束，选项与模组开关可能变了：排队自动上传一次配置
     crate::windows::cloud::auto::request(&event.uuid.to_string());
+    // 绑了云同步且在生效状态时，退出游戏直接把云同步窗口摆出来
+    crate::windows::cloud::auto::open_after_exit(app, &event.uuid);
     // 进程退出，账户不再被这个实例占用
     unlock_user(&event.uuid);
     // 先结掉这一局的运行时长，再通知前端；退出轮询线程不是 tokio 线程，

@@ -6,7 +6,8 @@ import { onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import { answerNameConflict, api, onAddNameConflict } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
-import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { isRunning, overallPercent, useModpackStatus } from "../../lib/modpackTasks";
 import { setTaskbarProgress } from "../../lib/taskbarProgress";
 import { useUnlisteners } from "../../composables/useUnlisteners";
@@ -79,7 +80,7 @@ async function install(p: {
     const groupId = await api.resolveGroupId(group.value);
     await api.installModpack(p.source, p.projectId, p.fileId, groupId);
   } catch (e) {
-    showToast(t("add.createFail", { msg: tErr(e) }));
+    showError(t("add.createFail", { msg: tErr(e) }));
   }
 }
 

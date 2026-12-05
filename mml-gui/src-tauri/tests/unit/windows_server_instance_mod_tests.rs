@@ -17,7 +17,7 @@ use mml_config::config_obj::RunArgObj;
 use mml_game::{
     launcher::file_online_info_obj::OnlineInfoObj, loader::LoaderType,
     other_launcher::mmc_obj::MMCObj,
-    serverpack::serverpack_obj::{ServerArchiveAction, ServerPackObj},
+    serverpack::serverpack_obj::{ServerArchiveAction, ServerPackObj, ServerUpdateOnceAction},
 };
 
 /// 勾选一组模组路径
@@ -63,6 +63,8 @@ fn options(
             })
             .collect(),
         base_files: Vec::new(),
+        base_archive: String::new(),
+        base_archive_type: String::new(),
         resource_packs: packs
             .iter()
             .map(|path| ServerInstancePickDto {
@@ -119,6 +121,8 @@ fn contents(base: &Path, options: &ServerInstanceOptionsDto) -> Contents {
                 custom: pick.custom,
                 edited: pick.edited,
                 type_changed: pick.type_changed,
+                optional: pick.optional,
+                text: pick.text.clone(),
             })
             .collect(),
         custom: options
@@ -144,6 +148,7 @@ fn contents(base: &Path, options: &ServerInstanceOptionsDto) -> Contents {
                     path,
                     action,
                     content,
+                    generation: 1,
                 }
             })
             .collect(),
@@ -1441,6 +1446,65 @@ fn mml_marks_optional_mods() {
     crate::test_support::cleanup(&[&base, &out]);
 }
 
+/// 资源包也能标成可选：清单带 Optional，快照记下来供下次回填
+#[test]
+fn mml_marks_optional_resource_packs() {
+    crate::test_support::ensure_boot();
+    let instance = crate::test_support::temp_dir("server-instance-optional-pack");
+    let base = instance.join(names::GAME_DIR);
+    let out = crate::test_support::temp_dir("server-instance-optional-pack-out");
+    fs::create_dir_all(base.join("resourcepacks")).unwrap();
+    fs::write(base.join("resourcepacks").join("opt.zip"), b"opt").unwrap();
+    fs::write(base.join("resourcepacks").join("plain.zip"), b"plain").unwrap();
+
+    let mut game = game();
+    game.dir = instance.to_string_lossy().to_string();
+    let mut options = options(
+        &[],
+        &[],
+        &["resourcepacks/opt.zip", "resourcepacks/plain.zip"],
+    );
+    options.resource_packs[0].optional = true;
+    options.resource_packs[0].text = "资源包说明".into();
+    let contents = contents(&base, &options);
+    generate_mml(
+        &game,
+        &HashMap::new(),
+        &base,
+        &out,
+        "https://example.invalid/pack",
+        &options,
+        &contents,
+        &|_, _, _| {},
+    )
+    .unwrap();
+
+    let pack: ServerPackObj =
+        serde_json::from_slice(&fs::read(out.join("server.json")).unwrap()).unwrap();
+    let opt = pack
+        .online_list
+        .iter()
+        .find(|item| item.file == "resourcepacks/opt.zip")
+        .expect("应有可选资源包");
+    let plain = pack
+        .online_list
+        .iter()
+        .find(|item| item.file == "resourcepacks/plain.zip")
+        .expect("应有普通资源包");
+    assert!(opt.optional, "标了可选的资源包要带 Optional");
+    assert_eq!(opt.text, "资源包说明", "说明要写进清单");
+    assert!(!plain.optional, "没标的不能带 Optional");
+
+    let ids = mapping::IdMap::load(&instance);
+    let saved = ids.packs();
+    assert!(
+        saved.values().any(|item| item.path == "resourcepacks/opt.zip" && item.optional),
+        "可选标记要写进快照"
+    );
+
+    crate::test_support::cleanup(&[&instance, &out]);
+}
+
 /// 实例自带图标时复制进输出文件夹，没有图标时返回 None
 #[test]
 fn copy_icon_follows_instance_icon() {
@@ -1661,11 +1725,13 @@ fn custom_entries_add_file_and_delete_path() {
             path: "mods/custom.jar".into(),
             action: "add".into(),
             content: None,
+            generation: 1,
         },
         ServerInstanceCustomDto {
             path: "config/gone.toml".into(),
             action: "delete".into(),
             content: None,
+            generation: 1,
         },
     ];
     let contents = contents(&base, &options);
@@ -1683,17 +1749,22 @@ fn custom_entries_add_file_and_delete_path() {
 
     let pack: ServerPackObj =
         serde_json::from_slice(&fs::read(out.join("server.json")).unwrap()).unwrap();
+    let added = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "mods/custom.jar")
+        .expect("添加的文件应写成一次更新条目");
+    assert_eq!(added.action, ServerUpdateOnceAction::Add);
     assert!(
-        pack.online_list.iter().any(|item| item.file == "mods/custom.jar"),
-        "添加的文件应进清单"
+        added.url.starts_with("https://example.invalid/pack/files/"),
+        "添加条目要带托管地址"
     );
-    assert!(
-        pack.archive_list
-            .iter()
-            .any(|item| item.action == ServerArchiveAction::DeleteFile
-                && item.dir == "config/gone.toml"),
-        "删除条目应写进清单"
-    );
+    let removed = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/gone.toml")
+        .expect("删除条目应写进清单");
+    assert_eq!(removed.action, ServerUpdateOnceAction::Delete);
 
     crate::test_support::cleanup(&[&instance, &out]);
 }
@@ -1715,6 +1786,7 @@ fn custom_content_writes_hosted_file() {
         path: "config/late.toml".into(),
         action: "add".into(),
         content: Some(text.into()),
+        generation: 1,
     }];
     let contents = contents(&base, &options);
     generate_mml(
@@ -1736,12 +1808,15 @@ fn custom_content_writes_hosted_file() {
     );
     let pack: ServerPackObj =
         serde_json::from_slice(&fs::read(out.join("server.json")).unwrap()).unwrap();
-    let item = pack.online_list.first().expect("内容文件应进清单");
-    assert_eq!(item.file, "config/late.toml");
-    assert!(item.custom, "内容文件走自定义编号");
+    let item = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/late.toml")
+        .expect("内容文件应写成一次更新条目");
+    assert_eq!(item.action, ServerUpdateOnceAction::Add);
     assert_eq!(
-        item.url.as_deref(),
-        Some("https://example.invalid/pack/files/config/late.toml")
+        item.url,
+        "https://example.invalid/pack/files/config/late.toml"
     );
     assert_eq!(item.sha1.as_deref(), Some(sha1(text.as_bytes()).as_str()));
 
@@ -1819,6 +1894,8 @@ fn mml_sync_settings_write_sources_chunks_and_once() {
     // 1.2 MiB：超过 1 MiB 门限，单片装得下
     fs::write(base.join("mods/big.jar"), vec![7u8; 1_200_000]).unwrap();
     fs::write(base.join("config/once.cfg"), b"once").unwrap();
+    fs::create_dir_all(base.join("packs")).unwrap();
+    fs::write(base.join("packs/update.zip"), b"zipdata").unwrap();
 
     let mut options = options(&["mods/big.jar"], &[], &[]);
     options.sources = vec!["https://backup.example/pack/server.json".into()];
@@ -1828,11 +1905,52 @@ fn mml_sync_settings_write_sources_chunks_and_once() {
     }];
     options.chunk_threshold = 1;
     options.chunk_size = 4;
-    options.update_once = vec![ServerInstanceUpdateOnceDto {
-        file: "config/once.cfg".into(),
-        generation: 2,
-        enabled: true,
-    }];
+    let local_src = crate::test_support::temp_dir("server-instance-once-local");
+    fs::create_dir_all(&local_src).unwrap();
+    let local_file = local_src.join("local.txt");
+    fs::write(&local_file, b"from local").unwrap();
+
+    options.update_once = vec![
+        ServerInstanceUpdateOnceDto {
+            file: "config/once.cfg".into(),
+            generation: 2,
+            enabled: true,
+            optional: true,
+            text: "先看说明".into(),
+            ..Default::default()
+        },
+        ServerInstanceUpdateOnceDto {
+            file: "config/once-delete.cfg".into(),
+            generation: 1,
+            enabled: true,
+            action: "delete".into(),
+            sha1: "a".repeat(40),
+            ..Default::default()
+        },
+        ServerInstanceUpdateOnceDto {
+            file: "config/once-content.txt".into(),
+            generation: 1,
+            enabled: true,
+            content: Some("hello once".into()),
+            ..Default::default()
+        },
+        ServerInstanceUpdateOnceDto {
+            file: "packs/update.zip".into(),
+            generation: 3,
+            enabled: true,
+            archive: true,
+            unpack: "config".into(),
+            over: true,
+            ..Default::default()
+        },
+        ServerInstanceUpdateOnceDto {
+            file: "config/once-local.txt".into(),
+            generation: 1,
+            enabled: true,
+            local: local_file.to_string_lossy().to_string(),
+            ..Default::default()
+        },
+    ];
     let contents = contents(&base, &options);
     generate_mml(
         &game(),
@@ -1867,16 +1985,67 @@ fn mml_sync_settings_write_sources_chunks_and_once() {
         .join("000001.part");
     assert!(part.is_file());
 
-    assert_eq!(pack.update_once.len(), 1);
-    let once = &pack.update_once[0];
-    assert_eq!(once.file, "config/once.cfg");
+    assert_eq!(pack.update_once.len(), 5);
+    let once = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/once.cfg")
+        .expect("应写添加条目");
     assert_eq!(once.generation, 2);
     assert_eq!(
         once.url,
         "https://example.invalid/pack/files/config/once.cfg"
     );
     assert!(once.sha1.is_some() && once.sha256.is_some());
+    assert!(once.optional, "一次更新可以标成可选");
+    assert_eq!(once.text, "先看说明");
+    assert_eq!(once.action, ServerUpdateOnceAction::Add);
     assert!(out.join("files/config/once.cfg").is_file());
+
+    let deleted = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/once-delete.cfg")
+        .expect("应写删除条目");
+    assert_eq!(deleted.action, ServerUpdateOnceAction::Delete);
+    assert!(deleted.url.is_empty());
+    assert_eq!(deleted.sha1.as_deref(), Some("a".repeat(40).as_str()));
+    assert!(deleted.sha256.is_none());
+    assert!(!deleted.optional);
+
+    let content = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/once-content.txt")
+        .expect("应写写入内容的条目");
+    assert_eq!(content.action, ServerUpdateOnceAction::Add);
+    assert!(content.sha1.is_some() && content.sha256.is_some());
+    assert_eq!(
+        fs::read(out.join("files/config/once-content.txt")).unwrap(),
+        b"hello once"
+    );
+
+    let local = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "config/once-local.txt")
+        .expect("应写本地文件条目");
+    assert_eq!(local.action, ServerUpdateOnceAction::Add);
+    assert_eq!(
+        fs::read(out.join("files/config/once-local.txt")).unwrap(),
+        b"from local"
+    );
+
+    let archive = pack
+        .update_once
+        .iter()
+        .find(|item| item.file == "packs/update.zip")
+        .expect("应写压缩包条目");
+    assert_eq!(archive.action, ServerUpdateOnceAction::Add);
+    assert!(archive.archive, "要标成压缩包");
+    assert_eq!(archive.path, "config", "解压目标目录");
+    assert!(archive.over, "解压前删旧目录");
+    assert!(out.join("files/packs/update.zip").is_file());
     // 一次更新不写进 Files
     assert!(!pack.online_list.iter().any(|item| item.file == "config/once.cfg"));
     // 包名与版本只在 server_info.json 里，清单顶层不再出现
@@ -1890,4 +2059,23 @@ fn mml_sync_settings_write_sources_chunks_and_once() {
     assert!(raw.get("UpdateOnce").is_some());
 
     crate::test_support::cleanup(&[&base, &out]);
+}
+
+/// 填了外链基础压缩包时导出服务器包直接拒绝：MMC / HMCL 不会下载那个压缩包
+#[test]
+fn export_pack_rejects_base_archive() {
+    crate::test_support::ensure_boot();
+    let instance = crate::test_support::temp_dir("server-instance-export-archive");
+    fs::create_dir_all(instance.join(".minecraft")).unwrap();
+    let mut game = game();
+    game.dir = instance.to_string_lossy().to_string();
+    let mut options = options(&[], &[], &[]);
+    options.base_archive = "https://example.invalid/base.zip".into();
+    options.base_archive_type = "archive".into();
+    let out = crate::test_support::temp_dir("server-instance-export-archive-out");
+    let quiet: std::sync::Arc<dyn Fn(usize, usize, String) + Send + Sync> =
+        std::sync::Arc::new(|_, _, _| {});
+    let err = pack::export_pack(&game, &options, &out.join("pack.zip"), false, quiet).unwrap_err();
+    assert!(err.contains("serverInstancePackArchive"), "应拒绝导出：{err}");
+    crate::test_support::cleanup(&[&instance, &out]);
 }

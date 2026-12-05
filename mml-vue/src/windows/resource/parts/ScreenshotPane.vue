@@ -13,6 +13,8 @@ import AsyncImage from "../../../components/ui/AsyncImage.vue";
 import ImagePreview from "../../../components/ui/ImagePreview.vue";
 import { t } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { previewOriginOf, type PreviewOrigin } from "../../../lib/previewOrigin";
 import { clearScreenshots, deleteScreenshot } from "../../../lib/api";
 import ContentHead from "./ContentHead.vue";
@@ -273,7 +275,7 @@ async function copyShot(item: ScreenshotItemDto) {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
     showToast(t("resource.shotCopied"));
   } catch {
-    showToast(t("resource.shotCopyFail"));
+    showError(t("resource.shotCopyFail"));
   }
 }
 

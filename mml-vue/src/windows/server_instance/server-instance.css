@@ -122,10 +122,38 @@ html.has-material .si-content {
   min-width: 0;
 }
 
-/* 一次更新一行：文件路径占剩余宽度，轮次与启用跟在后面 */
-.si-once-row .field-input {
-  flex: 1;
-  min-width: 0;
+/* 一次更新：一条一张卡，第一行是动作 / 路径 / 轮次 / 开关，第二行是内容来源或校验哈希 */
+.si-once-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.si-once-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.si-once-action {
+  width: 110px;
+  flex-shrink: 0;
+}
+
+.si-once-path {
+  flex: 1 1 200px;
+  min-width: 140px;
+}
+
+.si-once-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .si-meta-label {
@@ -432,24 +460,31 @@ html.has-material .si-content {
   font-size: 11.5px;
 }
 
-.si-custom-add {
+/* 压缩包：解压目标与「先删旧目录」并排 */
+.si-once-unpack {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
-.si-custom-add .field-input {
+.si-once-unpack .field-input {
   flex: 1;
   min-width: 0;
 }
 
-.si-custom-add .field-select {
-  width: 110px;
+/* 本机文件：只读路径 + 重新选择按钮 */
+.si-once-local {
+  display: flex;
+  gap: 8px;
 }
 
-/* 直接填写内容的输入框：多行，跟在添加行下面 */
-.si-custom-content {
+.si-once-local .field-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 直接填写内容的输入框：多行，跟在来源切换下面 */
+.si-once-content {
   min-height: 76px;
   resize: vertical;
   font-family: "Cascadia Code", Consolas, monospace;
@@ -457,23 +492,19 @@ html.has-material .si-content {
   line-height: 1.5;
 }
 
-/* 自定义条目：路径占满，动作标签与删除键靠右；与一次更新行同一档行距 */
-.si-custom-entry {
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
+/* 删除条目的校验哈希：两个输入框平分一行 */
+.si-once-hashes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.si-tag.add {
-  color: var(--green);
-}
-
-.si-tag.delete {
-  color: var(--red);
-}
-
-/* 内容是发布者直接填的，不是实例里的文件 */
-.si-tag.content {
-  color: var(--text-dim);
+.si-once-hash-field {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 200px;
 }
 
 /* 搜索结果左侧的状态点 */
@@ -493,16 +524,6 @@ html.has-material .si-content {
   background: var(--red);
 }
 
-/* 自定义条目的标签：细描边胶囊，颜色跟动作走；不用实心底，
-   否则在着色行上看着像灰掉的按钮 */
-.si-tag {
-  flex-shrink: 0;
-  padding: 1px 8px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 10.5px;
-  color: var(--text-dim);
-}
 
 .si-size {
   flex-shrink: 0;
@@ -624,6 +645,30 @@ html.has-material .si-content {
   font-style: normal;
   font-weight: 600;
 }
+/* 已删除的条目：只读行，红减号 + 删除线，跟现有条目排在同一张表里 */
+.si-mark.del {
+  color: var(--red);
+}
+
+.si-mod-row.is-removed,
+.si-mod-row.is-removed:hover {
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}
+
+.si-mod-row.is-removed .si-cell-name {
+  text-decoration: line-through;
+}
+
+/* 已删除行里没有控件的格子：只占位，写成灰字 */
+.si-cell-empty {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* 列宽各表不同，其余外观共用上面几条 */
 .si-mod-head,
@@ -632,13 +677,6 @@ html.has-material .si-content {
     44px 44px minmax(150px, 1fr) minmax(160px, 1.2fr) 96px 120px 120px minmax(200px, 1.7fr) 170px;
   /* 列宽总和超过窄窗口时让表头 / 行本身跟着变宽，横向滚动到底也有底色和下边框 */
   min-width: 1188px;
-}
-
-/* 资源包表 7 列：比模组表少「可选」与「说明」，文件名与下载地址多分一点 */
-.si-pack-head,
-.si-pack-row {
-  grid-template-columns: 44px minmax(150px, 1.5fr) 96px 110px 110px minmax(180px, 1.6fr) 140px;
-  min-width: 898px;
 }
 
 

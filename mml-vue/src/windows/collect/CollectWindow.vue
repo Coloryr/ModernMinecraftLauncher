@@ -37,6 +37,8 @@ import {
 } from "../../lib/collectGroups";
 import { formatMinute } from "../../lib/format";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import type { CollectItemDto, InstanceInfoDto } from "../../lib/bindings";
 import { openWindow } from "../windowManager";
 
@@ -196,7 +198,7 @@ async function onGroupReorder(order: string[]) {
   try {
     await commands.collect.setGroupOrder(custom);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -245,7 +247,7 @@ async function dropStaleGroups(): Promise<boolean> {
       await api.collectRemoveGroup(key);
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
   return true;
 }
@@ -365,7 +367,7 @@ onMounted(async () => {
   }
   unlistenCollect = unlisten;
 
-  reload().catch((e) => showToast(tErr(e)));
+  reload().catch((e) => showError(tErr(e)));
 });
 
 onUnmounted(() => {
@@ -378,7 +380,7 @@ onUnmounted(() => {
 /** 重拉收藏列表与实例列表；首次挂载与切回本窗口都走这里 */
 function refresh() {
   // 收藏数据可能被别的窗口（整合包 / 资源窗口的星标）改过，实例也可能刚增删过
-  reload().catch((e) => showToast(tErr(e)));
+  reload().catch((e) => showError(tErr(e)));
   void loadInstances();
 }
 
@@ -522,7 +524,7 @@ async function confirmAddGroup() {
     showAddGroup.value = false;
   } catch (e) {
     // 失败时保留输入与弹窗，用户不用重新打一遍
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -539,7 +541,7 @@ async function confirmDeleteGroup() {
     await api.collectRemoveGroup(name);
     showToast(t("tip.deleted"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -560,7 +562,7 @@ async function confirmClear() {
     await api.collectRemoveItems(uuids, isDefaultGroupKey(target) ? null : target);
     checked.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -595,7 +597,7 @@ async function confirmAddToGroup() {
     // 移走的项已经不在原来的组里了，勾选跟着清掉
     checked.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -646,7 +648,7 @@ async function leaveGroup() {
     checked.value = new Set();
     showToast(t("collect.leftGroup"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -672,7 +674,7 @@ async function confirmRemove() {
     await api.collectRemoveItems(uuids, null);
     checked.value = new Set();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -820,7 +822,7 @@ function openInstall(list: CollectItemDto[]) {
     return;
   }
   if (!instances.value.length) {
-    showToast(t("collect.pickInstanceNone"));
+    showError(t("collect.pickInstanceNone"));
     return;
   }
   const installable = list.filter(canInstall);

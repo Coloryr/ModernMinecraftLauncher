@@ -8,6 +8,8 @@ import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import { commands } from "../../../lib/bindings";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 
 const props = defineProps<{
   /** 要导出的实例 uuid */
@@ -34,7 +36,7 @@ async function saveInfo() {
     await commands.export.generateInfo(uuid, file);
     showToast(t("winExport.done", { file }));
   } catch (error) {
-    showToast(tErr(error));
+    showError(tErr(error));
   } finally {
     busy.value = false;
   }

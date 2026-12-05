@@ -1,7 +1,8 @@
 // 收藏星标切换：状态以后端为准，失败只提示
 import { api } from "./api";
 import { tErr } from "./i18n";
-import { showToast } from "./toast";
+import { showError } from "./errorDialog";
+
 import type { ProjectItemDto } from "./bindings";
 
 /**
@@ -27,6 +28,6 @@ export async function toggleStar(item: ProjectItemDto): Promise<void> {
     );
     item.isStar = star;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }

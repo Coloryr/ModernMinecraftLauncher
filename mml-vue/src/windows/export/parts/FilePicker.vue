@@ -7,7 +7,8 @@
 // 不用 position: sticky，那一套在嵌套分组里对祖先的高度很敏感，容易错位。
 import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { api } from "../../../lib/api";
 import type { ExportEntryDto } from "../../../lib/bindings";
 import FileTreeRow from "./FileTreeRow.vue";
@@ -125,7 +126,7 @@ async function load(dir: string) {
     if (table === children.value) table.set(dir, list);
   } catch (e) {
     if (table !== children.value) return;
-    if (dir) showToast(tErr(e));
+    if (dir) showError(tErr(e));
     else rootError.value = tErr(e);
   } finally {
     pending.delete(dir);

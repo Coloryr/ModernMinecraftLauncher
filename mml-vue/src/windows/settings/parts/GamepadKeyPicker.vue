@@ -9,7 +9,7 @@ import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import GamepadDiagram from "./GamepadDiagram.vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
 import { isTauri } from "../../windowManager";
 import { ALL_BUTTONS, buttonLabel } from "../gamepadLabels";
 import { commands, type GamepadButtonDto, type GamepadLayoutDto, type GamepadStateDto } from "../../../lib/bindings";
@@ -130,7 +130,7 @@ async function poll(first = false) {
     // 采样失败只提示一次，别每 100ms 重复刷屏
     if (first || !errorShown) {
       errorShown = true;
-      showToast(tErr(error));
+      showError(tErr(error));
     }
   }
   if (!disposed) timer = setTimeout(() => void poll(), TICK);

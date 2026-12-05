@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 全局轻提示组件：所有窗口统一使用（App.vue 挂载一次）
 import { dismissToast, toasts } from "../../lib/toast";
+
 </script>
 
 <template>

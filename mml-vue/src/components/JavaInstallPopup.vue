@@ -9,7 +9,8 @@ import javaIcon from "../assets/java.svg";
 import { commands, type JavaInstallTaskDto } from "../lib/bindings";
 import { t, tErr } from "../lib/i18n";
 import { isRunning } from "../lib/javaTasks";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import type { TaskProgressRow, TaskStatusKind } from "../lib/taskProgress";
 
 const props = defineProps<{
@@ -110,7 +111,7 @@ async function cancel(key: string) {
   try {
     await commands.javaDownload.cancel(key);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -119,7 +120,7 @@ async function clear() {
   try {
     await commands.javaDownload.clear();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 </script>

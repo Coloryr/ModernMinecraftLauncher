@@ -298,6 +298,18 @@ pub struct ServerUpdateOnceObj {
     /// 可选条目：按自选规则决定启用 / 停用副本
     #[serde(rename = "Optional", default)]
     pub optional: bool,
+    /// 发布端填的说明，玩家选择可选条目时展示
+    #[serde(rename = "Text")]
+    pub text: String,
+    /// 条目是压缩包：下载后解压到 `Path`，不直接落成文件
+    #[serde(rename = "Archive", default)]
+    pub archive: bool,
+    /// 解压目标目录，相对游戏目录；只有压缩包条目用
+    #[serde(rename = "Path", default)]
+    pub path: String,
+    /// 解压前先删掉目标目录；只有压缩包条目用
+    #[serde(rename = "Over", default)]
+    pub over: bool,
 }
 
 /// `server_info.json`：包名、版本、更新日志与清单 SHA-1

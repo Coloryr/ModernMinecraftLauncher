@@ -14,7 +14,8 @@
 // 薄窗口 + parts/ + composables/，语义边界清楚。
 import { computed, ref, watch } from "vue";
 import { locale, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import {
   api,
   getImageBaseUrl,
@@ -260,7 +261,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
       }
       ok = true;
     } catch (e) {
-      if (seq === loadSeq) showToast(tErr(e));
+      if (seq === loadSeq) showError(tErr(e));
     } finally {
       // 同一档慢的那一发回来时可能已经有更新的一发了：别把它的加载态关掉
       if (catSeq.get(target) === mine) setLoading(target, false);
@@ -298,7 +299,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     } catch (e) {
       if (seq === loadSeq) {
         datapacks.value = [];
-        showToast(tErr(e));
+        showError(tErr(e));
       }
     } finally {
       if (catSeq.get(target) === mine) setLoading(target, false);

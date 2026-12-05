@@ -13,6 +13,8 @@ import { ref } from "vue";
 import { api, onAddModpackStatus } from "./api";
 import { t, tErr } from "./i18n";
 import { showToast } from "./toast";
+import { showError } from "./errorDialog";
+
 import { KEYS, emitChange, writeRaw } from "./storage";
 import { currentKind, multiWindow } from "../windows/windowManager";
 import type { ModPackStatusDto, ModPackTaskDto } from "./bindings";
@@ -112,11 +114,7 @@ export function useModpackStatus(
         }
       } else if (task.failed) {
         if (shouldToast(own, e.windowOpen)) {
-          showToast(
-            t("add.createFail", { msg: task.error ? tErr(task.error) : "" }),
-            2200,
-            `modpack-fail:${task.uuid}`,
-          );
+          showError(t("add.createFail", { msg: task.error ? tErr(task.error) : "" }));
         }
       }
     }

@@ -1313,3 +1313,131 @@ fn update_once_delete_rule_removes_file() {
         "删除条目应把客户端上的文件移走"
     );
 }
+
+/// 一次更新的删除条目带校验哈希：内容对不上就保留，对上了才移走
+#[test]
+fn update_once_delete_rule_checks_hash() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _run = ensure_init();
+    let (routes, port) = Routes::start();
+
+    let v1 = manifest("1.0.0", "21.1.259", Vec::new());
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v1))]);
+    let uuid = block_on(mml_game::add_game::install_server_pack_from_url(
+        &format!("http://127.0.0.1:{port}/pack"),
+        None,
+        None,
+        None,
+        None,
+        CancellationToken::new(),
+    ))
+    .expect("导入应成功");
+    let game = mml_game::get_instance(&uuid).expect("实例应已登记");
+    let snapshot = game.read().unwrap().clone();
+    let game_path = snapshot.get_game_path();
+    std::fs::create_dir_all(game_path.join("config")).unwrap();
+    std::fs::write(game_path.join("config/once.toml"), b"x = 1").unwrap();
+
+    let mut v2 = manifest("1.0.1", "21.1.259", Vec::new());
+    v2.update_once = vec![ServerUpdateOnceObj {
+        file: "config/once.toml".to_string(),
+        generation: 1,
+        enabled: true,
+        action: ServerUpdateOnceAction::Delete,
+        sha1: Some("0".repeat(40)),
+        ..Default::default()
+    }];
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v2))]);
+
+    block_on(mml_game::add_game::upgrade_server_pack(
+        &snapshot,
+        None,
+        CancellationToken::new(),
+        &[],
+    ))
+    .expect("升级应成功");
+    assert!(
+        game_path.join("config/once.toml").exists(),
+        "哈希对不上时不能删客户端文件"
+    );
+
+    let mut v3 = manifest("1.0.2", "21.1.259", Vec::new());
+    v3.update_once = vec![ServerUpdateOnceObj {
+        file: "config/once.toml".to_string(),
+        generation: 2,
+        enabled: true,
+        action: ServerUpdateOnceAction::Delete,
+        sha1: Some(gen_hash(HashType::Sha1, b"x = 1")),
+        ..Default::default()
+    }];
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v3))]);
+
+    block_on(mml_game::add_game::upgrade_server_pack(
+        &snapshot,
+        None,
+        CancellationToken::new(),
+        &[],
+    ))
+    .expect("升级应成功");
+    assert!(
+        !game_path.join("config/once.toml").exists(),
+        "哈希一致时删除条目应把文件移走"
+    );
+}
+
+/// 一次更新的压缩包：下载后解压到 Path，Over 先移走旧目录
+#[test]
+fn update_once_archive_extracts_to_target() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _run = ensure_init();
+    let (routes, port) = Routes::start();
+
+    let v1 = manifest("1.0.0", "21.1.259", Vec::new());
+    routes.set(vec![("/pack/server.json", manifest_bytes(&v1))]);
+    let uuid = block_on(mml_game::add_game::install_server_pack_from_url(
+        &format!("http://127.0.0.1:{port}/pack"),
+        None, None, None, None, CancellationToken::new(),
+    ))
+    .expect("导入应成功");
+    let game = mml_game::get_instance(&uuid).expect("实例应已登记");
+    let snapshot = game.read().unwrap().clone();
+    let game_path = snapshot.get_game_path();
+    std::fs::create_dir_all(game_path.join("config/atm")).unwrap();
+    std::fs::write(game_path.join("config/atm/stale.txt"), b"old").unwrap();
+
+    let zip = zip_bytes(&[("a.toml", b"a = 1")]);
+    let mut v2 = manifest("1.0.1", "21.1.259", Vec::new());
+    v2.update_once = vec![ServerUpdateOnceObj {
+        file: "packs/update.zip".to_string(),
+        generation: 1,
+        enabled: true,
+        url: format!("http://127.0.0.1:{port}/pack/update.zip"),
+        sha1: Some(gen_hash(HashType::Sha1, &zip)),
+        archive: true,
+        path: "config/atm".to_string(),
+        over: true,
+        ..Default::default()
+    }];
+    routes.set(vec![
+        ("/pack/server.json", manifest_bytes(&v2)),
+        ("/pack/update.zip", zip),
+    ]);
+
+    block_on(mml_game::add_game::upgrade_server_pack(
+        &snapshot,
+        None,
+        CancellationToken::new(),
+        &[],
+    ))
+    .expect("升级应成功");
+    assert_eq!(
+        std::fs::read(game_path.join("config/atm/a.toml")).unwrap(),
+        b"a = 1"
+    );
+    assert!(
+        !game_path.join("config/atm/stale.txt").exists(),
+        "Over 应先移走旧目录"
+    );
+}
+
+

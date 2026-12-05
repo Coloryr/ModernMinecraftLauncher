@@ -27,6 +27,8 @@ import DownloadTitleIndicator from "../../components/DownloadTitleIndicator.vue"
 const MonacoLogView = defineAsyncComponent(() => import("../../components/MonacoLogView.vue"));
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { copyText } from "../../lib/clipboard";
 import { api, onGameExit, onGameLog, onLaunchError, onLaunchState } from "../../lib/api";
 import { isServerPackStage, stateText } from "../../lib/launchState";
@@ -234,7 +236,7 @@ async function analyzeCurrent(notifyError = false): Promise<boolean> {
     console.error("[LogWindow] 分析日志失败", e);
     if (seq === analyzeSeq) {
       analysis.value = null;
-      if (notifyError) showToast(tErr(e));
+      if (notifyError) showError(tErr(e));
     }
     return false;
   } finally {
@@ -255,7 +257,7 @@ async function openLogDir() {
   try {
     await api.openLogDir(lockedUuid.value, liveSource.value ? null : file.value);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -438,7 +440,7 @@ async function testLaunch() {
     await refreshRunning();
   } catch (e) {
     launching.value = false;
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -463,7 +465,7 @@ async function cancelLaunch() {
     stageKey.value = "";
     statePct.value = null;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -477,7 +479,7 @@ async function doStop() {
     await api.stopGame(lockedUuid.value);
     running.value = false;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -538,7 +540,7 @@ async function doUpload() {
     await copyUrl();
   } catch (e) {
     // 失败时确认框留着，按钮恢复可点，用户可以直接重试
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     uploading.value = false;
   }

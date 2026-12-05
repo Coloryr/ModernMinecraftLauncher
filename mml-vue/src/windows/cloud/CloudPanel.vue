@@ -293,7 +293,18 @@ const rows = computed(() => {
   return [...names].sort((a, b) => a.localeCompare(b)).map((name) => {
     const local = saves.value.find((save) => save.dir === name);
     const remote = status.value?.worlds.find((world) => world.name === name);
-    return { name, local, remote, state: stateOf(local, remote) };
+    // 有云端就以云端更新时间为准，只有本地时退到上次游玩时间
+    const updatedAt = remote ? Date.parse(remote.time) : (local?.lastPlayed ?? 0);
+    return {
+      name,
+      local,
+      remote,
+      state: stateOf(local, remote),
+      icon: remote?.icon || local?.icon || "",
+      // 云端没有显示名时用目录名，目录名就是存档名
+      title: stripFormatting(local?.levelName || name),
+      updated: updatedAt > 0 ? formatTime(updatedAt) : "",
+    };
   });
 });
 /** 已绑定但处于暂停：给「恢复同步」入口，不再当作还没建过云端实例 */
@@ -502,7 +513,7 @@ async function setEnabled(enabled: boolean) {
   });
 }
 
-/** 创建云端实例：先建实例并绑定，再上传配置与存档。 */
+/** 创建云端实例：只建实例并绑定，配置与存档各走各的按钮 */
 async function createInstance() {
   await run(async () => {
     config.value = await commands.cloud.newInstance(props.uuid, props.serverId);
@@ -585,6 +596,17 @@ async function toggleBackups(name: string) {
   await run(async () => { await loadBackups(name); });
 }
 
+/** 把本地存档直接打包成一份历史备份上传，云端当前存档不动 */
+async function uploadLocalBackup(name: string) {
+  await run(async () => {
+    const current = snapshot();
+    await commands.cloud.uploadLocalBackup(props.uuid, current, name);
+    showToast(t("cloud.backupUploaded"));
+    status.value = await commands.cloud.status(props.uuid, current);
+    if (expanded.value === name) await loadBackups(name);
+  });
+}
+
 async function uploadBackup(name: string) {
   await run(async () => {
     const current = snapshot();
@@ -620,10 +642,7 @@ async function execute() {
       showToast(t("cloud.backupDeleted"));
       if (expanded.value === action.name) await loadBackups(action.name);
     } else {
-      // 只有传存档才需要先同步实例配置；delete 后端不接受这个方向，直接删云端
-      if (action.kind === "upload" || action.kind === "download") {
-        await commands.cloud.syncInstance(props.uuid, current, action.kind);
-      }
+      // 存档只走存档：实例配置有单独的按钮，不在这里顺带整包上传
       const changed = await commands.cloud.transfer(props.uuid, current, action.name, action.kind);
       pending.value = null;
       showToast(t(changed ? "cloud.done" : "cloud.unchanged"));
@@ -847,25 +866,26 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             <p v-if="!rows.length" class="empty-tip">{{ t("cloud.empty") }}</p>
             <article v-for="row in rows" :key="row.name"
               class="cloud-world cloud-card flex flex-col gap-2 [overflow-wrap:anywhere]">
-              <div class="flex gap-3">
+              <div class="cloud-world-head flex gap-3">
                 <div class="save-icon">
-                  <img v-if="row.remote?.icon || row.local?.icon" :src="row.remote?.icon || row.local?.icon" alt="" />
+                  <img v-if="row.icon" :src="row.icon" alt="" />
                 </div>
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                   <div class="flex min-w-0 items-center gap-2">
-                    <strong class="min-w-0 truncate">{{ stripFormatting(row.local?.levelName || row.name) }}</strong>
+                    <strong class="min-w-0 truncate">{{ row.title }}</strong>
                     <span class="state-chip" :class="'is-' + row.state">{{ t(stateLabel[row.state]) }}</span>
                   </div>
                   <span class="cloud-dir truncate text-meta text-dim" :title="row.name">{{ row.name }}</span>
-                  <p class="field-hint">{{ t(row.local ? "cloud.localPresent" : "cloud.localAbsent") }} ·
-                    {{ row.remote ? t("cloud.remoteTime", { time: formatTime(Date.parse(row.remote.time)) }) :
-                      t("cloud.remoteAbsent") }}
-                  </p>
-                  <p v-if="row.remote" class="field-hint">
+                  <p class="field-hint">{{ t(row.local ? "cloud.localPresent" : "cloud.localAbsent") }}</p>
+                </div>
+                <div class="cloud-world-meta flex shrink-0 flex-col items-end gap-0.5">
+                  <span class="cloud-world-label">{{ t("cloud.lastUpdate") }}</span>
+                  <span class="cloud-world-time">{{ row.updated || "—" }}</span>
+                  <span v-if="row.remote" class="cloud-world-size">
                     {{ row.remote.files === 0
                       ? t("cloud.remoteSizeOnly", { size: formatSize(row.remote.size) })
                       : t("cloud.remoteSize", { size: formatSize(row.remote.size), files: row.remote.files }) }}
-                  </p>
+                  </span>
                 </div>
               </div>
               <div class="cloud-actions flex flex-wrap gap-2">
@@ -873,6 +893,11 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   t("cloud.upload") }}</BaseButton>
                 <BaseButton size="sm" :disabled="busy || !row.remote" @click="request(row.name, 'download')">{{
                   t("cloud.download") }}</BaseButton>
+                <!-- 本地存档当场打包成历史备份，不改云端当前存档 -->
+                <BaseButton v-if="kind === 'mml'" size="sm" :disabled="busy || !row.local"
+                  @click="uploadLocalBackup(row.name)">
+                  {{ t("cloud.backupUploadLocal") }}
+                </BaseButton>
                 <BaseButton size="sm" variant="danger" :disabled="busy || !row.remote"
                   @click="request(row.name, 'delete')">{{ t("cloud.delete") }}</BaseButton>
                 <BaseButton v-if="kind === 'mml' && row.remote" size="sm" :disabled="busy"
@@ -952,7 +977,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       <p v-else class="field-hint">{{ t("cloud.bindEmpty") }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="busy" @click="closeBind">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton :disabled="busy || !bindUuid" @click="bindExisting">{{ t("cloud.bindAction") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="busy || !bindUuid" @click="bindExisting">{{ t("cloud.bindAction") }}</BaseButton>
       </div>
       <p v-if="error" class="cloud-error mt-3 text-ctl text-red" role="alert">{{ error }}</p>
     </BaseModal>
@@ -961,7 +986,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       <p class="modal-text">{{ confirmText }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="busy" @click="pending = null">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton :disabled="busy" @click="execute">{{ t(busy ? "cloud.working" : "cloud.continue") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="busy" @click="execute">{{ t(busy ? "cloud.working" : "cloud.continue") }}</BaseButton>
       </div>
       <p v-if="error" class="cloud-error mt-3 text-ctl text-red" role="alert">{{ error }}</p>
     </BaseModal>
@@ -1106,6 +1131,32 @@ html.has-material .cloud-body {
   color: var(--text-dim);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 存档行右侧：最后更新时间与云端体积，两列都靠右对齐 */
+.cloud-world-head {
+  align-items: flex-start;
+}
+
+.cloud-world-label {
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.cloud-world-time {
+  color: var(--text);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cloud-world-size {
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 /* 同步状态角标：四种状态共用一套外观，颜色只取主题里的状态色 */

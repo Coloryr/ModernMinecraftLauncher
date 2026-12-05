@@ -30,10 +30,14 @@ pub const CLIENT_PREFIX: &str = "MML/";
 pub const DELETE_FILE: &str = "cloud_delete.json";
 /// 单个请求压缩包上限，单位字节。
 pub const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
-/// 单个快照解压上限，单位字节。
-pub const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;
-/// 单个快照文件数上限。
-pub const MAX_FILES: usize = 100_000;
+/// 单个请求解开后的上限，单位字节；防压缩炸弹，与总量分开算。
+pub const MAX_PACKAGE: u64 = 1024 * 1024 * 1024;
+/// 一份存档或配置的合计上限，单位字节；大存档按包分批，不受单请求限制。
+pub const MAX_UNPACKED: u64 = 16 * 1024 * 1024 * 1024;
+/// 一份存档或配置的文件数上限。
+pub const MAX_FILES: usize = 500_000;
+/// 单个上传包里文件的字节预算，单位字节；压缩后要落在单请求上限以内。
+pub const SAVE_BATCH: u64 = 192 * 1024 * 1024;
 
 /// 网盘容量
 #[derive(Clone, Copy, Debug)]

@@ -7,6 +7,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 import {
   api,
@@ -296,7 +298,7 @@ async function load() {
     }
   } catch (e) {
     if (generation !== requestGeneration) return;
-    showToast(tErr(e));
+    showError(tErr(e));
     instanceUuid.value = "";
     instanceName.value = "";
     instanceVersion.value = "";
@@ -343,7 +345,7 @@ async function loadFiles(confirmed = false) {
   } catch (e) {
     if (!current()) return;
     files.value = [];
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     if (current()) loading.value = false;
   }
@@ -377,7 +379,7 @@ async function open(file: FileItemDto) {
     origin.value = data.text;
     originSha1.value = data.sha1;
   } catch (e) {
-    if (current()) showToast(tErr(e));
+    if (current()) showError(tErr(e));
   } finally {
     if (current()) loading.value = false;
   }
@@ -436,7 +438,7 @@ async function saveText(): Promise<boolean> {
     showToast(t("config.saved"));
     return current && text.value === submitted;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return false;
   } finally {
     saving.value = false;
@@ -451,7 +453,7 @@ async function saveBeforeClose(): Promise<boolean> {
     }
     return true;
   } catch (error) {
-    showToast(tErr(error));
+    showError(tErr(error));
     return false;
   }
 }
@@ -485,7 +487,7 @@ async function onFindChunk(form: { kind: string; x: string; z: string; name: str
   const x = hasPos ? Number(form.x) : null;
   const z = hasPos ? Number(form.z) : null;
   if ((x !== null && !Number.isFinite(x)) || (z !== null && !Number.isFinite(z))) {
-    showToast(t("config.mcaFindBadPos"));
+    showError(t("config.mcaFindBadPos"));
     return;
   }
   try {
@@ -498,7 +500,7 @@ async function onFindChunk(form: { kind: string; x: string; z: string; name: str
       form.name,
     );
     if (!found.file) {
-      showToast(t("config.mcaFindNone", { name: form.name }));
+      showError(t("config.mcaFindNone", { name: form.name }));
       return;
     }
     findOpen.value = false;
@@ -508,7 +510,7 @@ async function onFindChunk(form: { kind: string; x: string; z: string; name: str
       mcaTarget.value = { chunk: found.index, path: found.path };
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -535,7 +537,7 @@ function clampTreeWidth(width: number): number {
 }
 
 function persistTreeWidth() {
-  void setConfigTreeWidth(treeWidth.value).catch((error) => showToast(tErr(error)));
+  void setConfigTreeWidth(treeWidth.value).catch((error) => showError(tErr(error)));
 }
 
 /** 拖动时更新侧栏宽度，松手后保存偏好 */
@@ -652,7 +654,7 @@ async function onRowMenuPick(id: string) {
       }
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -678,7 +680,7 @@ onMounted(() => {
   // 左栏宽度是用户偏好，走后端落 gui_config.json
   void getConfigTreeWidth().then((width) => {
     treeWidth.value = Math.min(TREE_MAX_WIDTH, Math.max(TREE_MIN_WIDTH, width));
-  }).catch((error) => showToast(tErr(error)));
+  }).catch((error) => showError(tErr(error)));
   resizeObserver = new ResizeObserver(([entry]) => {
     // KeepAlive 隐藏时宽度可能归零，保留最后一次可见尺寸。
     if (entry && entry.contentRect.width > 0) bodyWidth.value = entry.contentRect.width;

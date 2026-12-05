@@ -9,7 +9,8 @@ import { api } from "../lib/api";
 import { t, tErr } from "../lib/i18n";
 import { isRunning } from "../lib/modpackTasks";
 import { progressPercent } from "../lib/packProgress";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import type { ModPackStatusDto, ModPackTaskDto } from "../lib/bindings";
 import type { TaskProgressRow, TaskStatusKind } from "../lib/taskProgress";
 
@@ -119,7 +120,7 @@ async function cancel(key: string) {
   try {
     await api.cancelModpackInstall(task.pid, task.fid);
   } catch (e) {
-    showToast(t("modpack.bar.cancelFail", { msg: tErr(e) }));
+    showError(t("modpack.bar.cancelFail", { msg: tErr(e) }));
   }
 }
 
@@ -128,7 +129,7 @@ async function clear() {
   try {
     await api.clearModpackDone();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 </script>

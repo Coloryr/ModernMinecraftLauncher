@@ -16,7 +16,8 @@ import {
   downloadTaskPercent,
 } from "../../lib/progress";
 import { t, tErr } from "../../lib/i18n";
-import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { usePageActive } from "../../lib/pageActive";
 import { isTauri, multiWindow } from "../windowManager";
 import type { DownloadStatusDto, DownloadTaskDto } from "../../lib/bindings";
@@ -234,7 +235,7 @@ async function runAction(run: () => Promise<void>) {
     await run();
     await refresh();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     actionBusy.value = false;
   }

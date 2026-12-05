@@ -14,6 +14,7 @@ import { ISSUES_URL, QQ_GROUP, REPO_URL } from "../../lib/links";
 import { commands } from "../../lib/bindings";
 import { copyText } from "../../lib/clipboard";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { appVersion, buildBadgeKey, buildChannelClass, isTestBuild, loadBuildInfo } from "../../lib/buildInfo";
 // 与 src-tauri/icons 那套是同一个源（design/icon/f-blend.svg）；换图标时两处一起换
 import appIcon from "../../assets/app-icon.svg";
@@ -82,7 +83,7 @@ async function openLog() {
   try {
     await api.openLauncherLog();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -98,7 +99,7 @@ async function uploadLog() {
     await copyText(url);
     showToast(t("winHelp.uploadOk"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     uploading.value = false;
   }
@@ -176,7 +177,8 @@ function openUrl(url: string) {
 
 /** 复制 QQ 群号 */
 async function copyQq() {
-  showToast((await copyText(QQ_GROUP)) ? t("winHelp.qqCopied") : t("account.copyFail"));
+  if (await copyText(QQ_GROUP)) showToast(t("winHelp.qqCopied"));
+  else showError(t("account.copyFail"));
 }
 </script>
 

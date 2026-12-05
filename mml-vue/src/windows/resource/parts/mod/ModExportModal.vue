@@ -9,6 +9,8 @@ import BaseButton from "../../../../components/ui/BaseButton.vue";
 import { commands, type ModExportDto } from "../../../../lib/bindings";
 import { t, tErr } from "../../../../lib/i18n";
 import { showToast } from "../../../../lib/toast";
+import { showError } from "../../../../lib/errorDialog";
+
 
 const props = defineProps<{
   /** 本窗口锁定的实例 uuid */
@@ -46,7 +48,7 @@ async function saveList() {
     showToast(t("modExport.done", { count, file }));
     emit("close");
   } catch (error) {
-    showToast(tErr(error));
+    showError(tErr(error));
   } finally {
     busy.value = false;
   }

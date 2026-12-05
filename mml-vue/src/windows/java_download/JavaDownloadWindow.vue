@@ -10,7 +10,8 @@ import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 import { t, tErr } from "../../lib/i18n";
-import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import {
   commands,
   type JavaDownloadItemDto,
@@ -174,7 +175,7 @@ async function loadSources() {
     if (source.value) await loadOptions();
   } catch (e) {
     if (mine !== sourcesSeq) return;
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     // 没拿到任何源（或拉失败）时不会有 loadOptions 来收尾，这里保住"加载中"不会一直挂着
     if (mine === sourcesSeq && !source.value) optionsLoading.value = false;
@@ -233,7 +234,7 @@ async function loadOptions(reset = false) {
           ? major.value
           : data.majors[0] ?? null;
     if (wanted !== null && !data.majors.includes(wanted)) {
-      showToast(t("winJavaDownload.majorMissing", { java: wanted }));
+      showError(t("winJavaDownload.majorMissing", { java: wanted }));
     }
     const osCands = OS_CANDIDATES[detectOs()] ?? [];
     system.value = keep && data.systems.includes(system.value)
@@ -251,7 +252,7 @@ async function loadOptions(reset = false) {
     optionsReady = true;
   } catch (e) {
     if (mine !== optionsSeq) return;
-    showToast(tErr(e));
+    showError(tErr(e));
     // 候选没拉到就别按旧条件拉列表，否则列表与下拉显示的源对不上
     items.value = [];
     return;
@@ -280,7 +281,7 @@ async function startDownload(item: JavaDownloadItemDto) {
     // 命令只负责登记任务，下载与解压都在后台跑，进度看标题栏的 Java 指示器
     await commands.javaDownload.start(item.uuid);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -319,7 +320,7 @@ async function loadList() {
     if (mine !== listSeq) return;
     // 失败时清空，别让旧结果继续冒充当前筛选条件
     items.value = [];
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     if (mine === listSeq) listLoading.value = false;
   }

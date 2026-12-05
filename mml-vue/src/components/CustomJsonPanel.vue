@@ -7,6 +7,7 @@
 import { ref, watch } from "vue";
 import { t, tErr } from "../lib/i18n";
 import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
 import { api } from "../lib/api";
 import BaseButton from "./ui/BaseButton.vue";
 import BaseModal from "./ui/BaseModal.vue";
@@ -65,7 +66,7 @@ async function openEditor(file: string) {
     error.value = "";
     editing.value = file;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -95,7 +96,7 @@ async function openFile(file: string) {
   try {
     await api.openCustomJson(props.uuid, file, false);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

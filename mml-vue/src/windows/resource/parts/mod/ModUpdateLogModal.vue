@@ -9,7 +9,8 @@
 // 记录由后端在换文件成功时追加（见实例目录的 mod_update.json），这里只读与删。
 import { computed, onMounted, ref, watch } from "vue";
 import { t, tErr } from "../../../../lib/i18n";
-import { showToast } from "../../../../lib/toast";
+import { showError } from "../../../../lib/errorDialog";
+
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -196,7 +197,7 @@ async function removeEntry(projectId: string, index: number) {
     await props.remove(projectId, index);
     groups.value = await props.load();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     busy.value = false;
   }

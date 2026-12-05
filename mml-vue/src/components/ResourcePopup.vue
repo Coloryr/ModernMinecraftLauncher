@@ -8,7 +8,8 @@ import TaskProgressPopup from "./TaskProgressPopup.vue";
 import { api } from "../lib/api";
 import { t, tErr } from "../lib/i18n";
 import { resourceGroups, resourceOverallPercent, type ResourceGroupProgress } from "../lib/progress";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import type { ResourceStatusDto } from "../lib/bindings";
 import type { TaskProgressRow, TaskStatusKind } from "../lib/taskProgress";
 
@@ -108,7 +109,7 @@ async function clear() {
   try {
     await api.clearResourceDone();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 </script>

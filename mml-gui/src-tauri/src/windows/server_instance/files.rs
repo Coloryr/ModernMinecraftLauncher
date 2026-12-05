@@ -466,6 +466,23 @@ pub(super) fn copy_into(base: &Path, out: &Path, rel: &Path) -> Result<(), Strin
     Ok(())
 }
 
+/// 把发布者本机的一个文件复制到输出文件夹，父目录不存在就建
+///
+/// - `src`: 本机文件绝对路径
+/// - `out`: 输出文件夹（`files/` 根）
+/// - `rel`: 客户端上的相对路径
+///
+/// # 返回值
+///
+/// 复制成功返回 `Ok(())`；建目录或复制失败返回错误文案
+pub(super) fn copy_local(src: &Path, out: &Path, rel: &Path) -> Result<(), String> {
+    let target = out.join(rel);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::copy(src, &target).map_err(|e| e.to_string())?;
+    Ok(())
+}
 /// 把一段文字写进输出文件夹，父目录不存在就建
 ///
 /// - `out`: 输出文件夹

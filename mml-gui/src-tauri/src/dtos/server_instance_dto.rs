@@ -84,6 +84,41 @@ pub struct ServerInstanceUpdateOnceDto {
     /// 是否启用
     #[serde(default = "default_true")]
     pub enabled: bool,
+    /// 动作：`add` 下发文件 / `delete` 删除客户端文件；缺省按添加处理
+    #[serde(default = "default_once_action")]
+    pub action: String,
+    /// 添加时直接写成客户端文件的内容；`None` 表示从实例或本地文件取
+    #[serde(default)]
+    pub content: Option<String>,
+    /// 添加时取用的本地文件绝对路径；空表示不放本地文件
+    #[serde(default)]
+    pub local: String,
+    /// 添加的条目是否标成可选：客户端首次下发时装成禁用，玩家可自行启用
+    #[serde(default)]
+    pub optional: bool,
+    /// 删除时的校验 SHA1；与客户端文件不一致时不删
+    #[serde(default)]
+    pub sha1: String,
+    /// 删除时的校验 SHA256；与客户端文件不一致时不删
+    #[serde(default)]
+    pub sha256: String,
+    /// 说明，玩家选择可选条目时展示
+    #[serde(default)]
+    pub text: String,
+    /// 条目是压缩包：客户端下载后解压到 `unpack`
+    #[serde(default)]
+    pub archive: bool,
+    /// 压缩包的解压目标目录，相对游戏目录
+    #[serde(default)]
+    pub unpack: String,
+    /// 解压前先删掉目标目录
+    #[serde(default)]
+    pub over: bool,
+}
+
+/// 一次更新动作的缺省值
+fn default_once_action() -> String {
+    "add".to_string()
 }
 
 /// 缺省启用

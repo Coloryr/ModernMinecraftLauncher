@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 304 个场景，按窗口分组。
+共 307 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -374,6 +374,7 @@ npm run shots -- --clean
 | `lobby` | 联机大厅 | `lobby` | 1050×720 |
 | `lobby-waiting` | 联机大厅 · 等待中 | `lobby` | 1050×720 |
 | `lobby-error` | 联机大厅 · 错误 | `lobby` | 1050×720 |
+| `lobby-mapping` | 联机大厅 · 映射大厅 | `lobby` | 1050×720 |
 
 ### 配置文件
 
@@ -395,13 +396,16 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `server-instance` | 服务器实例 | `server_instance` | 1050×760 |
-| `server-instance-base` | 服务器实例 · 基础文件 | `server_instance` | 1050×800 |
-| `server-instance-mods` | 服务器实例 · 模组 | `server_instance` | 1050×800 |
-| `server-instance-packs` | 服务器实例 · 资源包 | `server_instance` | 1050×800 |
-| `server-instance-configs` | 服务器实例 · 配置 | `server_instance` | 1050×800 |
-| `server-instance-start` | 服务器实例 · 启动 | `server_instance` | 1050×800 |
-| `server-instance-progress` | 服务器实例 · 进度 | `server_instance` | 1050×800 |
+| `server-instance` | 服务器实例 | `server_instance` | 1050×980 |
+| `server-instance-base` | 服务器实例 · 基础文件 | `server_instance` | 1050×760 |
+| `server-instance-base-archive` | 服务器实例 · 基础文件 · 网络压缩包 | `server_instance` | 1050×620 |
+| `server-instance-mods` | 服务器实例 · 模组 | `server_instance` | 1420×780 |
+| `server-instance-packs` | 服务器实例 · 资源包 | `server_instance` | 1420×620 |
+| `server-instance-configs` | 服务器实例 · 配置 | `server_instance` | 1050×760 |
+| `server-instance-once` | 服务器实例 · 一次更新 | `server_instance` | 1050×1160 |
+| `server-instance-start` | 服务器实例 · 启动 | `server_instance` | 1050×760 |
+| `server-instance-result` | 服务器实例 · 生成完成 | `server_instance` | 1050×760 |
+| `server-instance-progress` | 服务器实例 · 进度 | `server_instance` | 1050×760 |
 
 ### 服务器包
 

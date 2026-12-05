@@ -112,33 +112,12 @@ pub async fn resource_cloud_transfer(
                         let mut index = mml_cloud::saves::SaveIndex::read(&base);
                         index.bind(&meta.uuid, &name);
                         index.write(&base).map_err(|error| error.key.to_string())?;
-                        let local = archive::scan(&dir).map_err(|error| error.key.to_string())?;
-                        match client
-                            .save_files(&config.remote_uuid, &meta.uuid)
+                        // 大存档按包分批：第一包重建云端副本，其余追加增量
+                        let changed = client
+                            .upload_save(&config.remote_uuid, &meta.uuid, &name, &dir)
                             .await
-                            .map_err(|error| error.key.to_string())?
-                        {
-                            // 云端已有：只传变化，服务端应用后丢弃这份增量包
-                            Some(remote) => {
-                                if let Some(bytes) = archive::delta(&dir, &local, &remote)
-                                    .map_err(|error| error.key.to_string())?
-                                {
-                                    client
-                                        .put_save_delta(&config.remote_uuid, &meta.uuid, bytes)
-                                        .await
-                                        .map_err(|error| error.key.to_string())?;
-                                }
-                            }
-                            None => {
-                                let bytes = archive::zip_manifest(&dir, &local)
-                                    .map_err(|error| error.key.to_string())?;
-                                client
-                                    .put_save_base(&config.remote_uuid, &meta.uuid, &name, bytes)
-                                    .await
-                                    .map_err(|error| error.key.to_string())?;
-                            }
-                        }
-                        Ok(true)
+                            .map_err(|error| error.key.to_string())?;
+                        Ok(changed)
                     }
                     "download" => {
                         let meta = mml_cloud::saves::SaveMeta::read(&dir)
@@ -150,11 +129,7 @@ pub async fn resource_cloud_transfer(
                                 })
                             })
                             .ok_or_else(|| "err.cloudMissing".to_string())?;
-                        let bytes = client
-                            .pull_save_base(&config.remote_uuid, &meta.uuid)
-                            .await
-                            .map_err(|error| error.key.to_string())?;
-                        // 覆盖前先在本机留一份压缩包
+                        // 覆盖前先在本机留一份压缩包，压缩包直接落盘，不占内存
                         if dir.is_dir() {
                             let stamp = std::time::SystemTime::now()
                                 .duration_since(std::time::UNIX_EPOCH)
@@ -165,14 +140,12 @@ pub async fn resource_cloud_transfer(
                             mml_cloud::backup::archive_save(&dir, &target)
                                 .map_err(|error| error.key.to_string())?;
                         }
-                        let temp = backup_root.join(format!("restore-{}.zip", Uuid::new_v4()));
-                        std::fs::create_dir_all(&backup_root)
-                            .map_err(|error| error.to_string())?;
-                        std::fs::write(&temp, &bytes).map_err(|error| error.to_string())?;
-                        mml_cloud::backup::restore_save(&temp, &dir, &backup_root)
+                        // 大存档按文件清单逐个取，只下载变化的文件
+                        let changed = client
+                            .download_save(&config.remote_uuid, &meta.uuid, &dir)
+                            .await
                             .map_err(|error| error.key.to_string())?;
-                        let _ = std::fs::remove_file(&temp);
-                        Ok(true)
+                        Ok(changed)
                     }
                     _ => {
                         let meta = mml_cloud::saves::SaveMeta::read(&dir)
@@ -274,6 +247,88 @@ pub async fn resource_cloud_upload_backup(
             })
             .map_err(|error| error.key.to_string()),
     }
+}
+
+/// 把本地存档打包成一份历史备份直接上传。
+///
+/// 与 [`resource_cloud_upload_backup`] 的区别：那个是让服务端把**云端当前副本**另存一份，
+/// 这个是把**本地目录**打包传上去，云端当前存档不受影响，只多一份历史备份。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `config`: 界面已确认的连接快照
+/// - `name`: 存档目录名
+///
+/// # 返回值
+///
+/// 服务端生成的备份元数据
+#[gui_macros::ipc_group("cloud")]
+#[gui_macros::command]
+pub async fn resource_cloud_upload_local_backup(
+    uuid: String,
+    config: CloudConfigDto,
+    name: String,
+) -> Result<CloudBackupDto, String> {
+    let config = normalize(config)?;
+    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    let entry = server_entry(&config)?;
+    if is_storage(&entry) {
+        // 网盘没有历史备份这套（备份按存档 uuid 归档），只走 MML 服务端
+        return Err("err.cloudProtocol".into());
+    }
+    let (dir, base) = {
+        let instance = parse_instance(&uuid)?;
+        let game = instance.read().unwrap();
+        (game.get_saves_path().join(&name), game.get_base_path())
+    };
+    if !dir.is_dir() {
+        return Err("err.cloudMissing".into());
+    }
+    let task = instance_task::begin(&uuid)?;
+    let client = client(&config)?;
+    let remote = config.remote_uuid.clone();
+    let op = begin_op();
+    let cancel = op.token();
+    let runtime = tokio::runtime::Handle::current();
+    // 打包要整份读盘，放阻塞线程；取消只打断网络等待
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_task, _op) = (task, op);
+        runtime.block_on(async move {
+            // 没上传过存档的本地目录先分配一个云端 uuid，之后上传存档会复用它
+            let meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
+                .map_err(|error| error.key.to_string())?;
+            let mut index = mml_cloud::saves::SaveIndex::read(&base);
+            index.bind(&meta.uuid, &name);
+            index.write(&base).map_err(|error| error.key.to_string())?;
+            let manifest = archive::scan(&dir).map_err(|error| error.key.to_string())?;
+            if manifest.is_empty() {
+                return Err("err.cloudMissing".to_string());
+            }
+            // 大存档的包先落盘再流式上传，整份不进内存
+            let temp = std::env::temp_dir().join(format!("mml-backup-{}.zip", Uuid::new_v4()));
+            let result = async {
+                archive::zip_manifest_to(&dir, &manifest, &temp)
+                    .map_err(|error| error.key.to_string())?;
+                tokio::select! {
+                    _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                    result = client.put_save_backup_file(&remote, &meta.uuid, &temp) => result
+                        .map(|backup| CloudBackupDto {
+                            id: backup.name,
+                            time: String::new(),
+                            note: String::new(),
+                            size: backup.size,
+                            files: 0,
+                            icon: String::new(),
+                        })
+                        .map_err(|error| error.key.to_string()),
+                }
+            }
+            .await;
+            let _ = std::fs::remove_file(&temp);
+            result
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// 下载一份云端备份并还原到本地存档目录。

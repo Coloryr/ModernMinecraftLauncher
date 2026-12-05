@@ -1,10 +1,13 @@
 //! HTTP 协议不把密钥放在 URL；所有响应均有大小和时间限制。
 
-use crate::{Backup, Error, MAX_ARCHIVE, Manifest, Result, World, archive, revision};
+use crate::{
+    Backup, Error, MAX_ARCHIVE, MAX_UNPACKED, SAVE_BATCH, Manifest, Result, World, archive,
+    revision,
+};
 use reqwest::{Client as HttpClient, RequestBuilder};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{fs, path::Path, time::Duration};
+use std::{fs, path::{Path, PathBuf}, time::Duration};
 use url::Url;
 
 /// 客户端连接设置，由启动器持久化。
@@ -116,6 +119,19 @@ pub struct CloudBackup {
     pub size: u64,
 }
 
+/// 流式响应的两种结果
+enum Streamed {
+    /// 已经写进文件，附字节数
+    File(u64),
+    /// 服务端只回了 JSON，例如「没有变化」
+    Json,
+}
+
+/// 临时包路径，调用方负责删除
+fn temp_package() -> PathBuf {
+    std::env::temp_dir().join(format!("mml-cloud-{}.zip", uuid::Uuid::new_v4()))
+}
+
 /// 含超时与鉴权头的云同步客户端。
 pub struct Client {
     /// 规范化后的服务器设置。
@@ -165,6 +181,92 @@ impl Client {
             .header("clientkey", &self.settings.client_key)
             .header("uuid", uuid)
             .header("name", name)
+    }
+
+    /// 把响应流式写到磁盘，整份不进内存。
+    ///
+    /// - `request`: 已经带好头的请求
+    /// - `target`: 目标文件
+    /// - `limit`: 允许的最大字节数
+    ///
+    /// # 返回值
+    ///
+    /// 写进文件时返回字节数；服务端只回 JSON 时返回给调用方判断。
+    async fn response_stream(
+        request: RequestBuilder,
+        target: &Path,
+        limit: u64,
+    ) -> Result<Streamed> {
+        use tokio::io::AsyncWriteExt;
+        let mut response = request.send().await?;
+        if !response.status().is_success() {
+            let bytes = Self::response_chunks(&mut response, MAX_ARCHIVE as u64).await?;
+            let value: Value =
+                serde_json::from_slice(&bytes).map_err(|_| Error::new("err.cloudNetwork"))?;
+            let code = value["res"]
+                .as_i64()
+                .ok_or_else(|| Error::new("err.cloudProtocol"))?;
+            return Err(Error::protocol(code));
+        }
+        let json = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.contains("json"));
+        if json {
+            let _ = Self::response_chunks(&mut response, MAX_ARCHIVE as u64).await?;
+            return Ok(Streamed::Json);
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut file = tokio::fs::File::create(target)
+            .await
+            .map_err(|_| Error::new("err.cloudIo"))?;
+        let mut total = 0u64;
+        while let Some(chunk) = response.chunk().await? {
+            total = total.saturating_add(chunk.len() as u64);
+            if total > limit {
+                let _ = fs::remove_file(target);
+                return Err(Error::new("err.cloudLimit"));
+            }
+            file.write_all(&chunk)
+                .await
+                .map_err(|_| Error::new("err.cloudIo"))?;
+        }
+        file.flush().await.map_err(|_| Error::new("err.cloudIo"))?;
+        Ok(Streamed::File(total))
+    }
+
+    /// 只接受文件的流式响应
+    async fn response_file(request: RequestBuilder, target: &Path, limit: u64) -> Result<u64> {
+        match Self::response_stream(request, target, limit).await? {
+            Streamed::File(size) => Ok(size),
+            Streamed::Json => Err(Error::new("err.cloudProtocol")),
+        }
+    }
+
+    /// 读完一个有上限的响应体
+    async fn response_chunks(
+        response: &mut reqwest::Response,
+        limit: u64,
+    ) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if (bytes.len() as u64).saturating_add(chunk.len() as u64) > limit {
+                return Err(Error::new("err.cloudLimit"));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
+    }
+
+    /// 用文件做请求体，大包不进内存
+    fn body_from_file(path: &Path) -> Result<reqwest::Body> {
+        let file = fs::File::open(path)?;
+        Ok(reqwest::Body::wrap_stream(tokio_util::io::ReaderStream::new(
+            tokio::fs::File::from_std(file),
+        )))
     }
 
     async fn response(request: RequestBuilder) -> Result<Vec<u8>> {
@@ -290,24 +392,15 @@ impl Client {
         let mut config = None;
         let mut worlds = Vec::new();
         if state.have {
-            let (info, list) = tokio::join!(self.config_info(uuid), self.saves(uuid));
+            // 存档列表取 getworldlist：比 getsaves 多带图标、文件清单与备份份数，
+            // 界面要显示存档图片与大小，少这一个接口就得再问一次
+            let (info, list) = tokio::join!(self.config_info(uuid), self.worlds(uuid));
             config = match info {
                 Ok(info) => Some(info),
                 Err(error) if error.key == "err.cloudMissing" => None,
                 Err(error) => return Err(error),
             };
-            // 存档列表按 uuid 索引，映射成旧结构供界面直接用
-            worlds = list?
-                .into_iter()
-                .map(|save| World {
-                    name: save.name,
-                    time: save.time,
-                    icon: String::new(),
-                    files: Manifest::new(),
-                    size: save.size,
-                    backups: 0,
-                })
-                .collect();
+            worlds = list?;
         }
         Ok(Snapshot {
             used: storage.used,
@@ -688,6 +781,94 @@ impl Client {
         Ok(value["revision"].as_u64().unwrap_or(0) as u32)
     }
 
+    /// 分批上传一份存档：第一包重建云端副本，其余包追加增量。
+    ///
+    /// 几 GB 的大存档走这里：单个请求有体积上限，按文件把差异切成多个包依次上传。
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - name: 存档显示名
+    /// - root: 本地存档目录
+    ///
+    /// # 返回值
+    ///
+    /// true 表示传了内容，false 表示云端已是最新。
+    pub async fn upload_save(&self, uuid: &str, save: &str, name: &str, root: &Path) -> Result<bool> {
+        let local = archive::scan(root)?;
+        let remote = self.save_files(uuid, save).await?.unwrap_or_default();
+        let Some(plan) = archive::plan_delta(root, &local, &remote, SAVE_BATCH)? else {
+            return Ok(false);
+        };
+        // 每包先打成临时文件再流式上传：单包可能比内存上限还大
+        let temp = temp_package();
+        let result = async {
+            for index in 0..plan.len() {
+                plan.pack_to(root, index, &temp)?;
+                if index == 0 {
+                    self.put_save_base_file(uuid, save, name, &temp).await?;
+                } else {
+                    self.put_save_delta_file(uuid, save, &temp).await?;
+                }
+            }
+            Ok(true)
+        }
+        .await;
+        let _ = fs::remove_file(&temp);
+        result
+    }
+
+    /// 按文件清单逐份下载存档，只取变化的文件。
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - root: 本地存档目录
+    ///
+    /// # 返回值
+    ///
+    /// true 表示写入了内容，false 表示本地已与云端一致。
+    pub async fn download_save(&self, uuid: &str, save: &str, root: &Path) -> Result<bool> {
+        let remote = self
+            .save_files(uuid, save)
+            .await?
+            .ok_or_else(|| Error::new("err.cloudMissing"))?;
+        let local = archive::scan(root)?;
+        let changed: Vec<(&String, &String)> = remote
+            .iter()
+            .filter(|(name, hash)| local.get(*name) != Some(*hash))
+            .collect();
+        let deleted: Vec<&String> = local
+            .keys()
+            .filter(|name| !remote.contains_key(*name))
+            .collect();
+        if changed.is_empty() && deleted.is_empty() {
+            return Ok(false);
+        }
+        fs::create_dir_all(root)?;
+        for (name, hash) in changed {
+            // 云端存档的落盘位置是 saves/<存档 UUID>/files/，按清单逐个取
+            let path = format!("saves/{save}/files/{name}");
+            let target = root.join(archive::relative_path(name)?);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            // 单个文件可能几个 GB：流式写到临时文件再核对哈希
+            let temp = target.with_extension("cloud-tmp");
+            self.get_file_to(uuid, &path, &temp).await?;
+            if &archive::hash_file(&temp)? != hash {
+                let _ = fs::remove_file(&temp);
+                return Err(Error::new("err.cloudConflict"));
+            }
+            fs::rename(&temp, &target)?;
+        }
+        for name in deleted {
+            let path = root.join(archive::relative_path(name)?);
+            if path.is_file() {
+                fs::remove_file(path)?;
+            }
+        }
+        Ok(true)
+    }
+
     /// 列出云端实例下的全部存档
     ///
     /// - `uuid`: 云端实例 UUID
@@ -713,6 +894,128 @@ impl Client {
     /// 完整包字节
     pub async fn pull_save_base(&self, uuid: &str, save: &str) -> Result<Vec<u8>> {
         Self::response(self.request("pullbase", uuid, "").header("save", save)).await
+    }
+
+    /// 用已有的 ZIP 文件上传一份存档的完整包
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - name: 存档显示名
+    /// - path: 已经打好的 ZIP
+    ///
+    /// # 返回值
+    ///
+    /// 写入后的增量序号，完整包恒为 0
+    pub async fn put_save_base_file(
+        &self,
+        uuid: &str,
+        save: &str,
+        name: &str,
+        path: &Path,
+    ) -> Result<u32> {
+        let value = Self::json_request(
+            self.request("putbase", uuid, name)
+                .header("save", save)
+                .header("content-type", "application/zip")
+                .body(Self::body_from_file(path)?),
+        )
+        .await?;
+        Ok(value["revision"].as_u64().unwrap_or(0) as u32)
+    }
+
+    /// 用已有的 ZIP 文件上传一份存档的增量包
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - path: 已经打好的 ZIP
+    ///
+    /// # 返回值
+    ///
+    /// 新写入的增量序号
+    pub async fn put_save_delta_file(&self, uuid: &str, save: &str, path: &Path) -> Result<u32> {
+        let value = Self::json_request(
+            self.request("putdelta", uuid, "")
+                .header("save", save)
+                .header("content-type", "application/zip")
+                .body(Self::body_from_file(path)?),
+        )
+        .await?;
+        Ok(value["revision"].as_u64().unwrap_or(0) as u32)
+    }
+
+    /// 用已有的 ZIP 文件追加一份历史备份
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - path: 已经打好的 ZIP
+    ///
+    /// # 返回值
+    ///
+    /// 新建的备份元数据
+    pub async fn put_save_backup_file(
+        &self,
+        uuid: &str,
+        save: &str,
+        path: &Path,
+    ) -> Result<CloudBackup> {
+        let value = Self::json_request(
+            self.request("putbackup", uuid, "")
+                .header("save", save)
+                .header("content-type", "application/zip")
+                .body(Self::body_from_file(path)?),
+        )
+        .await?;
+        Ok(CloudBackup {
+            name: value["name"].as_str().unwrap_or_default().to_string(),
+            size: value["size"].as_u64().unwrap_or(0),
+        })
+    }
+
+    /// 流式下载一份历史备份到本地文件
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - save: 存档 UUID
+    /// - name: 备份文件名，形如「时间戳.zip」
+    /// - target: 目标文件
+    ///
+    /// # 返回值
+    ///
+    /// 写入的字节数
+    pub async fn pull_save_backup_to(
+        &self,
+        uuid: &str,
+        save: &str,
+        name: &str,
+        target: &Path,
+    ) -> Result<u64> {
+        let name: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
+        Self::response_file(
+            self.request("pullbackup", uuid, "")
+                .header("save", save)
+                .header("backup", name),
+            target,
+            MAX_UNPACKED,
+        )
+        .await
+    }
+
+    /// 流式下载一个文件到本地路径
+    ///
+    /// - uuid: 云端实例 UUID
+    /// - path: 相对实例根目录的路径
+    /// - target: 目标文件
+    ///
+    /// # 返回值
+    ///
+    /// 写入的字节数
+    pub async fn get_file_to(&self, uuid: &str, path: &str, target: &Path) -> Result<u64> {
+        let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
+        Self::response_file(
+            self.request("getfile", uuid, "").header("path", encoded),
+            target,
+            MAX_UNPACKED,
+        )
+        .await
     }
 
     /// 读取云端存档的文件清单，增量比对用
@@ -742,6 +1045,36 @@ impl Client {
     pub async fn put_save_backup(&self, uuid: &str, save: &str) -> Result<CloudBackup> {
         let value = Self::json_request(
             self.request("putbackup", uuid, "").header("save", save),
+        )
+        .await?;
+        Ok(CloudBackup {
+            name: value["name"].as_str().unwrap_or_default().to_string(),
+            size: value["size"].as_u64().unwrap_or(0),
+        })
+    }
+
+    /// 把本地打包好的一份存档备份上传到云端
+    ///
+    /// 与服务端存云端副本的版本不同：这里传的是调用方自己打好的 ZIP，
+    /// 不读取云端当前存档，只追加一份历史备份。
+    ///
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `bytes`: 已经打好的 ZIP 字节
+    ///
+    /// # 返回值
+    ///
+    /// 新建的备份包元数据
+    pub async fn put_save_backup_bytes(
+        &self,
+        uuid: &str,
+        save: &str,
+        bytes: Vec<u8>,
+    ) -> Result<CloudBackup> {
+        let value = Self::json_request(
+            self.request("putbackup", uuid, "")
+                .header("save", save)
+                .body(bytes),
         )
         .await?;
         Ok(CloudBackup {
@@ -889,21 +1222,30 @@ impl Client {
         archive::validate_name(name)?;
         archive::validate_name(id)?;
         let local = archive::scan(root)?;
-        let bytes = Self::response(
+        // 备份包可能有几个 GB：先流式落盘，再按文件解
+        let temp = temp_package();
+        let result = match Self::response_stream(
             self.request("pullworldbackup", uuid, name)
                 .header("backup", id)
                 .json(&local),
+            &temp,
+            MAX_UNPACKED,
         )
-        .await?;
-        if serde_json::from_slice::<Value>(&bytes).is_ok() {
-            return Ok(());
-        }
-        // 网络等待期间本地有修改时拒绝覆盖
-        if archive::scan(root)? != local {
-            return Err(Error::new("err.cloudConflict"));
-        }
-        archive::apply(root, &bytes, backups)?;
-        Ok(())
+        .await
+        {
+            Ok(Streamed::Json) => Ok(()),
+            Ok(Streamed::File(_)) => {
+                // 网络等待期间本地有修改时拒绝覆盖
+                if archive::scan(root)? != local {
+                    Err(Error::new("err.cloudConflict"))
+                } else {
+                    archive::apply_file(root, &temp, backups).map(|_| ())
+                }
+            }
+            Err(error) => Err(error),
+        };
+        let _ = fs::remove_file(&temp);
+        result
     }
 
     /// 删除一份云端备份。

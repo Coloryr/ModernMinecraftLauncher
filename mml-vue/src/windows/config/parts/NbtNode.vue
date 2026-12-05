@@ -13,7 +13,8 @@
 import { computed, inject, nextTick, ref } from "vue";
 import type { NbtKindDto } from "../../../lib/bindings";
 import { t } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
 import {
@@ -121,7 +122,7 @@ function commitEdit() {
   if (!editing.value || !edit) return;
   editing.value = false;
   if (!valueOk(props.node.kind, draft.value)) {
-    showToast(t("err.nbtValue"));
+    showError(t("err.nbtValue"));
     return;
   }
   // 没变就不记：别让保存键为一个原样值亮起来
@@ -167,7 +168,7 @@ function commitRename() {
   renaming.value = false;
   const name = draftName.value.trim();
   if (name === "") {
-    showToast(t("config.nbtKeyEmpty"));
+    showError(t("config.nbtKeyEmpty"));
     return;
   }
   if (name === props.node.name) return;
@@ -224,15 +225,15 @@ function confirmAdd() {
   const kind = addKind.value;
   const key = draftKey.value.trim();
   if (!anonymous.value && key === "") {
-    showToast(t("config.nbtKeyEmpty"));
+    showError(t("config.nbtKeyEmpty"));
     return;
   }
   if (!anonymous.value && props.node.children.some((child) => child.name === key)) {
-    showToast(t("config.nbtKeyExists"));
+    showError(t("config.nbtKeyExists"));
     return;
   }
   if (needsValue.value && !valueOk(kind, draftValue.value)) {
-    showToast(t("err.nbtValue"));
+    showError(t("err.nbtValue"));
     return;
   }
   edit.add(props.node, props.path, key, kind, needsValue.value ? draftValue.value : "");

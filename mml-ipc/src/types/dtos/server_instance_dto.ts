@@ -29,6 +29,16 @@ export type ServerInstanceUpdateOnceDto = {
   file: string,
   generation: number,
   enabled: boolean,
+  action: string,
+  content: string | null,
+  local: string,
+  optional: boolean,
+  sha1: string,
+  sha256: string,
+  text: string,
+  archive: boolean,
+  unpack: string,
+  over: boolean,
 };
 
 export type ServerInstanceCustomDto = {

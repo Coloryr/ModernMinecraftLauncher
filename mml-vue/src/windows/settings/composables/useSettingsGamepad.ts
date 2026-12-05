@@ -14,6 +14,8 @@ import {
 } from "../../../lib/bindings";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { useWindowRefresh } from "../../../composables/useWindowRefresh";
 import { isTauri } from "../../windowManager";
 import { ALL_BUTTONS } from "../gamepadLabels";
@@ -143,7 +145,7 @@ export function useSettingsGamepad() {
       config.value = data;
       origin.value = JSON.stringify(data);
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       loading.value = false;
     }
@@ -160,7 +162,7 @@ export function useSettingsGamepad() {
       await openProfile(current?.name ?? "");
       loaded = true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       initializing = false;
     }
@@ -169,7 +171,7 @@ export function useSettingsGamepad() {
   /** 单窗口模式切回本窗口时只刷新列表，不动正在编辑的内容 */
   function refreshProfiles() {
     if (!loaded) return;
-    loadProfiles().catch((e) => showToast(tErr(e)));
+    loadProfiles().catch((e) => showError(tErr(e)));
   }
 
   useWindowRefresh(refreshProfiles);
@@ -248,7 +250,7 @@ export function useSettingsGamepad() {
       resetOpen.value = false;
       showToast(t("winGamepad.resetDone"));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       resetBusy.value = false;
     }
@@ -260,7 +262,7 @@ export function useSettingsGamepad() {
     try {
       await commands.gamepad.deleteProfile(editing.value);
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       deleteOpen.value = false;
       return;
     }
@@ -287,7 +289,7 @@ export function useSettingsGamepad() {
         origin.value = JSON.stringify(saved);
       }
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -350,7 +352,7 @@ export function useSettingsGamepad() {
     if (!config.value || !editing.value) return false;
     const problem = validate(config.value);
     if (problem) {
-      showToast(problem);
+      showError(problem);
       return false;
     }
     normalize(config.value);
@@ -362,7 +364,7 @@ export function useSettingsGamepad() {
       showToast(t("winGamepad.saved"));
       return true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       return false;
     } finally {
       saving.value = false;

@@ -10,7 +10,8 @@
 // 前端只负责把拖出来的那一串原样交过去。
 import { computed, ref } from "vue";
 import { tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import {
   addModGroup,
   getModGroupOrder,
@@ -138,7 +139,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
     try {
       await setModGroupOrder(instanceUuid.value, next);
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -157,7 +158,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
     }
     collapsed.value = next;
     if (!instanceUuid.value) return;
-    void setModGroupsCollapsed(instanceUuid.value, [...next]).catch((e) => showToast(tErr(e)));
+    void setModGroupsCollapsed(instanceUuid.value, [...next]).catch((e) => showError(tErr(e)));
   }
 
   /** 这个块是不是收起的 */
@@ -189,7 +190,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
       order.value = [...order.value, uuid];
       return true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       return false;
     }
   }
@@ -214,7 +215,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
       groups.value = groups.value.map((g) => (g.uuid === group ? { ...g, name: trimmed } : g));
       return true;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       return false;
     }
   }
@@ -233,7 +234,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
       next.delete(group);
       collapsed.value = next;
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -261,7 +262,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
         return g.uuid === group ? { ...g, mods: [...kept, ...moved] } : { ...g, mods: kept };
       });
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

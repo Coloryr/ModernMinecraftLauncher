@@ -152,6 +152,7 @@ export function createCommands(invoke: Invoke) {
       transfer: (uuid: string, config: CloudConfigDto, name: string, direction: string) => invoke<boolean>("resource_cloud_transfer", { uuid, config, name, direction }),
       uploadBackup: (uuid: string, config: CloudConfigDto, name: string, note: string) => invoke<CloudBackupDto>("resource_cloud_upload_backup", { uuid, config, name, note }),
       uploadConfig: (uuid: string, config: CloudConfigDto, paths: string[]) => invoke<boolean>("resource_cloud_upload_config", { uuid, config, paths }),
+      uploadLocalBackup: (uuid: string, config: CloudConfigDto, name: string) => invoke<CloudBackupDto>("resource_cloud_upload_local_backup", { uuid, config, name }),
     },
     collect: {
       addGroup: (name: string) => invoke<void>("collect_add_group", { name }),

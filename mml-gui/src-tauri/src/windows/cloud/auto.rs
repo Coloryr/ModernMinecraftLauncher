@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::{err_keys, log_text::LogText, windows::cloud::links};
@@ -27,6 +28,67 @@ pub(crate) fn request(uuid: &str) {
     if let Ok(id) = Uuid::parse_str(uuid) {
         PENDING.lock().unwrap().insert(id);
     }
+}
+
+/// 退出游戏后打开云同步窗口
+///
+/// 只在实例绑了云服务器、且云端确实处于启用状态时打开：窗口自己会按绑定选回
+/// 上次同步用的服务器，用户回来就能接着传存档。
+///
+/// - `app`: 应用句柄，建窗用
+/// - `uuid`: 刚退出的实例 UUID
+pub(crate) fn open_after_exit(app: &AppHandle, uuid: &Uuid) {
+    let app = app.clone();
+    let id = *uuid;
+    // 问服务端要一次状态，别占着退出的轮询线程
+    let _ = thread::Builder::new()
+        .name("Mml Cloud Window".to_string())
+        .spawn(move || {
+            if !enabled(&id) {
+                return;
+            }
+            let Some(window) = crate::windows::registry::uuid_for_kind("cloud") else {
+                return;
+            };
+            let path = format!("index.html?window=cloud&uuid={id}");
+            if let Err(error) =
+                crate::windows::common::lifecycle::open_window_from_uuid(&app, &window, &path, None)
+            {
+                mml_log::warn(
+                    LogText::CloudWindowOpenFailed {
+                        uuid: id.to_string(),
+                        error,
+                    }
+                    .text(),
+                );
+            }
+        });
+}
+
+/// 云端这个实例是不是真的在同步
+///
+/// 没绑定服务器、读不出连接参数、连不上服务器或已暂停都算没生效。
+fn enabled(uuid: &Uuid) -> bool {
+    let text = uuid.to_string();
+    if !matches!(links::resource_cloud_bound_server(text.clone()), Ok(Some(_))) {
+        return false;
+    }
+    let Ok(config) = links::resource_cloud_get_config(text, None) else {
+        return false;
+    };
+    let Ok(client) = links::client(&config) else {
+        return false;
+    };
+    tauri::async_runtime::block_on(async move {
+        matches!(
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                client.snapshot(&config.remote_uuid)
+            )
+            .await,
+            Ok(Ok(snapshot)) if snapshot.enabled
+        )
+    })
 }
 
 /// 起一条常驻线程，按窗口把登记的实例推上去

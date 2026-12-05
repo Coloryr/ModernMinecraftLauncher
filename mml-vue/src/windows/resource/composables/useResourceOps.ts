@@ -5,7 +5,8 @@
 // 以及"打开目录不重拉列表"这条容易写错的边界（见 openFolder）。
 import { ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { openResourceFolder, renameResource } from "../../../lib/api";
 import type { useResourceData } from "./useResourceData";
 
@@ -94,7 +95,7 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
       // 分组数据不在列表里，askConfirm 会明确传 reload: false
       if (box.reload) await reloadCurrent();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       confirmBusy.value = false;
     }
@@ -132,7 +133,7 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
       renameAsk.value = null;
       await reloadCurrent();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       busy.value = false;
     }
@@ -150,7 +151,7 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
       await run();
       await reloadCurrent();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       busy.value = false;
     }
@@ -173,7 +174,7 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
     try {
       await run();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       busy.value = false;
     }

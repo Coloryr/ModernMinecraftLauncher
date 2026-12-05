@@ -29,6 +29,8 @@ import { loadGuiConfig, saveGuiConfig, startupIsFresh, type ClientConfig } from 
 import { locale, t, tErr } from "../../lib/i18n";
 import { ISSUES_URL } from "../../lib/links";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
+
 import { isArchivePath } from "../../lib/archiveFile";
 import { isServerPackStage, stateText } from "../../lib/launchState";
 import { askLaunchCancel } from "../../lib/launchCancelAsk";
@@ -657,7 +659,7 @@ async function onMetaUpdate(patch: Partial<InstanceInfoDto>) {
     await api.updateInstance(selected.value.uuid, patch);
     await loadInstances();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -826,7 +828,7 @@ async function launchMany(ids: string[]): Promise<number> {
 /** 分组菜单“启动全部”：启动该分组全部实例 */
 async function launchGroupAll(groupId?: string) {
   if (offlineLaunchBlocked.value) {
-    showToast(t("err.offlineNeedPremium"));
+    showError(t("err.offlineNeedPremium"));
     return;
   }
   const g = groups.value.find((x) => x.id === groupId);
@@ -1022,7 +1024,7 @@ function onInstMenuAction(id: InstMenuAction) {
       if (target && target.modpackType !== "serverpack") {
         openWindow("server_instance", { uuid: target.uuid });
       } else if (target) {
-        showToast(t("err.serverInstanceFromServer"));
+        showError(t("err.serverInstanceFromServer"));
       }
       break;
     case "cloudSave":
@@ -1101,7 +1103,7 @@ async function pickIconFile(inst: InstanceInfoDto) {
     iconPickPath.value = path;
     iconPickInst.value = inst;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -1167,7 +1169,7 @@ async function doCopy() {
     await loadInstances();
     showToast(t("copy.done", { name }));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     copyBusy.value = false;
   }
@@ -1244,13 +1246,13 @@ async function doMultiDelete() {
   exitMultiSelect();
   await Promise.all([loadInstances(), loadGroups()]);
   showToast(t("multi.deleted", { count: ids.length - failed }));
-  if (failed) showToast(t("multi.deleteFailed", { count: failed, reason }));
+  if (failed) showError(t("multi.deleteFailed", { count: failed, reason }));
 }
 
 /** 启动所有选中实例 */
 async function multiLaunch() {
   if (offlineLaunchBlocked.value) {
-    showToast(t("err.offlineNeedPremium"));
+    showError(t("err.offlineNeedPremium"));
     return;
   }
   const ids = [...selectedIds.value];
@@ -1330,11 +1332,11 @@ function onAction(id: ActionId) {
     case "delete":
       // 运行中 / 有任务占着（下载、扫描、导出、生成）就不让删：后端也会拦，这里先把原因说清楚
       if (selected.value.running) {
-        showToast(t("err.instanceRunning"));
+        showError(t("err.instanceRunning"));
         break;
       }
       if (selected.value.busy) {
-        showToast(t("err.instanceBusy"));
+        showError(t("err.instanceBusy"));
         break;
       }
       showDelete.value = true;
@@ -1380,7 +1382,7 @@ async function createShortcutOf(instance: InstanceInfoDto) {
     await createShortcut(instance.uuid);
     showToast(t("actions.shortcutOk", { name: instance.name }));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -1390,7 +1392,7 @@ async function openInstanceDirOf(instance: InstanceInfoDto | null) {
   try {
     await openInstanceDir(instance.uuid);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -1406,7 +1408,7 @@ async function doRename() {
     }
   } catch (e) {
     // 重名等核心错误直接提示
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     renameBusy.value = false;
   }
@@ -1422,7 +1424,7 @@ async function doDelete() {
     await Promise.all([loadInstances(), loadGroups()]);
   } catch (e) {
     // 删除失败（如文件被占用）直接提示
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     deleteBusy.value = false;
   }
@@ -1457,7 +1459,7 @@ async function openFromPath(path: string) {
   try {
     probe = await commands.windows.probeDrop(path);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
   if (probe.kind === "shortcut" && probe.url) {
@@ -1466,11 +1468,11 @@ async function openFromPath(path: string) {
   }
   if (probe.kind === "serverPack") {
     showToast(t("serverPack.importing"));
-    try { await commands.export.importServerPack(path); } catch (e) { showToast(tErr(e)); }
+    try { await commands.export.importServerPack(path); } catch (e) { showError(tErr(e)); }
     return;
   }
   if (probe.kind !== "folder" && probe.kind !== "archive") {
-    showToast(t("drop.notModpack"));
+    showError(t("drop.notModpack"));
     return;
   }
   openWindow("add", { drop: { path, kind: probe.kind } });
@@ -1492,7 +1494,7 @@ async function onFilesDropped(payload: FileDropPayload) {
   const first = payload.paths[0];
   if (!first) {
     // 路径桥没把真实路径送回来：说一声，别静默什么都不做
-    showToast(t("drop.noPath"));
+    showError(t("drop.noPath"));
     return;
   }
   if (payload.paths.length > 1) showToast(t("drop.onlyFirst"));
@@ -1591,11 +1593,14 @@ watch(effectiveMode, () => playModeSwap());
  * 选中项不一定来自点侧栏某一行：启动时恢复上次选中、新建 / 导入实例后自动选中、
  * 命令行或 `mml:` 协议指定实例、从列表模式切回分组模式，都可能把选中项设到列表可视区
  * 下方。`nearest` 只在看不见时滚，所以点已经露出来的行不会跟着跳。
+ *
+ * 启动时还要等启动页关掉：主界面整块挂在 `splashVisible` 为假的 v-else 里，
+ * 启动页没关之前侧栏还不存在，这时候滚会落空。
  */
 watch(
-  [() => selected.value?.uuid, effectiveMode],
-  ([uuid, current]) => {
-    if (!uuid || current !== "group") return;
+  [() => selected.value?.uuid, effectiveMode, splashVisible],
+  ([uuid, current, splash]) => {
+    if (!uuid || current !== "group" || splash) return;
     // 等侧栏按新的分组展开状态重算行表后再滚
     void nextTick(() => sidebarRef.value?.scrollToInstance(uuid, "nearest"));
   },
@@ -1767,7 +1772,7 @@ async function subscribeEvents() {
       launchStage.value = "";
       statePct.value = null;
       // 状态行只在运行中显示，退出之后界面上什么都不剩：非正常退出得说出来
-      if (e.code !== 0) showToast(t("launch.exitedCode", { code: e.code }));
+      if (e.code !== 0) showError(t("launch.exitedCode", { code: e.code }));
     }),
     onJavaMissing((java) => {
       javaMissing.value = java;
@@ -1779,7 +1784,7 @@ async function subscribeEvents() {
         void refreshStats();
       }
       // 同上：失败的结论不能只写在那行状态里，它随 running 一起消失
-      showToast(t("launch.error", { msg: e.message }));
+      showError(e.message);
       if (e.uuid && e.uuid !== selected.value?.uuid) return;
       statusText.value = t("launch.failed");
       launchStage.value = "";
@@ -2202,7 +2207,7 @@ async function cancelPrepare(uuid: string) {
   try {
     await commands.main.cancelPrepare(uuid);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -2235,7 +2240,7 @@ async function cancelLaunch(uuid: string) {
       statePct.value = null;
     }
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -2263,7 +2268,7 @@ async function doStop() {
     await api.stopGame(inst.uuid);
     stopAsk.value = false;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     stopBusy.value = false;
   }
@@ -2292,13 +2297,13 @@ async function handleStartArg() {
 
   const inst = instances.value.find((i) => i.uuid === arg.value);
   if (!inst) {
-    showToast(t("err.gameNotFound"));
+    showError(t("err.gameNotFound"));
     return;
   }
   select(inst);
   // 实例锁定生效时 select 会拒绝切换：这时候别顺手把锁定的那个实例启动了
   if (selected.value?.uuid !== arg.value) {
-    showToast(t("err.gameNotFound"));
+    showError(t("err.gameNotFound"));
     return;
   }
   await launch();
@@ -2313,7 +2318,7 @@ async function handleStartArg() {
 async function launch(kind: "renderdoc" | "nsight" | null = null, jvmDebug: number | null = null) {
   if (!selected.value || selected.value.running) return;
   if (offlineLaunchBlocked.value) {
-    showToast(t("err.offlineNeedPremium"));
+    showError(t("err.offlineNeedPremium"));
     return;
   }
   const uuid = selected.value.uuid;
@@ -2330,7 +2335,7 @@ async function launch(kind: "renderdoc" | "nsight" | null = null, jvmDebug: numb
   } catch (e) {
     clearLaunching(uuid);
     statusText.value = t("launch.failed");
-    showToast(t("launch.error", { msg: tErr(e) }));
+    showError(tErr(e));
   }
 }
 
@@ -2475,7 +2480,7 @@ async function exportLaunchArgs() {
     await api.exportLaunchArgs(item.uuid, known ? path : path + "." + format, format);
     showToast(t("launchMenu.exported"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -2488,9 +2493,9 @@ async function retryPrepare() {
   prepareError.value = null;
   if (!uuid) return;
   try {
-    if (!(await commands.main.startPrepare(uuid))) showToast(t("err.instanceBusy"));
+    if (!(await commands.main.startPrepare(uuid))) showError(t("err.instanceBusy"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

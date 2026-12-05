@@ -9,7 +9,8 @@
 // 白框，看透明 PNG 时尤其碍眼。
 import { ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { readConfigImage } from "../../../lib/api";
 import AsyncImage from "../../../components/ui/AsyncImage.vue";
 
@@ -32,7 +33,7 @@ async function load() {
   try {
     src.value = await readConfigImage(props.uuid, props.source, props.file);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }

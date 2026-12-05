@@ -419,7 +419,7 @@ onDeactivated(() => {
     <p class="modal-text">{{ t("winSettings.onedriveLoginText") }}</p>
     <p class="onedrive-code">{{ login.code }}</p>
     <div class="modal-actions">
-      <BaseButton :disabled="busy" @click="openLoginPage">
+      <BaseButton variant="primary" :disabled="busy" @click="openLoginPage">
         {{ t("winSettings.onedriveOpen") }}
       </BaseButton>
       <BaseButton :disabled="busy" @click="stopLogin">{{ t("actions.cancel") }}</BaseButton>

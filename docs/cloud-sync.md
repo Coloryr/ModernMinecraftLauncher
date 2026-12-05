@@ -1,9 +1,8 @@
 # 存档云同步使用说明
 
-本文对应两条链路：
-
-- 服务端：[Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)（独立仓库，AGPL-3.0）
-- 启动器：资源管理 → 存档 → **存档云同步**
+本文只讲启动器侧的云同步用法。服务端是独立仓库
+[Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)（AGPL-3.0），
+部署与账号配额管理见该仓库的 `docs/deploy.md`；本文里出现的连接链接由服务端管理员提供。
 
 云同步会先同步实例配置、模组与材质包，再同步存档本身。每份存档在云端保留一份完整镜像，
 另外可以手动追加多份完整备份。
@@ -28,125 +27,13 @@ OpenList / OneDrive 只查连通性，容量显示为「—」。列表里的 MM
 OpenList / OneDrive 条目的「浏览文件」打开文件源窗口。
 旧版 `integrations.json` 里的服务器列表不再读取，需要重新添加。
 
-## 一、服务端部署
-
-服务端在独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)，
-本节命令都在该仓库根目录执行（首次 `start` 会自动生成配置，一般不需要手工复制）。
-
-### 1. 准备配置
-
-```sh
-cp cloud-server.example.json cloud-server.json
-```
-
-最少要改两处：
-
-| 字段 | 说明 |
-| --- | --- |
-| `ServerKey` | 所有客户端共用的服务器密钥，至少 16 个字符 |
-| `Clients` | 客户端密钥 → 配额字节数；每个客户端密钥对应一个独立账户 |
-
-跨电脑使用还要填：
-
-| 字段 | 说明 |
-| --- | --- |
-| `PublicUrl` | 对外访问地址，如 `https://cloud.example.com`；生成连接链接时用它 |
-| `Listen` | 监听地址；默认 `127.0.0.1:48080`，只给本机用 |
-
-配置是普通 UTF-8 JSON，**不要带 BOM**。相对 `DataDir` 以配置文件所在目录为基准。
-
-### 2. 启动
-
-Windows：
-
-```powershell
-.\start.ps1
-```
-
-Linux / macOS：
-
-```bash
-bash start.sh
-```
-
-第一次运行会自动生成配置、随机服务器密钥与一个客户端密钥，打印连接链接后直接启动。
-已有配置不会被覆盖。
-
-也可以手工运行：
-
-```sh
-cargo run -- serve --config cloud-server.json
-```
-
-### 3. 生成连接链接
-
-配置就绪后：
-
-```sh
-cargo run -- link --config cloud-server.json
-```
-
-会为每个客户端密钥打印一条：
-
-```text
-mmlcloud://connect?d=...
-```
-
-只给某一个密钥生成：
-
-```sh
-cargo run -- link --config cloud-server.json --client mml_xxx
-```
-
-链接里包含服务器地址、服务器密钥与客户端密钥，按密码对待，不要发到公开频道。
-
-### 4. 账户与空间管理
-
-服务运行时，控制台可以直接输入：
-
-```text
-account list
-account add
-account add --name 同学 --quota 2G
-account quota --key mml_xxx --quota 512M
-account remove --key mml_xxx
-account remove --key mml_xxx --purge
-space
-link 同学
-key --count 2
-stop
-```
-
-- `account add` 在控制台里会依次提示名称与配额；也可以一行写完。
-- `account remove` 默认保留云端数据；`--purge` 连数据一起删除。
-- `space` 显示总占用、总配额与每个账户的用量。
-- `link 名称或密钥` 输出一行裸链接，可直接粘贴进启动器。
-- `stop` 优雅关闭服务；Ctrl+C 也可以。
-- 控制台修改账户与配额后立即热加载，不需要重启。
-- 监听地址与 `DataDir` 改了需要重启。
-
-离线命令同样可用，例如：
-
-```sh
-cargo run -- account list --config cloud-server.json
-```
-
-### 5. 反向代理
-
-跨电脑使用时在前面配置 HTTPS 反向代理：
-
-- 转发 POST、`serverkey` / `clientkey` 头与请求体；
-- 请求体上限至少 256 MiB，请求最长 300 秒；
-- 不要把 `DataDir` 配成静态网站目录；
-- 同一数据目录只允许一个服务进程。
-
-## 二、启动器使用
+## 一、启动器使用
 
 ### 1. 添加服务器
 
 打开设置 → **云同步**：
 
-1. 粘贴服务端生成的连接链接；
+1. 粘贴服务端给的连接链接；
 2. 可改显示名；
 3. 点「添加服务器」。
 
@@ -248,35 +135,29 @@ cargo run -- account list --config cloud-server.json
 已经在本机绑定过的云端实例会显示「已存在」，不能重复下载；要重新下载，先删除本地实例
 （云绑定随实例目录一起删除），或换一台没有绑定过的电脑。
 
-## 三、存储与限制
+## 二、存储与限制
 
-- 单次压缩包最多 256 MiB；
-- 一个快照展开后最多 1 GiB；
-- 单快照最多 100,000 个文件；
+- 请求按流式收发：上传、备份、单文件下载都不把整包读进内存，单个包 / 单份备份最多 16 GiB；
+- 存档上传按每包 192 MiB 的源文件体积分批，单个文件超过预算时独占一包；第一包重建云端副本、
+  其余追加增量；下载按文件清单逐个取，只取变化的文件，单个文件同样流式写盘；
+- 一份存档合计最多 16 GiB、500,000 个文件；真正的容量门槛是账户配额；
+- 256 MiB 以上的包需要新版本服务端（旧版按 256 MiB 截断请求体）；
 - 每份存档一份完整镜像，备份是额外完整快照，都占配额；
 - 暂停同步只停用实例，不删除云端数据；
 - 同一实例同步期间不能启动游戏，也不能重复同步；
 - 服务端按客户端密钥隔离数据，不同密钥互相看不到。
 
-## 四、常见问题
+## 三、常见问题
 
 **链接粘贴后提示参数无效？**
 
 链接必须完整以 `mmlcloud://connect?d=` 开头。单独的 `mml_...` 是客户端密钥，
 只能填到某台服务器的「客户端密钥」，不能当链接用。
 
-**提示密钥被拒绝？**
-
-检查服务器 `ServerKey`、客户端密钥是否在 `Clients` 里，以及服务端是否重启过。
-
 **上传提示空间不足？**
 
-用 `space` 看账户用量，`account quota` 调大配额，或删除旧备份 / 旧存档。
+配额由服务端分配，找服务器管理员调大，或先删掉旧备份 / 旧存档腾出空间。
 
 **下载后本地多出文件？**
 
 下载是“以云端为准”的镜像同步，云端没有的本地文件会被移走；旧内容在下载前备份目录。
-
-**服务端改了账户但启动器没反应？**
-
-控制台修改会热加载；如果改的是配置文件本身，需要重启服务端。

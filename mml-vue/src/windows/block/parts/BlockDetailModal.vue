@@ -5,6 +5,8 @@
 import { computed, ref } from "vue";
 import { t } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { copyText } from "../../../lib/clipboard";
 import { useModalKeys } from "../../../composables/useModalKeys";
 import BaseModal from "../../../components/ui/BaseModal.vue";
@@ -135,7 +137,8 @@ function iconFace(): string {
 
 /** 复制方块 id，成败都给一句提示 */
 async function copyId() {
-  showToast((await copyText(props.block.id)) ? t("blocks.copied") : t("blocks.copyFail"));
+  if (await copyText(props.block.id)) showToast(t("blocks.copied"));
+  else showError(t("blocks.copyFail"));
 }
 </script>
 

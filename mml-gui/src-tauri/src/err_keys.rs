@@ -209,6 +209,14 @@ pub const SERVER_INSTANCE_PROJECT_ID_DUPLICATE: &str =
 pub const SERVER_INSTANCE_FROM_SERVER: &str = "err.serverInstanceFromServer";
 /// 还没生成服务器实例清单，服务器包里没有可附带的 server.json
 pub const SERVER_INSTANCE_MANIFEST: &str = "err.serverInstanceManifest";
+/// 一次更新的校验哈希格式不对：SHA1 要 40 位、SHA256 要 64 位十六进制
+pub const SERVER_INSTANCE_HASH: &str = "err.serverInstanceHash";
+
+/// 一次更新的动作不认识
+pub const SERVER_INSTANCE_ONCE_ACTION: &str = "err.serverInstanceOnceAction";
+
+/// 填了外链基础压缩包时不能导出服务器包：MMC / HMCL 没有导入它的流程
+pub const SERVER_INSTANCE_PACK_ARCHIVE: &str = "err.serverInstancePackArchive";
 
 // ---------- 主题包 ----------
 

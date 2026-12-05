@@ -16,6 +16,7 @@ import { actionFromUrl, dropFromUrl, multiWindow, windowParams } from "../window
 import type { WindowDropParam } from "../windowManager";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import AccountGrid from "./views/AccountGrid.vue";
 import AccountList from "./views/AccountList.vue";
 import AccountDetail from "./views/AccountDetail.vue";
@@ -374,7 +375,7 @@ async function consumeAction() {
     if (!currentAccount.value) await loadAccounts();
     const acc = currentAccount.value;
     if (!acc || !acc.canRelogin) {
-      showToast(t("account.reloginNoAccount"));
+      showError(t("account.reloginNoAccount"));
       return;
     }
     relogin(acc);
@@ -411,7 +412,7 @@ async function onFilesDropped(payload: FileDropPayload) {
   const first = payload.paths[0];
   if (!first) {
     // 文本但不是地址，悬停阶段读不到内容、只能等松手：说明一句，别静默
-    showToast(t("account.dropNotShortcut"));
+    showError(t("account.dropNotShortcut"));
     return;
   }
   if (payload.paths.length > 1) showToast(t("drop.onlyFirst"));
@@ -419,11 +420,11 @@ async function onFilesDropped(payload: FileDropPayload) {
   try {
     probe = await commands.windows.probeDrop(first);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
     return;
   }
   if (probe.kind !== "shortcut" || !probe.url) {
-    showToast(t("account.dropNotShortcut"));
+    showError(t("account.dropNotShortcut"));
     return;
   }
   applyAuthDrop(probe.url);
@@ -534,7 +535,8 @@ async function copyText(text: string): Promise<boolean> {
 /** 点击登录码 / 网址复制 */
 async function copyOauthValue(value: string) {
   if (!value) return;
-  showToast(await copyText(value) ? t("account.copied") : t("account.copyFail"));
+  if (await copyText(value)) showToast(t("account.copied"));
+  else showError(t("account.copyFail"));
 }
 
 /** 双击切换当前账户 */
@@ -552,7 +554,7 @@ async function refreshToken(acc: AccountStoreDto) {
     await refreshAccountToken(acc.uuid);
     showToast(t("account.refreshed"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     refreshingToken.value = "";
   }
@@ -566,7 +568,7 @@ async function refreshSkin(acc: AccountStoreDto) {
     bumpImageVersion();
     showToast(t("account.skinRefreshed"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -666,7 +668,7 @@ async function confirmRelogin() {
   const acc = reloginTarget.value;
   if (!acc || relogining.value) return;
   if (!reloginFields.value.name.trim() || !reloginFields.value.pass.trim()) {
-    showToast(t("account.fieldsRequired"));
+    showError(t("account.fieldsRequired"));
     return;
   }
 
@@ -740,7 +742,7 @@ async function confirmEdit() {
   const acc = editTarget.value;
   if (!acc || editing.value) return;
   if (!editFields.value.name.trim()) {
-    showToast(t("err.nameEmpty"));
+    showError(t("err.nameEmpty"));
     return;
   }
   editing.value = true;
@@ -750,7 +752,7 @@ async function confirmEdit() {
     showToast(t("account.edited"));
     loadAccounts();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     editing.value = false;
   }

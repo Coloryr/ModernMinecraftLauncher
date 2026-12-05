@@ -273,6 +273,8 @@ fn rule_valid(rule: &ServerUpdateOnceObj) -> bool {
         ServerUpdateOnceAction::Add => {
             !rule.url.trim().is_empty()
                 && (non_empty(rule.sha1.as_deref()) || non_empty(rule.sha256.as_deref()))
+                // 压缩包条目还要有解压目标目录
+                && (!rule.archive || !rule.path.trim().is_empty())
         }
     }
 }

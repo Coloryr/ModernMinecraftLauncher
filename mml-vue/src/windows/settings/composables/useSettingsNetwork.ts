@@ -8,6 +8,8 @@ import { useLineKeys } from "../../../composables/useLineKeys";
 import { computed, reactive, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { commands } from "../../../lib/bindings";
 import type { NetworkSettingDto } from "../../../lib/bindings";
 import { useSaveState } from "./useSaveState";
@@ -135,7 +137,7 @@ export function useSettingsNetwork() {
     try {
       await track(() => commands.settings.saveNetwork(network.value!));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -157,7 +159,7 @@ export function useSettingsNetwork() {
       await track(() => commands.settings.saveNetwork(dto));
       showToast(t("winSettings.proxyApplied"));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

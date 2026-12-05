@@ -61,12 +61,14 @@ function removeMirror(index: number) {
     <section class="page-group">
       <h3 class="page-group-title">{{ t("serverInstance.secPublish") }}</h3>
       <div class="si-field">
+        <label class="field-label" for="si-url">{{ t("serverInstance.url") }}</label>
         <div class="si-address-list">
           <div class="si-row">
             <input id="si-url" v-model="url" class="field-input" :disabled="busy" spellcheck="false"
-              :aria-label="t('serverInstance.url')"
               :placeholder="t('serverInstance.urlPlaceholder')" />
           </div>
+          <!-- 清单源是备用清单地址，与上面的发布地址分开标，免得两行混成一个字段 -->
+          <span class="field-label">{{ t("serverInstance.sources") }}</span>
           <div v-for="(_, index) in sources" :key="index" class="si-row">
             <input v-model="sources[index]" class="field-input" spellcheck="false"
               :placeholder="t('serverInstance.sourcePlaceholder')" :disabled="busy" />

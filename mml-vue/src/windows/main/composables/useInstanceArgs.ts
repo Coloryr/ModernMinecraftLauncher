@@ -8,7 +8,8 @@ import { ref, watch, type Ref } from "vue";
 
 import { api } from "../../../lib/api";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import type { InstanceArgsDto, InstanceInfoDto } from "../../../lib/bindings";
 
 /** 写回后端的防抖窗口，单位 ms */
@@ -85,7 +86,7 @@ export function useInstanceArgs(opts: { selected: Ref<InstanceInfoDto | null> })
       argsMap.value[uuid] = await api.getInstanceArgs(uuid);
       argsLoaded.value[uuid] = true;
     } catch {
-      showToast(t("args.loadFailed"));
+      showError(t("args.loadFailed"));
     }
   }
 
@@ -119,7 +120,7 @@ export function useInstanceArgs(opts: { selected: Ref<InstanceInfoDto | null> })
       uuid,
       setTimeout(() => {
         argsSaveTimers.delete(uuid);
-        api.updateInstanceArgs(uuid, argsMap.value[uuid]).catch((e) => showToast(tErr(e)));
+        api.updateInstanceArgs(uuid, argsMap.value[uuid]).catch((e) => showError(tErr(e)));
       }, SAVE_DEBOUNCE),
     );
   }

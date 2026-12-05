@@ -5,7 +5,8 @@
 // 游戏标题那组虽然显示在这个标签里，但数据属于 `window`，由 useSettingsLaunch 持有。
 import { computed, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { commands, type CustomHomeInfoDto, type CustomUiInfoDto, type InstanceInfoDto } from "../../../lib/bindings";
 import {
   defaultConfig,
@@ -86,7 +87,7 @@ export function useSettingsClient() {
     try {
       await track(() => saveGuiConfig({ client: { ...client.value } }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -96,7 +97,7 @@ export function useSettingsClient() {
       await commands.windows.clientLockSet(password);
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       throw e;
     }
   }
@@ -107,7 +108,7 @@ export function useSettingsClient() {
       await commands.windows.clientLockClear();
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
       throw e;
     }
   }
@@ -134,7 +135,7 @@ export function useSettingsClient() {
     try {
       await track(() => saveGuiConfig({ experimental: { ...experimental.value } }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -143,7 +144,7 @@ export function useSettingsClient() {
     try {
       await track(() => saveGuiConfig({ launchCheck: { ...launchCheck.value } }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -307,7 +308,7 @@ export function useSettingsClient() {
     try {
       customHome.value = await commands.customHome.import(picked);
     } catch (e) {
-      showToast(`${t("winSettings.customHomeImportFailed")}${t("common.detailSep")}${tErr(e)}`);
+      showError(`${t("winSettings.customHomeImportFailed")}${t("common.detailSep")}${tErr(e)}`);
     } finally {
       importingCustomHome.value = false;
     }
@@ -338,7 +339,7 @@ export function useSettingsClient() {
       await applyClient();
       await loadProgramIcon();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -350,7 +351,7 @@ export function useSettingsClient() {
       await applyClient();
       programIcon.value = "";
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -373,7 +374,7 @@ export function useSettingsClient() {
       await commands.customHome.remove();
       await refreshCustomHome();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -415,7 +416,7 @@ export function useSettingsClient() {
       client.value.customCss = [...client.value.customCss, item];
       await applyClient();
     } catch (e) {
-      showToast(`${t("winSettings.customUiImportFailed")}${t("common.detailSep")}${tErr(e)}`);
+      showError(`${t("winSettings.customUiImportFailed")}${t("common.detailSep")}${tErr(e)}`);
     }
   }
 
@@ -451,7 +452,7 @@ export function useSettingsClient() {
       client.value.customCss = client.value.customCss.filter((item) => item.id !== id);
       await applyClient();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -476,7 +477,7 @@ export function useSettingsClient() {
       await applyClient();
       await refreshCustomUi();
     } catch (e) {
-      showToast(`${t("winSettings.customUiImportFailed")}${t("common.detailSep")}${tErr(e)}`);
+      showError(`${t("winSettings.customUiImportFailed")}${t("common.detailSep")}${tErr(e)}`);
     } finally {
       importingCustomPage.value = false;
     }
@@ -508,7 +509,7 @@ export function useSettingsClient() {
       await applyClient();
       await refreshCustomUi();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -517,7 +518,7 @@ export function useSettingsClient() {
     try {
       await commands.customUi.openDir();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 

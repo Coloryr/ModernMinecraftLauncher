@@ -8,6 +8,7 @@ import BaseButton from "./ui/BaseButton.vue";
 import GlyphIcon from "./ui/GlyphIcon.vue";
 import { t, tErr } from "../lib/i18n";
 import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
 import { openWindow } from "../windows/windowManager";
 import {
   commands,
@@ -47,7 +48,7 @@ async function load() {
     activeName.value = current?.name ?? "";
     config.value = activeName.value ? await commands.gamepad.getConfig(activeName.value) : null;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -68,7 +69,7 @@ async function save() {
     await commands.gamepad.saveConfig(activeName.value, config.value);
     showToast(t("gamepadPopup.saved"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -95,7 +96,7 @@ async function pickProfile(name: string) {
     activeName.value = name;
     config.value = await commands.gamepad.getConfig(name);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

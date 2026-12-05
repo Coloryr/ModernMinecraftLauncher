@@ -630,7 +630,7 @@ async function onDetailRemove() {
       </select>
       <p v-if="!groupList.length" class="group-pick-empty mt-1.5 text-meta text-dim">{{ t("blocks.groupEmpty") }}</p>
       <div class="modal-actions">
-        <BaseButton size="sm" class="group-pick-new mr-auto" @click="openNewGroup(groupTargets)">
+        <BaseButton variant="primary" size="sm" class="group-pick-new mr-auto" @click="openNewGroup(groupTargets)">
           {{ t("blocks.groupAdd") }}
         </BaseButton>
         <BaseButton @click="groupTargets = []">{{ t("blocks.close") }}</BaseButton>

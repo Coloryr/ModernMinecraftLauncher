@@ -7,7 +7,8 @@
 import type { Ref } from "vue";
 import { modsDepTree, modsRelatedMods } from "../../../lib/api";
 import { tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import type { ModItemDto } from "../../../lib/bindings";
 import { layoutDepGraph, type ModDepGraph } from "./modDepGraph";
 
@@ -83,7 +84,7 @@ export function useModDeps(mods: Ref<ModItemDto[]>, instanceUuid: Ref<string>) {
     } catch (e) {
       // 这一问只是"要不要顺带一起改"，查不到就当没有相关模组：
       // 别让它的失败把启用 / 禁用本身也挡掉
-      showToast(tErr(e));
+      showError(tErr(e));
       return [];
     }
   }

@@ -15,7 +15,8 @@ import { commands } from "../lib/bindings";
 import type { ProjectItemDto } from "../lib/bindings";
 import { saveGuiConfig } from "../lib/guiConfig";
 import { t, tErr } from "../lib/i18n";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 import { KEYS, readString, writeString } from "../lib/storage";
 import { isTauri } from "../lib/util";
 import { WindowModeChange } from "../lib/listens";
@@ -794,7 +795,7 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
     if (lobbyOpening.value) return;
     lobbyOpening.value = true;
     try { await prepareLobby(); }
-    catch (error) { showToast(tErr(error)); return; }
+    catch (error) { showError(tErr(error)); return; }
     finally { lobbyOpening.value = false; }
   }
   // 单窗口模式（浏览器 / Tauri 一致）：应用内页面切换。
@@ -866,7 +867,7 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
       commands.windows
         .reopenWindow(kind, instanceArgOf(kind, params), query)
         .catch((e) => {
-          if (kind === "lobby") { releaseLobby(); showToast(tErr(e)); return; }
+          if (kind === "lobby") { releaseLobby(); showError(tErr(e)); return; }
           console.error("[windowManager] Rust 重开窗口失败，回退 JS API", kind, e);
           createViaJs(kind, params);
         });
@@ -878,7 +879,7 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
     commands.windows
       .openWindow(kind, instanceArgOf(kind, params), query)
       .catch((e) => {
-        if (kind === "lobby") { releaseLobby(); showToast(tErr(e)); return; }
+        if (kind === "lobby") { releaseLobby(); showError(tErr(e)); return; }
         console.error("[windowManager] Rust 打开窗口失败，回退 JS API", kind, e);
         createViaJs(kind, params);
       });

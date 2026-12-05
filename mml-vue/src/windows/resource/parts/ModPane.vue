@@ -11,6 +11,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseSwitch from "../../../components/ui/BaseSwitch.vue";
@@ -266,7 +268,7 @@ async function runDepTest() {
     depOpenKinds.value = new Set(DEP_KIND_ORDER);
     depOpen.value = true;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     depBusy.value = false;
   }
@@ -295,7 +297,7 @@ async function runUpdateCheck() {
       if (!result.checked) {
         showToast(t("resource.updateNoOnline"));
       } else if (result.failed) {
-        showToast(t("resource.updateFailed", { n: result.failed }));
+        showError(t("resource.updateFailed", { n: result.failed }));
       } else {
         showToast(t("resource.updateNone"));
       }
@@ -304,7 +306,7 @@ async function runUpdateCheck() {
     updateResult.value = result;
     updateOpen.value = true;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     unlisten();
     updateBusy.value = false;
@@ -371,7 +373,7 @@ async function applyUpdates(picked: ModUpdateDto[]) {
     }
     await props.data.reloadCurrent();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     unlistenProgress();
     unlistenDone();
@@ -512,7 +514,7 @@ async function runAutoMark() {
     );
     if (res.marked) await props.data.reloadCurrent();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     unlisten();
     markBusy.value = false;
@@ -574,7 +576,7 @@ async function saveModOnline(payload: {
     payload.item.fileId = payload.fileId;
     showToast(t("resource.onlineSaved"));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -634,7 +636,8 @@ function depReportText(): string {
 /** 把依赖检测结果复制到剪贴板 */
 async function exportDepReport() {
   const ok = await copyText(depReportText());
-  showToast(ok ? t("resource.copied") : t("resource.copyFail"));
+  if (ok) showToast(t("resource.copied"));
+  else showError(t("resource.copyFail"));
 }
 
 /** 把依赖检测结果导出成文本文件 */
@@ -649,7 +652,7 @@ async function exportDepFile() {
     await commands.resource.exportText(file, depReportText());
     showToast(t("resource.exportedFile", { file }));
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -678,7 +681,8 @@ function duplicateReportText(): string {
 /** 把重复安装结果复制到剪贴板 */
 async function exportDuplicates() {
   const ok = await copyText(duplicateReportText());
-  showToast(ok ? t("resource.copied") : t("resource.copyFail"));
+  if (ok) showToast(t("resource.copied"));
+  else showError(t("resource.copyFail"));
 }
 
 const { modView, setModView, modSearchField, setModSearchField, colWidths, setColWidth, sort, setSort } =
@@ -2051,7 +2055,7 @@ async function saveNote(text: string) {
     form.item.note = value;
     noteForm.value = null;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     noteBusy.value = false;
   }
@@ -2069,7 +2073,7 @@ async function saveNoteInline(item: ModItemDto, text: string) {
     await setModNote(instanceUuid.value, item.file, value);
     item.note = value;
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     noteBusy.value = false;
   }
@@ -2316,7 +2320,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="modal-actions">
-      <BaseButton :disabled="busy" @click="createGroupFromPick">
+      <BaseButton variant="primary" :disabled="busy" @click="createGroupFromPick">
         {{ t("resource.groupAdd") }}
       </BaseButton>
       <BaseButton @click="closeGroupPick">{{ t("resource.cancel") }}</BaseButton>

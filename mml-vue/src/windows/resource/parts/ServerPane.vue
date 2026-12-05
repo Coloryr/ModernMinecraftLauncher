@@ -12,6 +12,8 @@
 import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { addServer, deleteServer, exportServers, getMotd, importServers, updateServer } from "../../../lib/api";
 import { faviconOf } from "../../../lib/motd";
 import ContentHead from "./ContentHead.vue";
@@ -142,7 +144,7 @@ async function save() {
   const name = draft.name.trim();
   const ip = draft.ip.trim();
   if (!name || !ip) {
-    showToast(t("err.nameIp"));
+    showError(t("err.nameIp"));
     return;
   }
   saving.value = true;
@@ -163,7 +165,7 @@ async function save() {
     await reloadCurrent();
   } catch (e) {
     // 失败提示后输入内容留着，用户改完再存
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     saving.value = false;
   }
@@ -275,7 +277,7 @@ async function exportList() {
       showToast(t("resource.serverExported"));
     });
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 
@@ -299,7 +301,7 @@ async function importList() {
       showToast(t("resource.serverImported"));
     });
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

@@ -5,7 +5,8 @@
 // 256 行足够铺满，翻页时也只搬这一页的字节，不会把整个文件塞进内存。
 import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
-import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { readConfigBytes } from "../../../lib/api";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 
@@ -70,7 +71,7 @@ async function load() {
     total.value = slice.total;
     bytes.value = decode(slice.data);
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }

@@ -6,6 +6,8 @@
 import { onMounted, ref, watch, type Ref } from "vue";
 import { api, onAddLoaderProgress } from "../../../lib/api";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { t } from "../../../lib/i18n";
 import { useUnlisteners } from "../../../composables/useUnlisteners";
 
@@ -179,7 +181,7 @@ export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
       // 拉取失败（如数据源不可达）时清空并提示，可用刷新按钮重试
       loaderVersions.value = [];
       loaderVersion.value = "";
-      showToast(t("add.loaderVerFail"));
+      showError(t("add.loaderVerFail"));
       return false;
     } finally {
       // 只有最新一发负责收掉「获取中」，旧的一发不能提前关掉新请求的标记

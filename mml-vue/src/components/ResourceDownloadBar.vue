@@ -11,7 +11,8 @@ import { api } from "../lib/api";
 import { resourceGroups, resourceOverallPercent, type ResourceGroupProgress } from "../lib/progress";
 import type { ResourceStatusDto } from "../lib/bindings";
 import { t, tErr } from "../lib/i18n";
-import { showToast } from "../lib/toast";
+import { showError } from "../lib/errorDialog";
+
 
 const props = withDefaults(
   defineProps<{
@@ -71,7 +72,7 @@ async function clearDone() {
   try {
     await api.clearResourceDone();
   } catch (e) {
-    showToast(tErr(e));
+    showError(tErr(e));
   }
 }
 

@@ -22,6 +22,7 @@ import {
 import { formatSize } from "../../lib/format";
 import { KEYS, readJson, writeJson } from "../../lib/storage";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { openWindow } from "../windowManager";
 import { selectedInstance } from "../../lib/settings";
 
@@ -201,7 +202,7 @@ async function load() {
       void tidy(true);
     }
   } catch (e) {
-    if (mine === requestSeq) showToast(String(e));
+    if (mine === requestSeq) showError(String(e));
   } finally {
     if (mine === requestSeq) loading.value = false;
   }
@@ -240,7 +241,7 @@ async function tidy(silent = false) {
       await load();
     }
   } catch (e) {
-    if (!silent) showToast(tErr(e));
+    if (!silent) showError(tErr(e));
   } finally {
     unlisten?.();
     tidying.value = false;
@@ -403,7 +404,7 @@ async function openItem(item: LinkResourceDto) {
   try {
     await commands.settings.openLinkResource(item.kind, item.file);
   } catch (e) {
-    showToast(String(e));
+    showError(String(e));
   }
 }
 

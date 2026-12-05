@@ -6,7 +6,8 @@ import { bgImage, bgLayerStyle } from "./lib/appearance";
 import { customPageOn, customUiPageUrl, resolveWindowPage, windowPageVersion } from "./lib/customUi";
 import { api, onCloseBlocked } from "./lib/api";
 import { commands } from "./lib/bindings";
-import { showToast } from "./lib/toast";
+import { showError } from "./lib/errorDialog";
+
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   closeWindow,
@@ -30,6 +31,7 @@ import { initMusic } from "./lib/music";
 import { useResourceStatus } from "./lib/resourceTasks";
 import { initJavaTasks, javaTasks } from "./lib/javaTasks";
 import AppToast from "./components/ui/AppToast.vue";
+import AppErrorDialog from "./components/ui/AppErrorDialog.vue";
 import UpgradeOverlay from "./components/UpgradeOverlay.vue";
 import BaseButton from "./components/ui/BaseButton.vue";
 import BaseModal from "./components/ui/BaseModal.vue";
@@ -177,12 +179,12 @@ onMounted(async () => {
     if (blocked && blocked !== myLabel) return;
     // 启动数据升级还没跑完：后端拒绝关闭，给一句提示
     if (await commands.windows.upgradeStatus().then((s) => s.running).catch(() => false)) {
-      showToast(t("upgrade.hint"));
+      showError(t("upgrade.hint"));
       return;
     }
     // 资源映射正在搬文件：后端拒绝关闭，给一句提示，不要弹下载退出确认
     if (await commands.settings.resourceMapRunning().catch(() => false)) {
-      showToast(t("winSettings.resourceLinkBusy"));
+      showError(t("winSettings.resourceLinkBusy"));
       return;
     }
     // 导出窗口自己处理：导出中它拦下关闭并问"取消导出并关窗"，这里不再插一句
@@ -272,8 +274,10 @@ const closeAskButton = computed(() =>
          下载窗口 / 下载管理弹窗之上不显示 -->
     <JavaInstallPopup v-if="showJavaInstallPopup" :tasks="javaTasks"
       @close="closeJavaPopup" />
-    <!-- 全局轻提示（所有窗口统一） -->
+    <!-- 全局轻提示（所有窗口统一）：只用于成功 / 状态提示，错误一律走下面的弹窗 -->
     <AppToast />
+    <!-- 全局错误弹窗（所有窗口统一）：错误提示必须让用户看到并确认 -->
+    <AppErrorDialog />
 
     <!-- 关闭被拦截：还有下载任务时先问一句再停下载、关窗 / 退出。
        Rust 侧的关闭保护见 src-tauri 的 close_guarded -->

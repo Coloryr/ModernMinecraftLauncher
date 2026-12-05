@@ -6,6 +6,8 @@
 import { computed, onMounted, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
+import { showError } from "../../../lib/errorDialog";
+
 import { useUnlisteners } from "../../../composables/useUnlisteners";
 import { onJavaChange } from "../../../lib/api";
 import { commands } from "../../../lib/bindings";
@@ -141,7 +143,7 @@ export function useSettingsJava() {
       newJavaPath.value = "";
       showToast(t("winSettings.javaAdded", { name }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       addingJava.value = false;
     }
@@ -152,7 +154,7 @@ export function useSettingsJava() {
       await commands.settings.removeJava(name);
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -169,7 +171,7 @@ export function useSettingsJava() {
       for (const name of names) await commands.settings.removeJava(name);
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     }
   }
 
@@ -178,7 +180,7 @@ export function useSettingsJava() {
       await commands.settings.removeAllJava();
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       confirmRemoveAll.value = false;
     }
@@ -192,7 +194,7 @@ export function useSettingsJava() {
       javaList.value = await commands.settings.scanJava();
       showToast(t("winSettings.javaScanDone", { n: javaList.value.length }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       scanning.value = false;
     }
@@ -216,7 +218,7 @@ export function useSettingsJava() {
       else if (found.length === 1) showToast(t("winSettings.javaScanDirDone", { name: found[0].name }));
       else showToast(t("winSettings.javaScanDirDoneMany", { n: found.length }));
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       scanningDir.value = false;
     }
@@ -238,7 +240,7 @@ export function useSettingsJava() {
       await commands.settings.importJava(null, picked);
       await load();
     } catch (e) {
-      showToast(tErr(e));
+      showError(tErr(e));
     } finally {
       importingJava.value = false;
       importProgress.value = null;
