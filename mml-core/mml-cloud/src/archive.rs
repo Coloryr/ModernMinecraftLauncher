@@ -320,10 +320,39 @@ pub fn delta_trusted(
     delta_inner(root, local, remote, false)
 }
 
+/// 与 delta 相同，但文件位置由调用方决定
+///
+/// 服务端把配置拆成两处存放（游戏目录在 config/，身份文件在实例根），
+/// 打包差异时没法只给一个根目录，用这个版本按清单键现算路径。
+///
+/// - `local`: 源清单
+/// - `remote`: 目标目录当前清单
+/// - `resolve`: 清单键 → 实际文件路径
+///
+/// # 返回值
+///
+/// 没有差异时返回 None，否则返回 ZIP 字节。
+pub fn delta_where(
+    local: &Manifest,
+    remote: &Manifest,
+    resolve: impl Fn(&str) -> Result<PathBuf>,
+) -> Result<Option<Vec<u8>>> {
+    delta_resolved(local, remote, &resolve, true)
+}
+
 fn delta_inner(
     root: &Path,
     local: &Manifest,
     remote: &Manifest,
+    verify: bool,
+) -> Result<Option<Vec<u8>>> {
+    delta_resolved(local, remote, &|name| Ok(root.join(relative_path(name)?)), verify)
+}
+
+fn delta_resolved(
+    local: &Manifest,
+    remote: &Manifest,
+    resolve: &dyn Fn(&str) -> Result<PathBuf>,
     verify: bool,
 ) -> Result<Option<Vec<u8>>> {
     validate_manifest(local)?;
@@ -342,7 +371,7 @@ fn delta_inner(
     let mut zip = ZipWriter::new(LimitedWriter(Cursor::new(Vec::new())));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (name, hash) in changed {
-        let path = root.join(relative_path(name)?);
+        let path = resolve(name)?;
         let meta = fs::symlink_metadata(&path)?;
         if meta.file_type().is_symlink() || !meta.is_file() {
             return Err(Error::new("err.cloudPath"));

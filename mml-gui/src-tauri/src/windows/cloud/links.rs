@@ -25,6 +25,16 @@ fn bind_instance(instance: &mml_game::GameInstance, server: Uuid, remote: Uuid) 
         remote_uuid: Some(remote),
     };
     gui_setting::save(&game, &settings);
+    // 换了云端实例：勾选与「已同步」都作废，界面回到"默认全勾、什么都没传"的状态
+    reset_selection(&game.get_base_path());
+}
+
+/// 删掉实例目录里的云同步清单
+///
+/// 没有清单时界面按默认全勾展示，自动同步也不会自己开跑——必须等用户点一次上传，
+/// 把这次的选择写进清单之后才会自动跟。
+fn reset_selection(base: &std::path::Path) {
+    let _ = std::fs::remove_file(base.join(mml_cloud::selection::SELECTION_FILE));
 }
 
 /// 解除本地绑定：清掉 gui_setting.json 的 Cloud 段与旧版 integrations 记录
@@ -39,6 +49,8 @@ fn unbind_instance(instance: &mml_game::GameInstance, id: Uuid) {
     integrations::update(|config| {
         config.cloud_bindings.remove(&id);
     });
+    // 云端实例都没了，本地这份清单也就没有意义
+    reset_selection(&game.get_base_path());
 }
 
 /// 服务端只回原始 Base64 PNG，界面要 data URL。
@@ -252,7 +264,7 @@ pub fn resource_cloud_select_server(
 ///
 /// # 返回值
 ///
-/// 新云端实例的连接参数；远端 UUID 是新生成的，不会复用本地 UUID。
+/// 新云端实例的连接参数；云端 UUID 用本地实例自己的 UUID，换机器后天然对得上。
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub async fn resource_cloud_new_instance(
@@ -264,8 +276,8 @@ pub async fn resource_cloud_new_instance(
         .entry(id)
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
+    let remote = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     if is_storage(&entry) {
-        let remote = Uuid::new_v4();
         cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
         let instance = parse_instance(&uuid)?;
         bind_instance(&instance, id, remote);
@@ -276,8 +288,6 @@ pub async fn resource_cloud_new_instance(
         return Ok(config);
     }
     let instance = parse_instance(&uuid)?;
-    let server = Uuid::parse_str(&server_id).map_err(|_| err_keys::UUID.to_string())?;
-    let remote = Uuid::new_v4();
     let name = instance.read().unwrap().name.clone();
     let mut config = connection(&uuid, Some(&server_id))?;
     let client = client(&config)?;
@@ -285,7 +295,7 @@ pub async fn resource_cloud_new_instance(
         .set_enabled(&remote.to_string(), &name, true)
         .await
         .map_err(|error| error.key.to_string())?;
-    bind_instance(&instance, server, remote);
+    bind_instance(&instance, id, remote);
     config.remote_uuid = remote.to_string();
     upload_initial_config(&uuid, &config, &entry).await?;
     Ok(config)
@@ -316,22 +326,8 @@ async fn upload_initial_config(
     }
     // 模组的在线信息也一起传：另一台电脑按 modfileinfo.json 里的地址去平台重下
     cloud_files::upload_online_info(uuid, config, entry).await?;
-    // 有在线信息的模组 / 资源包只写清单，不传本体：另一台电脑按清单去平台重下
-    let online: Vec<String> = super::config_sync::resource_cloud_config_files(uuid.to_string())?
-        .into_iter()
-        .filter(|file| {
-            !file.dir
-                && cloud_files::is_scope(&file.path)
-                && !file.pid.is_empty()
-                && !file.fid.is_empty()
-        })
-        .map(|file| file.path)
-        .collect();
-    if !online.is_empty() {
-        cloud_files::upload(uuid, config, entry, &online, &|_, _, _| {}).await?;
-        super::config_sync::mark_synced(uuid, &online)?;
-    }
-    // 其余文件在后台推，别让新建按钮一直转
+    // 模组清单要逐个读文件算哈希，几百个模组要跑几分钟，交给后台，
+    // 新建按钮不能卡在这里；清单与文件都由自动上传补齐
     super::auto::request(uuid);
     Ok(())
 }

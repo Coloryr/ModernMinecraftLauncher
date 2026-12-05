@@ -88,12 +88,17 @@ async fn push_inner(uuid: &str) -> Result<(), String> {
         return Ok(());
     }
     let config = links::resource_cloud_get_config(uuid.to_string(), None)?;
-    let paths: Vec<String> =
-        super::config_sync::resource_cloud_config_files(uuid.to_string())?
-            .into_iter()
-            .filter(|file| !file.dir)
-            .map(|file| file.path)
-            .collect();
+    // 只推用户勾选过的文件：没有清单说明还没选过，别自作主张整份传上去
+    let Some(checked) = super::config_sync::resource_cloud_checked(uuid.to_string())? else {
+        return Ok(());
+    };
+    let selected: std::collections::HashSet<&str> =
+        checked.iter().map(String::as_str).collect();
+    let paths: Vec<String> = super::config_sync::collect_config_list(uuid)?
+        .into_iter()
+        .filter(|file| !file.dir && selected.contains(file.path.as_str()))
+        .map(|file| file.path)
+        .collect();
     if paths.is_empty() {
         return Ok(());
     }

@@ -131,14 +131,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 背景图模式下子窗口整窗透明：这一页是实例 / 存档清单与表单，
-   直接压在图上读不了；补回单层 --bg，与设置、导出、日志窗口同一口径 */
-html.has-bg .window-frame.cloud-frame {
+/* 背景图模式下外壳整窗透明（同设置窗口）：底色只补在内容区，
+   标题栏与左侧标签栏保持半透明。没有可同步的服务器 / 实例时，内容区整块都是这些提示，
+   所以给它们也补同一层 --bg */
+html.has-bg .cloud-empty {
   background: var(--bg);
 }
 
 .cloud-empty {
-  padding: 14px 16px;
+  padding: 22px 26px;
 }
 
 .head-select {

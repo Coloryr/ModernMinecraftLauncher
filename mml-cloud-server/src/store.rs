@@ -29,6 +29,9 @@ pub(super) enum Reply {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 struct SaveInfo {
+    /// 存档文件总字节数；老数据为 0，读到补算一次
+    #[serde(default)]
+    size: u64,
     /// 存档显示名
     name: String,
     /// 覆盖过多少次，1 表示只有当前这份
@@ -57,6 +60,9 @@ struct ConfigMeta {
     time: String,
     /// 文件清单，供差异同步与修订号使用。
     files: Manifest,
+    /// 配置文件的字节总数；老数据没有这个字段时为 0，读到就补算一次
+    #[serde(default)]
+    size: u64,
 }
 
 /// 一份存档备份的元数据。
@@ -106,6 +112,66 @@ fn remove(path: &Path) -> Result<()> {
         fs::remove_file(path)?;
     }
     Ok(())
+}
+
+/// 配置清单文件名，放在实例根
+const CONFIG_MANIFEST: &str = "config.json";
+/// 配置数据目录名，放在实例根
+const CONFIG_DIR: &str = "config";
+/// 模组清单文件名
+const MODS_MANIFEST: &str = "mods.json";
+/// 模组在线信息文件名
+const MODINFO_FILE: &str = "modinfo.json";
+/// 模组 / 资源包本体目录名
+const MODS_DIR: &str = "files";
+
+/// 实例身份文件：存在实例根，不放在 config 目录里
+const IDENTITY_FILES: [&str; 3] = ["game.json", "gui_setting.json", "icon.png"];
+
+/// 一个配置清单键对应的实际文件位置
+///
+/// 身份文件在实例根，其余（`.minecraft/…`）在 config 目录下。
+fn config_file(instance: &Path, key: &str) -> PathBuf {
+    if IDENTITY_FILES.contains(&key) {
+        instance.join(key)
+    } else {
+        instance.join(CONFIG_DIR).join(key)
+    }
+}
+
+/// 身份文件当前占用的字节数
+fn identity_size(instance: &Path) -> u64 {
+    IDENTITY_FILES
+        .iter()
+        .filter_map(|name| fs::metadata(instance.join(name)).ok())
+        .map(|meta| meta.len())
+        .sum()
+}
+
+/// 模组 / 资源包在云端的落盘路径
+///
+/// 清单里的键是实例相对路径（`.minecraft/mods/a.jar`），存储时去掉游戏目录那层：
+/// 同一个实例只可能有一个游戏目录，再套一层没意义。
+fn mod_file(instance: &Path, relative: &str) -> PathBuf {
+    let game = mml_names::names::GAME_DIR;
+    let prefix = format!("{game}/");
+    let flat = relative.strip_prefix(prefix.as_str()).unwrap_or(relative);
+    instance.join(MODS_DIR).join(flat)
+}
+
+/// 把一个目录里的条目搬到另一个目录，同名的不动
+fn move_children(from: &Path, to: &Path) {
+    let _ = fs::create_dir_all(to);
+    let Ok(entries) = fs::read_dir(from) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let target = to.join(entry.file_name());
+        if target.exists() {
+            continue;
+        }
+        let _ = fs::rename(entry.path(), &target);
+    }
 }
 
 fn header(headers: &HeaderMap, key: &str) -> Result<String> {
@@ -189,18 +255,104 @@ impl Store {
         lock.try_lock().map_err(|_| Error::new("err.cloudBusy"))?;
         fs::create_dir_all(root.join("accounts"))?;
         fs::create_dir_all(root.join("staging"))?;
-        let store = Self {
+        let mut store = Self {
             root: root.to_path_buf(),
             _lock: lock,
             usage: std::collections::HashMap::new(),
         };
         store.recover()?;
         store.migrate_configs();
+        store.migrate_layout();
+        // 启动时把各账号的用量算好：万级文件要一两秒，别让第一次状态查询等这么久
+        store.warm_usage();
         Ok(store)
     }
 
-    /// 把旧版单文件 config.zip 迁成可做差异更新的目录。
+    /// 把旧布局迁成扁平结构
     ///
+    /// 旧：`config/files/…` + `config/config.json`、`mods/files/…` + `mods/manifest.json`、
+    /// 更早还有 `files/` 与 `files-meta/`。新布局一个实例根下只有：
+    /// `instance.json`、`config.json`、`config/…`、`mods.json`、`modinfo.json`、`files/…`、`saves/`。
+    fn migrate_layout(&self) {
+        let Ok(accounts) = fs::read_dir(self.root.join("accounts")) else {
+            return;
+        };
+        for account in accounts.flatten() {
+            let Ok(instances) = fs::read_dir(account.path()) else {
+                continue;
+            };
+            for instance in instances.flatten() {
+                if !instance.file_type().is_ok_and(|kind| kind.is_dir()) {
+                    continue;
+                }
+                let dir = instance.path();
+                // 配置：config/files/* 提到 config/*，清单提到实例根
+                let config = dir.join(CONFIG_DIR);
+                let nested = config.join("files");
+                if nested.is_dir() {
+                    move_children(&nested, &config);
+                    let _ = fs::remove_dir_all(&nested);
+                }
+                let old_manifest = config.join(CONFIG_MANIFEST);
+                if old_manifest.is_file() && !dir.join(CONFIG_MANIFEST).exists() {
+                    let _ = fs::rename(&old_manifest, dir.join(CONFIG_MANIFEST));
+                }
+                // 身份文件从 config 目录挪回实例根
+                for name in IDENTITY_FILES {
+                    let source = config.join(name);
+                    if source.is_file() && !dir.join(name).exists() {
+                        let _ = fs::rename(&source, dir.join(name));
+                    }
+                }
+                // 更早的 files-meta/
+                let old_meta = dir.join("files-meta");
+                if old_meta.is_dir() {
+                    for (from, to) in [
+                        ("manifest.json", MODS_MANIFEST),
+                        ("modfileinfo.json", MODINFO_FILE),
+                    ] {
+                        let source = old_meta.join(from);
+                        if source.is_file() && !dir.join(to).exists() {
+                            let _ = fs::rename(&source, dir.join(to));
+                        }
+                    }
+                    let _ = fs::remove_dir_all(&old_meta);
+                }
+                // 中间布局：mods/files + mods/*.json
+                let mods = dir.join("mods");
+                let mod_files = mods.join("files");
+                let files = dir.join(MODS_DIR);
+                if mod_files.is_dir() {
+                    if files.is_dir() {
+                        let _ = archive::copy_tree(&mod_files, &files);
+                        let _ = fs::remove_dir_all(&mod_files);
+                    } else {
+                        let _ = fs::rename(&mod_files, &files);
+                    }
+                }
+                // 最老的布局：files/.minecraft/…
+                let game_dir = files.join(mml_names::names::GAME_DIR);
+                if game_dir.is_dir() {
+                    move_children(&game_dir, &files);
+                    let _ = fs::remove_dir_all(&game_dir);
+                }
+                for (from, to) in [
+                    ("manifest.json", MODS_MANIFEST),
+                    ("modfileinfo.json", MODINFO_FILE),
+                ] {
+                    let source = mods.join(from);
+                    if source.is_file() && !dir.join(to).exists() {
+                        let _ = fs::rename(&source, dir.join(to));
+                    }
+                }
+                if mods.is_dir() && fs::read_dir(&mods).map(|mut it| it.next().is_none()).unwrap_or(false) {
+                    let _ = fs::remove_dir_all(&mods);
+                }
+            }
+        }
+    }
+
+    /// 把旧版单文件 config.zip 迁成可做差异更新的目录。    ///
     /// 迁移失败时保留原压缩包，下一次启动再试，不影响其它实例。
     fn migrate_configs(&self) {
         let Ok(accounts) = fs::read_dir(self.root.join("accounts")) else {
@@ -232,6 +384,7 @@ impl Store {
                     let meta = ConfigMeta {
                         time: Utc::now().to_rfc3339(),
                         files: archive::scan(&files)?,
+                        size: archive::disk_usage(&files)?,
                     };
                     fs::write(dir.join("config.json"), serde_json::to_vec(&meta)?)?;
                     Ok(())
@@ -415,12 +568,9 @@ impl Store {
         match action {
             "check" => return Ok(ok()),
             "getstate" => {
-                // 报出去的用量以磁盘为准，顺手校正缓存
-                let used = archive::disk_usage(&account)?;
-                self.usage
-                    .insert(account.to_string_lossy().into_owned(), used);
+                // 用量走缓存：全盘扫一遍在万级文件时要两秒，每次状态查询都扫受不了
                 return Ok(Reply::Json(
-                    json!({"res":100,"use":used,"size":quota}),
+                    json!({"res":100,"use":self.usage_of(&account)?,"size":quota}),
                 ));
             }
             "getlist" => {
@@ -468,8 +618,11 @@ impl Store {
                 if !meta_path.exists() {
                     return Err(Error::new("err.cloudMissing"));
                 }
+                let old = meta_path.metadata().map(|item| item.len()).unwrap_or(0);
                 meta.enabled = false;
                 save(&meta_path, &meta)?;
+                let new = meta_path.metadata().map(|item| item.len()).unwrap_or(0);
+                self.adjust_usage(&account, old, new);
                 return Ok(ok());
             }
             "deleteinstance" => {
@@ -486,9 +639,7 @@ impl Store {
         // 模组 / 资源包：在线来源只记清单，其余文件存到 files/ 下
         if action == "putfiles" {
             let list = mml_cloud::files::CloudFiles::from_bytes(body)?;
-            let dir = instance.join("files-meta");
-            fs::create_dir_all(&dir)?;
-            let path = dir.join("manifest.json");
+            let path = instance.join(MODS_MANIFEST);
             let old = path.metadata().map(|meta| meta.len()).unwrap_or(0);
             let bytes = list.to_bytes()?;
             self.check_quota(&account, quota, old, bytes.len() as u64)?;
@@ -496,16 +647,14 @@ impl Store {
             return Ok(ok());
         }
         if action == "getfiles" {
-            let path = instance.join("files-meta/manifest.json");
+            let path = instance.join(MODS_MANIFEST);
             if !path.is_file() {
                 return Err(Error::new("err.cloudMissing"));
             }
             return Ok(Reply::Bytes(fs::read(path)?));
         }
         if action == "putmodinfo" {
-            let dir = instance.join("files-meta");
-            fs::create_dir_all(&dir)?;
-            let path = dir.join("modfileinfo.json");
+            let path = instance.join(MODINFO_FILE);
             let old = path.metadata().map(|meta| meta.len()).unwrap_or(0);
             serde_json::from_slice::<serde_json::Value>(body)?;
             self.check_quota(&account, quota, old, body.len() as u64)?;
@@ -515,7 +664,7 @@ impl Store {
             return Ok(ok());
         }
         if action == "getmodinfo" {
-            let path = instance.join("files-meta/modfileinfo.json");
+            let path = instance.join(MODINFO_FILE);
             if !path.is_file() {
                 return Err(Error::new("err.cloudMissing"));
             }
@@ -523,7 +672,7 @@ impl Store {
         }
         if action == "putfile" {
             let relative = archive::relative_path(&text(headers, "path")?)?;
-            let target = instance.join("files").join(&relative);
+            let target = mod_file(&instance, &relative.to_string_lossy());
             let old = target.metadata().map(|meta| meta.len()).unwrap_or(0);
             self.check_quota(&account, quota, old, body.len() as u64)?;
             if let Some(parent) = target.parent() {
@@ -536,7 +685,7 @@ impl Store {
         }
         if action == "getfile" {
             let relative = archive::relative_path(&text(headers, "path")?)?;
-            let target = instance.join("files").join(&relative);
+            let target = mod_file(&instance, &relative.to_string_lossy());
             if !target.is_file() {
                 return Err(Error::new("err.cloudMissing"));
             }
@@ -544,7 +693,7 @@ impl Store {
         }
         if action == "deletefile" {
             let relative = archive::relative_path(&text(headers, "path")?)?;
-            let target = instance.join("files").join(&relative);
+            let target = mod_file(&instance, &relative.to_string_lossy());
             if target.is_file() {
                 fs::remove_file(target)?;
                 self.invalidate_usage(&account);
@@ -577,6 +726,7 @@ impl Store {
             }
             info.revision += 1;
             info.time = Utc::now().to_rfc3339();
+            info.size = archive::disk_usage(&staged)?;
 
             // 覆盖前留一份压缩包：其它版本都在这里
             if files.is_dir() {
@@ -613,14 +763,19 @@ impl Store {
                     if Uuid::parse_str(&name).is_err() {
                         continue;
                     }
-                    let info: SaveInfo = load(&entry.path().join("save.json"))?;
+                    let mut info: SaveInfo = load(&entry.path().join("save.json"))?;
                     let files = entry.path().join("files");
+                    // 老数据没记体积：算一次写回去，之后列表不再全盘扫
+                    if info.size == 0 {
+                        info.size = archive::disk_usage(&files).unwrap_or(0);
+                        let _ = save(&entry.path().join("save.json"), &info);
+                    }
                     list.push(json!({
                         "UUID": name,
                         "Name": info.name,
                         "Revision": info.revision,
                         "Time": info.time,
-                        "Size": archive::disk_usage(&files).unwrap_or(0),
+                        "Size": info.size,
                     }));
                 }
             }
@@ -736,65 +891,91 @@ impl Store {
             return Ok(ok());
         }
         if action == "getconfiginfo" {
-            let dir = instance.join("config");
-            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
-            if !dir.join("files").is_dir() || config_meta.files.is_empty() {
+            let dir = instance.join(CONFIG_DIR);
+            let manifest = instance.join(CONFIG_MANIFEST);
+            let mut config_meta: ConfigMeta = load(&manifest)?;
+            if !dir.is_dir() || config_meta.files.is_empty() {
                 return Err(Error::new("err.cloudMissing"));
+            }
+            // 老数据没记体积：算一次写回去，之后查询不再全盘扫
+            if config_meta.size == 0 {
+                config_meta.size = archive::disk_usage(&dir)? + identity_size(&instance);
+                fs::write(&manifest, serde_json::to_vec(&config_meta)?)?;
             }
             return Ok(Reply::Json(json!({
                 "res": 100,
                 "time": config_meta.time,
-                "size": archive::disk_usage(&dir.join("files"))?,
+                "size": config_meta.size,
                 "files": config_meta.files.len(),
                 "revision": revision(&config_meta.files),
             })));
         }
         if action == "getconfigfiles" {
-            let dir = instance.join("config");
-            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
+            let config_meta: ConfigMeta = load(&instance.join(CONFIG_MANIFEST))?;
             if config_meta.files.is_empty() {
                 return Err(Error::new("err.cloudMissing"));
             }
             return Ok(Reply::Json(json!({"res":100,"list":config_meta.files})));
         }
         if action == "putconfig" {
-            let dir = instance.join("config");
-            let current: ConfigMeta = load(&dir.join("config.json"))?;
+            let dir = instance.join(CONFIG_DIR);
+            let manifest = instance.join(CONFIG_MANIFEST);
+            let current: ConfigMeta = load(&manifest)?;
             if let Some(expected) = headers.get("if-match").and_then(|v| v.to_str().ok())
                 && expected != revision(&current.files)
             {
                 return Err(Error::new("err.cloudConflict"));
             }
             let stage = self.staging()?;
-            let files = stage.0.join("config/files");
-            if dir.join("files").is_dir() {
-                archive::copy_tree(&dir.join("files"), &files)?;
+            let files = stage.0.join(CONFIG_DIR);
+            if dir.is_dir() {
+                archive::copy_tree(&dir, &files)?;
             } else {
                 fs::create_dir_all(&files)?;
+            }
+            // 身份文件平时在实例根，先拷进 stage 才好一起应用差异、统一扫描
+            for name in IDENTITY_FILES {
+                let source = instance.join(name);
+                if source.is_file() {
+                    let _ = fs::copy(&source, files.join(name));
+                }
             }
             archive::apply(&files, body, &stage.0.join("apply-backup"))?;
             let config_meta = ConfigMeta {
                 time: Utc::now().to_rfc3339(),
                 files: archive::scan(&files)?,
+                size: archive::disk_usage(&files)?,
             };
-            fs::write(
-                stage.0.join("config/config.json"),
-                serde_json::to_vec(&config_meta)?,
-            )?;
-            self.check_quota(
-                &account,
-                quota,
-                archive::disk_usage(&dir)?,
-                archive::disk_usage(&stage.0.join("config"))?,
-            )?;
-            self.replace(&stage, &stage.0.join("config"), &dir)?;
+            // 身份文件搬回实例根，config 目录里只留游戏目录
+            let root_stage = stage.0.join("root");
+            fs::create_dir_all(&root_stage)?;
+            for name in IDENTITY_FILES {
+                let source = files.join(name);
+                if source.is_file() {
+                    let _ = fs::rename(&source, root_stage.join(name));
+                }
+            }
+            let old = if dir.is_dir() {
+                archive::disk_usage(&dir)?
+            } else {
+                0
+            } + identity_size(&instance);
+            self.check_quota(&account, quota, old, config_meta.size)?;
+            self.replace(&stage, &files, &dir)?;
+            for name in IDENTITY_FILES {
+                let source = root_stage.join(name);
+                if source.is_file() {
+                    let _ = fs::remove_file(instance.join(name));
+                    let _ = fs::rename(&source, instance.join(name));
+                }
+            }
+            fs::write(&manifest, serde_json::to_vec(&config_meta)?)?;
             meta.time = config_meta.time.clone();
             save(&meta_path, &meta)?;
             return Ok(Reply::Json(json!({"res":100,"time":config_meta.time})));
         }
         if action == "pullconfig" {
-            let dir = instance.join("config");
-            let config_meta: ConfigMeta = load(&dir.join("config.json"))?;
+            let config_meta: ConfigMeta = load(&instance.join(CONFIG_MANIFEST))?;
             if config_meta.files.is_empty() {
                 return Err(Error::new("err.cloudMissing"));
             }
@@ -803,7 +984,9 @@ impl Store {
             } else {
                 serde_json::from_slice(body)?
             };
-            return match archive::delta(&dir.join("files"), &config_meta.files, &local)? {
+            return match archive::delta_where(&config_meta.files, &local, |key| {
+                Ok(config_file(&instance, key))
+            })? {
                 Some(bytes) => Ok(Reply::Zip(bytes)),
                 None => Ok(Reply::Json(json!({"res":103}))),
             };
@@ -954,6 +1137,29 @@ impl Store {
         }
     }
 
+    /// 预热所有账号的用量缓存：启动时扫一遍，省得第一次查询卡两秒
+    ///
+    /// 扫不到的账号跳过，下次真的用到时再补。
+    pub(super) fn warm_usage(&mut self) {
+        let accounts = self.root.join("accounts");
+        let Ok(entries) = fs::read_dir(&accounts) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                continue;
+            }
+            let path = entry.path();
+            let key = path.to_string_lossy().into_owned();
+            if self.usage.contains_key(&key) {
+                continue;
+            }
+            if let Ok(used) = archive::disk_usage(&path) {
+                self.usage.insert(key, used);
+            }
+        }
+    }
+
     /// 账号目录已用字节，第一次用时扫一遍，之后走缓存
     fn usage_of(&mut self, account: &Path) -> Result<u64> {
         let key = account.to_string_lossy().into_owned();
@@ -963,6 +1169,15 @@ impl Store {
         let value = archive::disk_usage(account)?;
         self.usage.insert(key, value);
         Ok(value)
+    }
+
+    /// 按实际写入的旧 / 新字节数调整缓存；没缓存过就等下次用到再扫
+    fn adjust_usage(&mut self, account: &Path, old: u64, new: u64) {
+        let key = account.to_string_lossy().into_owned();
+        if let Some(used) = self.usage.get(&key) {
+            let next = used.saturating_sub(old).saturating_add(new);
+            self.usage.insert(key, next);
+        }
     }
 
     /// 删除一批文件后让缓存的用量失效，下次用到时重新扫

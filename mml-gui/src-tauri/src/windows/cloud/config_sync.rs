@@ -93,6 +93,12 @@ fn download_source(url: &str) -> String {
     }
 }
 
+/// 由云端自己管理的文件：身份文件与模组在线信息，不写进 cloud_files.json
+fn is_managed(path: &str) -> bool {
+    mml_cloud::storage::identity_paths().contains(&path)
+        || path == mml_names::names::MOD_INFO_FILE
+}
+
 /// 本地修改时间转 UTC RFC3339，取不到时为空串
 fn modified_of(meta: &fs::Metadata) -> String {
     meta.modified()
@@ -116,15 +122,21 @@ pub(super) fn mark_synced(uuid: &str, paths: &[String]) -> Result<(), String> {
         if !meta.is_file() {
             continue;
         }
+        // 身份文件与 modfileinfo 由云端自己管，不进勾选清单
+        if is_managed(path) {
+            continue;
+        }
         selection.mark(path, meta.len(), &modified_of(&meta));
     }
+    selection.prune(is_managed);
     selection.write(&base).map_err(|_| "err.cloudIo".to_string())
 }
 
 /// 把当前本地全部配置记成已同步，云端覆盖本地之后调用
 fn mark_all_synced(uuid: &str) -> Result<(), String> {
-    let paths: Vec<String> = resource_cloud_config_files(uuid.to_string())?
+    let paths: Vec<String> = collect_config_list(uuid)?
         .into_iter()
+        .filter(|file| !file.dir)
         .map(|file| file.path)
         .collect();
     mark_synced(uuid, &paths)
@@ -312,8 +324,16 @@ pub async fn resource_cloud_sync_instance(
 /// 按路径排序的本地文件；只读目录与大小，不算哈希
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
-pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDto>, String> {
-    let instance = parse_instance(&uuid)?;
+pub async fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDto>, String> {
+    // 上万文件的目录遍历放在阻塞线程：同步命令跑在主线程上，会直接把窗口冻住
+    tauri::async_runtime::spawn_blocking(move || collect_config_list(&uuid))
+        .await
+        .map_err(|_| "err.cloudIo".to_string())?
+}
+
+/// 列本地参与同步的文件（阻塞版，由命令丢进阻塞线程）
+pub(super) fn collect_config_list(uuid: &str) -> Result<Vec<CloudConfigFileDto>, String> {
+    let instance = parse_instance(uuid)?;
     let root = instance.read().unwrap().get_base_path();
     let mut files = Vec::new();
     for rel in mml_cloud::storage::config_paths() {
@@ -327,7 +347,12 @@ pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDt
         if file.dir {
             continue;
         }
-        file.synced = selection.is_synced(&file.path, file.size, &file.modified);
+        // 身份文件不记清单：它们在每次同步里都会被带上，直接按「已同步」展示
+        file.synced = if is_managed(&file.path) {
+            true
+        } else {
+            selection.is_synced(&file.path, file.size, &file.modified)
+        };
         file.locked = locked.contains(&file.path.as_str());
         if cloud_files::is_scope(&file.path) {
             // 模组与资源包靠在线信息同步：别的电脑按 pid / fileid 去平台重下
@@ -341,6 +366,9 @@ pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDt
         // 树里所有文件都能勾：没有在线信息的按文件本身传
         file.selectable = !file.locked;
     }
+    // 身份文件由云端自己带，界面上不列：勾不勾都不影响，列出来只会让人以为可选
+    let locked_paths = mml_cloud::storage::identity_paths();
+    files.retain(|file| !locked_paths.contains(&file.path.as_str()));
     // 实例根下没进同步范围的条目（libraries / patches / backup 这类）也列出来，
     // 只展示不给勾：下载配置会按云端清单删掉本地多出来的文件，它们进去就有被删的风险
     let known: std::collections::HashSet<String> =
@@ -350,6 +378,7 @@ pub fn resource_cloud_config_files(uuid: String) -> Result<Vec<CloudConfigFileDt
             let name = entry.file_name().to_string_lossy().into_owned();
             if name == mml_names::names::GAME_DIR
                 || SYNC_INTERNAL.contains(&name.as_str())
+                || locked_paths.contains(&name.as_str())
                 || known.contains(&name)
             {
                 continue;
@@ -391,13 +420,26 @@ const SYNC_INTERNAL: [&str; 5] = [
 ///
 /// # 返回值
 ///
-/// 勾选的相对路径；还没有清单时返回 `None`，界面据此默认全选
+/// 勾选的相对路径；没选过时返回 `None`，界面据此默认全选。
+/// 新建实例上传身份文件也会写出清单，那份清单里没有勾选，同样按没选过处理
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub fn resource_cloud_checked(uuid: String) -> Result<Option<Vec<String>>, String> {
     let instance = parse_instance(&uuid)?;
     let base = instance.read().unwrap().get_base_path();
-    Ok(FileSelection::read(&base).map(|selection| selection.checked))
+    let Some(mut selection) = FileSelection::read(&base) else {
+        return Ok(None);
+    };
+    // 老版本的清单里记了身份文件与 modfileinfo：顺手清掉，别越积越多
+    let before = selection.synced.len();
+    selection.prune(is_managed);
+    if selection.synced.len() != before {
+        let _ = selection.write(&base);
+    }
+    if !selection.has_choice() {
+        return Ok(None);
+    }
+    Ok(Some(selection.checked))
 }
 
 /// 保存勾选的同步文件清单，已同步记录保持不动。
@@ -410,12 +452,15 @@ pub fn resource_cloud_set_checked(uuid: String, paths: Vec<String>) -> Result<()
     let instance = parse_instance(&uuid)?;
     let base = instance.read().unwrap().get_base_path();
     let mut selection = FileSelection::read(&base).unwrap_or_default();
+    // 记下来这是用户自己选的：空清单从此表示"一个都不勾"，不再回落到默认全选
+    selection.chosen = true;
     // 身份文件是隐式勾选，不写进清单
     let locked = mml_cloud::storage::identity_paths();
     selection.checked = paths
         .into_iter()
         .filter(|path| !locked.contains(&path.as_str()))
         .collect();
+    selection.prune(is_managed);
     selection.write(&base).map_err(|_| "err.cloudIo".to_string())
 }
 

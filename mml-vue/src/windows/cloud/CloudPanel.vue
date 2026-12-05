@@ -20,7 +20,8 @@ import { onCloudUploadProgress } from "../../lib/api";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import TabRail from "../../components/ui/TabRail.vue";
-import FileTree from "../../components/FileTree.vue";
+import VirtualList from "../../components/ui/VirtualList.vue";
+import CloudTree from "./parts/CloudTree.vue";
 import { buildTree, collectFileKeys, type FileNode } from "../../lib/fileTree";
 import { useFileTree } from "../../composables/useFileTree";
 
@@ -97,6 +98,9 @@ const railItems = computed(() => [
   },
 ]);
 
+/** 当前标签的标题与说明：与设置窗口的页头同一口径，取自左侧标签的文案 */
+const pageHead = computed(() => railItems.value.find((item) => item.id === tab.value) ?? railItems.value[0]);
+
 /** 文件归类：模组与资源包各占一档，其余都算配置文件 */
 function categoryOf(path: string): FileCategory | "config" {
   // 首个目录是游戏目录名（当前是 .minecraft），别写死它
@@ -154,6 +158,10 @@ const {
 /** 路径到本地文件信息的映射，树与平铺列表都从这里取体积与同步状态 */
 const fileMap = computed(() => new Map(configFiles.value.map((file) => [file.path, file])));
 
+/** 一个文件是否算已同步：云端得先有配置，再看本地记录 */
+const fileSynced = (path: string) =>
+  !!hasCloudConfig.value && !!fileMap.value.get(path)?.synced;
+
 /** 树里一个文件的体积文字，目录不给 */
 const fileMeta = (key: string) => {
   const file = fileMap.value.get(key);
@@ -163,7 +171,7 @@ const fileMeta = (key: string) => {
 /** 树里一个文件的状态标记，已同步的才显示 */
 const fileMark = (key: string) => {
   const file = fileMap.value.get(key);
-  return file && !file.dir && file.synced ? t("cloud.fileSynced") : "";
+  return file && !file.dir && fileSynced(key) ? t("cloud.fileSynced") : "";
 };
 
 /** 树里一个文件是否始终同步（身份文件），是的话勾选框置灰 */
@@ -175,12 +183,13 @@ const isSelectable = (path: string) => fileMap.value.get(path)?.selectable !== f
 /** 树里不能勾选的文件 */
 const fileDisabled = (key: string) => !isSelectable(key);
 
-/** 目录里部分文件已同步时给个标记；全同步不显示，交给文件自己标 */
+/** 目录的状态标记：全同步「已同步」、部分同步「部分同步」，一个都没同步就不显示 */
 const dirMark = (node: FileNode) => {
   const files = collectFileKeys(node.children);
   if (!files.length) return "";
-  const synced = files.filter((path) => fileMap.value.get(path)?.synced).length;
-  return synced > 0 && synced < files.length ? t("cloud.partialSynced") : "";
+  const synced = files.filter((path) => fileSynced(path)).length;
+  if (synced === 0) return "";
+  return synced === files.length ? t("cloud.fileSynced") : t("cloud.partialSynced");
 };
 
 /** 实例身份文件：始终上传，不占勾选 */
@@ -207,6 +216,11 @@ const hiddenFromTree = (path: string) => {
   const file = fileMap.value.get(path);
   return isPackFile(path) && !!file?.pid && !!file?.fid;
 };
+
+/** 模组 / 资源包列表只显示文件名，不显示整条路径 */
+function fileName(path: string) {
+  return path.split("/").pop() || path;
+}
 
 /** 模组 / 资源包那一行的来源与 id */
 function onlineLine(file: CloudConfigFileDto) {
@@ -373,6 +387,9 @@ function checkedKey(paths: Iterable<string>) {
 /** 勾选一变就存回实例目录：换窗口、重开启动器都要还在 */
 watch(fileChecked, (selected) => {
   if (!status.value?.enabled) return;
+  // 读清单的过程会先把勾选清空再填回来，这两步之间不能落盘，
+  // 否则空集合会跟真正的选择抢着写，落盘的可能是"一个都没勾"
+  if (filesLoading.value) return;
   const key = checkedKey(selected);
   if (key === savedChecked) return;
   savedChecked = key;
@@ -421,12 +438,20 @@ async function readConfigFiles() {
   // 身份文件不参与勾选，日志与备份包默认不勾
   const saved = await commands.cloud.checked(props.uuid);
   const exists = new Set(configFiles.value.filter((file) => !file.dir).map((file) => file.path));
-  const selected = saved
-    ? saved.filter((path) => exists.has(path) && isSelectable(path))
-    : configFiles.value
-        .filter((file) => !file.dir && isSelectable(file.path) && !isDefaultOff(file.path))
-        .map((file) => file.path);
-  fileChecked.value = new Set(selected);
+  // 云端已经有、跟本地一样的文件直接算勾选：勾选状态与「已同步」保持一致，
+  // 否则会看到一屏绿标却全是空勾选框
+  const synced = configFiles.value
+    .filter((file) => !file.dir && fileSynced(file.path) && exists.has(file.path) && isSelectable(file.path))
+    .map((file) => file.path);
+  const selected = new Set(
+    saved
+      ? saved.filter((path) => exists.has(path) && isSelectable(path))
+      : configFiles.value
+          .filter((file) => !file.dir && isSelectable(file.path) && !isDefaultOff(file.path))
+          .map((file) => file.path),
+  );
+  for (const path of synced) selected.add(path);
+  fileChecked.value = selected;
   savedChecked = checkedKey(selected);
   // 只展开根目录一层：实例根下有 .minecraft 与几个顶层文件，再往下由用户点
   fileExpanded.value = new Set(tree.filter((node) => node.isDir).map((node) => node.key));
@@ -442,6 +467,8 @@ async function uploadSelected(paths: string[]) {
   try {
     await run(async () => {
       const current = snapshot();
+      // 先把这次的选择落盘：自动同步只认这份清单，没写过就什么都不推
+      await commands.cloud.setChecked(props.uuid, [...fileChecked.value]);
       const changed = await commands.cloud.uploadConfig(props.uuid, current, [...paths]);
       // 先把弹窗关掉：刷新清单要重读目录，上万文件时能拖好几秒
       uploading.value = false;
@@ -569,13 +596,11 @@ async function execute() {
       await commands.cloud.deleteInstance(props.uuid, current);
       pending.value = null;
       showToast(t("cloud.instanceDeleted"));
-      // 云端实例没了：重取连接参数与状态，回到「创建 / 绑定」界面
-      config.value = await commands.cloud.getConfig(props.uuid, props.serverId);
-      bound.value = false;
-      status.value = await commands.cloud.status(props.uuid, snapshot());
-      saves.value = await commands.resource.listSaves(props.uuid);
-      await syncConfigFiles();
-    } else if (action.kind === "restore") {
+      await refreshAfterDelete();
+      // 云端实例已经没了，后面的状态刷新按旧连接再查一次毫无意义
+      return;
+    }
+    if (action.kind === "restore") {
       await commands.cloud.downloadBackup(props.uuid, current, action.name, action.id ?? "");
       pending.value = null;
       showToast(t("cloud.backupRestored"));
@@ -597,6 +622,23 @@ async function execute() {
     }
     status.value = await commands.cloud.status(props.uuid, current);
   });
+}
+
+/** 删掉云端实例后把界面拉回「创建 / 绑定」：连接参数、状态、存档与文件清单全部重取 */
+async function refreshAfterDelete() {
+  error.value = "";
+  expanded.value = "";
+  backups.value = [];
+  fileChecked.value = new Set();
+  configFiles.value = [];
+  resetFiles([], false);
+  bound.value = false;
+  // 先清空状态，让界面立刻回到未连接的样子，再填新数据
+  status.value = null;
+  config.value = await commands.cloud.getConfig(props.uuid, props.serverId);
+  status.value = await commands.cloud.status(props.uuid, snapshot());
+  saves.value = await commands.resource.listSaves(props.uuid);
+  await syncConfigFiles();
 }
 
 async function backupsFolder() {
@@ -634,14 +676,18 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   <section class="cloud-panel flex min-h-0 flex-1">
     <TabRail v-model="tab" :items="railItems" />
     <div class="cloud-body flex flex-1 min-w-0 flex-col gap-3 overflow-y-auto">
+      <header class="cloud-page-head">
+        <h2 class="cloud-page-title">{{ pageHead.label }}</h2>
+        <p class="cloud-page-sub">{{ pageHead.desc }}</p>
+      </header>
       <Transition name="tab-swap" mode="out-in">
-        <div v-if="tab === 'instance'" key="instance" class="cloud-pane flex min-h-0 flex-1 flex-col gap-3">
+        <div v-if="tab === 'instance'" key="instance" class="cloud-pane flex min-h-0 flex-1 flex-col gap-4">
           <p v-if="!status" class="empty-tip cloud-loading">
-            <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+            <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
             {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
           </p>
           <template v-else>
-            <div v-if="status.enabled || bound" class="cloud-status flex items-center justify-between gap-3 rounded-card bg-accent-soft p-3">
+            <div v-if="status.enabled || bound" class="cloud-status flex items-center justify-between gap-3">
               <div>
                 <strong>{{ t(status.enabled ? "cloud.enabled" : "cloud.paused") }}</strong>
                 <p class="field-hint">{{ t("cloud.storage", {
@@ -662,7 +708,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
               </div>
             </div>
 
-            <div v-if="!status.enabled && !pausedBound" class="cloud-create flex flex-col gap-2 rounded-card border border-border p-3">
+            <div v-if="!status.enabled && !pausedBound" class="cloud-create cloud-card flex flex-col gap-2">
               <strong>{{ t("cloud.cloudInstance") }}</strong>
               <p class="field-hint">{{ t("cloud.bindHint") }}</p>
               <div class="cloud-actions flex flex-wrap gap-2">
@@ -671,11 +717,11 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
               </div>
             </div>
 
-            <div v-if="status.enabled" class="cloud-config flex min-h-0 flex-1 flex-col gap-2 rounded-card border border-border p-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <div v-if="status.enabled" class="cloud-config flex min-h-0 flex-1 flex-col gap-2">
+              <div class="cloud-group-head">
                 <div class="flex min-w-0 items-center gap-2">
-                  <strong>{{ t("cloud.filesTitle") }}</strong>
-                  <span class="field-hint">{{ t("cloud.filesSelected", { n: selectedTotal, total: fileTotal }) }}</span>
+                  <h3 class="cloud-group-title">{{ t("cloud.filesTitle") }}</h3>
+                  <span class="cloud-group-count">{{ t("cloud.filesSelected", { n: selectedTotal, total: fileTotal }) }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <BaseButton size="sm" variant="ghost" :disabled="busy" @click="refresh">
@@ -707,12 +753,12 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   : t("cloud.cloudConfigEmpty") }}
               </p>
               <p v-if="filesLoading" class="empty-tip cloud-loading">
-                <span class="ui-btn-spinner" aria-hidden="true" />
+                <span class="cloud-loading-bar" aria-hidden="true" />
                 {{ t("cloud.loadingFiles") }}
               </p>
               <p v-else-if="!fileTotal" class="empty-tip">{{ t("cloud.filesEmpty") }}</p>
               <div v-else class="cloud-tree">
-                <FileTree :nodes="fileTree" :checked="fileChecked" :expanded="fileExpanded" :meta="fileMeta"
+                <CloudTree :nodes="fileTree" :checked="fileChecked" :expanded="fileExpanded" :meta="fileMeta"
                   :mark="fileMark" :dir-mark="dirMark" :locked="fileLocked" :disabled="fileDisabled"
                   @toggle-file="toggleFile" @toggle-dir="toggleDirAndPrune" @toggle-expand="toggleExpand" />
               </div>
@@ -720,18 +766,18 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
           </template>
         </div>
 
-        <div v-else-if="tab === 'mods' || tab === 'packs'" :key="tab" class="cloud-pane flex min-h-0 flex-1 flex-col gap-3">
+        <div v-else-if="tab === 'mods' || tab === 'packs'" :key="tab" class="cloud-pane flex min-h-0 flex-1 flex-col gap-4">
           <p v-if="!status" class="empty-tip cloud-loading">
-            <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+            <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
             {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
           </p>
           <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
           <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="cloud-group-head">
               <label class="flex items-center gap-2">
                 <input type="checkbox" :checked="allCheckedOf(activeCategory)" @change="toggleAll(activeCategory)"
                   :aria-label="t('cloud.selectAll')" />
-                <strong>{{ t(fileTitleKey) }}</strong>
+                <h3 class="cloud-group-title">{{ t(fileTitleKey) }}</h3>
               </label>
               <BaseButton size="sm" :disabled="busy || !checkedIn(activeCategory).length"
                 @click="uploadSelected(checkedIn(activeCategory).map((file) => file.path))">
@@ -740,25 +786,29 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             </div>
             <p class="field-hint">{{ t(fileHintKey) }}</p>
             <p v-if="!filesIn(activeCategory).length" class="empty-tip">{{ t("cloud.emptyCategory") }}</p>
-            <div v-else class="cloud-config-list">
-              <label v-for="file in filesIn(activeCategory)" :key="file.path" class="cloud-config-row">
+            <VirtualList v-else :count="filesIn(activeCategory).length" :row-h="40" :row-gap="2"
+              class="cloud-config-list">
+              <template #default="{ start, end }">
+                <label v-for="file in filesIn(activeCategory).slice(start, end)" :key="file.path"
+                  class="cloud-config-row">
                 <input type="checkbox" :checked="fileChecked.has(file.path)"
                   @change="toggleFile(file.path)" />
                 <span class="cloud-config-main">
-                  <span class="cloud-config-path" :title="file.path">{{ file.path }}</span>
+                  <span class="cloud-config-path" :title="file.path">{{ fileName(file.path) }}</span>
                   <span class="cloud-config-ids">{{ onlineLine(file) }}</span>
                 </span>
                 <span v-if="file.synced" class="file-synced">{{ t("cloud.fileUploaded") }}</span>
                 <span class="cloud-config-meta">{{ formatSize(file.size) }}</span>
-                <span class="cloud-config-meta">{{ file.modified ? formatTime(Date.parse(file.modified)) : "" }}</span>
-              </label>
-            </div>
+                  <span class="cloud-config-meta">{{ file.modified ? formatTime(Date.parse(file.modified)) : "" }}</span>
+                </label>
+              </template>
+            </VirtualList>
           </div>
         </div>
 
-        <div v-else key="worlds" class="cloud-pane flex flex-col gap-3">
-          <div class="cloud-toolbar flex items-center justify-between gap-3">
-            <h4>{{ t("cloud.worlds") }}</h4>
+        <div v-else key="worlds" class="cloud-pane flex flex-col gap-4">
+          <div class="cloud-group-head">
+            <h3 class="cloud-group-title">{{ t("cloud.worlds") }}</h3>
             <div class="flex flex-wrap items-center gap-2">
               <p v-if="busy" class="field-hint" role="status">{{ t("cloud.working") }}</p>
               <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="backupsFolder">
@@ -770,14 +820,14 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             </div>
           </div>
           <p v-if="!status" class="empty-tip cloud-loading">
-              <span v-if="loading" class="ui-btn-spinner" aria-hidden="true" />
+              <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
               {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
             </p>
           <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
           <div v-else class="cloud-list flex flex-col gap-2.5">
             <p v-if="!rows.length" class="empty-tip">{{ t("cloud.empty") }}</p>
             <article v-for="row in rows" :key="row.name"
-              class="cloud-world flex flex-col gap-2 rounded-card border border-border p-3 [overflow-wrap:anywhere]">
+              class="cloud-world cloud-card flex flex-col gap-2 [overflow-wrap:anywhere]">
               <div class="flex gap-3">
                 <div class="save-icon">
                   <img v-if="row.remote?.icon || row.local?.icon" :src="row.remote?.icon || row.local?.icon" alt="" />
@@ -900,19 +950,125 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 </template>
 
 <style scoped>
-/* 读取云端时的行内转圈：外观复用控制件的 .ui-btn-spinner，这里只管排版 */
+/* 读取中的占位：整块居中，动画是一条来回滚动的进度条，不是转圈 */
 .cloud-loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 不定进度：一条色块来回滑动，表示"在跑，还算不出百分比" */
+.cloud-loading-bar {
+  width: 120px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+
+.cloud-loading-bar::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: cloud-loading-roll 1.1s var(--ease-in-out) infinite;
+}
+
+@keyframes cloud-loading-roll {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+/* 卡片：与设置窗口的行卡片同一口径，背景图模式下只描边会变成一圈几乎看不见的淡框 */
+.cloud-card {
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-side);
+}
+
+/* 已启用状态的横幅：同一档圆角与内边距，底色换成强调浅底 */
+.cloud-status {
+  padding: 13px 16px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+}
+
+/* 背景图模式下内容区补回单层 --bg，与设置窗口的 .tab-content 同一口径：
+   小字密集的清单直接透图读不了，而标题栏与左侧标签栏保持半透明 */
+html.has-bg .cloud-body {
+  background: var(--bg);
+}
+
+/* 页头：大标题与一行说明，口径同设置窗口的 .set-content-head */
+.cloud-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-top: 22px;
+  padding-bottom: 10px;
+}
+
+.cloud-page-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.cloud-page-sub {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 分组标题行：左侧强调色竖条 + 底部分隔线，右侧放这一组的操作 */
+.cloud-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cloud-group-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
-/* 卡片统一给表面底色：背景图模式下只描边会变成一圈几乎看不见的淡框 */
-.cloud-create,
-.cloud-instance,
-.cloud-config,
-.cloud-world {
-  background: var(--bg-side);
+.cloud-group-title::before {
+  content: "";
+  width: 3px;
+  height: 13px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.cloud-group-count {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 同步状态角标：四种状态共用一套外观，颜色只取主题里的状态色 */
@@ -965,14 +1121,14 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   object-fit: cover;
 }
 
-/* 文件树：占满卡片剩余高度并自己滚；勾选与展开都在组件里，这里只管外框 */
+/* 文件树外框：滚动交给里面的虚拟列表，这里只描边 */
 .cloud-tree {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 4px;
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 11px;
 }
 
 /* 模组 / 资源包列表：占满剩余高度并自己滚，滚动条贴窗口右边（内容区右侧留白由内边距让出） */
@@ -983,14 +1139,16 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-right: -16px;
-  padding-right: 16px;
+  /* 滚动条贴窗口右边：内容区右内边距是 17px，这里反向抵消同一档 */
+  margin-right: -17px;
+  padding-right: 17px;
 }
 
 .cloud-config-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 40px;
   padding: 2px 4px;
   border-radius: 6px;
   font-size: 11.5px;
@@ -1103,13 +1261,11 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 }
 
 .cloud-body {
-  padding: 14px 16px 16px;
-  /* 上一条负外边距会让列表比内容区宽 16px，这里裁掉横向溢出 */
+  /* 与设置窗口内容区同一档留白：左 26 / 右 17（滚动条占 9）/ 上 22 / 下 22 */
+  padding: 0 17px 22px 26px;
+  scrollbar-gutter: stable;
+  /* 贴右边的列表用负外边距撑到内容区边缘，这里裁掉横向溢出 */
   overflow-x: hidden;
 }
 
-.cloud-panel h4 {
-  margin: 0;
-  font-size: 13px;
-}
 </style>

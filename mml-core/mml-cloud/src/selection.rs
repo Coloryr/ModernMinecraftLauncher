@@ -26,6 +26,9 @@ pub struct SyncedFile {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct FileSelection {
+    /// 用户是不是真的选过：界面上点过「上传选中」才置位。
+    /// 新建实例时上传身份文件也会写出清单，那时候并没有选过，界面要按默认全勾展示
+    pub chosen: bool,
     /// 勾选的文件，相对实例根目录
     pub checked: Vec<String>,
     /// 上次上传时的体积与修改时间，键是相对路径
@@ -60,6 +63,15 @@ impl FileSelection {
         Ok(())
     }
 
+    /// 这份清单是不是用户真选过
+    ///
+    /// # 返回值
+    ///
+    /// 只有上传记录、没记过勾选的老清单返回 `false`，调用方据此按默认全选
+    pub fn has_choice(&self) -> bool {
+        self.chosen || !self.checked.is_empty()
+    }
+
     /// 记下一个文件当前的样子，算作已同步
     ///
     /// - `path`: 相对实例根目录的路径
@@ -89,6 +101,13 @@ impl FileSelection {
             .get(path)
             .is_some_and(|item| item.size == size && item.modified == modified)
     }
+
+    /// 把某几类路径从「已同步」记录里剔掉，写回时一起清掉历史遗留
+    ///
+    /// - `skip`: 不该记进清单的路径判断
+    pub fn prune(&mut self, skip: impl Fn(&str) -> bool) {
+        self.synced.retain(|path, _| !skip(path));
+    }
 }
 
 #[cfg(test)]
@@ -104,6 +123,10 @@ mod tests {
         assert!(FileSelection::read(&dir).is_none());
 
         let mut selection = FileSelection::default();
+        // 没记过勾选：界面按默认全选，不能当成"用户一个都没勾"
+        assert!(!selection.has_choice());
+        selection.chosen = true;
+        assert!(selection.has_choice());
         selection.checked = vec!["game.json".to_string(), ".minecraft/config/a.toml".to_string()];
         selection.mark("game.json", 12, "2026-12-04T00:00:00+00:00");
         selection.write(&dir).unwrap();
@@ -115,5 +138,9 @@ mod tests {
         assert!(!read.is_synced("game.json", 13, "2026-12-04T00:00:00+00:00"));
         assert!(!read.is_synced("game.json", 12, "2026-12-05T00:00:00+00:00"));
         assert!(!read.is_synced(".minecraft/config/a.toml", 12, "2026-12-04T00:00:00+00:00"));
+        // 剪枝：身份文件不进清单
+        let mut pruned = read.clone();
+        pruned.prune(|path| path == "game.json");
+        assert!(pruned.synced.is_empty());
     }
 }
