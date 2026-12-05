@@ -254,6 +254,8 @@ pub struct SyncStore {
     backend: Backend,
     /// 实例在网盘上的根路径
     root: String,
+    /// 这次会话已经确认存在的目录：网盘建目录要 list 一层再建，逐个文件重来太慢
+    dirs: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 impl SyncStore {
@@ -277,6 +279,7 @@ impl SyncStore {
         Self {
             backend,
             root: format!("{SYNC_ROOT}/{remote}"),
+            dirs: std::sync::Mutex::new(std::collections::HashSet::new()),
         }
     }
 
@@ -494,7 +497,15 @@ impl SyncStore {
         } else {
             format!("{}/files/{parent}", self.config_root())
         };
-        self.backend.ensure_dir(&dir).await?;
+        // 同一个目录只确认一次：OneDrive 每建一层要 list + POST，几千个文件全做一遍太慢
+        let fresh = self
+            .dirs
+            .lock()
+            .map(|mut dirs| dirs.insert(dir.clone()))
+            .unwrap_or(true);
+        if fresh {
+            self.backend.ensure_dir(&dir).await?;
+        }
         self.backend.put(&self.config_file(relative), data).await
     }
 

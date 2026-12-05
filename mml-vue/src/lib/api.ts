@@ -3934,16 +3934,18 @@ export function deleteDatapack(uuid: string, dir: string, name: string): Promise
 /**
  * 云同步上传进度
  *
- * - `cb`: 进度回调，`stage` 取 pack 打包 / upload 上传 / finish 处理，`total` 为 0 表示不定进度
+ * - `cb`: 进度回调，`stage` 取 pack 打包 / upload 上传 / finish 处理，
+ *   `total` 为 0 表示不定进度，`name` 是当前处理的文件（没有时为空串）
  *
  * # 返回值
  *
  * 取消监听的函数
  */
 export function onCloudUploadProgress(
-  cb: (stage: string, done: number, total: number) => void,
+  cb: (stage: string, done: number, total: number, name: string) => void,
 ): Promise<UnlistenFn> {
-  return listen<{ stage: string; done: number; total: number }>(CloudUploadProgress, (e) =>
-    cb(e.payload.stage, e.payload.done, e.payload.total),
+  return listen<{ stage: string; done: number; total: number; name: string }>(
+    CloudUploadProgress,
+    (e) => cb(e.payload.stage, e.payload.done, e.payload.total, e.payload.name ?? ""),
   );
 }

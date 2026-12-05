@@ -244,6 +244,8 @@ const cancelling = ref(false);
 const uploadStage = ref("");
 const uploadDone = ref(0);
 const uploadTotal = ref(0);
+/** 当前正在传的文件，网盘逐文件上传时用来看进度 */
+const uploadName = ref("");
 
 /** 阶段文案键 */
 const stageLabel: Record<string, string> = {
@@ -718,11 +720,12 @@ async function cancelUpload() {
 /** 上传进度的监听，卸载时退订 */
 let unlistenProgress: (() => void) | undefined;
 onMounted(async () => {
-  unlistenProgress = await onCloudUploadProgress((stage, done, total) => {
+  unlistenProgress = await onCloudUploadProgress((stage, done, total, name) => {
     if (!uploading.value) return;
     uploadStage.value = stage;
     uploadDone.value = done;
     uploadTotal.value = total;
+    uploadName.value = name;
   });
 });
 onBeforeUnmount(() => unlistenProgress?.());
@@ -999,6 +1002,8 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
           :style="uploadTotal ? { width: Math.round((uploadDone / uploadTotal) * 100) + '%' } : undefined" />
       </div>
       <p v-if="uploadTotal" class="upload-count">{{ uploadDone }} / {{ uploadTotal }}</p>
+      <!-- 网盘是逐文件上传，把当前文件写出来，不然几千个文件只看得到一条进度条 -->
+      <p v-if="uploadName" class="upload-name" :title="uploadName">{{ uploadName }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="cancelling" @click="cancelUpload">
           {{ t(cancelling ? "cloud.cancelling" : "actions.cancel") }}
@@ -1490,6 +1495,16 @@ html.has-material .cloud-body {
   color: var(--text-dim);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 当前文件名：一行，超长省略，悬停看全路径 */
+.upload-name {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 上传进度条：总数未知时来回滚，知道总数就按百分比 */

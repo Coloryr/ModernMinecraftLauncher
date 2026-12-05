@@ -280,13 +280,14 @@ pub(super) async fn upload_config_selected(
     config: &CloudConfigDto,
     entry: &cloud::Server,
     paths: &[String],
+    progress: &(dyn Fn(u32, u32, &str) + Sync),
 ) -> Result<bool, String> {
     let dirs = dirs(uuid)?;
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     let name = instance_name(uuid)?;
     // 只传选中的文件：网盘那边会把它们合并进现有 config.zip，未选中的云端文件不动
     store(entry, &config.remote_uuid)?
-        .upload_config_selected(&dirs.base, &refs, &name)
+        .upload_config_selected_with(&dirs.base, &refs, &name, progress)
         .await
         .map_err(key)
 }

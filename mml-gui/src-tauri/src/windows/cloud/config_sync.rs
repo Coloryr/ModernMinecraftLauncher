@@ -565,8 +565,8 @@ pub(super) async fn upload_config_inner(
         let handle = app.clone();
         let owner = uuid.clone();
         let runtime = tokio::runtime::Handle::current();
-        let progress = move |stage: &str, done: u32, total: u32| {
-            report(&handle, stage, done, total, "")
+        let progress = move |stage: &str, done: u32, total: u32, name: &str| {
+            report(&handle, stage, done, total, name)
         };
         // 闭包要拿走清单，外面还要用它记账
         let batch = files.clone();
@@ -608,11 +608,17 @@ async fn upload_plain(
         let server = entry.clone();
         let files = paths.to_vec();
         let runtime = tokio::runtime::Handle::current();
+        // 网盘是逐文件 PUT：把当前文件与件数报给界面，不然几千个文件只看到一条滚动条
+        let handle = app.clone();
+        let progress = move |done: u32, total: u32, name: &str| {
+            report(&handle, "upload", done, total, name)
+        };
         let job = tauri::async_runtime::spawn_blocking(move || {
             let (_task, _sync, _op) = (task, sync, op);
             runtime.block_on(async move {
-                let request =
-                    cloud_storage::upload_config_selected(&owner, &remote, &server, &files);
+                let request = cloud_storage::upload_config_selected(
+                    &owner, &remote, &server, &files, &progress,
+                );
                 tokio::select! {
                     _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
                     result = request => result,

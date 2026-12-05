@@ -44,7 +44,7 @@ pub(crate) async fn upload(
     config: &CloudConfigDto,
     entry: &cloud::Server,
     paths: &[String],
-    progress: &(dyn Fn(&str, u32, u32) + Sync),
+    progress: &(dyn Fn(&str, u32, u32, &str) + Sync),
 ) -> Result<bool, String> {
     let (base, online) = local(uuid)?;
     let selected: Vec<&String> = paths.iter().filter(|path| is_scope(path)).collect();
@@ -57,7 +57,7 @@ pub(crate) async fn upload(
     let total = selected.len() as u32;
     for (index, relative) in selected.iter().enumerate() {
         // 算哈希是把文件读一遍，慢在这里，所以这一段算「打包」
-        progress("pack", index as u32 + 1, total);
+        progress("pack", index as u32 + 1, total, relative);
         let full = base.join(relative);
         if !full.is_file() {
             continue;
@@ -97,7 +97,7 @@ pub(crate) async fn upload(
     // 1) 占空间的文件先传
     let total = stored.len() as u32;
     for (index, (relative, bytes)) in stored.into_iter().enumerate() {
-        progress("upload", index as u32 + 1, total);
+        progress("upload", index as u32 + 1, total, &relative);
         match entry.kind {
             cloud::Kind::Mml => super::links::client(config)?
                 .put_file(&config.remote_uuid, &relative, bytes)
@@ -109,7 +109,7 @@ pub(crate) async fn upload(
     // 2) 在线信息（实例里那份原样上传）
     upload_online_info(uuid, config, entry).await?;
     // 3) 清单最后写
-    progress("finish", 1, 1);
+    progress("finish", 1, 1, "");
     match entry.kind {
         cloud::Kind::Mml => super::links::client(config)?
             .put_files(&config.remote_uuid, &list)
