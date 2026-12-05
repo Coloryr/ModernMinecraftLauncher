@@ -52,9 +52,6 @@ const creating = ref(false);
 const newName = ref("");
 /** 保存 / 新建期间不许重复点 */
 const busy = ref(false);
-/** 上一步失败的原因，显示在弹窗里 */
-const error = ref("");
-
 /**
  * 打开一份自定义 JSON 的编辑弹窗
  *
@@ -63,7 +60,6 @@ const error = ref("");
 async function openEditor(file: string) {
   try {
     draft.value = await api.readCustomJson(props.uuid, file);
-    error.value = "";
     editing.value = file;
   } catch (e) {
     showError(tErr(e));
@@ -74,14 +70,13 @@ async function openEditor(file: string) {
 async function saveEditor() {
   if (!editing.value || busy.value) return;
   busy.value = true;
-  error.value = "";
   try {
     await api.saveCustomJson(props.uuid, editing.value, draft.value);
     editing.value = "";
     await load();
     showToast(t("customJson.saved"));
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     busy.value = false;
   }
@@ -103,7 +98,6 @@ async function openFile(file: string) {
 /** 打开新建弹窗，名字清空 */
 function openCreate() {
   newName.value = "";
-  error.value = "";
   creating.value = true;
 }
 
@@ -112,14 +106,13 @@ async function create() {
   const name = newName.value.trim();
   if (!name || busy.value) return;
   busy.value = true;
-  error.value = "";
   try {
     const file = await api.createCustomJson(props.uuid, name);
     creating.value = false;
     await load();
     await openEditor(file);
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     busy.value = false;
   }
@@ -167,7 +160,6 @@ async function create() {
     <BaseModal v-if="editing" :title="t('customJson.editTitle', { file: editing })" :width="640"
       @close="editing = ''">
       <textarea v-model="draft" class="json-editor" spellcheck="false"></textarea>
-      <p v-if="error" class="json-error">{{ error }}</p>
       <div class="modal-actions">
         <BaseButton @click="editing = ''">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="busy" @click="saveEditor">{{ t("customJson.save") }}</BaseButton>
@@ -179,7 +171,6 @@ async function create() {
       <label class="field-label">{{ t("customJson.fileName") }}</label>
       <input v-model="newName" class="field-input" :placeholder="t('customJson.namePlaceholder')" spellcheck="false"
         @keyup.enter="create" />
-      <p v-if="error" class="json-error">{{ error }}</p>
       <div class="modal-actions">
         <BaseButton @click="creating = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="busy || !newName.trim()" @click="create">{{ t("customJson.create") }}</BaseButton>

@@ -21,7 +21,7 @@ use mml_cloud::storage::SyncStore;
 use crate::windows::resource::parse_instance;
 
 fn key(error: mml_cloud::Error) -> String {
-    error.key.to_string()
+    error.text()
 }
 
 /// 按服务器条目构建一份网盘实例目录
@@ -216,6 +216,8 @@ pub(super) async fn status(
         enabled: status.enabled,
         used: status.used,
         quota: status.quota,
+        // 由调用方按实例的运行状态回填，网盘这边拿不到
+        running: false,
         instance: match &status.config {
             Some(item) => CloudInstanceDto {
                 exists: true,
@@ -234,6 +236,8 @@ pub(super) async fn status(
             .worlds
             .into_iter()
             .map(|world| CloudWorldDto {
+                // 网盘后端按目录名定位，没有单独的云端 uuid
+                uuid: String::new(),
                 name: world.name,
                 time: world.time,
                 files: 0,

@@ -7,6 +7,7 @@ import InstanceSelect from "../../components/InstanceSelect.vue";
 import { api, onCloudServerChange } from "../../lib/api";
 import { commands, type CloudServerDto, type InstanceInfoDto } from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
+import { showError } from "../../lib/errorDialog";
 import { openWindow, targetUuid } from "../windowManager";
 import { useInstanceChange } from "../../composables/useInstanceChange";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
@@ -26,7 +27,6 @@ const selectedKind = computed(
 const uuid = ref(targetUuid() ?? "");
 const serverId = ref("");
 const busy = ref(false);
-const error = ref("");
 const panelKey = ref(0);
 const { track } = useUnlisteners();
 let ready = false;
@@ -40,7 +40,7 @@ async function load() {
   try {
     servers.value = await commands.settings.cloudServers();
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   }
   if (!uuid.value || !instances.value.some((item) => item.uuid === uuid.value)) {
     uuid.value = instances.value[0]?.uuid ?? "";
@@ -74,13 +74,12 @@ async function bind() {
   if (!ready || !uuid.value || !serverId.value) return;
   if (!syncServers.value.some((server) => server.id === serverId.value)) return;
   busy.value = true;
-  error.value = "";
   try {
     await commands.cloud.selectServer(uuid.value, serverId.value);
     // 选中项在 load 里被换掉也要重建：面板不能留着上一台服务器的容量与存档
     panelKey.value += 1;
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     busy.value = false;
   }
@@ -125,7 +124,6 @@ onMounted(() => {
       <p v-else-if="!serverId" class="cloud-empty empty-tip">{{ t("cloud.noServerSelected") }}</p>
       <CloudPanel v-else :key="panelKey" :uuid="uuid" :server-id="serverId" :kind="selectedKind"
         @busy="busy = $event" />
-      <p v-if="error" class="cloud-empty cloud-error text-ctl text-red" role="alert">{{ error }}</p>
     </div>
   </WindowFrame>
 </template>

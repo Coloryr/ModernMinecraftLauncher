@@ -55,6 +55,7 @@ export type CloudConfigFileDto = {
 };
 
 export type CloudWorldDto = {
+  uuid: string,
   name: string,
   time: string,
   files: number,
@@ -78,6 +79,7 @@ export type CloudStatusDto = {
   quota: number,
   instance: CloudInstanceDto,
   worlds: CloudWorldDto[],
+  running: boolean,
 };
 
 export type CloudServerStatusDto = {

@@ -3,7 +3,7 @@
 //! 本地存档保留原目录名，云端按 cloud_save.json 里的 uuid 归档。
 
 use super::{
-    links::{client, icon_url, is_storage, normalize, server_entry},
+    links::{client, is_storage, normalize, server_entry},
     ops::begin_op,
     storage as cloud_storage,
 };
@@ -57,12 +57,15 @@ pub async fn resource_cloud_transfer(
     config: CloudConfigDto,
     name: String,
     direction: String,
+    save: String,
 ) -> Result<bool, String> {
     let config = normalize(config)?;
     if !matches!(direction.as_str(), "upload" | "download" | "delete") {
         return Err("err.cloudProtocol".into());
     }
-    mml_cloud::archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    // 界面给的云端存档 uuid：本机没绑定过这份存档时只能靠它定位
+    let known = save.trim().to_string();
+    mml_cloud::archive::validate_name(&name).map_err(|error| error.text())?;
     let entry = server_entry(&config)?;
     if is_storage(&entry) {
         let task = instance_task::begin(&uuid)?;
@@ -106,17 +109,21 @@ pub async fn resource_cloud_transfer(
             let request = async {
                 match direction.as_str() {
                     "upload" => {
-                        // 首次上传分配 uuid，之后一直复用它
-                        let meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
-                            .map_err(|error| error.key.to_string())?;
+                        // 首次上传分配 uuid，之后一直复用它；界面带来了云端那份的 uuid 就沿用
+                        let mut meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
+                            .map_err(|error| error.text())?;
+                        if !known.is_empty() && meta.uuid != known {
+                            meta.uuid = known.clone();
+                            meta.write(&dir).map_err(|error| error.text())?;
+                        }
                         let mut index = mml_cloud::saves::SaveIndex::read(&base);
                         index.bind(&meta.uuid, &name);
-                        index.write(&base).map_err(|error| error.key.to_string())?;
+                        index.write(&base).map_err(|error| error.text())?;
                         // 大存档按包分批：第一包重建云端副本，其余追加增量
                         let changed = client
                             .upload_save(&config.remote_uuid, &meta.uuid, &name, &dir)
                             .await
-                            .map_err(|error| error.key.to_string())?;
+                            .map_err(|error| error.text())?;
                         Ok(changed)
                     }
                     "download" => {
@@ -125,6 +132,13 @@ pub async fn resource_cloud_transfer(
                                 let index = mml_cloud::saves::SaveIndex::read(&base);
                                 index.uuid_of(&name).map(|uuid| mml_cloud::saves::SaveMeta {
                                     uuid: uuid.to_string(),
+                                    name: name.clone(),
+                                })
+                            })
+                            .or_else(|| {
+                                // 本机还没有这份存档：用界面上云端那份的 uuid
+                                (!known.is_empty()).then(|| mml_cloud::saves::SaveMeta {
+                                    uuid: known.clone(),
                                     name: name.clone(),
                                 })
                             })
@@ -138,22 +152,33 @@ pub async fn resource_cloud_transfer(
                             let target =
                                 mml_cloud::backup::backup_path(&backup_root, &meta.uuid, stamp);
                             mml_cloud::backup::archive_save(&dir, &target)
-                                .map_err(|error| error.key.to_string())?;
+                                .map_err(|error| error.text())?;
                         }
                         // 大存档按文件清单逐个取，只下载变化的文件
                         let changed = client
                             .download_save(&config.remote_uuid, &meta.uuid, &dir)
                             .await
-                            .map_err(|error| error.key.to_string())?;
+                            .map_err(|error| error.text())?;
                         Ok(changed)
                     }
                     _ => {
-                        let meta = mml_cloud::saves::SaveMeta::read(&dir)
-                            .ok_or_else(|| "err.cloudMissing".to_string())?;
+                        // 删云端不需要本地目录：优先用界面给的 uuid，其次查本机身份
+                        let save = if known.is_empty() {
+                            mml_cloud::saves::SaveMeta::read(&dir)
+                                .map(|meta| meta.uuid)
+                                .or_else(|| {
+                                    mml_cloud::saves::SaveIndex::read(&base)
+                                        .uuid_of(&name)
+                                        .map(str::to_string)
+                                })
+                                .ok_or_else(|| "err.cloudMissing".to_string())?
+                        } else {
+                            known.clone()
+                        };
                         client
-                            .delete_save(&config.remote_uuid, &meta.uuid)
+                            .delete_save(&config.remote_uuid, &save)
                             .await
-                            .map_err(|error| error.key.to_string())?;
+                            .map_err(|error| error.text())?;
                         Ok(true)
                     }
                 }
@@ -183,30 +208,35 @@ pub async fn resource_cloud_list_backups(
     uuid: String,
     config: CloudConfigDto,
     name: String,
+    save: String,
 ) -> Result<Vec<CloudBackupDto>, String> {
     parse_instance(&uuid)?;
     let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
+    let save = match save.trim() {
+        "" => save_uuid(&uuid, &name)?,
+        known => known.to_string(),
+    };
     let client = client(&config)?;
     let op = begin_op();
     let token = op.token();
-    let request = client.world_backups(&config.remote_uuid, &name);
+    let request = client.save_backups(&config.remote_uuid, &save);
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
         result = request => result
             .map(|list| {
                 list.into_iter()
                     .map(|backup| CloudBackupDto {
-                        id: backup.id,
+                        id: backup.name,
                         time: backup.time,
                         note: backup.note,
                         size: backup.size,
-                        files: backup.files,
-                        icon: icon_url(&backup.icon),
+                        files: 0,
+                        icon: String::new(),
                     })
                     .collect()
             })
-            .map_err(|error| error.key.to_string()),
+            .map_err(|error| error.text()),
     }
 }
 
@@ -229,23 +259,23 @@ pub async fn resource_cloud_upload_backup(
     note: String,
 ) -> Result<CloudBackupDto, String> {
     let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
     let save = save_uuid(&uuid, &name)?;
     let client = client(&config)?;
     let op = begin_op();
     let cancel = op.token();
     tokio::select! {
         _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-        result = client.put_save_backup(&config.remote_uuid, &save) => result
+        result = client.put_save_backup(&config.remote_uuid, &save, &name, &note) => result
             .map(|backup| CloudBackupDto {
                 id: backup.name,
-                time: String::new(),
+                time: backup.time,
                 note,
                 size: backup.size,
                 files: 0,
                 icon: String::new(),
             })
-            .map_err(|error| error.key.to_string()),
+            .map_err(|error| error.text()),
     }
 }
 
@@ -269,7 +299,7 @@ pub async fn resource_cloud_upload_local_backup(
     name: String,
 ) -> Result<CloudBackupDto, String> {
     let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
     let entry = server_entry(&config)?;
     if is_storage(&entry) {
         // 网盘没有历史备份这套（备份按存档 uuid 归档），只走 MML 服务端
@@ -283,6 +313,11 @@ pub async fn resource_cloud_upload_local_backup(
     if !dir.is_dir() {
         return Err("err.cloudMissing".into());
     }
+    // 运行中不许打包：游戏还在往 region 里写，打出来的备份可能是半截的
+    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    if mml_game::is_running(&id) {
+        return Err(err_keys::INSTANCE_RUNNING.to_string());
+    }
     let task = instance_task::begin(&uuid)?;
     let client = client(&config)?;
     let remote = config.remote_uuid.clone();
@@ -295,11 +330,11 @@ pub async fn resource_cloud_upload_local_backup(
         runtime.block_on(async move {
             // 没上传过存档的本地目录先分配一个云端 uuid，之后上传存档会复用它
             let meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
-                .map_err(|error| error.key.to_string())?;
+                .map_err(|error| error.text())?;
             let mut index = mml_cloud::saves::SaveIndex::read(&base);
             index.bind(&meta.uuid, &name);
-            index.write(&base).map_err(|error| error.key.to_string())?;
-            let manifest = archive::scan(&dir).map_err(|error| error.key.to_string())?;
+            index.write(&base).map_err(|error| error.text())?;
+            let manifest = archive::scan(&dir).map_err(|error| error.text())?;
             if manifest.is_empty() {
                 return Err("err.cloudMissing".to_string());
             }
@@ -307,19 +342,19 @@ pub async fn resource_cloud_upload_local_backup(
             let temp = std::env::temp_dir().join(format!("mml-backup-{}.zip", Uuid::new_v4()));
             let result = async {
                 archive::zip_manifest_to(&dir, &manifest, &temp)
-                    .map_err(|error| error.key.to_string())?;
+                    .map_err(|error| error.text())?;
                 tokio::select! {
                     _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-                    result = client.put_save_backup_file(&remote, &meta.uuid, &temp) => result
+                    result = client.put_save_backup_file(&remote, &meta.uuid, &name, &temp) => result
                         .map(|backup| CloudBackupDto {
                             id: backup.name,
-                            time: String::new(),
+                            time: backup.time,
                             note: String::new(),
                             size: backup.size,
                             files: 0,
                             icon: String::new(),
                         })
-                        .map_err(|error| error.key.to_string()),
+                        .map_err(|error| error.text()),
                 }
             }
             .await;
@@ -348,12 +383,17 @@ pub async fn resource_cloud_download_backup(
     config: CloudConfigDto,
     name: String,
     id: String,
+    save: String,
 ) -> Result<(), String> {
     let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
     let task = instance_task::begin(&uuid)?;
     let sync_id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(sync_id)?;
+    let save = match save.trim() {
+        "" => save_uuid(&uuid, &name)?,
+        known => known.to_string(),
+    };
     let (root, backups) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
     let op = begin_op();
@@ -362,12 +402,32 @@ pub async fn resource_cloud_download_backup(
     tauri::async_runtime::spawn_blocking(move || {
         let (_task, _sync, _op) = (task, sync, op);
         runtime.block_on(async move {
-            let request =
-                client.download_world_backup(&config.remote_uuid, &name, &id, &root, &backups);
-            tokio::select! {
+            let temp = std::env::temp_dir().join(format!("mml-backup-{}.zip", Uuid::new_v4()));
+            let request = async {
+                // 覆盖前先在本机留一份压缩包
+                if root.is_dir() {
+                    let stamp = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|item| item.as_millis() as u64)
+                        .unwrap_or(0);
+                    let target = mml_cloud::backup::backup_path(&backups, &save, stamp);
+                    mml_cloud::backup::archive_save(&root, &target)
+                        .map_err(|error| error.text())?;
+                }
+                // 备份包可能有几个 GB：流式落盘再按文件还原
+                client
+                    .pull_save_backup_to(&config.remote_uuid, &save, &id, &temp)
+                    .await
+                    .map_err(|error| error.text())?;
+                mml_cloud::backup::restore_save(&temp, &root, &backups)
+                    .map_err(|error| error.text())
+            };
+            let result = tokio::select! {
                 _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-                result = request => result.map_err(|error| error.key.to_string()),
-            }
+                result = request => result,
+            };
+            let _ = std::fs::remove_file(&temp);
+            result
         })
     })
     .await
@@ -391,17 +451,21 @@ pub async fn resource_cloud_delete_backup(
     config: CloudConfigDto,
     name: String,
     id: String,
+    save: String,
 ) -> Result<(), String> {
     let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.key.to_string())?;
-    parse_instance(&uuid)?;
+    archive::validate_name(&name).map_err(|error| error.text())?;
+    let save = match save.trim() {
+        "" => save_uuid(&uuid, &name)?,
+        known => known.to_string(),
+    };
     let client = client(&config)?;
     let op = begin_op();
     let token = op.token();
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
-        result = client.delete_world_backup(&config.remote_uuid, &name, &id) =>
-            result.map_err(|error| error.key.to_string()),
+        result = client.delete_save_backup(&config.remote_uuid, &save, &id) =>
+            result.map_err(|error| error.text()),
     }
 }
 

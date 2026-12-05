@@ -318,7 +318,7 @@ function onLeave(el: Element, done: () => void) {
   position: fixed;
   /* 不盖住标题栏 */
   inset: var(--titlebar-h) 0 0 0;
-  z-index: 200;
+  z-index: 250;
   display: flex;
   align-items: center;
   justify-content: center;

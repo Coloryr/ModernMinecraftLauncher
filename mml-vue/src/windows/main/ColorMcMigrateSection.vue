@@ -11,6 +11,7 @@ import type { ColorMcInfoDto, ColorMcProgressDto, ColorMcReportDto } from "../..
 import { commands } from "../../lib/bindings";
 import { api, onColormcProgress } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
+import { showError } from "../../lib/errorDialog";
 import BaseButton from "../../components/ui/BaseButton.vue";
 
 /** ColorMC 探测结果：数据目录、命中来源与可迁移实例数 */
@@ -34,7 +35,6 @@ const progress = ref<ColorMcProgressDto | null>(null);
 /** 结果报告（非空 → 显示结果页） */
 const report = ref<ColorMcReportDto | null>(null);
 /** 失败信息（后端给的是 i18n key） */
-const error = ref("");
 
 /** 进度事件取消订阅 */
 let unlisten: (() => void) | null = null;
@@ -72,7 +72,6 @@ async function run(mode: "copy" | "move") {
   if (running.value) return;
   running.value = true;
   emit("busy", true);
-  error.value = "";
   report.value = null;
   progress.value = null;
   try {
@@ -86,7 +85,7 @@ async function run(mode: "copy" | "move") {
       void commands.windows.restartApp();
     }, RESTART_DELAY_MS);
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     unlisten?.();
     unlisten = null;
@@ -121,7 +120,6 @@ async function skip() {
     <!-- ---------- 1. 还没开始 ---------- -->
     <template v-if="!running && !report && !settled">
       <p class="warn">{{ t("colormc.hint") }}</p>
-      <p v-if="error" class="error">{{ error }}</p>
       <div class="old-actions">
         <BaseButton @click="skip">{{ t("colormc.skip") }}</BaseButton>
         <BaseButton @click="run('copy')">{{ t("colormc.copy") }}</BaseButton>

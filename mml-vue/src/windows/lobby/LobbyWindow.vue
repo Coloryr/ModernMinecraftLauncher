@@ -60,7 +60,6 @@ const room = ref("");
 const selectedNodes = ref<string[]>([]);
 const busy = ref(false);
 const loading = ref(true);
-const error = ref("");
 /** 本机实时检测到的局域网游戏 */
 const localGames = computed(() => view.value?.localGames ?? []);
 /** 实时扫描是否开着 */
@@ -311,9 +310,9 @@ async function poll(ticket: number) {
   if (!active || ticket !== generation) return;
   try {
     const next = await commands.lobby.status();
-    if (active && ticket === generation) { applyView(next); error.value = ""; }
+    if (active && ticket === generation) { applyView(next);  }
   } catch (cause) {
-    if (active && ticket === generation) error.value = tErr(cause);
+    if (active && ticket === generation) showError(tErr(cause));
   } finally {
     if (active && ticket === generation) timer = setTimeout(() => void poll(ticket), 700);
   }
@@ -325,7 +324,6 @@ async function activate() {
   active = true;
   const ticket = ++generation;
   loading.value = true;
-  error.value = "";
   view.value = null;
   busy.value = false;
   try {
@@ -336,7 +334,7 @@ async function activate() {
     await loadFrpKeys();
     void poll(ticket);
   } catch (cause) {
-    if (active && ticket === generation) error.value = tErr(cause);
+    if (active && ticket === generation) showError(tErr(cause));
   } finally {
     if (active && ticket === generation) loading.value = false;
   }
@@ -362,14 +360,12 @@ async function run(operation: () => Promise<unknown>) {
   if (busy.value) return;
   const ticket = generation;
   busy.value = true;
-  error.value = "";
   try {
     await operation();
     const next = await commands.lobby.status();
     if (active && ticket === generation) applyView(next);
   } catch (cause) {
     if (active && ticket === generation) {
-      error.value = tErr(cause);
       showError(tErr(cause));
     }
   } finally {
@@ -426,7 +422,6 @@ async function fetchTunnels(kind: "natfrp" | "openfrp") {
   if (!credential) return;
   busy.value = true;
   fetchingKind.value = kind;
-  error.value = "";
   try {
     // 只给 OpenFrp 密钥时节点与账户接口用不了，只拉隧道
     if (kind === "openfrp" && openfrpTokenMode.value) {
@@ -453,7 +448,7 @@ async function fetchTunnels(kind: "natfrp" | "openfrp") {
       void pingOpenfrpNodes();
     }
   } catch (cause) {
-    error.value = tErr(cause);
+    showError(tErr(cause));
   } finally {
     busy.value = false;
     fetchingKind.value = "";
@@ -471,13 +466,11 @@ async function refreshAccount(kind: "natfrp" | "openfrp") {
   if (!credential) return;
   busy.value = true;
   refreshingAccount.value = kind;
-  error.value = "";
   try {
     const account = await commands.lobby.frpAccount(kind, credential);
     if (kind === "natfrp") natfrpAccount.value = account;
     else openfrpAccount.value = account;
   } catch (cause) {
-    error.value = tErr(cause);
     showError(tErr(cause));
   } finally {
     busy.value = false;
@@ -542,7 +535,6 @@ async function removeTunnel() {
     pending.kind === "natfrp" ? natfrpToken.value.trim() : openfrpAuth.value.trim();
   if (!credential) return;
   busy.value = true;
-  error.value = "";
   try {
     const list = await commands.lobby.frpDelete(pending.kind, credential, pending.tunnel.id);
     if (pending.kind === "natfrp") {
@@ -555,7 +547,6 @@ async function removeTunnel() {
     deletePick.value = null;
     showToast(t("lobby.frp.deleted", { name: pending.tunnel.name }));
   } catch (cause) {
-    error.value = tErr(cause);
     showError(tErr(cause));
   } finally {
     busy.value = false;
@@ -583,7 +574,6 @@ async function loginOpenfrp() {
   if (busy.value) return;
   busy.value = true;
   loggingIn.value = true;
-  error.value = "";
   try {
     const authorization = await commands.lobby.frpLogin();
     openfrpAuth.value = authorization;
@@ -593,7 +583,6 @@ async function loginOpenfrp() {
     busy.value = false;
     await fetchTunnels("openfrp");
   } catch (cause) {
-    error.value = tErr(cause);
     showError(tErr(cause));
   } finally {
     busy.value = false;
@@ -646,7 +635,6 @@ async function createTunnel(kind: "natfrp" | "openfrp") {
     note: "",
   };
   creating.value = true;
-  error.value = "";
   try {
     const list = await commands.lobby.frpCreate(kind, credential, tunnel);
     if (kind === "natfrp") {
@@ -658,7 +646,6 @@ async function createTunnel(kind: "natfrp" | "openfrp") {
     }
     showToast(t("lobby.frp.created", { name: tunnel.name }));
   } catch (cause) {
-    error.value = tErr(cause);
     showError(tErr(cause));
   } finally {
     creating.value = false;
@@ -827,7 +814,6 @@ onBeforeUnmount(deactivate);
       <div class="lobby-content min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]">
         <div class="page-scope mx-auto flex w-full max-w-[780px] flex-col gap-3.5 px-6 py-5">
           <p v-if="loading" role="status">{{ t('lobby.verifying') }}</p>
-          <p v-if="error" class="error text-red [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
 
           <template v-if="view && !loading">
             <template v-if="section === 'local'">

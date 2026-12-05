@@ -84,6 +84,14 @@ export function useInstanceDrag(deps: DragDeps) {
   let dragPointerId: number | null = null;
   let dragStartX = 0;
   let dragStartY = 0;
+  /** 边缘自动滚动：目标列表、方向（-1 上 / 1 下 / 0 停）与帧循环句柄 */
+  let edgeList: HTMLElement | null = null;
+  let edgeDir = 0;
+  let edgeFrame = 0;
+  /** 上一帧的时间戳，单位毫秒；按真实帧间隔换算速度，高刷屏上不会快一倍 */
+  let edgeLastFrame = 0;
+  /** 最近一次指针位置：指针停着不动时也要按它算滚速与落点 */
+  let lastPointer: { x: number; y: number } | null = null;
   /** 拖拽结束后抑制紧随的 click（避免误触选择 / 折叠） */
   let suppressClick = false;
 
@@ -131,6 +139,8 @@ export function useInstanceDrag(deps: DragDeps) {
 
   /** 清掉本次拖拽的全部状态与 body 上的拖拽标记 */
   function resetDrag() {
+    stopEdgeScroll();
+    lastPointer = null;
     dragPointerId = null;
     dragCandidate.value = null;
     dragActive.value = null;
@@ -140,23 +150,93 @@ export function useInstanceDrag(deps: DragDeps) {
     document.body.classList.remove("drag-active");
   }
 
-  /** 按指针位置算插入位置 */
+  /** 按指针事件算插入位置 */
   function updateDragInsert(e: PointerEvent) {
+    lastPointer = { x: e.clientX, y: e.clientY };
+    updateDragInsertAt(e.clientX, e.clientY);
+  }
+
+  /**
+   * 指针停在列表上 / 下边缘时持续滚列表
+   *
+   * 只在 pointermove 里滚一下的话，指针一停就断了；这里每帧滚一点，
+   * 越贴近边缘越快，占位也跟着重新算。
+   */
+  function stepEdgeScroll(now: number) {
+    edgeFrame = 0;
+    const list = edgeList;
+    const pointer = lastPointer;
+    if (!dragActive.value || !list || edgeDir === 0 || !pointer) {
+      edgeLastFrame = 0;
+      return;
+    }
+    const rect = list.getBoundingClientRect();
+    // 边缘热区，单位 px；越靠近边缘滚得越快
+    const threshold = 40;
+    const dist = edgeDir < 0
+      ? Math.max(0, pointer.y - rect.top)
+      : Math.max(0, rect.bottom - pointer.y);
+    if (dist >= threshold) {
+      edgeDir = 0;
+      edgeLastFrame = 0;
+      return;
+    }
+    // 60–300px/s，按真实帧间隔换算：贴边也不窜，高刷屏上速度一致
+    const pxPerSec = 60 + ((threshold - dist) / threshold) * 240;
+    const dt = edgeLastFrame ? Math.min(now - edgeLastFrame, 50) : 16.7;
+    edgeLastFrame = now;
+    const before = list.scrollTop;
+    list.scrollTop = before + (edgeDir * pxPerSec * dt) / 1000;
+    if (list.scrollTop !== before) updateDragInsertAt(pointer.x, pointer.y);
+    if (edgeDir !== 0) edgeFrame = requestAnimationFrame(stepEdgeScroll);
+  }
+
+  /**
+   * 按指针与列表边缘的距离决定继续向上还是向下滚
+   *
+   * - `list`: 列表滚动容器
+   * - `y`: 指针纵坐标
+   */
+  function trackEdgeScroll(list: HTMLElement, y: number) {
+    edgeList = list;
+    const rect = list.getBoundingClientRect();
+    const threshold = 40;
+    if (y < rect.top + threshold) edgeDir = -1;
+    else if (y > rect.bottom - threshold) edgeDir = 1;
+    else edgeDir = 0;
+    if (edgeDir !== 0 && !edgeFrame) {
+      // 重新进入热区时从零计时：上一轮留下的旧时间戳会让第一帧按很久的间隔算
+      edgeLastFrame = 0;
+      edgeFrame = requestAnimationFrame(stepEdgeScroll);
+    }
+  }
+
+  /** 停掉边缘滚动，松手 / 换窗口时用 */
+  function stopEdgeScroll() {
+    if (edgeFrame) cancelAnimationFrame(edgeFrame);
+    edgeFrame = 0;
+    edgeDir = 0;
+    edgeList = null;
+    edgeLastFrame = 0;
+  }
+
+  /**
+   * 按指针坐标算插入位置
+   *
+   * - `x`: 指针横坐标
+   * - `y`: 指针纵坐标
+   */
+  function updateDragInsertAt(x: number, y: number) {
     const active = dragActive.value;
     if (!active) return;
-    const el = elementBeneathShield(e.clientX, e.clientY);
+    const el = elementBeneathShield(x, y);
     // 靠近分组列表边缘自动滚动，方便投放到远处的分组。
     // 粘滞分组头盖在列表顶部、本身不在滚动容器里，只按 closest 找会拿不到容器，往上拖时就不滚了
     const listEl = (el?.closest?.(".group-list") ??
       el?.closest?.(".sidebar")?.querySelector?.(".group-list") ??
       null) as HTMLElement | null;
-    if (listEl) {
-      const rect = listEl.getBoundingClientRect();
-      // 边缘热区，单位 px
-      const threshold = 40;
-      if (e.clientY < rect.top + threshold) listEl.scrollTop -= 10;
-      else if (e.clientY > rect.bottom - threshold) listEl.scrollTop += 10;
-    }
+    if (listEl) trackEdgeScroll(listEl, y);
+    else stopEdgeScroll();
     if (active.kind === "instance") {
       const groupEl = (el?.closest?.("[data-group]") ?? null) as HTMLElement | null;
       if (!groupEl) {
@@ -187,8 +267,8 @@ export function useInstanceDrag(deps: DragDeps) {
         // 向右占满后是平铺网格：同一行里按横坐标分左右；普通列表行按纵坐标分上下。
         // 网格里还用纵坐标分的话，指针左右移动时落点几乎不动，看起来就是"闪"。
         const after = hit.closest(".inst-grid")
-          ? e.clientX > rect.left + rect.width / 2
-          : e.clientY > rect.top + rect.height / 2;
+          ? x > rect.left + rect.width / 2
+          : y > rect.top + rect.height / 2;
         setIndex(Number(hit.dataset.idx) + (after ? 1 : 0));
         return;
       }
@@ -207,8 +287,8 @@ export function useInstanceDrag(deps: DragDeps) {
         const rect = row.getBoundingClientRect();
         const at = Number(row.dataset.idx ?? 0);
         const before = horizontal
-          ? e.clientY < rect.top || (e.clientY < rect.bottom && e.clientX < rect.left + rect.width / 2)
-          : e.clientY < rect.top + rect.height / 2;
+          ? y < rect.top || (y < rect.bottom && x < rect.left + rect.width / 2)
+          : y < rect.top + rect.height / 2;
         if (before) {
           index = at;
           break;
@@ -224,7 +304,7 @@ export function useInstanceDrag(deps: DragDeps) {
         : 0;
       for (const header of headers) {
         const rect = header.getBoundingClientRect();
-        if (e.clientY < rect.top + rect.height / 2) {
+        if (y < rect.top + rect.height / 2) {
           index = Number(header.dataset.gi ?? 0);
           break;
         }

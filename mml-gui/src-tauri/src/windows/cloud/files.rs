@@ -102,7 +102,7 @@ pub(crate) async fn upload(
             cloud::Kind::Mml => super::links::client(config)?
                 .put_file(&config.remote_uuid, &relative, bytes)
                 .await
-                .map_err(|error| error.key.to_string())?,
+                .map_err(|error| error.text())?,
             _ => cloud_storage::put_stored_file(uuid, config, entry, &relative, bytes).await?,
         }
     }
@@ -114,7 +114,7 @@ pub(crate) async fn upload(
         cloud::Kind::Mml => super::links::client(config)?
             .put_files(&config.remote_uuid, &list)
             .await
-            .map_err(|error| error.key.to_string())?,
+            .map_err(|error| error.text())?,
         _ => cloud_storage::put_files(uuid, config, entry, &list).await?,
     }
     Ok(true)
@@ -138,7 +138,7 @@ pub(crate) async fn upload_online_info(
         cloud::Kind::Mml => super::links::client(config)?
             .put_modinfo(&config.remote_uuid, bytes)
             .await
-            .map_err(|error| error.key.to_string())?,
+            .map_err(|error| error.text())?,
         _ => cloud_storage::put_modinfo(uuid, config, entry, bytes).await?,
     }
     Ok(())
@@ -164,7 +164,7 @@ pub(crate) async fn download(
         cloud::Kind::Mml => super::links::client(config)?
             .get_files(&config.remote_uuid)
             .await
-            .map_err(|error| error.key.to_string())?,
+            .map_err(|error| error.text())?,
         _ => cloud_storage::read_files(uuid, config, entry).await?,
     };
     let Some(list) = list else {
@@ -174,16 +174,16 @@ pub(crate) async fn download(
         cloud::Kind::Mml => super::links::client(config)?
             .get_modinfo(&config.remote_uuid)
             .await
-            .map_err(|error| error.key.to_string())?
+            .map_err(|error| error.text())?
             .map(|bytes| ModFileInfoList::from_bytes(&bytes))
             .transpose()
-            .map_err(|error| error.key.to_string())?
+            .map_err(|error| error.text())?
             .unwrap_or_default(),
         _ => cloud_storage::read_modinfo(uuid, config, entry)
             .await?
             .map(|bytes| ModFileInfoList::from_bytes(&bytes))
             .transpose()
-            .map_err(|error| error.key.to_string())?
+            .map_err(|error| error.text())?
             .unwrap_or_default(),
     };
 
@@ -214,7 +214,7 @@ pub(crate) async fn download(
                 cloud::Kind::Mml => super::links::client(config)?
                     .get_file(&config.remote_uuid, &item.path)
                     .await
-                    .map_err(|error| error.key.to_string())?
+                    .map_err(|error| error.text())?
                     .ok_or_else(|| "err.cloudMissing".to_string())?,
                 _ => cloud_storage::read_stored_file(uuid, config, entry, &item.path)
                     .await?

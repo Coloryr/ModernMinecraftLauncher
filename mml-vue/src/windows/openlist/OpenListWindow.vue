@@ -9,6 +9,7 @@ import { commands, type OneDriveAccountDto, type OpenListNodeDto, type OpenListR
 import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { showToast } from "../../lib/toast";
+import { showError } from "../../lib/errorDialog";
 import { openWindow } from "../windowManager";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 
@@ -35,7 +36,6 @@ const source = computed(() => sources.value.find((item) => item.id === serverId.
 const path = ref("/");
 const nodes = ref<OpenListNodeDto[]>([]);
 const busy = ref(false);
-const error = ref("");
 const loading = ref(false);
 const recordOpen = ref(false);
 const recordName = ref("");
@@ -57,7 +57,7 @@ async function loadServers() {
       commands.settings.onedriveAccounts(),
     ]);
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   }
   if (!sources.value.some((item) => item.id === serverId.value)) {
     serverId.value = sources.value[0]?.id ?? "";
@@ -91,7 +91,6 @@ async function loadPath() {
     return;
   }
   loading.value = true;
-  error.value = "";
   try {
     const result = source.value?.kind === "onedrive"
       ? await commands.onedrive.list(rawId(), path.value)
@@ -99,7 +98,7 @@ async function loadPath() {
     nodes.value = result.nodes;
   } catch (reason) {
     nodes.value = [];
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     loading.value = false;
   }
@@ -117,7 +116,6 @@ async function enter(node: OpenListNodeDto) {
 async function download(node: OpenListNodeDto) {
   if (busy.value) return;
   busy.value = true;
-  error.value = "";
   try {
     const file = source.value?.kind === "onedrive"
       ? await commands.onedrive.download(rawId(), node.path)
@@ -128,7 +126,7 @@ async function download(node: OpenListNodeDto) {
       showToast(t("openlist.downloaded", { name: file.name, path: file.path }));
     }
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     busy.value = false;
   }
@@ -136,7 +134,6 @@ async function download(node: OpenListNodeDto) {
 
 /** 打开「新建实例」弹窗：顺手清掉上一次浏览 / 下载留下的错误，别让旧提示落进这个弹窗 */
 function openRecord() {
-  error.value = "";
   recordOpen.value = true;
 }
 
@@ -144,7 +141,6 @@ function openRecord() {
 async function createRecord() {
   if (!recordName.value.trim() || recordBusy.value) return;
   recordBusy.value = true;
-  error.value = "";
   try {
     const record = source.value?.kind === "onedrive"
       ? await commands.onedrive.createInstance(rawId(), recordName.value.trim())
@@ -154,7 +150,7 @@ async function createRecord() {
     showToast(t("openlist.instanceCreated", { name: record.name }));
     await showRecords();
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     recordBusy.value = false;
   }
@@ -164,14 +160,13 @@ async function createRecord() {
 async function showRecords() {
   recordsOpen.value = true;
   recordsLoading.value = true;
-  error.value = "";
   try {
     records.value = source.value?.kind === "onedrive"
       ? await commands.onedrive.instances(rawId())
       : await commands.openlist.instances(rawId());
   } catch (reason) {
     records.value = [];
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     recordsLoading.value = false;
   }
@@ -260,7 +255,6 @@ onMounted(async () => {
         <span class="field-hint">{{ t("openlist.archiveHint") }}</span>
         <p v-if="busy" class="field-hint" role="status">{{ t("openlist.downloading") }}</p>
       </div>
-      <p v-if="error" class="text-ctl text-red" role="alert">{{ error }}</p>
     </div>
 
     <BaseModal v-if="recordOpen" :title="t('openlist.newInstanceTitle')" :close-disabled="recordBusy"
@@ -274,7 +268,6 @@ onMounted(async () => {
           {{ t("openlist.create") }}
         </BaseButton>
       </div>
-      <p v-if="error" class="text-ctl text-red mt-3" role="alert">{{ error }}</p>
     </BaseModal>
 
     <BaseModal v-if="recordsOpen" :title="t('openlist.instancesTitle')" @close="recordsOpen = false">
@@ -288,7 +281,6 @@ onMounted(async () => {
           <span class="text-meta text-dim">{{ formatTime(Date.parse(record.created)) }}</span>
         </article>
       </div>
-      <p v-if="error" class="text-ctl text-red mt-3" role="alert">{{ error }}</p>
     </BaseModal>
   </WindowFrame>
 </template>

@@ -7,3 +7,10 @@
   font-size: 12.5px;
   color: var(--text-dim);
 }
+
+/* 分组下拉打开时把筛选卡抬到结果列表之上：毛玻璃模式下卡片带 backdrop-filter，
+   自己就是一个层叠上下文，卡里的下拉跳不出去，会被下面的列表盖住 */
+.modpack-top.is-drop-open {
+  position: relative;
+  z-index: 2;
+}

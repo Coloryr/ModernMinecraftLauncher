@@ -25,7 +25,6 @@ const {
   percent,
   progress,
   result,
-  error,
   modChanges,
   packChanges,
 } = ctx;
@@ -126,7 +125,6 @@ const {
         </div>
       </template>
 
-      <p v-if="error" class="si-error">{{ error }}</p>
     </section>
   </section>
 </template>

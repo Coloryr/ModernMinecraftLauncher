@@ -15,6 +15,7 @@ import { api } from "../../../../lib/api";
 import { copyText } from "../../../../lib/clipboard";
 import { t, tErr } from "../../../../lib/i18n";
 import { showToast } from "../../../../lib/toast";
+import { showError } from "../../../../lib/errorDialog";
 import { openWindow } from "../../../windowManager";
 import SettingsGroup from "../SettingsGroup.vue";
 
@@ -31,7 +32,6 @@ const checking = ref(false);
 const addOpen = ref(false);
 const kind = ref<Kind>("mml");
 const busy = ref(false);
-const error = ref("");
 const removing = ref<CloudServerDto | null>(null);
 
 // MML：名称可选，key 是 mmlcloud:// 连接链接
@@ -71,7 +71,7 @@ async function load(force = false) {
   try {
     servers.value = await commands.settings.cloudServers();
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
     return;
   }
   await loadStatuses(force);
@@ -92,7 +92,7 @@ async function loadStatuses(force = false) {
     const list = await commands.settings.cloudServerStatuses(force);
     statuses.value = new Map(list.map((item) => [item.id, item]));
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     checking.value = false;
   }
@@ -162,7 +162,6 @@ function openAdd() {
   olToken.value = "";
   olUser.value = "";
   olPass.value = "";
-  error.value = "";
   addOpen.value = true;
 }
 
@@ -184,7 +183,6 @@ function stopLogin() {
 async function submit() {
   if (busy.value) return;
   busy.value = true;
-  error.value = "";
   try {
     if (kind.value === "mml") {
       if (!mmlKey.value.trim()) return;
@@ -206,7 +204,7 @@ async function submit() {
     addOpen.value = false;
     showToast(t("winSettings.cloudAdded"));
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     busy.value = false;
   }
@@ -245,12 +243,12 @@ async function pollLogin(interval: number) {
       showToast(t("winSettings.cloudAdded"));
     } else if (result.status === "expired") {
       stopLogin();
-      error.value = t("winSettings.onedriveExpired");
+      showError(t("winSettings.onedriveExpired"));
     } else {
       schedulePoll(result.status === "slow" ? interval + 5 : interval);
     }
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   }
 }
 
@@ -258,14 +256,13 @@ async function remove() {
   const server = removing.value;
   if (!server) return;
   busy.value = true;
-  error.value = "";
   try {
     await commands.settings.cloudRemoveServer(server.id);
     removing.value = null;
     await load();
     showToast(t("winSettings.cloudRemoved"));
   } catch (reason) {
-    error.value = tErr(reason);
+    showError(tErr(reason));
   } finally {
     busy.value = false;
   }
@@ -356,7 +353,6 @@ onDeactivated(() => {
       </article>
     </div>
 
-    <p v-if="error && !addOpen" class="error-text mt-3" role="alert">{{ error }}</p>
   </SettingsGroup>
 
   <BaseModal v-if="addOpen" :title="t('winSettings.cloudAddServer')" :closable="false"
@@ -404,7 +400,6 @@ onDeactivated(() => {
         <p class="modal-text">{{ t("winSettings.cloudOnedriveHint") }}</p>
       </template>
 
-      <p v-if="error" class="error-text" role="alert">{{ error }}</p>
     </div>
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="closeAdd">{{ t("actions.cancel") }}</BaseButton>

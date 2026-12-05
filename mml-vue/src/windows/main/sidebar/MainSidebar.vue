@@ -213,8 +213,7 @@ const LIST_PAD_TOP = 2;
 /** 占满时的一格：添加行、实例行、拖拽落点占位 */
 type GridCell =
   | { kind: "add" }
-  | { kind: "instance"; idx: number; inst: InstanceInfoDto }
-  | { kind: "ghost" };
+  | { kind: "instance"; idx: number; inst: InstanceInfoDto; last?: boolean };
 
 /** 虚拟列表的一行 */
 type Row =
@@ -223,7 +222,7 @@ type Row =
   | { kind: "add"; key: string; gi: number; groupId: string }
   | { kind: "inst"; key: string; gi: number; group: GroupView; idx: number; inst: InstanceInfoDto }
   | { kind: "ghost-inst"; key: string; gi: number; groupId: string }
-  | { kind: "grid"; key: string; gi: number; groupId: string; cells: GridCell[] };
+  | { kind: "grid"; key: string; gi: number; groupId: string; cells: GridCell[]; dropEnd?: boolean };
 
 /** 滚动容器（VirtualList 的根），按行滚动都通过它 */
 const listRef = ref<{
@@ -428,8 +427,12 @@ watch(
  *
  * 见 [`Row`] 里的 grid 行
  */
-function chunkGridCells(cells: GridCell[], key: string, gi: number): Row[] {
-  const out: Row[] = [];
+function chunkGridCells(
+  cells: GridCell[],
+  key: string,
+  gi: number,
+): Extract<Row, { kind: "grid" }>[] {
+  const out: Extract<Row, { kind: "grid" }>[] = [];
   const cols = Math.max(1, columns.value);
   for (let i = 0; i < cells.length; i += cols) {
     out.push({
@@ -458,16 +461,17 @@ const rows = computed<Row[]>(() => {
     // 占满时整组按容器宽度切成多列行，每列仍是原来的实例行；
     // 用 layoutMaximized 而不是 props：换列要等透明度到 0，不能在点下去的一瞬间就换
     if (layoutMaximized.value) {
+      // 占满时**不抽掉被拖的格子、也不插占位格**：多列行按格子数切行，
+      // 格子一增一减就整体换行，指针下的格子跟着变，落点会来回跳。
+      // 这里保持格子表不动，落点只画在目标格边上。
       const cells: GridCell[] = [];
       if (!props.multiSelect) cells.push({ kind: "add" });
       g.items.forEach((inst, idx) => {
-        if (inst.uuid === props.draggingUuid) return;
-        // 与普通行同一口径：占位落在第 idx 个实例之前，末尾单独判一次
-        if (props.isInstInsert(g.id, idx)) cells.push({ kind: "ghost" });
-        cells.push({ kind: "instance", idx, inst });
+        cells.push({ kind: "instance", idx, inst, last: idx === g.items.length - 1 });
       });
-      if (props.isInstInsertEnd(g.id)) cells.push({ kind: "ghost" });
-      out.push(...chunkGridCells(cells, g.id, gi));
+      const chunks = chunkGridCells(cells, g.id, gi);
+      if (props.isInstInsertEnd(g.id) && chunks.length) chunks[chunks.length - 1].dropEnd = true;
+      out.push(...chunks);
       return;
     }
     if (!props.multiSelect) out.push({ kind: "add", key: "a-" + g.id, gi, groupId: g.id });
@@ -739,7 +743,8 @@ defineExpose({ scrollToInstance });
             </div>
 
             <!-- 多列行：向右占满时一组实例仍用原来的行外观，一行排多个 -->
-            <div v-else-if="row.kind === 'grid'" class="vrow vrow-grid" :style="rowStyle(row)">
+            <div v-else-if="row.kind === 'grid'" class="vrow vrow-grid" :class="{ 'drop-end': row.dropEnd }"
+              :style="rowStyle(row)">
               <div class="inst-grid grid w-full items-stretch" :style="gridStyle">
                 <template v-for="(cell, ci) in row.cells" :key="ci">
                   <button v-if="cell.kind === 'add'" class="add-inst-row"
@@ -749,19 +754,15 @@ defineExpose({ scrollToInstance });
                     </span>
                     <span class="add-inst-text">{{ t("list.add") }}</span>
                   </button>
-                  <!-- 落点占位：与实例行同尺寸，拖动时显示将插入的位置 -->
-                  <div v-else-if="cell.kind === 'ghost'" class="drop-ghost-row">
-                    <InstanceIcon :name="dragActive?.instance?.name ?? ''"
-                      :uuid="dragActive?.instance?.uuid ?? '0'" :loader="dragActive?.instance?.loader ?? ''"
-                      :size="38" />
-                    <span class="inst-name">{{ dragActive?.instance?.name ?? "" }}</span>
-                  </div>
                   <!-- 占满时的格子与列表行是同一个角色：键盘也要能选中，故带 role / tabindex -->
                   <div v-else class="inst-row" role="button" tabindex="0" :data-uuid="cell.inst.uuid" :data-idx="cell.idx"
                     :data-group="row.groupId" :class="{
                       active: selected?.uuid === cell.inst.uuid,
                       'multi-checked': multiSelect && selectedIds.has(cell.inst.uuid),
                       running: cell.inst.running,
+                      'is-dragging': cell.inst.uuid === draggingUuid,
+                      'insert-before': isInstInsert(row.groupId, cell.idx),
+                      'insert-after': cell.last && isInstInsertEnd(row.groupId),
                     }" @pointerdown="onGridPointerDown($event, cell.inst)"
                     @click="onInstClick(cell.inst, $event)" @keydown.enter.prevent="onInstClick(cell.inst)"
                     @keydown.space.prevent="onInstClick(cell.inst)"
@@ -1028,14 +1029,56 @@ defineExpose({ scrollToInstance });
 
 /* 多列行：占满时一行排多个，每个仍是原来的实例行（行高与脚本的 ROW_H 常量绑定，留在 CSS） */
 .vrow-grid {
+  position: relative;
   height: 60px;
+}
+
+/* 拖动落点：多列行不改格子数，只在目标格边上画一条强调色线。
+   原来的占位格会让整组换行、指针下的格子来回变，看着就是疯狂闪烁 */
+.inst-grid .inst-row.insert-before::before,
+.inst-grid .inst-row.insert-after::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.inst-grid .inst-row.insert-before::before {
+  left: -5px;
+}
+
+.inst-grid .inst-row.insert-after::after {
+  right: -5px;
+}
+
+/* 被拖的那一格留在原位（不抽掉才不换行），压暗表示它正在被搬 */
+.inst-grid .inst-row.is-dragging {
+  opacity: 0.35;
+}
+
+/* 落到整组末尾：最后一行的下沿再画一条，最后一行不满时也看得出来 */
+.inst-grid .inst-row.insert-after::after,
+.vrow-grid.drop-end::after {
+  background: var(--accent);
+}
+
+.vrow-grid.drop-end::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 1px;
 }
 
 /* 网格容器本身在模板上（grid w-full items-stretch） */
 
 .inst-grid .inst-row,
-.inst-grid .add-inst-row,
-.inst-grid .drop-ghost-row {
+.inst-grid .add-inst-row {
   width: 100%;
   min-width: 0;
   height: 56px;

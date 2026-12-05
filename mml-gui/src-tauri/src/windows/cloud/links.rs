@@ -95,23 +95,26 @@ fn connection(uuid: &str, server_id: Option<&str>) -> Result<CloudConfigDto, Str
             .map(|binding| (Some(binding.server), Some(binding.remote_uuid)))
             .unwrap_or((None, None)),
     };
-    let find = |server: Uuid| list
-        .mml_servers()
-        .find(|item| item.id == server)
-        .and_then(|item| item.mml());
-    let server = match server_id {
-        Some(text) => {
-            let server_id = Uuid::parse_str(text).map_err(|_| err_keys::UUID.to_string())?;
-            find(server_id).ok_or_else(|| "err.cloudNoServer".to_string())?
-        }
+    // 目标服务器：界面点名的那台优先；没点名就按绑定走，实在没有绑定再用第一台 MML 服务器。
+    // 绑定到网盘（OpenList / OneDrive）时不能落到 MML 服务器上 —— 那样自动同步会把
+    // 实例数据推到另一套后端去，云端 uuid 也对不上。
+    let target = match server_id {
+        Some(text) => Uuid::parse_str(text).map_err(|_| err_keys::UUID.to_string())?,
         None => bound_server
-            .and_then(find)
-            .or_else(|| list.mml_servers().next().and_then(|item| item.mml()))
+            .filter(|server| list.entry(*server).is_some())
+            .or_else(|| list.mml_servers().next().map(|item| item.id))
             .ok_or_else(|| "err.cloudNoServer".to_string())?,
     };
+    let entry = list
+        .entry(target)
+        .ok_or_else(|| "err.cloudNoServer".to_string())?;
     let remote = bound_remote
-        .filter(|_| bound_server == Some(server.id))
+        .filter(|_| bound_server == Some(target))
         .unwrap_or(id);
+    if is_storage(entry) {
+        return Ok(storage_config(target, remote));
+    }
+    let server = entry.mml().ok_or_else(|| "err.cloudNoServer".to_string())?;
     Ok(CloudConfigDto {
         server: server.server,
         server_key: server.server_key,
@@ -160,7 +163,7 @@ pub(crate) fn client(config: &CloudConfigDto) -> Result<Client, String> {
         server_key: config.server_key.clone(),
         client_key: config.client_key.clone(),
     })
-    .map_err(|error| error.key.to_string())
+    .map_err(|error| error.text())
 }
 
 /// 按连接参数里的服务器 id 取服务器条目
@@ -277,6 +280,11 @@ pub async fn resource_cloud_new_instance(
         .cloned()
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
     let remote = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
+    // 建云端实例要现读实例目录再传身份文件：运行中的实例先拦住，别传到一半被游戏占住
+    let _task = crate::windows::instance_task::begin(&uuid)?;
+    if mml_game::is_running(&remote) {
+        return Err(err_keys::INSTANCE_RUNNING.to_string());
+    }
     if is_storage(&entry) {
         cloud_storage::create_instance(&uuid, &entry, &remote.to_string()).await?;
         let instance = parse_instance(&uuid)?;
@@ -294,7 +302,7 @@ pub async fn resource_cloud_new_instance(
     client
         .set_enabled(&remote.to_string(), &name, true)
         .await
-        .map_err(|error| error.key.to_string())?;
+        .map_err(|error| error.text())?;
     bind_instance(&instance, id, remote);
     config.remote_uuid = remote.to_string();
     upload_initial_config(&uuid, &config, &entry).await?;
@@ -371,7 +379,7 @@ pub async fn resource_cloud_bind_instance(
     client
         .set_enabled(&remote.to_string(), &name, true)
         .await
-        .map_err(|error| error.key.to_string())?;
+        .map_err(|error| error.text())?;
     bind_instance(&instance, server, remote);
     config.remote_uuid = remote.to_string();
     Ok(config)
@@ -401,7 +409,7 @@ pub async fn resource_cloud_delete_instance(
         client(&config)?
             .delete_instance(&config.remote_uuid)
             .await
-            .map_err(|error| error.key.to_string())?;
+            .map_err(|error| error.text())?;
     }
     unbind_instance(&instance, id);
     Ok(())
@@ -420,7 +428,7 @@ pub async fn resource_cloud_delete_instance(
 pub fn resource_cloud_parse_link(uuid: String, link: String) -> Result<CloudConfigDto, String> {
     parse_instance(&uuid)?;
     let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
-    let link = mml_cloud::link::decode(&link).map_err(|error| error.key.to_string())?;
+    let link = mml_cloud::link::decode(&link).map_err(|error| error.text())?;
     let remote_uuid = if link.remote_uuid.is_empty() {
         id
     } else {

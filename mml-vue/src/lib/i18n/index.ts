@@ -73,14 +73,23 @@ export function t(key: string, params?: Record<string, string | number>): string
  * 后端 `Err(...)` 返回的是 i18n 键（`err.*`）；`t()` 对不认识的键原样返回，
  * 所以网络 / 第三方返回的普通错误串传进来也不会有副作用。
  *
- * - `e`: 后端返回的错误，通常是 i18n 键
+ * 键后面可以跟 `|细节`（云同步这类把服务端原始异常带回来的地方），
+ * 细节原样附在译文后面，方便贴进 issue。
+ *
+ * - `e`: 后端返回的错误，通常是 i18n 键，可带 `|细节`
  *
  * # 返回值
  *
  * 译文；不是已知键时原样返回
  */
 export function tErr(e: unknown): string {
-  return t(String(e));
+  const text = String(e);
+  const index = text.indexOf("|");
+  if (index < 0) return t(text);
+  const key = text.slice(0, index);
+  const detail = text.slice(index + 1).trim();
+  if (!detail) return t(key);
+  return `${t(key)} ${t("common.detailSep")} ${detail}`;
 }
 
 /**

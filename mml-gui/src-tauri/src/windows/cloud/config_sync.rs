@@ -107,11 +107,18 @@ fn modified_of(meta: &fs::Metadata) -> String {
         .unwrap_or_default()
 }
 
+/// 云同步清单的进程内互斥
+///
+/// 手工上传、下载后的整体标记、自动同步都会改同一个 `cloud_files.json`；
+/// 两边同时读-改-写会互相覆盖（表现为"传过了但还是没勾上已同步"）。
+static SELECTION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// 把这批文件记成已同步，体积与修改时间一起记下
 ///
 /// - `uuid`: 本地实例 UUID
 /// - `paths`: 相对实例根目录的路径，已经不在的文件跳过
 pub(super) fn mark_synced(uuid: &str, paths: &[String]) -> Result<(), String> {
+    let _guard = SELECTION_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
     let instance = parse_instance(uuid)?;
     let base = instance.read().unwrap().get_base_path();
     let mut selection = FileSelection::read(&base).unwrap_or_default();
@@ -157,6 +164,10 @@ pub async fn resource_cloud_status(
     config: CloudConfigDto,
 ) -> Result<CloudStatusDto, String> {
     parse_instance(&uuid)?;
+    // 运行中的实例不能再建云端副本、也不能传文件：界面据此禁用按钮并给提示
+    let running = Uuid::parse_str(&uuid)
+        .map(|id| mml_game::is_running(&id))
+        .unwrap_or(false);
     let config = normalize(config)?;
     let entry = server_entry(&config)?;
     if is_storage(&entry) {
@@ -168,7 +179,10 @@ pub async fn resource_cloud_status(
             result = cloud_storage::status(&config, &entry) => result,
         };
         drop(op);
-        return result;
+        return result.map(|mut status| {
+            status.running = running;
+            status
+        });
     }
     let client = client(&config)?;
     let op = begin_op();
@@ -198,19 +212,21 @@ pub async fn resource_cloud_status(
                 .worlds
                 .into_iter()
                 .map(|world| CloudWorldDto {
+                    uuid: world.uuid,
                     name: world.name,
                     time: world.time,
-                    files: world.files.len() as u32,
+                    files: world.file_count,
                     size: world.size,
                     backups: world.backups,
                     icon: icon_url(&world.icon),
                 })
                 .collect(),
+            running,
         })
     };
     tokio::select! {
         _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-        result = request => result.map_err(|error| error.key.to_string()),
+        result = request => result.map_err(|error| error.text()),
     }
 }
 
@@ -288,16 +304,16 @@ pub async fn resource_cloud_sync_instance(
                     return client
                         .upload_instance(&config.remote_uuid, &root)
                         .await
-                        .map_err(|error| error.key.to_string());
+                        .map_err(|error| error.text());
                 }
                 let changed = client
                     .download_instance(&config.remote_uuid, &root, &backups)
                     .await
-                    .map_err(|error| error.key.to_string())?;
+                    .map_err(|error| error.text())?;
                 if changed {
                     // game.json 也会同步；身份沿用云端会让重启后的分组、选中项与实例锁全部对不上
                     archive::restore_instance_identity(&root, &owner, &name, &dir)
-                        .map_err(|error| error.key.to_string())?;
+                        .map_err(|error| error.text())?;
                 }
                 let files = cloud_files::download(&owner, &config, &entry).await?;
                 Ok(changed || files)
@@ -450,6 +466,7 @@ pub fn resource_cloud_checked(uuid: String) -> Result<Option<Vec<String>>, Strin
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub fn resource_cloud_set_checked(uuid: String, paths: Vec<String>) -> Result<(), String> {
+    let _guard = SELECTION_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
     let instance = parse_instance(&uuid)?;
     let base = instance.read().unwrap().get_base_path();
     let mut selection = FileSelection::read(&base).unwrap_or_default();
@@ -522,13 +539,14 @@ pub(super) async fn upload_config_inner(
     }
     let entry = server_entry(&config)?;
     // 模组与资源包按文件处理：有在线信息只记清单，其余传文件；配置文件仍走配置同步
-    let selected = paths.clone();
     let (files, plain): (Vec<String>, Vec<String>) =
         paths.into_iter().partition(|path| cloud_files::is_scope(path));
 
     let mut changed = false;
     if !plain.is_empty() {
         changed = upload_plain(&uuid, &config, &entry, &plain, &app).await?;
+        // 这一批传完就先记账：模组那批失败或被关窗打断，也不影响这里的「已同步」
+        mark_synced(&uuid, &plain)?;
     }
     if !files.is_empty() {
         let task = instance_task::begin(&uuid)?;
@@ -541,6 +559,8 @@ pub(super) async fn upload_config_inner(
         let owner = uuid.clone();
         let runtime = tokio::runtime::Handle::current();
         let progress = move |stage: &str, done: u32, total: u32| report(&handle, stage, done, total);
+        // 闭包要拿走清单，外面还要用它记账
+        let batch = files.clone();
         let job = tauri::async_runtime::spawn_blocking(move || {
             let (_task, _sync, _op) = (task, sync, op);
             runtime.block_on(async move {
@@ -553,9 +573,8 @@ pub(super) async fn upload_config_inner(
         });
         let result = job.await.map_err(|_| "err.cloudIo".to_string())?;
         changed |= result?;
+        mark_synced(&uuid, &batch)?;
     }
-    // 传完就把这批文件记成已同步，界面下次打开就显示「已同步」
-    mark_synced(&uuid, &selected)?;
     report(&app, "finish", 1, 1);
     Ok(changed)
 }
@@ -616,7 +635,7 @@ async fn upload_plain(
             let request = client.upload_config_selected_with(&remote, &root, &paths, &progress);
             tokio::select! {
                 _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-                result = request => result.map_err(|error| error.key.to_string()),
+                result = request => result.map_err(|error| error.text()),
             }
         })
     })
@@ -657,6 +676,6 @@ pub async fn resource_cloud_set_enabled(
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
         result = client.set_enabled(&config.remote_uuid, &name, enabled) =>
-            result.map_err(|error| error.key.to_string()),
+            result.map_err(|error| error.text()),
     }
 }

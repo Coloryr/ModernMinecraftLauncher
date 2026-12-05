@@ -306,7 +306,6 @@ const removedPacks = computed(() => new Set(packChanges.value?.removed ?? []));
 const modifiedPacks = computed(() => new Set(packChanges.value?.modified ?? []));
 /** 与上次生成相比有变化的路径 / 配置目录，用于行高亮 */
 const changedPaths = ref(new Set<string>());
-const error = ref("");
 
 /** 进度事件取消订阅 */
 let unlistenProgress: UnlistenFn | null = null;
@@ -1424,7 +1423,6 @@ async function loadInstance(uuid: string) {
   result.value = null;
   progress.value = null;
   changedPaths.value = new Set();
-  error.value = "";
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -1684,7 +1682,6 @@ function clearInstance() {
   lastSnapshot.value = null;
   progress.value = null;
   changedPaths.value = new Set();
-  error.value = "";
 }
 
 /** 重新拉实例列表并定位目标实例；当前实例被删掉时落到第一个 */
@@ -1953,12 +1950,10 @@ function buildOptions(): ServerInstanceOptionsDto {
 async function generate() {
   if (busy.value || packing.value || !ready.value) return;
   if (hasDuplicateProjectId()) {
-    error.value = t("err.serverInstanceProjectIdDuplicate");
-    showError(error.value);
+    showError(t("err.serverInstanceProjectIdDuplicate"));
     return;
   }
   busy.value = true;
-  error.value = "";
   result.value = null;
   progress.value = null;
   changedPaths.value = new Set();
@@ -1971,7 +1966,7 @@ async function generate() {
     if (snapshot) lastSnapshot.value = snapshot;
     showToast(t("serverInstance.done", { path: folder.value.trim() }));
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     busy.value = false;
   }
@@ -2077,7 +2072,7 @@ onBeforeUnmount(() => {
     setAllConfigs, setConfigMode,
     toggleConfigExpand, isConfigOpen, isConfigLoading, refreshConfigs,
     pickInstance, openGuide,
-    current, ready, pickedCount, generate, exportPack, packing, percent, progress, result, error,
+    current, ready, pickedCount, generate, exportPack, packing, percent, progress, result,
     modChanges, addedMods, removedMods, modifiedMods,
     packChanges, addedPacks, removedPacks, modifiedPacks,
   };

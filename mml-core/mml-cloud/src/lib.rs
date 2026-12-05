@@ -66,6 +66,50 @@ impl Error {
         }
     }
 
+    /// 按服务端回的错误键生成错误
+    ///
+    /// 服务端在 JSON 里带 `key`：res 码只覆盖协议层那几种，内部错误（解析失败、
+    /// 设置不对）只能靠这个键区分，否则界面一律显示「请求格式无效」。
+    ///
+    /// - `value`: 服务端返回的 JSON
+    /// - `code`: 其中的 res 码
+    pub fn from_response(value: &serde_json::Value, code: i64) -> Self {
+        let key = value["key"].as_str().unwrap_or_default();
+        let known = match key {
+            "err.cloudNotEnabled" => Some("err.cloudNotEnabled"),
+            "err.cloudMissing" => Some("err.cloudMissing"),
+            "err.cloudQuota" | "err.cloudLimit" => Some("err.cloudQuota"),
+            "err.cloudConflict" => Some("err.cloudConflict"),
+            "err.cloudPath" => Some("err.cloudPath"),
+            "err.cloudArchive" => Some("err.cloudArchive"),
+            "err.cloudBusy" => Some("err.cloudBusy"),
+            "err.cloudIo" => Some("err.cloudIo"),
+            "err.cloudSettings" => Some("err.cloudSettings"),
+            "err.cloudAuth" => Some("err.cloudAuth"),
+            "err.cloudNetwork" => Some("err.cloudNetwork"),
+            _ => None,
+        };
+        let mut error = match known {
+            Some(key) => Self::new(key),
+            None => Self::protocol(code),
+        };
+        // 服务端给了细节就带上：界面在错误弹窗里附在译文后面
+        error.detail = value["detail"].as_str().unwrap_or_default().to_string();
+        error
+    }
+
+    /// 交给界面的错误文本
+    ///
+    /// 形如 `err.cloudProtocol` 或 `err.cloudProtocol|细节`：界面的 tErr 按 `|` 拆开，
+    /// 前半段翻译、后半段原样附在后面。
+    pub fn text(&self) -> String {
+        if self.detail.is_empty() {
+            self.key.to_string()
+        } else {
+            format!("{}|{}", self.key, self.detail)
+        }
+    }
+
     /// 把 ColorMC 返回码转换成界面错误。
     pub fn protocol(code: i64) -> Self {
         Self::new(match code {
@@ -130,6 +174,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct World {
+    /// 存档 UUID；老布局没有这个字段，缺省为空串。
+    #[serde(default, rename = "UUID")]
+    pub uuid: String,
     /// saves 下的目录名。
     pub name: String,
     /// 服务器 UTC 更新时间。
@@ -137,9 +184,12 @@ pub struct World {
     /// 可选的 Base64 PNG，缺省为空。
     #[serde(default)]
     pub icon: String,
-    /// 完整文件清单。
+    /// 完整文件清单；列表请求里留空，见 file_count。
     #[serde(default)]
     pub files: Manifest,
+    /// 文件数量：列表只带这个数，不下发整份清单。
+    #[serde(default)]
+    pub file_count: u32,
     /// 云端展开后的总字节数。
     #[serde(default)]
     pub size: u64,

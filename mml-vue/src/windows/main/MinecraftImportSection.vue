@@ -7,6 +7,7 @@ import { computed, ref, watch } from "vue";
 import type { MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto } from "../../lib/bindings";
 import { api, onMinecraftProgress } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
+import { showError } from "../../lib/errorDialog";
 import BaseButton from "../../components/ui/BaseButton.vue";
 
 /** .minecraft 探测结果：目录、版本列表与会搬的顶层条目 */
@@ -38,7 +39,6 @@ const progress = ref<MinecraftProgressDto | null>(null);
 /** 导入结果 */
 const result = ref<MinecraftImportDto | null>(null);
 /** 失败信息（后端给的是 i18n key） */
-const error = ref("");
 
 /** 进度事件取消订阅 */
 let unlisten: (() => void) | null = null;
@@ -65,7 +65,6 @@ async function importVersion() {
   if (running.value || !version.value) return;
   running.value = true;
   emit("busy", true);
-  error.value = "";
   result.value = null;
   progress.value = null;
   try {
@@ -79,7 +78,7 @@ async function importVersion() {
     );
     emit("done");
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     unlisten?.();
     unlisten = null;
@@ -125,7 +124,6 @@ async function skip() {
       </div>
       <p class="warn">{{ t("minecraft.hint") }}</p>
       <p v-if="current && !current.known" class="warn">{{ t("minecraft.unknown") }}</p>
-      <p v-if="error" class="error">{{ error }}</p>
       <div class="old-actions">
         <BaseButton @click="skip">{{ t("minecraft.skip") }}</BaseButton>
         <BaseButton variant="accent" @click="importVersion">{{ t("minecraft.import") }}</BaseButton>

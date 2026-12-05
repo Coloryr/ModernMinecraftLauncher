@@ -396,7 +396,8 @@ watch(source, loadSource);
 <template>
   <div class="modpack-mode flex h-full flex-col gap-2.5" ref="bodyRef">
     <!-- 过滤条件 + 搜索：同一块白底卡片。加载期间整条锁死，避免半途改条件与在途请求打架 -->
-    <div class="modpack-top flex flex-col gap-2.5 rounded-panel border border-border bg-card px-[18px] py-2.5">
+    <div class="modpack-top flex flex-col gap-2.5 rounded-panel border border-border bg-card px-[18px] py-2.5"
+      :class="{ 'is-drop-open': groupOpen }">
       <div class="modpack-filters flex flex-wrap items-center gap-2.5">
         <SegmentedTabs v-model="source" :options="sources" :disabled="searching" />
         <select v-model="version" class="field-select sel-version flex-[1_1_110px] min-w-[110px]" :disabled="searching" @change="submitSearch">

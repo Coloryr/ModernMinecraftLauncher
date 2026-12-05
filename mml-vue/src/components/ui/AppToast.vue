@@ -23,7 +23,7 @@ import { dismissToast, toasts } from "../../lib/toast";
   bottom: 34px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 600;
+  z-index: 300;
   display: flex;
   flex-direction: column;
   align-items: center;

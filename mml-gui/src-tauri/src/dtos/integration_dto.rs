@@ -114,6 +114,8 @@ pub struct CloudConfigFileDto {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudWorldDto {
+    /// 云端存档 UUID，本地没绑定过这份存档时靠它定位。
+    pub uuid: String,
     /// 存档目录名。
     pub name: String,
     /// 云端 UTC 修改时间。
@@ -160,6 +162,8 @@ pub struct CloudStatusDto {
     pub instance: CloudInstanceDto,
     /// 云端存档，停用时为空。
     pub worlds: Vec<CloudWorldDto>,
+    /// 实例是否正在运行：运行中不能新建云端实例，也不能上传下载配置与存档
+    pub running: bool,
 }
 
 /// 云服务器条目的容量与连接状态

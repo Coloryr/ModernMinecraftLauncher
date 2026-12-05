@@ -117,6 +117,12 @@ pub struct CloudBackup {
     /// 压缩包字节数
     #[serde(default)]
     pub size: u64,
+    /// 服务端写入时间，UTC
+    #[serde(default)]
+    pub time: String,
+    /// 用户备注，缺省为空
+    #[serde(default)]
+    pub note: String,
 }
 
 /// 流式响应的两种结果
@@ -206,7 +212,7 @@ impl Client {
             let code = value["res"]
                 .as_i64()
                 .ok_or_else(|| Error::new("err.cloudProtocol"))?;
-            return Err(Error::protocol(code));
+            return Err(Error::from_response(&value, code));
         }
         let json = response
             .headers()
@@ -290,7 +296,7 @@ impl Client {
                 .as_i64()
                 .ok_or_else(|| Error::new("err.cloudProtocol"))?;
             if code != 100 && code != 103 {
-                return Err(Error::protocol(code));
+                return Err(Error::from_response(&value, code));
             }
         } else if !status.is_success() {
             return Err(Error::new("err.cloudNetwork"));
@@ -956,10 +962,11 @@ impl Client {
         &self,
         uuid: &str,
         save: &str,
+        name: &str,
         path: &Path,
     ) -> Result<CloudBackup> {
         let value = Self::json_request(
-            self.request("putbackup", uuid, "")
+            self.request("putbackup", uuid, name)
                 .header("save", save)
                 .header("content-type", "application/zip")
                 .body(Self::body_from_file(path)?),
@@ -968,6 +975,8 @@ impl Client {
         Ok(CloudBackup {
             name: value["name"].as_str().unwrap_or_default().to_string(),
             size: value["size"].as_u64().unwrap_or(0),
+            time: value["time"].as_str().unwrap_or_default().to_string(),
+            note: value["note"].as_str().unwrap_or_default().to_string(),
         })
     }
 
@@ -1042,14 +1051,25 @@ impl Client {
     /// # 返回值
     ///
     /// 新建的备份包元数据
-    pub async fn put_save_backup(&self, uuid: &str, save: &str) -> Result<CloudBackup> {
+    pub async fn put_save_backup(
+        &self,
+        uuid: &str,
+        save: &str,
+        name: &str,
+        note: &str,
+    ) -> Result<CloudBackup> {
+        let encoded: String = url::form_urlencoded::byte_serialize(note.as_bytes()).collect();
         let value = Self::json_request(
-            self.request("putbackup", uuid, "").header("save", save),
+            self.request("putbackup", uuid, name)
+                .header("save", save)
+                .header("note", encoded),
         )
         .await?;
         Ok(CloudBackup {
             name: value["name"].as_str().unwrap_or_default().to_string(),
             size: value["size"].as_u64().unwrap_or(0),
+            time: value["time"].as_str().unwrap_or_default().to_string(),
+            note: value["note"].as_str().unwrap_or_default().to_string(),
         })
     }
 
@@ -1080,6 +1100,8 @@ impl Client {
         Ok(CloudBackup {
             name: value["name"].as_str().unwrap_or_default().to_string(),
             size: value["size"].as_u64().unwrap_or(0),
+            time: value["time"].as_str().unwrap_or_default().to_string(),
+            note: value["note"].as_str().unwrap_or_default().to_string(),
         })
     }
 

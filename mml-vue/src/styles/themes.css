@@ -578,8 +578,11 @@ html.has-bg.bg-frosted :is(
   /* 设置 */
   .settings-layout .row-card, .sample-box, .java-grid, .program-icon-preview,
   .gp-test, .ap-chip, .ap-key, .pk-chip, .pad-extra-key,
-  /* 云同步与设置的列表行：和卡片同屏摆着，不跟着糊就是"有的清楚有的糊" */
-  .cloud-card, .cloud-status, .cloud-backups, .cloud-backup, .save-icon, .lock-item,
+  /* 设置里的锁定条目 */
+  .lock-item,
+  /* 云同步面板整体在 tab-swap 过渡里：过渡期间浏览器会把 backdrop-filter 丢掉，
+     糊了反而在动画中途"闪一下"。这些表面要么本来就不透明（.cloud-card / .save-icon），
+     要么在 CloudPanel 里补了实底（.cloud-status），所以都不进这张表。 */
   /* 统计 / 帮助 */
   .summary-card, .play-panel, .stats-table,
   .about, .faq-item, .footer-note, .lic-block,

@@ -9,6 +9,7 @@ import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseSwitch from "../../components/ui/BaseSwitch.vue";
 import { api } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
+import { showError } from "../../lib/errorDialog";
 import { copyText } from "../../lib/clipboard";
 import type { DebugLaunchDto } from "../../lib/bindings";
 
@@ -43,7 +44,6 @@ const picked = ref<"renderdoc" | "nsight">("renderdoc");
 const info = ref<DebugLaunchDto | null>(null);
 
 /** 生成失败的文案，显示在选项下面 */
-const error = ref("");
 
 /** 刚复制过的那一项，只用来短暂改按钮文字 */
 const copied = ref("");
@@ -59,7 +59,6 @@ watch(
     renderOn.value = true;
     picked.value = "renderdoc";
     info.value = null;
-    error.value = "";
     copied.value = "";
   },
 );
@@ -135,12 +134,11 @@ function onLaunch() {
 async function generate() {
   if (!portValid.value) return;
   step.value = "loading";
-  error.value = "";
   try {
     info.value = await api.debugLaunchInfo(props.uuid, jvmDebug.value ?? undefined);
     step.value = "result";
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
     step.value = "choice";
   }
 }
@@ -176,7 +174,6 @@ async function generate() {
       </div>
       <p v-if="renderOn" class="dbg-hint">{{ renderHint }}</p>
 
-      <p v-if="error" class="dbg-error">{{ t("debugger.genFailed", { msg: error }) }}</p>
       <div class="modal-actions">
         <BaseButton @click="emit('close')">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton :disabled="!portValid" @click="generate">{{ t("debugger.gen") }}</BaseButton>

@@ -45,8 +45,6 @@ const groups = ref<ModUpdateProjectDto[]>([]);
 const loading = ref(false);
 /** 正在删一条：期间把删除按钮都禁掉，免得连点 */
 const busy = ref(false);
-/** 出错文案；非空时列表位置只显示它 */
-const error = ref("");
 /** 搜索词，按模组名或项目号匹配，大小写不敏感 */
 const keyword = ref("");
 /** 只看这一个项目；空串表示不设限 */
@@ -66,7 +64,7 @@ onMounted(async () => {
   try {
     groups.value = await props.load();
   } catch (e) {
-    error.value = tErr(e);
+    showError(tErr(e));
   } finally {
     loading.value = false;
   }
@@ -233,8 +231,7 @@ function shortSha1(value: string): string {
 <template>
   <BaseModal :title="t('resource.updateLog')" :width="560" fixed-height="520px" :closable="false"
     @close="emit('close')">
-    <p v-if="error" class="error-text">{{ error }}</p>
-    <p v-else-if="!groups.length" class="empty-tip">
+    <p v-if="!groups.length" class="empty-tip">
       {{ loading ? t("resource.updateLogLoading") : t("resource.updateLogEmpty") }}
     </p>
 

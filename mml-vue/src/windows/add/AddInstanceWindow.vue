@@ -888,8 +888,7 @@ async function create() {
     return failField("url", t("add.urlArchiveNotAllowed"));
   }
   if (addMode.value === "cloud" && (!cloudServerId.value || !cloudInstanceId.value)) {
-    addErrorField.value = "";
-    addError.value = t("add.cloudPick");
+    showError(t("add.cloudPick"));
     return;
   }
 
@@ -990,7 +989,7 @@ async function create() {
     askContinue.value = true;
   } catch (e) {
     packProgress.value = null;
-    addError.value = t("add.createFail", { msg: tErr(e) });
+    showError(t("add.createFail", { msg: tErr(e) }));
   } finally {
     creating.value = false;
   }
@@ -1183,7 +1182,8 @@ onUnmounted(() => {
       <IconTabs :model-value="addMode" :tabs="ADD_TABS" :disabled="busy" @update:model-value="onTabChange" />
 
       <!-- 实例名称 + 分组 -->
-      <div class="add-card mb-3.5 rounded-panel border border-border bg-card px-[18px] py-4">
+      <div class="add-card mb-3.5 rounded-panel border border-border bg-card px-[18px] py-4"
+        :class="{ 'is-drop-open': groupOpen }">
         <div class="field-row-2">
           <div class="add-field">
             <label class="field-label" for="add-name">
@@ -1242,9 +1242,6 @@ onUnmounted(() => {
           @select="selectCloudInstance" />
       </div>
 
-      <!-- 不属于某个输入框的错误（创建失败、读包失败这类）落在这里 -->
-      <p v-if="addError && !addErrorField" class="error-text" role="alert">{{ addError }}</p>
-
       <div class="modal-actions mt-auto">
         <BaseButton variant="primary" :disabled="busy" @click="create">
           {{ createLabel }}
@@ -1291,6 +1288,15 @@ onUnmounted(() => {
     <DropOverlay v-if="fileDragOver" :title="t('add.dropTitle')" />
   </WindowFrame>
 </template>
+
+<style scoped>
+/* 分组下拉打开时把整张卡抬到下一张卡之上：毛玻璃模式下卡片带 backdrop-filter，
+   自己就是一个层叠上下文，里面的下拉跳不出这张卡，会被后面的卡片盖住 */
+.add-card.is-drop-open {
+  position: relative;
+  z-index: 2;
+}
+</style>
 
 <style scoped>
 /* 整页布局里的底部操作条要贴底：全局 .modal-actions 带 16px 上边距（弹窗里用），
