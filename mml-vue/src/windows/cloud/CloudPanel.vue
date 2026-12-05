@@ -255,7 +255,10 @@ const stageLabel: Record<string, string> = {
 };
 
 /** 已加载的叶子文件总数：显示「已选 n / 总数」并判断空清单 */
-const fileTotal = computed(() => collectFileKeys(fileTree.value).length);
+// 只算能勾选的文件：树里还挂着同步范围外的条目（只展示不给勾），不能算进总数
+const fileTotal = computed(
+  () => collectFileKeys(fileTree.value).filter((path) => isSelectable(path)).length,
+);
 
 /** 一行存档的同步状态：只在本地 / 只在云端 / 本地较新 / 已同步 */
 type SaveState = "local" | "remote" | "dirty" | "synced";
@@ -615,6 +618,11 @@ async function loadBackups(name: string, remote = "") {
   backups.value = await commands.cloud.listBackups(props.uuid, snapshot(), name, remote);
 }
 
+/** 下载与还原都会往本地存档目录写文件，列表的本地侧要重取，否则这一行还停在「仅云端」 */
+async function reloadSaves() {
+  saves.value = await commands.resource.listSaves(props.uuid);
+}
+
 async function toggleBackups(name: string, remote = "") {
   if (expanded.value === name) {
     expanded.value = "";
@@ -627,17 +635,6 @@ async function toggleBackups(name: string, remote = "") {
   await run(async () => { await loadBackups(name, remote); });
 }
 
-/** 把本地存档直接打包成一份历史备份上传，云端当前存档不动 */
-async function uploadLocalBackup(name: string, remote = "") {
-  await run(async () => {
-    const current = snapshot();
-    await commands.cloud.uploadLocalBackup(props.uuid, current, name);
-    showToast(t("cloud.backupUploaded"));
-    status.value = await commands.cloud.status(props.uuid, current);
-    if (expanded.value === name) await loadBackups(name, remote);
-  });
-}
-
 async function uploadBackup(name: string, remote = "") {
   await run(async () => {
     const current = snapshot();
@@ -646,6 +643,26 @@ async function uploadBackup(name: string, remote = "") {
     backupNote.value = "";
     showToast(t("cloud.backupUploaded"));
     await loadBackups(name, remote);
+    status.value = await commands.cloud.status(props.uuid, current);
+  });
+}
+
+/**
+ * 没有可覆盖的一侧时直接传，不弹确认框
+ *
+ * 本地没有这份存档就没东西会被删，云端没有就更谈不上覆盖云端。
+ *
+ * - `name`: 存档目录名
+ * - `kind`: upload / download
+ * - `remote`: 云端存档 uuid，本机没绑定过时靠它定位
+ */
+async function transferNow(name: string, kind: "upload" | "download", remote: string) {
+  await run(async () => {
+    const current = snapshot();
+    const changed = await commands.cloud.transfer(props.uuid, current, name, kind, remote);
+    showToast(t(changed ? "cloud.done" : "cloud.unchanged"));
+    if (kind === "download") await reloadSaves();
+    if (expanded.value === name) await loadBackups(name, remote);
     status.value = await commands.cloud.status(props.uuid, current);
   });
 }
@@ -668,6 +685,8 @@ async function execute() {
       await commands.cloud.downloadBackup(props.uuid, current, action.name, action.id ?? "", remote);
       pending.value = null;
       showToast(t("cloud.backupRestored"));
+      // 还原是往本地存档目录覆盖写，本地侧的时间与体积都要重取
+      await reloadSaves();
       if (expanded.value === action.name) await loadBackups(action.name, remote);
     } else if (action.kind === "deleteBackup") {
       await commands.cloud.deleteBackup(props.uuid, current, action.name, action.id ?? "", remote);
@@ -679,6 +698,7 @@ async function execute() {
       const changed = await commands.cloud.transfer(props.uuid, current, action.name, action.kind, remote);
       pending.value = null;
       showToast(t(changed ? "cloud.done" : "cloud.unchanged"));
+      if (action.kind === "download") await reloadSaves();
       if (expanded.value === action.name) await loadBackups(action.name, remote);
     }
     status.value = await commands.cloud.status(props.uuid, current);
@@ -699,10 +719,6 @@ async function refreshAfterDelete() {
   status.value = await commands.cloud.status(props.uuid, snapshot());
   saves.value = await commands.resource.listSaves(props.uuid);
   await syncConfigFiles();
-}
-
-async function backupsFolder() {
-  await run(async () => { await commands.cloud.openBackups(props.uuid); });
 }
 
 /** 取消这次上传：后端把在跑的请求全部取消，界面在 uploadSelected 的 finally 里收尾 */
@@ -895,9 +911,6 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             <h3 class="cloud-group-title">{{ t("cloud.worlds") }}</h3>
             <div class="flex flex-wrap items-center gap-2">
               <p v-if="busy" class="field-hint" role="status">{{ t("cloud.working") }}</p>
-              <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="backupsFolder">
-                {{ t("cloud.backups") }}
-              </BaseButton>
               <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="refresh">
                 {{ t("cloud.refresh") }}
               </BaseButton>
@@ -938,19 +951,18 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                     <!-- 只留这份存档当前能做的操作：只在本地就没有下载与删除云端 -->
                     <div class="cloud-actions">
                       <BaseButton v-if="row.local" size="sm" :disabled="busy || running" v-tip="lockReason"
-                        @click="request(row.name, 'upload', undefined, row.remote?.uuid ?? '')">{{
+                        @click="row.remote
+                          ? request(row.name, 'upload', undefined, row.remote?.uuid ?? '')
+                          : transferNow(row.name, 'upload', '')">{{
                           t("cloud.upload") }}</BaseButton>
-                      <!-- 本地存档当场打包成历史备份，不改云端当前存档 -->
-                      <BaseButton v-if="kind === 'mml' && row.local" size="sm" :disabled="busy || running"
-                        v-tip="lockReason" @click="uploadLocalBackup(row.name, row.remote?.uuid ?? '')">
-                        {{ t("cloud.backupUploadLocal") }}
-                      </BaseButton>
                       <BaseButton v-if="kind === 'mml' && row.remote" size="sm"
                         :class="{ 'is-open': expanded === row.name }" :disabled="busy" @click="toggleBackups(row.name, row.remote?.uuid ?? '')">
                         {{ t("cloud.showBackups") }} ({{ row.remote.backups }})
                       </BaseButton>
                       <BaseButton v-if="row.remote" size="sm" :disabled="busy || running" v-tip="lockReason"
-                        @click="request(row.name, 'download', undefined, row.remote?.uuid ?? '')">{{
+                        @click="row.local
+                          ? request(row.name, 'download', undefined, row.remote?.uuid ?? '')
+                          : transferNow(row.name, 'download', row.remote?.uuid ?? '')">{{
                           t("cloud.download") }}</BaseButton>
                       <BaseButton v-if="row.remote" size="sm" variant="danger" :disabled="busy"
                         @click="request(row.name, 'delete', undefined, row.remote?.uuid ?? '')">{{ t("cloud.delete") }}</BaseButton>

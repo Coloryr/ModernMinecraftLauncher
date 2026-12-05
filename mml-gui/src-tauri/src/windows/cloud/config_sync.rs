@@ -418,6 +418,45 @@ pub(super) fn collect_config_list(uuid: &str) -> Result<Vec<CloudConfigFileDto>,
             });
         }
     }
+    // 游戏目录下没进同步范围的条目同样列出来（存档另有页签，这里跳过），
+    // 只展示不给勾：以前它们整个不出现，看着像"文件被吞了"
+    let game = root.join(mml_names::names::GAME_DIR);
+    if let Ok(entries) = fs::read_dir(&game) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name == mml_names::names::GAME_SAVES_DIR {
+                continue;
+            }
+            let rel = format!("{}/{}", mml_names::names::GAME_DIR, name);
+            if known.contains(&rel) {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let start = files.len();
+            if meta.is_dir() {
+                collect_config_files(&root, &rel, &mut files)
+                    .map_err(|_| "err.cloudIo".to_string())?;
+            } else {
+                files.push(CloudConfigFileDto {
+                    path: rel,
+                    size: meta.len(),
+                    modified: modified_of(&meta),
+                    synced: false,
+                    locked: false,
+                    pid: String::new(),
+                    fid: String::new(),
+                    source: String::new(),
+                    selectable: false,
+                    dir: false,
+                });
+            }
+            for file in &mut files[start..] {
+                file.selectable = false;
+            }
+        }
+    }
     files.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(files)
 }

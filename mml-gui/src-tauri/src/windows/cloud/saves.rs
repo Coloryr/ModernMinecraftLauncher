@@ -15,6 +15,85 @@ use crate::{
 use mml_cloud::archive;
 use uuid::Uuid;
 
+/// 解析备份命令用的存档 uuid：界面给的提示 → 本机身份 → 云端列表按名字
+///
+/// - `client`: 云同步客户端
+/// - `remote`: 云端实例 uuid
+/// - `uuid`: 本地实例 uuid
+/// - `name`: 存档目录名
+/// - `hint`: 界面带来的云端存档 uuid，可能为空
+///
+/// # 返回值
+///
+/// 云端存档 uuid；找不到时返回 `err.cloudMissing`
+async fn resolve_save_hint(
+    client: &mml_cloud::client::Client,
+    remote: &str,
+    uuid: &str,
+    name: &str,
+    hint: &str,
+) -> Result<String, String> {
+    let hint = hint.trim();
+    if !hint.is_empty() {
+        return Ok(hint.to_string());
+    }
+    if let Ok(save) = save_uuid(uuid, name) {
+        return Ok(save);
+    }
+    let worlds = client
+        .worlds(remote)
+        .await
+        .map_err(|error| error.text())?;
+    worlds
+        .into_iter()
+        .find(|world| world.name == name && !world.uuid.is_empty())
+        .map(|world| world.uuid)
+        .ok_or_else(|| "err.cloudMissing".to_string())
+}
+
+/// 解析一份存档的云端 uuid
+///
+/// 顺序：界面带过来的 uuid → 本机存档身份（目录里的 cloud_save.json 与实例索引）
+/// → 云端列表按名字匹配（本机没下载过的存档只能走这条）。
+///
+/// - `client`: 云同步客户端
+/// - `remote`: 云端实例 uuid
+/// - `name`: 存档目录名
+/// - `known`: 界面上的云端 uuid，可能为空
+/// - `dir`: 本地存档目录
+/// - `base`: 实例根目录
+///
+/// # 返回值
+///
+/// 云端存档 uuid；三处都找不到时返回 `err.cloudMissing`
+async fn resolve_save(
+    client: &mml_cloud::client::Client,
+    remote: &str,
+    name: &str,
+    known: &str,
+    dir: &std::path::Path,
+    base: &std::path::Path,
+) -> Result<String, String> {
+    if !known.is_empty() {
+        return Ok(known.to_string());
+    }
+    if let Some(meta) = mml_cloud::saves::SaveMeta::read(dir) {
+        return Ok(meta.uuid);
+    }
+    if let Some(uuid) = mml_cloud::saves::SaveIndex::read(base).uuid_of(name) {
+        return Ok(uuid.to_string());
+    }
+    let worlds = client
+        .worlds(remote)
+        .await
+        .map_err(|error| error.text())?;
+    worlds
+        .into_iter()
+        .find(|world| world.name == name && !world.uuid.is_empty())
+        .map(|world| world.uuid)
+        .ok_or_else(|| "err.cloudMissing".to_string())
+}
+
 /// 按存档目录名找它的云端 uuid
 pub(super) fn save_uuid(uuid: &str, name: &str) -> Result<String, String> {
     let instance = parse_instance(uuid)?;
@@ -123,43 +202,20 @@ pub async fn resource_cloud_transfer(
                         Ok(changed)
                     }
                     "download" => {
-                        let meta = mml_cloud::saves::SaveMeta::read(&dir)
-                            .or_else(|| {
-                                let index = mml_cloud::saves::SaveIndex::read(&base);
-                                index.uuid_of(&name).map(|uuid| mml_cloud::saves::SaveMeta {
-                                    uuid: uuid.to_string(),
-                                    name: name.clone(),
-                                })
-                            })
-                            .or_else(|| {
-                                // 本机还没有这份存档：用界面上云端那份的 uuid
-                                (!known.is_empty()).then(|| mml_cloud::saves::SaveMeta {
-                                    uuid: known.clone(),
-                                    name: name.clone(),
-                                })
-                            })
-                            .ok_or_else(|| "err.cloudMissing".to_string())?;
+                        // 本机没下载过这份存档时，云端 uuid 只能问服务器
+                        let save = resolve_save(&client, &config.remote_uuid, &name, &known, &dir, &base)
+                            .await?;
                         // 大存档按文件清单逐个取，只下载变化的文件
                         let changed = client
-                            .download_save(&config.remote_uuid, &meta.uuid, &dir)
+                            .download_save(&config.remote_uuid, &save, &dir)
                             .await
                             .map_err(|error| error.text())?;
                         Ok(changed)
                     }
                     _ => {
-                        // 删云端不需要本地目录：优先用界面给的 uuid，其次查本机身份
-                        let save = if known.is_empty() {
-                            mml_cloud::saves::SaveMeta::read(&dir)
-                                .map(|meta| meta.uuid)
-                                .or_else(|| {
-                                    mml_cloud::saves::SaveIndex::read(&base)
-                                        .uuid_of(&name)
-                                        .map(str::to_string)
-                                })
-                                .ok_or_else(|| "err.cloudMissing".to_string())?
-                        } else {
-                            known.clone()
-                        };
+                        // 删云端不需要本地目录：uuid 找不到时问服务器
+                        let save = resolve_save(&client, &config.remote_uuid, &name, &known, &dir, &base)
+                            .await?;
                         client
                             .delete_save(&config.remote_uuid, &save)
                             .await
@@ -198,11 +254,8 @@ pub async fn resource_cloud_list_backups(
     parse_instance(&uuid)?;
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
-    let save = match save.trim() {
-        "" => save_uuid(&uuid, &name)?,
-        known => known.to_string(),
-    };
     let client = client(&config)?;
+    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
     let op = begin_op();
     let token = op.token();
     let request = client.save_backups(&config.remote_uuid, &save);
@@ -264,93 +317,6 @@ pub async fn resource_cloud_upload_backup(
     }
 }
 
-/// 把本地存档打包成一份历史备份直接上传。
-///
-/// 与 [`resource_cloud_upload_backup`] 的区别：那个是让服务端把**云端当前副本**另存一份，
-/// 这个是把**本地目录**打包传上去，云端当前存档不受影响，只多一份历史备份。
-///
-/// - `uuid`: 本地实例 UUID
-/// - `config`: 界面已确认的连接快照
-/// - `name`: 存档目录名
-///
-/// # 返回值
-///
-/// 服务端生成的备份元数据
-#[gui_macros::ipc_group("cloud")]
-#[gui_macros::command]
-pub async fn resource_cloud_upload_local_backup(
-    uuid: String,
-    config: CloudConfigDto,
-    name: String,
-) -> Result<CloudBackupDto, String> {
-    let config = normalize(config)?;
-    archive::validate_name(&name).map_err(|error| error.text())?;
-    let entry = server_entry(&config)?;
-    if is_storage(&entry) {
-        // 网盘没有历史备份这套（备份按存档 uuid 归档），只走 MML 服务端
-        return Err("err.cloudProtocol".into());
-    }
-    let (dir, base) = {
-        let instance = parse_instance(&uuid)?;
-        let game = instance.read().unwrap();
-        (game.get_saves_path().join(&name), game.get_base_path())
-    };
-    if !dir.is_dir() {
-        return Err("err.cloudMissing".into());
-    }
-    // 运行中不许打包：游戏还在往 region 里写，打出来的备份可能是半截的
-    let id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
-    if mml_game::is_running(&id) {
-        return Err(err_keys::INSTANCE_RUNNING.to_string());
-    }
-    let task = instance_task::begin(&uuid)?;
-    let client = client(&config)?;
-    let remote = config.remote_uuid.clone();
-    let op = begin_op();
-    let cancel = op.token();
-    let runtime = tokio::runtime::Handle::current();
-    // 打包要整份读盘，放阻塞线程；取消只打断网络等待
-    tauri::async_runtime::spawn_blocking(move || {
-        let (_task, _op) = (task, op);
-        runtime.block_on(async move {
-            // 没上传过存档的本地目录先分配一个云端 uuid，之后上传存档会复用它
-            let meta = mml_cloud::saves::SaveMeta::ensure(&dir, &name)
-                .map_err(|error| error.text())?;
-            let mut index = mml_cloud::saves::SaveIndex::read(&base);
-            index.bind(&meta.uuid, &name);
-            index.write(&base).map_err(|error| error.text())?;
-            let manifest = archive::scan(&dir).map_err(|error| error.text())?;
-            if manifest.is_empty() {
-                return Err("err.cloudMissing".to_string());
-            }
-            // 大存档的包先落盘再流式上传，整份不进内存
-            let temp = std::env::temp_dir().join(format!("mml-backup-{}.zip", Uuid::new_v4()));
-            let result = async {
-                archive::zip_manifest_to(&dir, &manifest, &temp)
-                    .map_err(|error| error.text())?;
-                tokio::select! {
-                    _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
-                    result = client.put_save_backup_file(&remote, &meta.uuid, &name, &temp) => result
-                        .map(|backup| CloudBackupDto {
-                            id: backup.name,
-                            time: backup.time,
-                            note: String::new(),
-                            size: backup.size,
-                            files: 0,
-                            icon: String::new(),
-                        })
-                        .map_err(|error| error.text()),
-                }
-            }
-            .await;
-            let _ = std::fs::remove_file(&temp);
-            result
-        })
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
 /// 下载一份云端备份并还原到本地存档目录。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -375,12 +341,9 @@ pub async fn resource_cloud_download_backup(
     let task = instance_task::begin(&uuid)?;
     let sync_id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(sync_id)?;
-    let save = match save.trim() {
-        "" => save_uuid(&uuid, &name)?,
-        known => known.to_string(),
-    };
-    let (root, backups) = save_dirs(&uuid, &name)?;
     let client = client(&config)?;
+    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
+    let (root, backups) = save_dirs(&uuid, &name)?;
     let op = begin_op();
     let cancel = op.token();
     let runtime = tokio::runtime::Handle::current();
@@ -440,11 +403,8 @@ pub async fn resource_cloud_delete_backup(
 ) -> Result<(), String> {
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
-    let save = match save.trim() {
-        "" => save_uuid(&uuid, &name)?,
-        known => known.to_string(),
-    };
     let client = client(&config)?;
+    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
     let op = begin_op();
     let token = op.token();
     tokio::select! {
@@ -454,19 +414,4 @@ pub async fn resource_cloud_delete_backup(
     }
 }
 
-/// 打开云下载前保留的本地存档备份目录。
-///
-/// - `uuid`: 本地实例 UUID
-///
-/// # 返回值
-///
-/// 目录可访问时打开资源管理器。
-#[gui_macros::ipc_group("cloud")]
-#[gui_macros::command]
-pub fn resource_cloud_open_backups(uuid: String) -> Result<(), String> {
-    let instance = parse_instance(&uuid)?;
-    let path = instance.read().unwrap().get_backup_path().join("cloud");
-    std::fs::create_dir_all(&path).map_err(|_| "err.cloudIo".to_string())?;
-    mml_sys::open_helper::open_dir(&path);
-    Ok(())
-}
+

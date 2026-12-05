@@ -150,6 +150,14 @@ async fn push_inner(uuid: &str) -> Result<(), String> {
         return Ok(());
     }
     let config = links::resource_cloud_get_config(uuid.to_string(), None)?;
+    // 网盘（OpenList / OneDrive）是逐文件 PUT，一个实例几千个文件要跑几十分钟：
+    // 后台自动推会把实例一直占着，用户这时点下载 / 上传只会看到「实例正在处理任务」。
+    // 这类后端只在手动点上传时传，不跟着自动同步。
+    if let Ok(entry) = links::server_entry(&config)
+        && links::is_storage(&entry)
+    {
+        return Ok(());
+    }
     // 只推用户勾选过的文件：没有清单说明还没选过，别自作主张整份传上去
     let Some(checked) = super::config_sync::resource_cloud_checked(uuid.to_string())? else {
         return Ok(());

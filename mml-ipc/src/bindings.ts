@@ -142,7 +142,6 @@ export function createCommands(invoke: Invoke) {
       listBackups: (uuid: string, config: CloudConfigDto, name: string, save: string) => invoke<CloudBackupDto[]>("resource_cloud_list_backups", { uuid, config, name, save }),
       makeLink: (uuid: string, config: CloudConfigDto) => invoke<string>("resource_cloud_make_link", { uuid, config }),
       newInstance: (uuid: string, serverId: string) => invoke<CloudConfigDto>("resource_cloud_new_instance", { uuid, serverId }),
-      openBackups: (uuid: string) => invoke<void>("resource_cloud_open_backups", { uuid }),
       parseLink: (uuid: string, link: string) => invoke<CloudConfigDto>("resource_cloud_parse_link", { uuid, link }),
       selectServer: (uuid: string, serverId: string) => invoke<CloudConfigDto>("resource_cloud_select_server", { uuid, serverId }),
       setChecked: (uuid: string, paths: string[]) => invoke<void>("resource_cloud_set_checked", { uuid, paths }),
@@ -152,7 +151,6 @@ export function createCommands(invoke: Invoke) {
       transfer: (uuid: string, config: CloudConfigDto, name: string, direction: string, save: string) => invoke<boolean>("resource_cloud_transfer", { uuid, config, name, direction, save }),
       uploadBackup: (uuid: string, config: CloudConfigDto, name: string, note: string) => invoke<CloudBackupDto>("resource_cloud_upload_backup", { uuid, config, name, note }),
       uploadConfig: (uuid: string, config: CloudConfigDto, paths: string[]) => invoke<boolean>("resource_cloud_upload_config", { uuid, config, paths }),
-      uploadLocalBackup: (uuid: string, config: CloudConfigDto, name: string) => invoke<CloudBackupDto>("resource_cloud_upload_local_backup", { uuid, config, name }),
     },
     collect: {
       addGroup: (name: string) => invoke<void>("collect_add_group", { name }),
