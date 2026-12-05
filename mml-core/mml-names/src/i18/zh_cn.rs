@@ -91,72 +91,6 @@ impl I18Lang for ZhCn {
             InfoType::IpcNotifyExistingFailed { port } => {
                 format!("IPC：通知运行中的实例失败，端口 {port}，改为启动新的服务")
             }
-            InfoType::CloudServerStart { address } => format!("存档云同步服务器已监听 {address}"),
-            InfoType::CloudServerLink { client, link } => format!("客户端 {client}：{link}"),
-            InfoType::CloudServerLinkHelp => {
-                "把上面的链接粘贴到实例的「资源管理 → 存档 → 存档云同步」，即可连接服务器"
-                    .to_string()
-            }
-            InfoType::CloudServerCliConsole => {
-                "服务已运行。可直接输入管理命令（help 查看帮助），输入 stop 或 Ctrl+C 停止服务。"
-                    .to_string()
-            }
-            InfoType::CloudServerCliConsoleHelp => "控制台命令：
-  account list
-  account add                    提示输入名称与配额
-  account add --name 名称 --quota 2G
-  account quota --key KEY --quota SIZE
-  account remove --key KEY [--purge]
-  account link 名称或密钥
-  space
-  key [--count N]
-  link [名称或密钥]
-  stop
-  help"
-                .to_string(),
-            InfoType::CloudServerCliNamePrompt => "账户名称: ".to_string(),
-            InfoType::CloudServerCliQuotaPrompt => "配额（如 1G，默认 1G）: ".to_string(),
-            InfoType::CloudServerCliStopping => "收到停止命令，正在关闭服务…".to_string(),
-            InfoType::CloudServerCliHelp => "用法：
-  mml-cloud-server [serve] [--config PATH]
-  mml-cloud-server init [--config PATH] [--listen ADDR] [--public-url URL] [--name NAME] [--quota SIZE] [--force]
-  mml-cloud-server link [--config PATH] [--client KEY|NAME]
-  mml-cloud-server account list [--config PATH]
-  mml-cloud-server account add [--config PATH] [--name NAME] [--quota SIZE] [--key KEY]
-  mml-cloud-server account remove [--config PATH] --key KEY [--purge]
-  mml-cloud-server account link [--config PATH] NAME|KEY
-  mml-cloud-server account quota [--config PATH] --key KEY --quota SIZE
-  mml-cloud-server space [--config PATH]
-  mml-cloud-server key [--count N]
-  stop                       控制台里停止服务"
-                .to_string(),
-            InfoType::CloudServerCliInit { path, key } => {
-                format!("已创建云同步服务器配置 {path}，客户端密钥 {key}")
-            }
-            InfoType::CloudServerCliAccountsHeader => "名称\t客户端密钥\t配额\t已用".to_string(),
-            InfoType::CloudServerCliAccount {
-                name,
-                key,
-                quota,
-                used,
-            } => format!("{name}\t{key}\t{quota}\t{used}"),
-            InfoType::CloudServerCliNoAccounts => "还没有配置任何客户端账户".to_string(),
-            InfoType::CloudServerCliAccountAdded { name, key, quota } => {
-                format!("已添加账户 {name}（{key}），配额 {quota}")
-            }
-            InfoType::CloudServerCliAccountRemoved { key } => {
-                format!("已移除账户 {key}，云端数据保留")
-            }
-            InfoType::CloudServerCliQuota { key, quota } => {
-                format!("已把账户 {key} 的配额改为 {quota}")
-            }
-            InfoType::CloudServerCliSpace { used, quota, free } => {
-                format!("总占用 {used}，总配额 {quota}，剩余 {free}")
-            }
-            InfoType::CloudServerCliKey { key } => key.to_string(),
-            InfoType::CloudServerCliPurged { key } => {
-                format!("已删除账户 {key} 的云端数据")
-            }
             InfoType::IpcServerStart { port } => {
                 format!("IPC：服务已启动，监听 127.0.0.1:{port}")
             }
@@ -443,12 +377,6 @@ impl I18Lang for ZhCn {
                 format!("IPC：创建异步运行时报错：{}", data.error)
             }
             ErrorType::IpcBindError(data) => format!("IPC：绑定端口失败：{}", data.error),
-            ErrorType::CloudServerFailed(data) => {
-                format!("存档云同步服务器运行失败：{}", data.error)
-            }
-            ErrorType::CloudServerCli(data) => {
-                format!("云同步服务器命令失败：{}", data.error)
-            }
             ErrorType::IpcAcceptError(data) => format!("IPC：接受连接失败：{}", data.error),
             ErrorType::IpcWriteError(data) => format!("IPC：发送数据失败：{}", data.error),
             ErrorType::IpcInvalidFrame => "IPC：数据帧长度无效".to_string(),

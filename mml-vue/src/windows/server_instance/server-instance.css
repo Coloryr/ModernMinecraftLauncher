@@ -634,6 +634,14 @@ html.has-material .si-content {
   min-width: 1188px;
 }
 
+/* 资源包表 7 列：比模组表少「可选」与「说明」，文件名与下载地址多分一点 */
+.si-pack-head,
+.si-pack-row {
+  grid-template-columns: 44px minmax(150px, 1.5fr) 96px 110px 110px minmax(180px, 1.6fr) 140px;
+  min-width: 898px;
+}
+
+
 .si-table-head,
 .si-table-row {
   grid-template-columns: minmax(160px, 1fr) 160px 120px 40px;

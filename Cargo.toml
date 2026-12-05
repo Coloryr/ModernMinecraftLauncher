@@ -35,7 +35,6 @@ members = [
     "mml-core/mml-cloud",
     "mml-core/mml-link",
     "mml-core/mml-upgrade",
-    "mml-cloud-server",
     "mml-gui/src-tauri",
     "mml-theme-studio/src-tauri",
     "ipc-gen",

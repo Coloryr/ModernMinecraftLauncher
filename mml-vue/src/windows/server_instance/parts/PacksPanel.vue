@@ -61,7 +61,7 @@ const {
   <div class="si-table-card">
     <VirtualList class="si-mod-table" :count="packs.length" :row-h="MOD_ROW_H" :row-gap="0">
       <template #header>
-        <div class="si-mod-head">
+        <div class="si-mod-head si-pack-head">
           <span>{{ t("serverInstance.colSync") }}</span>
           <span>{{ t("serverInstance.colFile") }}</span>
           <span>{{ t("serverInstance.colIdType") }}</span>
@@ -73,7 +73,7 @@ const {
       </template>
       <template #default="{ start, end }">
         <p v-if="!packs.length" class="empty-tip">{{ t("serverInstance.noPacks") }}</p>
-        <div v-for="row in packs.slice(start, end)" :key="row.path" class="si-mod-row"
+        <div v-for="row in packs.slice(start, end)" :key="row.path" class="si-mod-row si-pack-row"
           :class="{
             'is-changed': changedPaths.has(row.path),
             'is-added': addedPacks.has(row.path),

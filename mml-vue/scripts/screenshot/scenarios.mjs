@@ -11,6 +11,7 @@ import {
   resourceDeps, resourceFiles, resourceItems, resourceStatusRunning,
   colorMcInfo, minecraftInfo,
   datapacks, javaList, resourceView, saves, schematics, servers, shaders, svgImage, mods, baseConfig,
+  serverInstanceCommands, serverInstanceMeta,
 } from "./data.mjs";
 
 function base(extra = {}, view = {}) {
@@ -59,6 +60,12 @@ const selectValue = (selector, value) =>
 const selectAt = (selector, index, value) =>
   "(() => { const el = [...document.querySelectorAll(" + JSON.stringify(selector) + ")][" + index + "]; if (!el) return false;" +
   " el.value = " + JSON.stringify(value) + "; el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
+
+/** 点树里某一行的名字：基础文件树看 .ft-name，配置表看 .si-name */
+const clickRowText = (text, rowSel = ".ft-row") =>
+  "(() => { const rows = [...document.querySelectorAll(" + JSON.stringify(rowSel) + ")];" +
+  " const row = rows.find((x) => (x.querySelector('.ft-name, .si-name')?.textContent || '').trim() === " + JSON.stringify(text) + ");" +
+  " if (!row) return false; (row.querySelector('.ft-name, .si-name') || row).click(); return true; })()";
 
 /** 给输入框填值并触发 input / change */
 const setInput = (selector, value) =>
@@ -1934,66 +1941,135 @@ export const scenarios = [
       after: 500,
     }],
   },
-  { id: "server-instance", kind: "server_instance", label: "mml-server_instance", size: [1050, 760], query: "uuid=inst-1", commands: base() },
+  {
+    id: "server-instance",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    size: [1050, 900],
+    query: "uuid=inst-1",
+    // 假数据取自本机 All the Mods 10-8.6 实例：模组、配置目录、资源包与编号都是真实条目
+    commands: base(serverInstanceCommands()),
+  },
   {
     id: "server-instance-base",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1050, 760],
     query: "uuid=inst-1",
-    commands: base(),
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("基础文件", ".tab-rail"), after: 600 },
+      { eval: clickRowText(".minecraft"), after: 600 },
+    ],
+  },
+  {
+    // 网络压缩包：只填地址与类型，不再勾选文件
+    id: "server-instance-base-archive",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    size: [1050, 620],
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands({
+      server_instance_get_meta: {
+        ...serverInstanceMeta,
+        baseArchive: "https://example.com/base/atm10-server.zip",
+        baseArchiveType: "archive",
+        baseFiles: [],
+      },
+    })),
     actions: [{ eval: clickText("基础文件", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-mods",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1420, 780],
     query: "uuid=inst-1",
-    commands: base(),
+    commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("模组", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-packs",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1130, 620],
     query: "uuid=inst-1",
-    commands: base(),
+    commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("资源包", ".tab-rail"), after: 600 }],
   },
   {
+    // 配置页：展开 config 与 config/jei，能看到子目录、同步方式与变化着色
     id: "server-instance-configs",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1050, 760],
     query: "uuid=inst-1",
-    commands: base(),
-    actions: [{ eval: clickText("配置文件", ".tab-rail"), after: 600 }],
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("配置文件", ".tab-rail"), after: 600 },
+      { eval: clickRowText("config/", ".si-config-row"), after: 500 },
+      { eval: clickRowText("jei/", ".si-config-row"), after: 500 },
+    ],
+  },
+  {
+    id: "server-instance-once",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    size: [1050, 760],
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [{ eval: clickText("一次更新", ".tab-rail"), after: 600 }],
   },
   {
     id: "server-instance-start",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1050, 760],
     query: "uuid=inst-1",
-    commands: base(),
+    commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("开始生成", ".tab-rail"), after: 600 }],
+  },
+  {
+    // 生成完成：结果区列出清单、附带文件与同步文件数
+    id: "server-instance-result",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    size: [1050, 760],
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands({
+      server_instance_generate: {
+        value: {
+          manifest: "server.json",
+          files: ["config.zip", "defaultconfigs.zip", "kubejs", "mods", "resourcepacks", "icon.png"],
+          count: 528,
+          changed: ["config"],
+          modChanges: {
+            added: ["mods/atm10_questfix-1.0.2.jar"],
+            removed: ["mods/oculus-1.8.0.jar"],
+            modified: ["mods/towntalk-1.2.0.jar"],
+          },
+          packChanges: { added: [], removed: ["resourcepacks/FreshAnimations-1.8.6.zip"], modified: [] },
+        },
+      },
+    })),
+    actions: [
+      { eval: clickText("开始生成", ".tab-rail"), after: 400 },
+      { eval: clickText("生成", ".si-actions"), after: 1200 },
+    ],
   },
   {
     id: "server-instance-progress",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 800],
+    size: [1050, 760],
     query: "uuid=inst-1",
-    commands: base({ server_instance_generate: { __delay: 3000, value: { manifest: "server.json", files: [], count: 0 } } }),
+    commands: base(serverInstanceCommands({
+      server_instance_generate: { __delay: 60000, value: { manifest: "server.json", files: [], count: 0 } },
+    })),
     actions: [
-      { wait: 1500 },
-      { eval: setInput("#si-folder", "C:\\server"), after: 200 },
-      { eval: setInput("#si-url", "https://example.com/mml"), after: 600 },
       { eval: clickText("开始生成", ".tab-rail"), after: 400 },
       { eval: clickText("生成", ".si-actions"), after: 300 },
-      { eval: emit("server-instance-progress", { now: 42, total: 100, text: "正在复制模组" }), after: 500 },
+      { eval: emit("server-instance-progress", { now: 372, total: 528, text: "mods/the_bumblezone-7.17.3+1.21.1-neoforge.jar" }), after: 500 },
     ],
   },
   { id: "server-pack", kind: "server_pack", label: "mml-server_pack", size: [1100, 760], query: "uuid=inst-1", commands: base() },

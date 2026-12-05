@@ -181,10 +181,6 @@ ModernColoryrMinecraftLauncher/
 │  ├─ src/                         编辑器界面
 │  ├─ src-tauri/src/               项目 / 文件 / 子进程 / 预览服务
 │  └─ preview/                     预览脚本
-├─ mml-cloud-server/               存档云同步服务端：独立 HTTP 服务（axum + tokio）
-│  ├─ src/                         路由、鉴权、配额与差异 ZIP 存储
-│  ├─ tests/                       协议与存储的集成测试
-│  └─ cloud-server.example.json    配置样例：两种密钥与每账户配额
 ├─ .github/workflows/              GitHub Actions：三平台构建与发版
 ├─ build/
 │  ├─ version.mjs                  版本解析：读 docs/version，可被 MML_VERSION 覆盖
@@ -199,8 +195,11 @@ ModernColoryrMinecraftLauncher/
 ```
 
 各子项目的详细说明见其 README：[mml-gui](mml-gui/README.md)、[mml-vue](mml-vue/README.md)、
-[mml-ipc](mml-ipc/README.md)、[custom](custom/README.md)、[mml-theme-studio](mml-theme-studio/README.md)、
-[mml-cloud-server](mml-cloud-server/README.md)。
+[mml-ipc](mml-ipc/README.md)、[custom](custom/README.md)、[mml-theme-studio](mml-theme-studio/README.md)。
+
+存档云同步服务端已拆成独立仓库
+[Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)，按 AGPL-3.0 发布；
+本仓只保留客户端的云同步协议实现（`mml-core/mml-cloud`）。
 
 服务器实例更新器 `mml-server-sync` 单独维护在 [Coloryr/mml-server-sync](https://github.com/Coloryr/mml-server-sync)，
 本仓库只保留构建好的 jar（`mml-gui/src-tauri/resources/mml-server-sync.jar`，随 exe 内嵌）。

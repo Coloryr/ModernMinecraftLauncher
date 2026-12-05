@@ -506,6 +506,232 @@ export const exportInstanceRoot = [
   { ...entry("screenshots", 0, true), dir: true },
 ];
 
+// 服务器实例窗口的假数据：模组、配置目录、资源包与编号都取自本机 All the Mods 10-8.6 实例，
+// 与 modfileinfo.json 记下来的项目号 / 文件号 / 下载地址 / SHA1 一致。
+const siMod = (file, size, modId, fileId, url, sha1) => ({
+  path: "mods/" + file,
+  dir: false,
+  size,
+  url,
+  modId,
+  fileId,
+  customProjectId: null,
+  customFileId: null,
+  customId: false,
+  sha1,
+});
+
+/** 服务器实例窗口能选的实例：列表里排除 serverpack 类型的那些 */
+export const serverInstanceList = [
+  instance("inst-1", "All the Mods 10-8.6", "1.21.1", "neoforge", "21.1.266", "group-1", {
+    modpackType: "curseforge",
+    pid: "276951",
+    fid: "7515858",
+  }),
+  instance("inst-2", "GTNH 2.9.0", "1.7.10", "forge", "10.13.4.161", "group-2"),
+];
+
+/** mods 目录：平台来源的走在线编号，最后一条是本地补丁，走自定义编号 */
+export const serverInstanceMods = [
+  siMod("the_bumblezone-7.17.3+1.21.1-neoforge.jar", 83641779, "362479", "9339264", "https://edge.forgecdn.net/files/9339/264/the_bumblezone-7.17.3%2b1.21.1-neoforge.jar", "7d79d1c61a1c90ee622773bfe4b2311c29519783"),
+  siMod("minecolonies-1.1.1420-1.21.1-snapshot.jar", 78356173, "245506", "9558582", "https://edge.forgecdn.net/files/9558/582/minecolonies-1.1.1420-1.21.1-snapshot.jar", "374f7095c4664e1b93bd306d08d222b34c419790"),
+  siMod("L_Ender's Cataclysm 1.21.1-3.33.jar", 73375667, "551586", "8931182", "https://edge.forgecdn.net/files/8931/182/L_Ender%27s%20Cataclysm%201.21.1-3.33.jar", "f0310277167c82fd16a5c2bab220b5c5c262f133"),
+  siMod("eternalstarlight-0.9.1+1.21.1+neoforge.jar", 59325382, "1080592", "8931080", "https://edge.forgecdn.net/files/8931/80/eternalstarlight-0.9.1%2b1.21.1%2bneoforge.jar", "5b9235c764787242085de386aaeb02372b1ab03c"),
+  siMod("towntalk-1.2.0.jar", 52301863, "900364", "5653504", "https://edge.forgecdn.net/files/5653/504/towntalk-1.2.0.jar", "6866d898938bdde1a17fadee16983c0c6071eac6"),
+  siMod("aether-1.21.1-1.5.10-neoforge.jar", 40223909, "255308", "7043502", "https://edge.forgecdn.net/files/7043/502/aether-1.21.1-1.5.10-neoforge.jar", "5b5592989c6d2aabf80a9f100e18c258813db497"),
+  siMod("twilightforest-1.21.1-4.8.3345-universal.jar", 27154121, "227639", "7797302", "https://edge.forgecdn.net/files/7797/302/twilightforest-1.21.1-4.8.3345-universal.jar", "9cfd4154928433e2f1f6cfc3deb48c284debb580"),
+  siMod("ars_nouveau-1.21.1-5.13.5.jar", 19874860, "401955", "9521184", "https://edge.forgecdn.net/files/9521/184/ars_nouveau-1.21.1-5.13.5.jar", "cdc946c63e1eb676f0e29e4640335c0ce68d7de3"),
+  siMod("create-1.21.1-6.0.10.jar", 19123767, "328085", "7963363", "https://edge.forgecdn.net/files/7963/363/create-1.21.1-6.0.10.jar", "0e97e49837bed766e6f28a4c95b04885d6acc353"),
+  siMod("chipped-neoforge-1.21.1-4.0.2.jar", 15020578, "456956", "5813117", "https://edge.forgecdn.net/files/5813/117/chipped-neoforge-1.21.1-4.0.2.jar", "6f5395f58139802edfde7cb9170279f92f291971"),
+  {
+    path: "mods/atm10_questfix-1.0.2.jar",
+    dir: false,
+    size: 8412,
+    url: "",
+    modId: null,
+    fileId: null,
+    customProjectId: "custom-atm10-questfix",
+    customFileId: "custom-1712",
+    customId: true,
+    sha1: "",
+  },
+];
+
+/** 导出信息：窗口用 name 与 mods 两张表 */
+export const serverInstanceInfo = {
+  canBundleLauncher: true,
+  name: "All the Mods 10",
+  customLoader: false,
+  mods: serverInstanceMods,
+};
+
+/** 资源包目录：真实条目，带平台编号与下载地址 */
+export const serverInstancePacks = [
+  {
+    path: "resourcepacks/Neo Vitae - Bloodborn.zip",
+    dir: false,
+    size: 1517153,
+    url: "https://edge.forgecdn.net/files/9273/135/Neo%20Vitae%20-%20Bloodborn.zip",
+    modId: "1757067",
+    fileId: "9273135",
+    customProjectId: null,
+    customFileId: null,
+    customId: false,
+    sha1: "887c2beae2a7fab26ac4307ecdfa06dd2b05cc46",
+  },
+];
+
+/** 顶层目录：模组 / 存档这类运行目录不列，体积是整棵子树的大小 */
+export const serverInstanceConfigDirs = [
+  { ...entry("config", 32633683, true) },
+  { ...entry("defaultconfigs", 10296, true) },
+  { ...entry("datapacks", 604, true) },
+  { ...entry("kubejs", 202424817, true) },
+  { ...entry("shaderpacks", 2638679, true) },
+];
+
+/** 配置目录展开后的直接子项，按路径取 */
+export const serverInstanceConfigChildren = {
+  config: [
+    entry("config/atm", 0, true),
+    entry("config/create", 0, true),
+    entry("config/fancymenu", 0, true),
+    entry("config/jei", 0, true),
+    entry("config/old", 0, true),
+    entry("config/accessories.json5", 2048),
+    entry("config/almostunified.json", 1536),
+  ],
+  "config/jei": [
+    entry("config/jei/jei-client.toml", 2048),
+    entry("config/jei/jei-world.toml", 4096),
+  ],
+};
+
+/** 实例根目录里可当基础文件的条目 */
+export const serverInstanceBase = [
+  { ...entry(".minecraft", 0, true), dir: true },
+  { ...entry("libraries", 0, true), dir: true },
+  { ...entry("patches", 0, true), dir: true },
+  entry("eula.txt", 168),
+  entry("run.sh", 356),
+  entry("server.properties", 1248),
+  entry("start.bat", 402),
+];
+
+/** 基础文件树展开目录时返回的直接子项 */
+export const serverInstanceBaseChildren = {
+  ".minecraft": [
+    { ...entry(".minecraft/config", 0, true), path: ".minecraft/config", dir: true },
+    { ...entry(".minecraft/mods", 0, true), path: ".minecraft/mods", dir: true },
+    entry(".minecraft/options.txt", 4096),
+    entry(".minecraft/servers.dat", 1024),
+  ],
+};
+
+/** 上次生成保存的选项：总体设定、基础文件、配置文件与一次更新都按它回填 */
+export const serverInstanceMeta = {
+  name: "All the Mods 10",
+  version: "8.6.1",
+  text: "All the Mods 10 服务端，NeoForge 1.21.1",
+  url: "https://example.com/mml/atm10",
+  folder: "E:\\M2L\\publish\\atm10",
+  baseFiles: [".minecraft", "server.properties"],
+  baseArchive: "",
+  baseArchiveType: "archive",
+  configs: [
+    { dir: "config", mode: "archiveAll", exclude: [], delete: [], deleteOld: true },
+    { dir: "defaultconfigs", mode: "archiveAll", exclude: [], delete: [], deleteOld: true },
+    { dir: "kubejs", mode: "filesAll", exclude: [], delete: [], deleteOld: false },
+    { dir: "shaderpacks", mode: "none", exclude: [], delete: [], deleteOld: null },
+    { dir: "datapacks", mode: "none", exclude: [], delete: [], deleteOld: null },
+  ],
+  modTexts: {
+    "mods/minecolonies-1.1.1420-1.21.1-snapshot.jar": "殖民地核心，首次进服会在聊天栏提示",
+  },
+  custom: [
+    { path: "config/atm10-server/motd.txt", action: "add", content: "欢迎来到 All the Mods 10 服务器\n", generation: 1 },
+    { path: "mods/oculus-1.8.0.jar", action: "delete", content: null, generation: 2 },
+  ],
+  sources: ["https://mirror.example.com/mml/atm10/server.json"],
+  mirrors: [{ from: "", to: "https://cdn.example.com/mml/atm10" }],
+  chunkThreshold: 64,
+  chunkSize: 8,
+  updateOnce: [
+    { file: "server.properties", generation: 1, enabled: true },
+    { file: "config/atm10-server/packmenu.json", generation: 2, enabled: true },
+  ],
+};
+
+/** 上次生成写进清单的模组 / 资源包：create 换了内容，towntalk 标了可选，oculus 已被删掉 */
+export const serverInstanceSnapshot = {
+  generated: true,
+  mods: [
+    ...serverInstanceMods
+      .filter((row) => !row.path.includes("questfix") && !row.path.includes("create-1.21.1"))
+      .map((row) => ({
+        path: row.path,
+        sha1: row.sha1,
+        optional: row.path.includes("towntalk"),
+      })),
+    {
+      path: "mods/create-1.21.1-6.0.10.jar",
+      sha1: "7f3f2b9e0d8c1a4b6f5e2d3c4b5a6f708192a3b4",
+      optional: false,
+    },
+    { path: "mods/oculus-1.8.0.jar", sha1: "3b1d2c4e5f60718293a4b5c6d7e8f9012345678a", optional: false },
+  ],
+  packs: [
+    { path: "resourcepacks/Neo Vitae - Bloodborn.zip", sha1: "887c2beae2a7fab26ac4307ecdfa06dd2b05cc46", optional: false },
+    { path: "resourcepacks/FreshAnimations-1.8.6.zip", sha1: "4c5d6e7f80912a3b4c5d6e7f80912a3b4c5d6e7f", optional: false },
+  ],
+};
+
+/** 已保存的自定义编号：自定义项目编号生成过一次后锁定 */
+export const serverInstanceIds = [
+  { path: "mods/atm10_questfix-1.0.2.jar", projectId: "custom-atm10-questfix", fileId: "custom-1712" },
+];
+
+/** 配置文件相对上次生成的变化 */
+export const serverInstanceDiff = {
+  generated: true,
+  added: ["config/jei/jei-world.toml"],
+  modified: ["config/atm/global.cfg"],
+  deleted: ["config/old/pack.toml"],
+  files: [
+    "config/atm/global.cfg",
+    "config/create/create-common.toml",
+    "config/fancymenu/config.txt",
+    "config/jei/jei-client.toml",
+    "config/jei/jei-world.toml",
+    "defaultconfigs/atm.snbt",
+    "kubejs/config/common.properties",
+    "shaderpacks/BSL_v10.1.1.zip",
+  ],
+};
+
+/** 服务器实例窗口这一屏要用的全部命令；其它窗口仍用 commonCommands 的默认值 */
+export function serverInstanceCommands(extra = {}) {
+  return {
+    main_get_instances: serverInstanceList,
+    export_get_info: serverInstanceInfo,
+    export_list_dir: {
+      __dirs: {
+        resourcepacks: serverInstancePacks,
+        ...serverInstanceConfigChildren,
+      },
+    },
+    export_list_dir_sized: serverInstanceConfigDirs,
+    export_list_instance_dir: { __dirs: { "": serverInstanceBase, ...serverInstanceBaseChildren } },
+    server_instance_get_meta: serverInstanceMeta,
+    server_instance_get_ids: serverInstanceIds,
+    server_instance_get_snapshot: serverInstanceSnapshot,
+    server_instance_config_diff: serverInstanceDiff,
+    server_instance_game_dir: "E:\\M2L\\instances\\All the Mods 10-8.6\\.minecraft",
+    add_get_pack_types: ["curseforge", "modrinth", "mmc", "hmcl", "hmcl_server", "archive", "launcher_pack"],
+    ...extra,
+  };
+}
+
 export const statsData = {
   launchCount: 42,
   launchDoneCount: 35,

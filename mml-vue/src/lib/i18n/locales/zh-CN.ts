@@ -444,6 +444,7 @@ export default {
   "common.railResize": "拖动调整宽度",
   "common.listSep": "、",
   "common.detailSep": "：",
+  "fileTree.loading": "正在读取中",
   "group.default": "默认分组",
   "group.add": "添加",
   "group.collapse": "收起 / 展开分组",

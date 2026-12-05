@@ -2,7 +2,7 @@
 
 本文对应两条链路：
 
-- 服务端：仓库里的独立服务 `mml-cloud-server`
+- 服务端：[Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)（独立仓库，AGPL-3.0）
 - 启动器：资源管理 → 存档 → **存档云同步**
 
 云同步会先同步实例配置、模组与材质包，再同步存档本身。每份存档在云端保留一份完整镜像，
@@ -30,12 +30,13 @@ OpenList / OneDrive 条目的「浏览文件」打开文件源窗口。
 
 ## 一、服务端部署
 
+服务端在独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)，
+本节命令都在该仓库根目录执行（首次 `start` 会自动生成配置，一般不需要手工复制）。
+
 ### 1. 准备配置
 
-复制示例：
-
 ```sh
-cp mml-cloud-server/cloud-server.example.json mml-cloud-server/cloud-server.json
+cp cloud-server.example.json cloud-server.json
 ```
 
 最少要改两处：
@@ -59,13 +60,13 @@ cp mml-cloud-server/cloud-server.example.json mml-cloud-server/cloud-server.json
 Windows：
 
 ```powershell
-.\mml-cloud-server\start.ps1
+.\start.ps1
 ```
 
 Linux / macOS：
 
 ```bash
-bash mml-cloud-server/start.sh
+bash start.sh
 ```
 
 第一次运行会自动生成配置、随机服务器密钥与一个客户端密钥，打印连接链接后直接启动。
@@ -74,7 +75,7 @@ bash mml-cloud-server/start.sh
 也可以手工运行：
 
 ```sh
-cargo run -p mml-cloud-server -- serve --config mml-cloud-server/cloud-server.json
+cargo run -- serve --config cloud-server.json
 ```
 
 ### 3. 生成连接链接
@@ -82,7 +83,7 @@ cargo run -p mml-cloud-server -- serve --config mml-cloud-server/cloud-server.js
 配置就绪后：
 
 ```sh
-cargo run -p mml-cloud-server -- link --config mml-cloud-server/cloud-server.json
+cargo run -- link --config cloud-server.json
 ```
 
 会为每个客户端密钥打印一条：
@@ -94,7 +95,7 @@ mmlcloud://connect?d=...
 只给某一个密钥生成：
 
 ```sh
-cargo run -p mml-cloud-server -- link --config mml-cloud-server/cloud-server.json --client mml_xxx
+cargo run -- link --config cloud-server.json --client mml_xxx
 ```
 
 链接里包含服务器地址、服务器密钥与客户端密钥，按密码对待，不要发到公开频道。
@@ -127,7 +128,7 @@ stop
 离线命令同样可用，例如：
 
 ```sh
-cargo run -p mml-cloud-server -- account list --config mml-cloud-server/cloud-server.json
+cargo run -- account list --config cloud-server.json
 ```
 
 ### 5. 反向代理

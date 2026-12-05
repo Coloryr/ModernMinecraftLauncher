@@ -444,6 +444,7 @@ export default {
   "common.railResize": "Drag to resize",
   "common.listSep": ", ",
   "common.detailSep": ": ",
+  "fileTree.loading": "Reading…",
   "group.default": "Default",
   "group.add": "Add",
   "group.collapse": "Collapse / expand group",

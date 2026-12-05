@@ -245,6 +245,9 @@ const OVERRIDE = {
   "settings-client-unlock": "设置 · 解锁客户端设置",
 
   "server-instance-base": "服务器实例 · 基础文件",
+  "server-instance-base-archive": "服务器实例 · 基础文件 · 网络压缩包",
+  "server-instance-once": "服务器实例 · 一次更新",
+  "server-instance-result": "服务器实例 · 生成完成",
   "resource-rename": "资源管理 · 重命名",
   "resource-delete-confirm": "资源管理 · 删除确认",
   "resource-mod-replace": "资源管理 · 更换模组版本",
