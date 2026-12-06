@@ -66,6 +66,26 @@ export const bgNativeSize = ref(100);
 /** 窗口底色不透明度，单位 %：背景图模式下内容区垫的那层底，100 完全盖住图、0 不垫 */
 export const bgBaseOpacity = ref(readNumber(KEYS.bgBaseOpacity, 100));
 
+/** 窗口底色的一个预设色块 */
+export interface BaseColorPreset {
+  /** 预设 id，也是 i18n 键的后缀 */
+  id: "black" | "white" | "gray";
+  /** 色块用的 `#rrggbb` */
+  color: string;
+  /** 选中对勾的颜色：深色块配浅色对勾 */
+  check: string;
+}
+
+/** 窗口底色预设：黑 / 白 / 灰，自定义另走取色器 */
+export const BASE_COLORS: BaseColorPreset[] = [
+  { id: "black", color: "#000000", check: "#fff" },
+  { id: "white", color: "#ffffff", check: "#1d2229" },
+  { id: "gray", color: "#808080", check: "#fff" },
+];
+
+/** 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色 */
+export const bgBaseColor = ref(readString(KEYS.bgBaseColor));
+
 /** 后端正在加载 / 处理背景图（加载提示与按钮禁用用） */
 export const bgLoading = ref(false);
 
@@ -85,6 +105,8 @@ interface BgInfo {
   nativeSize: number;
   /** 窗口底色不透明度，单位 % */
   baseOpacity: number;
+  /** 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色 */
+  baseColor: string;
 }
 
 /** 用后端返回的信息更新本地状态，restoreBg 与 bg-change 共用 */
@@ -98,6 +120,9 @@ function applyBgInfo(info: BgInfo) {
   // 旧后端没有这个字段：缺省按全不透明，与加入它之前的外观一致
   bgBaseOpacity.value = Number.isFinite(info.baseOpacity) ? info.baseOpacity : 100;
   applyBgBaseOpacity(bgBaseOpacity.value);
+  // 旧后端没有这个字段：缺省按跟随主题，与加入它之前的外观一致
+  bgBaseColor.value = typeof info.baseColor === "string" ? info.baseColor : "";
+  applyBgBaseColor(bgBaseColor.value);
   // 缓存一份 dataURL：下次启动挂载时立即有背景，不闪底色。
   // dataURL 很大，配额写满时会静默失败，仅当次会话生效，见 storage.writeRaw
   writeString(KEYS.bgImage, info.dataUrl);
@@ -266,6 +291,32 @@ export function setBgBaseOpacity(v: number) {
 }
 
 /**
+ * 把窗口底色的颜色落到 CSS 变量上
+ *
+ * 空串表示跟随主题背景色：删掉变量，样式里的 `var(--bg-base-color, var(--bg))` 自己回落到主题。
+ *
+ * - `v`: `#rrggbb`，或空串
+ */
+export function applyBgBaseColor(v: string) {
+  const root = document.documentElement;
+  if (v) root.style.setProperty("--bg-base-color", v);
+  else root.style.removeProperty("--bg-base-color");
+}
+
+/**
+ * 设置窗口底色的颜色
+ *
+ * - `v`: `#rrggbb`；空串表示跟随主题背景色，非法值同样按空串处理
+ */
+export function setBgBaseColor(v: string) {
+  const value = /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : "";
+  bgBaseColor.value = value;
+  applyBgBaseColor(value);
+  writeString(KEYS.bgBaseColor, value);
+  void saveGuiConfig({ bgBaseColor: value });
+}
+
+/**
  * 设置透明高斯模糊
  *
  * - `v`: 是否启用
@@ -300,8 +351,9 @@ function applyBgClasses() {
 
 watch([bgImage, bgFrosted], applyBgClasses, { immediate: true });
 
-// 底色不透明度先按本地缓存落一次：后端返回前首帧就按上次的值画，不闪一帧全不透明
+// 底色不透明度与颜色先按本地缓存落一次：后端返回前首帧就按上次的值画，不闪一帧全不透明
 applyBgBaseOpacity(bgBaseOpacity.value);
+applyBgBaseColor(bgBaseColor.value);
 
 // 背景图变更（设置窗口改动 / 清除）时所有窗口统一向后端取最新状态
 if (isTauri()) {

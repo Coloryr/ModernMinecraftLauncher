@@ -115,6 +115,7 @@ export type GuiConfigDto = {
   bgFrosted: boolean,
   bgNativeSize: number,
   bgBaseOpacity: number,
+  bgBaseColor: string,
   fresh: boolean,
 };
 

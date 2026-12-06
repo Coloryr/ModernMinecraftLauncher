@@ -12,6 +12,7 @@ import {
   animations,
   setAnimations,
   applyBgBaseOpacity,
+  bgBaseColor,
   bgBaseOpacity,
   bgBlur,
   bgFrosted,
@@ -21,6 +22,7 @@ import {
   bgOpacity,
   bgSource,
   copyBgSource,
+  setBgBaseColor,
   setBgBaseOpacity,
   setBgBlur,
   setBgFrosted,
@@ -287,7 +289,9 @@ export function useSettingsUi() {
     if (baseDraft.value !== bgBaseOpacity.value) setBgBaseOpacity(baseDraft.value);
   }
 
-  watch([opacityDraft, blurDraft], () => {
+  // 底色也要进这一组：它只有拖动时的本地预览，漏了就只有设置窗口自己变，
+  // 配置要等关窗口（onUnmounted）才落盘，别的窗口自然一直不动
+  watch([opacityDraft, blurDraft, baseDraft], () => {
     if (sliderTimer !== null) clearTimeout(sliderTimer);
     sliderTimer = window.setTimeout(commitSliders, SLIDER_COMMIT_DELAY);
   });
@@ -314,6 +318,9 @@ export function useSettingsUi() {
         themeValue.value = DEFAULT_THEME;
         setAccent(DEFAULT_ACCENT as (typeof ACCENTS)[number]["id"]);
         setCustomAccent(DEFAULT_CUSTOM_ACCENT);
+        // 窗口底色也在这一组：颜色回到跟随主题、不透明度回到 100
+        setBgBaseColor("");
+        baseDraft.value = 100;
         return true;
       case "window":
         // 与开关走同一条路：模式真变了就一起重启，否则会出现"设置显示多窗口、实际还是单窗口"
@@ -389,6 +396,8 @@ export function useSettingsUi() {
     setBgBlur: (v: number) => (blurDraft.value = v),
     bgBaseOpacity: baseDraft,
     setBgBaseOpacity: (v: number) => (baseDraft.value = v),
+    bgBaseColor,
+    setBgBaseColor,
     bgFrosted,
     setBgFrosted,
     resetGroup,

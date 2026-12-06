@@ -546,7 +546,7 @@ function shortHash(hash: string): string {
 /* 背景图模式下窗口根是透明的：行与表头都不带卡片底，文字会直接压在图上；
    补回单层 --bg，与设置、导出、日志窗口同一口径 */
 html.has-bg .window-frame.res-frame {
-  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
 /* 整窗满铺：正文没有外边距，分页是浮层，定位参照在这里 */

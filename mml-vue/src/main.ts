@@ -23,6 +23,7 @@ import {
 } from "./lib/settings";
 import {
   applyAnimations,
+  applyBgBaseColor,
   applyBgBaseOpacity,
   applyWindowAlpha,
   applyWindowMaterial,
@@ -173,8 +174,9 @@ async function bootstrap() {
     restoreGradientMode(cfg.gradient);
     applyWindowAlpha(cfg.client.windowOpacity);
     applyWindowMaterial(cfg.client.windowEffect);
-    // 窗口底色不透明度也先从配置落一次：背景图 dataURL 要等 IPC，等 restoreBg 再设会先闪一帧全不透明
+    // 窗口底色也先从配置落一次：背景图 dataURL 要等 IPC，等 restoreBg 再设会先闪一帧全不透明
     applyBgBaseOpacity(cfg.bgBaseOpacity);
+    applyBgBaseColor(cfg.bgBaseColor);
     restoreAccent(cfg.accent, cfg.customAccent);
     locale.value = cfg.locale;
     sidebarSide.value = cfg.mainWindow.sidebarSide;

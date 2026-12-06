@@ -94,7 +94,7 @@ pub fn window_client_lock_verify(password: String) -> bool {
 /// 皮肤显示模式 / 头像配置有变化时广播 `skin-config-change`：渲染缓存键里含这两项，
 /// 各窗口收到后按新模式重取头像 / 皮肤图；实例列表显示模式有变化时广播
 /// `gui-view-mode-change`、侧栏位置有变化时广播 `gui-sidebar-side-change`，主窗口据此立即换；
-/// 背景图的不透明度 / 模糊有变化时
+/// 背景图的不透明度 / 模糊 / 窗口底色有变化时
 /// 广播 `bg-change`，各窗口重取背景状态；主题 / 强调色有变化时广播
 /// `gui-theme-change`，各窗口重新应用主题；窗口材质变化时直接在这里重铺所有窗口，
 /// 透明度是前端 CSS 变量，随 `client-config-change` 由各窗口自己跟上
@@ -132,6 +132,7 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
             || old.bg_blur != new_config.bg_blur
             || old.bg_frosted != new_config.bg_frosted
             || old.bg_base_opacity != new_config.bg_base_opacity
+            || old.bg_base_color != new_config.bg_base_color
     };
     // 主题 / 强调色同理，而且它连 localStorage 都靠不住：多窗口模式下各窗口是不同 webview，
     // storage 事件在它们之间不发，只有设置窗口自己会变

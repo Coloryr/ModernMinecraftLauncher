@@ -3,8 +3,9 @@
 //
 // 状态与保存逻辑在 composables/useSettingsUi；窗口外观那组属于 gui_config.client（useSettingsClient），
 // 只是显示在这一页。这里只负责排版与分组（SettingsGroup）。
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 import { t } from "../../../../lib/i18n";
+import { BASE_COLORS } from "../../../../lib/appearance";
 import { detectOs } from "../../../../lib/titlebar";
 import { fontStack } from "../../../../lib/fonts";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
@@ -75,12 +76,31 @@ const {
   setBgBlur,
   bgBaseOpacity,
   setBgBaseOpacity,
+  bgBaseColor,
+  setBgBaseColor,
   bgFrosted,
   setBgFrosted,
 } = props.settings;
 
 /** 窗口材质（云母 / 亚克力）只有 Windows 提供；macOS / Linux 没有对应实现，整块藏掉 */
 const supportsMaterial = detectOs() === "windows";
+
+/** 当前窗口底色是不是自定义色：非空且不在三个预设里 */
+const baseColorCustom = computed(
+  () => !!bgBaseColor.value && !BASE_COLORS.some((c) => c.color === bgBaseColor.value),
+);
+
+/** 取色器当前值：没选过颜色时从白色开始，不从黑色 */
+const baseColorPick = computed(() => bgBaseColor.value || "#ffffff");
+
+/**
+ * 点预设色块：选中的再点一次回到"跟随主题"
+ *
+ * - `color`: 预设的 `#rrggbb`
+ */
+function pickBaseColor(color: string) {
+  setBgBaseColor(bgBaseColor.value === color ? "" : color);
+}
 
 // 窗口外观与自定义界面都属于 gui_config.client，由 useSettingsClient 持有
 const {
@@ -191,6 +211,47 @@ function pageFileCount(id: string): number {
       </label>
     </div>
 
+    <!-- 窗口底色：内容区垫在背景图上的那层底。颜色只有黑 / 白 / 灰与自定义，
+         不选时跟随主题背景色；不透明度在同一块里调。没有背景图时这层底不渲染，整块不显示 -->
+    <template v-if="bgImage">
+      <span class="field-label">{{ t("winSettings.bgBaseColor") }}</span>
+      <p class="field-desc">{{ t("winSettings.bgBaseColorHint") }}</p>
+      <div class="accent-list flex flex-wrap gap-3">
+        <button v-for="c in BASE_COLORS" :key="c.id"
+          class="accent-swatch w-ctl h-ctl rounded-full border-2 border-border cursor-pointer flex items-center justify-center p-0"
+          :class="{ active: bgBaseColor === c.color }"
+          :style="{ background: c.color }"
+          :aria-label="t(`winSettings.bgBaseColor.${c.id}`)"
+          v-tip="t(`winSettings.bgBaseColor.${c.id}`)"
+          @click="pickBaseColor(c.color)">
+          <svg v-if="bgBaseColor === c.color" viewBox="0 0 24 24" width="16" height="16" fill="none"
+            :stroke="c.check" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m5 13 4 4L19 7" />
+          </svg>
+        </button>
+
+        <!-- 自定义：彩虹色块，点击弹出系统取色器 -->
+        <label class="accent-swatch accent-custom w-ctl h-ctl rounded-full border-2 border-border cursor-pointer flex items-center justify-center p-0"
+          :class="{ active: baseColorCustom }"
+          v-tip="t('winSettings.bgBaseColor.custom')">
+          <svg v-if="baseColorCustom" viewBox="0 0 24 24" width="16" height="16" fill="none"
+            class="accent-icon accent-check" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m5 13 4 4L19 7" />
+          </svg>
+          <input class="absolute inset-0 opacity-0 cursor-pointer" type="color" :value="baseColorPick"
+            :aria-label="t('winSettings.bgBaseColor.custom')"
+            @input="setBgBaseColor(($event.target as HTMLInputElement).value)" />
+        </label>
+      </div>
+      <div class="range-row row-card is-plain flex items-center gap-3">
+        <span class="range-label w-[72px] shrink-0 text-body text-dim"
+          v-tip="t('winSettings.bgBaseOpacityHint')">{{ t("winSettings.bgBaseOpacity") }}</span>
+        <input class="range" type="range" min="0" max="100" :value="bgBaseOpacity"
+          :aria-label="t('winSettings.bgBaseOpacity')"
+          @input="setBgBaseOpacity(Number(($event.target as HTMLInputElement).value))" />
+        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBaseOpacity }}%</span>
+      </div>
+    </template>
   </SettingsGroup>
 
   <SettingsGroup v-if="!locked" id="bgImage" title-key="winSettings.bgImage" :flash="flashGroup === 'bgImage'">
@@ -241,15 +302,6 @@ function pageFileCount(id: string): number {
           class="range-apply shrink-0 h-5 px-0.5 border-0 bg-transparent text-accent text-body [font-family:inherit] cursor-pointer transition-[color] duration-[120ms]"
           :disabled="bgLoading || bgSizeDraft === bgNativeSize"
           @click="applyBgSize">{{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgApply") }}</button>
-      </div>
-      <!-- 窗口底色：内容区垫在背景图上的那层底的不透明度，拖动即时预览 -->
-      <div class="range-row row-card is-plain flex items-center gap-3">
-        <span class="range-label w-[72px] shrink-0 text-body text-dim"
-          v-tip="t('winSettings.bgBaseOpacityHint')">{{ t("winSettings.bgBaseOpacity") }}</span>
-        <input class="range" type="range" min="0" max="100" :value="bgBaseOpacity"
-          :aria-label="t('winSettings.bgBaseOpacity')"
-          @input="setBgBaseOpacity(Number(($event.target as HTMLInputElement).value))" />
-        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBaseOpacity }}%</span>
       </div>
     </template>
   </SettingsGroup>

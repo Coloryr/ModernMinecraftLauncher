@@ -462,6 +462,8 @@ pub struct GuiConfig {
     /// 窗口底色不透明度，单位百分比，取值 0 到 100；背景图模式下内容区垫的那层底，
     /// 100 表示完全盖住背景图，0 表示完全不垫
     pub bg_base_opacity: u32,
+    /// 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色
+    pub bg_base_color: String,
     /// 添加资源 / 下载整合包两个窗口的浏览偏好
     pub resource_window: ResourceWindowConfig,
     /// 配置文件窗口的布局偏好
@@ -493,6 +495,7 @@ impl Default for GuiConfig {
             bg_frosted: true,
             bg_native_size: 100,
             bg_base_opacity: 100,
+            bg_base_color: String::new(),
             resource_window: Default::default(),
             config_window: Default::default(),
         }

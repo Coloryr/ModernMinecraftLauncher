@@ -1168,7 +1168,7 @@ html.has-bg .cloud-status {
 /* 背景图模式下内容区补回单层 --bg，与设置窗口的 .tab-content 同一口径：
    小字密集的清单直接透图读不了，而标题栏与左侧标签栏保持半透明 */
 html.has-bg .cloud-body {
-  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
 /* 材质模式（云母 / 亚克力）窗口根同样透明：与设置窗口的 .tab-content 一致，
