@@ -387,9 +387,16 @@ export function useFileDrop(
     }
     // 路径桥只在 Windows 的 Tauri 下有：浏览器预览里文件拖入拿不到路径（文本那条照旧可用）
     if (!isTauri()) return;
-    const subscribing = listen<FileDropDto>(FileDrop, (event) => {
-      onNativePaths(event.payload.paths ?? []);
-    });
+    // 只收发给本窗口的那一条：`listen` 的默认 target 是 `Any`，而 Rust 侧用
+    // `emit_to` 只发目标窗口 —— 默认 target 会把别的窗口的拖入一并收下，
+    // 于是拖进资源窗口的 jar 也会让主窗口再判一次"不支持的文件类型"
+    const subscribing = listen<FileDropDto>(
+      FileDrop,
+      (event) => {
+        onNativePaths(event.payload.paths ?? []);
+      },
+      { target: { kind: "Webview", label: getCurrentWebview().label } },
+    );
     subscribing.catch((err) => {
       console.error("[useFileDrop] 注册路径桥事件失败（文件拖入将拿不到路径）", err);
     });
