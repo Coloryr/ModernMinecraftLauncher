@@ -115,7 +115,7 @@ function apply() {
 
     <div class="modal-actions">
       <BaseButton @click="emit('close')">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="accent" :disabled="!checked.size" @click="apply">
+      <BaseButton variant="primary" :disabled="!checked.size" @click="apply">
         {{ t("resource.updateStart") }}
       </BaseButton>
     </div>

@@ -118,7 +118,7 @@ function summary(list: string[], limited: boolean): string {
     <p v-else class="empty-tip">{{ t("collect.installNoFit") }}</p>
     <div class="modal-actions">
       <BaseButton @click="emit('close')">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="accent" :disabled="!pick" @click="emit('install', pick)">
+      <BaseButton variant="primary" :disabled="!pick" @click="emit('install', pick)">
         {{ t("collect.installDo") }}
       </BaseButton>
     </div>

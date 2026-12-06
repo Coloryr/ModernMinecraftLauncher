@@ -108,7 +108,7 @@ function apply() {
     </div>
     <div class="modal-actions">
       <BaseButton @click="answerServerPackMods(null)">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="accent" @click="apply">
+      <BaseButton variant="primary" @click="apply">
         {{ t(serverPackModsInstall ? "update.serverPackModsConfirmInstall" : "update.serverPackModsConfirm") }}
       </BaseButton>
     </div>

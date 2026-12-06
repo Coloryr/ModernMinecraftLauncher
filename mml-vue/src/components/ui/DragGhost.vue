@@ -30,14 +30,15 @@ defineProps<{
 .drag-shield {
   position: fixed;
   inset: 0;
-  z-index: 499;
+  /* 与浮起的副本同层：要盖住弹窗（200）里的控件，但不能压过轻提示（300） */
+  z-index: 250;
   cursor: grabbing;
 }
 
 .drag-ghost {
   position: fixed;
-  /* 在弹窗（100）之上、轻提示（600）之下 */
-  z-index: 500;
+  /* 在弹窗（200）之上、轻提示（300）之下；与遮罩同层，靠 DOM 顺序压在它上面 */
+  z-index: 250;
   display: flex;
   align-items: center;
   gap: 8px;

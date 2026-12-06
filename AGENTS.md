@@ -255,6 +255,7 @@
 
 - 同一外观出现第二处就抽出来：控件类进 `controls.css`，整块界面进 `styles/parts/<域>.css`。
 - 进度条统一 `.progress-track` + `.progress-fill`，尺寸只允许 8px（卡片 / 弹窗）与 6px（表格行内）。
+- 空状态统一 `.empty-tip`；货架页（添加资源 / 下载整合包）用 `.empty-tip.s-lg`，窗口里不再重写 padding / 字号。
 - 右键菜单只有一套：`components/ui/RowMenu.vue` + `styles/parts/ctxmenu.css`；调用方只给 `RowMenuItem[]` 与动作分发。
 - 左侧标签栏只有一套：`components/ui/TabRail.vue`；设置式排版用 `styles/parts/page.css` 的 `.page-scope`。
 - 抽出来的类在定义处写一行用途与尺寸口径。
@@ -264,6 +265,7 @@
 - 按钮 / 开关 / 分段 / 步进器 / 弹窗 / 折叠 / 搜索框用 `BaseButton` / `BaseSwitch` / `SegmentedTabs` / `NumberStepper` / `BaseModal` / `CollapsePanel` / `SearchBox`；裸标签写 `.ui-btn` + `.v-*` + `.s-*`。
 - 表单行用 `.field-label` / `.field-input` / `.field-select` / `.field-hint` / `.field-row-2` / `.path-row` / `.is-invalid`。
 - 实例下拉一律 `InstanceSelect.vue`（§12.3）。
+- 弹窗页脚：确认 / 继续 / 保存 / 应用用 `variant="primary"`；取消用默认（plain）；删除 / 覆盖用 `danger`；只有并列二选一（CurseForge / Modrinth、跳过 / 全部）才用 `accent`。
 - 存量类名（`.mini-btn` / `.icon-btn` / `.refresh-btn`）不许新增，改到时换成上面的写法。
 - 悬停反馈只有两种：`.ui-btn` 底色变化、存量类描边变强调色。
 

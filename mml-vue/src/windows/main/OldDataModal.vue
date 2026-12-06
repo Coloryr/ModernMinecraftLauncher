@@ -67,7 +67,7 @@ function onSkip(which: "colormc" | "minecraft") {
         @busy="onBusy" @skip="onSkip('minecraft')" />
 
       <div class="modal-actions">
-        <BaseButton variant="accent" :disabled="busy" @click="emit('close')">{{
+        <BaseButton :disabled="busy" @click="emit('close')">{{
           t("oldData.close") }}</BaseButton>
       </div>
     </div>

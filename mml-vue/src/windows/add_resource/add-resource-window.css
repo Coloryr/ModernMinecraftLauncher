@@ -1,9 +1,8 @@
 /* 顶部筛选与结果区的排版已改到模板上的工具类（.res-mode / .res-top / .res-filters /
    .res-list / .res-page 这些类名仍保留，主题包与毛玻璃表按类名覆盖）。
-   这里只留工具类压不住的三类规则：
+   这里只留工具类压不住的两类规则：
    1. :deep() 穿透到分段控件；
-   2. 覆盖全局 .empty-tip（无层规则优先级高于 @layer utilities）；
-   3. 存档 / 前置两个弹窗内部的行：混着 :hover、:disabled、[type=] 与省略号，
+   2. 存档 / 前置两个弹窗内部的行：混着 :hover、:disabled、[type=] 与省略号，
       留在 CSS 里比拆成十几个带变体的工具类更稳。 */
 
 /* 类型一栏（5 项）可能比窗口宽：允许换行 */
@@ -11,12 +10,6 @@
   flex-wrap: wrap;
 }
 
-.empty-tip {
-  padding: 18px 12px;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--text-dim);
-}
 @keyframes res-spin {
   to {
     transform: rotate(360deg);

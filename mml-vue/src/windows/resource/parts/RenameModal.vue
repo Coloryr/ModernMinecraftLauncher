@@ -56,7 +56,7 @@ function submit() {
     <p class="field-hint">{{ t("resource.renameDesc", { name: props.name }) }}</p>
     <div class="modal-actions">
       <BaseButton @click="emit('close')">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="accent" @click="submit">{{ t("resource.renameOk") }}</BaseButton>
+      <BaseButton variant="primary" @click="submit">{{ t("resource.renameOk") }}</BaseButton>
     </div>
   </BaseModal>
 </template>

@@ -362,6 +362,12 @@ select.field-select {
   text-align: center;
 }
 
+/* 货架页（添加资源 / 下载整合包）的密度：空状态与加载失败那一行比列表页松一档 */
+.empty-tip.s-lg {
+  padding: 18px 12px;
+  font-size: 12.5px;
+}
+
 /* 字段下方的一行提示文字（如"请先选择游戏版本"） */
 .field-hint {
   color: var(--text-dim);

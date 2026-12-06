@@ -299,7 +299,7 @@ const closeAskButton = computed(() =>
     <div class="modal-actions">
       <BaseButton :disabled="savingOnClose" @click="configClosePrompt?.('cancel')">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="danger" :disabled="savingOnClose" @click="configClosePrompt?.('discard')">{{ t("config.discard") }}</BaseButton>
-      <BaseButton variant="accent" :disabled="savingOnClose" @click="configClosePrompt?.('save')">
+      <BaseButton variant="primary" :disabled="savingOnClose" @click="configClosePrompt?.('save')">
         {{ t(savingOnClose ? "config.saving" : "config.saveAndClose") }}
       </BaseButton>
     </div>

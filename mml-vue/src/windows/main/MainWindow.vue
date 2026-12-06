@@ -3321,7 +3321,7 @@ onMounted(async () => {
       <p class="modal-text">{{ prepareError.message }}</p>
       <div class="modal-actions">
         <BaseButton @click="prepareError = null">{{ t("actions.close") }}</BaseButton>
-        <BaseButton variant="accent" @click="retryPrepare">{{ t("launch.prepareRetry") }}</BaseButton>
+        <BaseButton variant="primary" @click="retryPrepare">{{ t("launch.prepareRetry") }}</BaseButton>
       </div>
     </BaseModal>
 
@@ -3331,7 +3331,7 @@ onMounted(async () => {
       <p class="modal-text">{{ t("launch.javaMissingText", { java: javaMissing }) }}</p>
       <div class="modal-actions">
         <BaseButton @click="javaMissing = null">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton variant="accent" @click="downloadMissingJava">
+        <BaseButton variant="primary" @click="downloadMissingJava">
           {{ t("launch.javaMissingDownload", { java: javaMissing }) }}
         </BaseButton>
       </div>

@@ -48,7 +48,7 @@ const changed = computed(() => {
     <div class="modal-actions">
       <BaseButton @click="answerServerPackUpdate(false, false)">{{ t("resource.cancel") }}</BaseButton>
       <BaseButton @click="answerServerPackUpdate(true, false)">{{ t("launch.serverPackSkip") }}</BaseButton>
-      <BaseButton variant="accent" @click="answerServerPackUpdate(true, true)">
+      <BaseButton variant="primary" @click="answerServerPackUpdate(true, true)">
         {{ t("launch.serverPackUpdate") }}
       </BaseButton>
     </div>

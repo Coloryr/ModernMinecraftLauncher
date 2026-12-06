@@ -422,7 +422,7 @@ function pageFileCount(id: string): number {
     <p class="modal-text">{{ t("winSettings.bgCopyAskText") }}</p>
     <div class="modal-actions">
       <BaseButton @click="answerBgCopy(false)">{{ t("winSettings.bgCopyAskNo") }}</BaseButton>
-      <BaseButton variant="accent" :disabled="bgLoading" @click="answerBgCopy(true)">
+      <BaseButton variant="primary" :disabled="bgLoading" @click="answerBgCopy(true)">
         {{ t("winSettings.bgCopyAskYes") }}
       </BaseButton>
     </div>

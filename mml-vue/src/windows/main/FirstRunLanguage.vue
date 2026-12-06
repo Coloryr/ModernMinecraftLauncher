@@ -66,7 +66,7 @@ function pickMode(v: string) {
       <p class="run-hint">{{ t("firstRunLang.hint") }}</p>
     </div>
     <div class="modal-actions">
-      <BaseButton variant="accent" @click="emit('close')">{{ t("firstRunLang.next") }}</BaseButton>
+      <BaseButton variant="primary" @click="emit('close')">{{ t("firstRunLang.next") }}</BaseButton>
     </div>
   </BaseModal>
 </template>

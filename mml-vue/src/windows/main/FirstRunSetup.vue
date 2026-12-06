@@ -142,7 +142,7 @@ function clearImage() {
       </section>
 
       <div class="modal-actions">
-        <BaseButton variant="accent" @click="emit('close')">{{ t("firstRun.done") }}</BaseButton>
+        <BaseButton variant="primary" @click="emit('close')">{{ t("firstRun.done") }}</BaseButton>
       </div>
     </div>
   </BaseModal>

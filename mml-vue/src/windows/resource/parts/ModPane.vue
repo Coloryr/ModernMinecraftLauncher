@@ -2415,7 +2415,7 @@ onBeforeUnmount(() => {
         <GlyphIcon name="document" :size="14" />
         {{ t("resource.exportFile") }}
       </BaseButton>
-      <BaseButton variant="accent" @click="depOpen = false">{{ t("actions.confirm") }}</BaseButton>
+      <BaseButton variant="primary" @click="depOpen = false">{{ t("actions.confirm") }}</BaseButton>
     </div>
   </BaseModal>
 
@@ -2442,7 +2442,7 @@ onBeforeUnmount(() => {
         <GlyphIcon name="document" :size="14" />
         {{ t("resource.exportClipboard") }}
       </BaseButton>
-      <BaseButton variant="accent" @click="dismissModDuplicates">{{ t("actions.confirm") }}</BaseButton>
+      <BaseButton variant="primary" @click="dismissModDuplicates">{{ t("actions.confirm") }}</BaseButton>
     </div>
   </BaseModal>
 
@@ -2457,7 +2457,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="modal-actions">
       <BaseButton @click="markAsk = false">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="accent" @click="runAutoMark">{{ t("resource.autoMarkStart") }}</BaseButton>
+      <BaseButton variant="primary" @click="runAutoMark">{{ t("resource.autoMarkStart") }}</BaseButton>
     </div>
   </BaseModal>
 

@@ -1295,7 +1295,7 @@ onBeforeUnmount(deactivate);
       </div>
       <div class="modal-actions">
         <BaseButton @click="addressOpen = false">{{ t('actions.cancel') }}</BaseButton>
-        <BaseButton variant="accent" @click="copy(view?.frp.address ?? '')">{{ t('lobby.frp.copyAddress') }}</BaseButton>
+        <BaseButton variant="primary" @click="copy(view?.frp.address ?? '')">{{ t('lobby.frp.copyAddress') }}</BaseButton>
       </div>
     </BaseModal>
 

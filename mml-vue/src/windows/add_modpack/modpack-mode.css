@@ -1,13 +1,3 @@
-/* 这个窗口只剩一处样式：.empty-tip 是全局类（styles/controls.css），
-   这里要按货架页的密度放大一档。全局规则是无层的、优先级高于 @layer utilities，
-   工具类压不住它，所以这条必须留在 CSS 里。其余排版已改到模板的工具类。 */
-.empty-tip {
-  padding: 18px 12px;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--text-dim);
-}
-
 /* 分组下拉打开时把筛选卡抬到结果列表之上：毛玻璃模式下卡片带 backdrop-filter，
    自己就是一个层叠上下文，卡里的下拉跳不出去，会被下面的列表盖住 */
 .modpack-top.is-drop-open {

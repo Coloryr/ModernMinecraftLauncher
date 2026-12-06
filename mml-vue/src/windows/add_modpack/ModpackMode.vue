@@ -420,7 +420,7 @@ watch(source, loadSource);
               @click="pickGroup(g.name)">
               {{ g.name }}
             </button>
-            <div v-if="!groupQuery.length" class="empty-tip">{{ t("add.groupNone") }}</div>
+            <div v-if="!groupQuery.length" class="empty-tip s-lg">{{ t("add.groupNone") }}</div>
           </div>
         </div>
       </div>
@@ -461,8 +461,8 @@ watch(source, loadSource);
             </div>
           </div>
         </div>
-        <div v-else-if="error" key="err" class="empty-tip load-error" role="alert">{{ error }}</div>
-        <div v-else-if="items.length === 0" key="empty" class="empty-tip">{{ t("modpack.empty") }}</div>
+        <div v-else-if="error" key="err" class="empty-tip load-error s-lg" role="alert">{{ error }}</div>
+        <div v-else-if="items.length === 0" key="empty" class="empty-tip s-lg">{{ t("modpack.empty") }}</div>
         <div v-else :key="`items-${listView}`" class="flex shrink-0 flex-col gap-2">
           <ProjectCard v-for="item in items" :key="item.source.pid" :item="item" :filter="filter"
             :installed="projectInstalled(item)" :running="projectRunning(item)"

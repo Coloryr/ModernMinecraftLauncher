@@ -1141,8 +1141,8 @@ onActivated(async () => {
               </div>
             </div>
           </div>
-          <div v-else-if="error" key="err" class="empty-tip load-error" role="alert">{{ error }}</div>
-          <div v-else-if="items.length === 0" key="empty" class="empty-tip">{{ t("addResource.empty") }}</div>
+          <div v-else-if="error" key="err" class="empty-tip load-error s-lg" role="alert">{{ error }}</div>
+          <div v-else-if="items.length === 0" key="empty" class="empty-tip s-lg">{{ t("addResource.empty") }}</div>
           <div v-else :key="`items-${listView}`" class="flex shrink-0 flex-col gap-2">
             <ProjectCard v-for="item in items" :key="item.mcmod?.mcmodId ?? item.source.pid" :item="item" :filter="filter"
               :installed="projectInstalled(item)" :running="projectRunning(item)"
@@ -1173,12 +1173,12 @@ onActivated(async () => {
         @close="savePickFile = null">
         <p class="modal-text">{{ t("addResource.chooseSaveHint") }}</p>
         <div class="save-list">
-          <div v-if="savesLoading" class="empty-tip">{{ t("resource.loading") }}</div>
-          <div v-else-if="savesError" class="empty-tip">
+          <div v-if="savesLoading" class="empty-tip s-lg">{{ t("resource.loading") }}</div>
+          <div v-else-if="savesError" class="empty-tip s-lg">
             <p>{{ savesError }}</p>
             <BaseButton variant="primary" size="sm" @click="loadSaves">{{ t("modpack.retry") }}</BaseButton>
           </div>
-          <div v-else-if="saves.length === 0" class="empty-tip">{{ t("resource.empty") }}</div>
+          <div v-else-if="saves.length === 0" class="empty-tip s-lg">{{ t("resource.empty") }}</div>
           <label v-for="save in saves" :key="save.dir" class="save-row" :class="{ on: pickedSave === save.dir }">
             <input v-model="pickedSave" type="radio" name="save-pick" :value="save.dir" />
                         <GlyphIcon name="folder" :size="16" class="save-icon" />
@@ -1190,7 +1190,7 @@ onActivated(async () => {
         </div>
         <div class="modal-actions">
           <BaseButton @click="savePickFile = null">{{ t("actions.cancel") }}</BaseButton>
-          <BaseButton variant="accent" :disabled="!pickedSave || savesLoading" @click="confirmSave">
+          <BaseButton variant="primary" :disabled="!pickedSave || savesLoading" @click="confirmSave">
             {{ t("addResource.download") }}
           </BaseButton>
         </div>
@@ -1204,7 +1204,7 @@ onActivated(async () => {
           @update:model-value="pickInstanceUuid = $event" />
         <div class="modal-actions">
           <BaseButton @click="cancelInstance">{{ t("actions.cancel") }}</BaseButton>
-          <BaseButton variant="accent" :disabled="!pickInstanceUuid" @click="confirmInstance">
+          <BaseButton variant="primary" :disabled="!pickInstanceUuid" @click="confirmInstance">
             {{ t("addResource.download") }}
           </BaseButton>
         </div>
@@ -1273,7 +1273,7 @@ onActivated(async () => {
         <p class="deps-hint">{{ t("addResource.depsSkipHint") }}</p>
         <div class="modal-actions">
           <BaseButton @click="depSkipAsk = false">{{ t("actions.cancel") }}</BaseButton>
-          <BaseButton variant="accent" @click="skipDeps">{{ t("addResource.depsSkipConfirm") }}</BaseButton>
+          <BaseButton variant="primary" @click="skipDeps">{{ t("addResource.depsSkipConfirm") }}</BaseButton>
         </div>
       </BaseModal>
 
