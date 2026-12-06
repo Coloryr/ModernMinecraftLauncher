@@ -11,6 +11,8 @@ import { locale, setLocale, t, tErr } from "../../../lib/i18n";
 import {
   animations,
   setAnimations,
+  applyBgBaseOpacity,
+  bgBaseOpacity,
   bgBlur,
   bgFrosted,
   bgImage,
@@ -19,6 +21,7 @@ import {
   bgOpacity,
   bgSource,
   copyBgSource,
+  setBgBaseOpacity,
   setBgBlur,
   setBgFrosted,
   setBgImage,
@@ -268,15 +271,20 @@ export function useSettingsUi() {
     void resizeBg(bgSizeDraft.value);
   }
 
-  // 不透明度 / 模糊：草稿即时反映到滑杆，停顿后再落盘
+  // 不透明度 / 模糊 / 窗口底色：草稿即时反映到滑杆，停顿后再落盘
   const opacityDraft = ref(bgOpacity.value);
   const blurDraft = ref(bgBlur.value);
+  const baseDraft = ref(bgBaseOpacity.value);
+
+  // 底色就在眼前，拖动时先只改 CSS 变量做预览，配置等停顿后再写
+  watch(baseDraft, (v) => applyBgBaseOpacity(v));
   let sliderTimer: number | null = null;
 
   function commitSliders() {
     sliderTimer = null;
     if (opacityDraft.value !== bgOpacity.value) setBgOpacity(opacityDraft.value);
     if (blurDraft.value !== bgBlur.value) setBgBlur(blurDraft.value);
+    if (baseDraft.value !== bgBaseOpacity.value) setBgBaseOpacity(baseDraft.value);
   }
 
   watch([opacityDraft, blurDraft], () => {
@@ -327,6 +335,7 @@ export function useSettingsUi() {
         bgSourceInput.value = "";
         opacityDraft.value = 100;
         blurDraft.value = 0;
+        baseDraft.value = 100;
         return true;
       default:
         return false;
@@ -378,6 +387,8 @@ export function useSettingsUi() {
     setBgOpacity: (v: number) => (opacityDraft.value = v),
     bgBlur: blurDraft,
     setBgBlur: (v: number) => (blurDraft.value = v),
+    bgBaseOpacity: baseDraft,
+    setBgBaseOpacity: (v: number) => (baseDraft.value = v),
     bgFrosted,
     setBgFrosted,
     resetGroup,

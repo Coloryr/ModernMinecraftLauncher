@@ -1252,7 +1252,7 @@ onBeforeUnmount(() => {
 /* 背景图模式下子窗口默认整窗透明，这一页全是表单与裸文字（说明、字段标签、文件树），
    直接压在图上读不了；给它补回单层 --bg，与设置窗口的 .tab-content 同一口径 */
 html.has-bg .window-frame.export-frame {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
 }
 
 /* 内容左右缘与底部按钮落在同一条 26px 线上。

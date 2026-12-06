@@ -897,7 +897,7 @@ onBeforeUnmount(() => {
 /* 背景图模式下子窗口默认整窗透明：这一页全是开关、下拉与日志正文，
    直接压在图上读不了；补回单层 --bg，与设置、导出窗口同一口径 */
 html.has-bg .window-frame.log-frame {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
 }
 
 /* 启动中悬停换成「取消启动」：进度与动作叠在同一位置，只切透明度，按钮宽度不变 */

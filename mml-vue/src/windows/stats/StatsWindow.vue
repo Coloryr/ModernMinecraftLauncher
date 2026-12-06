@@ -835,7 +835,7 @@ function instanceLabel(inst: StatsInstanceDto): string {
 /* 背景图模式下窗口根是透明的：页脚那行说明与卡片外的留白直接压在图上读不了，
    补回单层 --bg，与设置、导出、日志窗口同一口径 */
 html.has-bg .window-frame.stats-frame {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
 }
 
 .play-panel {

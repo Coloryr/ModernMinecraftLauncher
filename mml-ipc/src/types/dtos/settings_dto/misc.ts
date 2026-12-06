@@ -47,5 +47,6 @@ export type BgInfoDto = {
   blur: number,
   frosted: boolean,
   nativeSize: number,
+  baseOpacity: number,
 };
 

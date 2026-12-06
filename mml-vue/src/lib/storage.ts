@@ -45,6 +45,8 @@ export const KEYS = {
   bgOpacity: "mml.bgOpacity",
   /** 背景模糊 px */
   bgBlur: "mml.bgBlur",
+  /** 窗口底色不透明度 %（背景图模式下内容区那层底） */
+  bgBaseOpacity: "mml.bgBaseOpacity",
   /** 渐变色模式（"0" = 关，改用纯色） */
   gradient: "mml.gradient",
   /** 透明高斯模糊（"0" = 关） */

@@ -65,6 +65,7 @@ const SETTINGS_INDEX: IndexEntry[] = [
   { tab: "ui", group: "bgImage", labelKey: "winSettings.bgOpacity", extra: ["opacity", "不透明度"] },
   { tab: "ui", group: "bgImage", labelKey: "winSettings.bgBlur", extra: ["blur", "模糊"] },
   { tab: "ui", group: "bgImage", labelKey: "winSettings.bgNativeSize", extra: ["resolution", "分辨率"] },
+  { tab: "ui", group: "bgImage", labelKey: "winSettings.bgBaseOpacity", extra: ["base", "surface", "底色", "窗口底色"] },
   { tab: "ui", group: "customUi", labelKey: "winSettings.customPageOn", extra: ["custom page", "theme pack", "主题包", "html", "完全自定义界面", "整页"] },
   { tab: "ui", group: "customUi", labelKey: "winSettings.customPageImport", extra: ["theme pack", "zip", "import page", "主题包", "导入压缩包"] },
   { tab: "ui", group: "customUi", labelKey: "winSettings.customCssOn", extra: ["custom css", "style pack", "样式包", "自定义界面", "css", "样式", "换肤"] },

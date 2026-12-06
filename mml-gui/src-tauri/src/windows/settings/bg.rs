@@ -493,6 +493,7 @@ pub fn settings_get_bg() -> Result<Option<BgInfoDto>, String> {
         blur: config.bg_blur,
         frosted: config.bg_frosted,
         native_size: config.bg_native_size,
+        base_opacity: config.bg_base_opacity,
     }))
 }
 

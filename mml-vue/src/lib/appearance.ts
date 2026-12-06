@@ -63,6 +63,9 @@ export const bgFrosted = ref(readFlag(KEYS.bgFrosted, true));
 /** 原始分辨率，单位 %，范围 10–100：后端把源图缩放到源图的百分之多少 */
 export const bgNativeSize = ref(100);
 
+/** 窗口底色不透明度，单位 %：背景图模式下内容区垫的那层底，100 完全盖住图、0 不垫 */
+export const bgBaseOpacity = ref(readNumber(KEYS.bgBaseOpacity, 100));
+
 /** 后端正在加载 / 处理背景图（加载提示与按钮禁用用） */
 export const bgLoading = ref(false);
 
@@ -80,6 +83,8 @@ interface BgInfo {
   frosted: boolean;
   /** 原始分辨率，单位 % */
   nativeSize: number;
+  /** 窗口底色不透明度，单位 % */
+  baseOpacity: number;
 }
 
 /** 用后端返回的信息更新本地状态，restoreBg 与 bg-change 共用 */
@@ -90,6 +95,9 @@ function applyBgInfo(info: BgInfo) {
   bgBlur.value = info.blur;
   bgFrosted.value = info.frosted;
   bgNativeSize.value = info.nativeSize;
+  // 旧后端没有这个字段：缺省按全不透明，与加入它之前的外观一致
+  bgBaseOpacity.value = Number.isFinite(info.baseOpacity) ? info.baseOpacity : 100;
+  applyBgBaseOpacity(bgBaseOpacity.value);
   // 缓存一份 dataURL：下次启动挂载时立即有背景，不闪底色。
   // dataURL 很大，配额写满时会静默失败，仅当次会话生效，见 storage.writeRaw
   writeString(KEYS.bgImage, info.dataUrl);
@@ -233,6 +241,31 @@ export function setBgBlur(v: number) {
 }
 
 /**
+ * 把窗口底色不透明度落到 CSS 变量上，不改配置
+ *
+ * 滑杆拖动时即时预览用；落盘走 `setBgBaseOpacity`。
+ *
+ * - `v`: 不透明度，单位 %，超出 0–100 的按边界算
+ */
+export function applyBgBaseOpacity(v: number) {
+  const value = Math.min(Math.max(Math.round(v), 0), 100);
+  document.documentElement.style.setProperty("--bg-base-alpha", `${value}%`);
+}
+
+/**
+ * 设置窗口底色不透明度
+ *
+ * - `v`: 不透明度，单位 %，取值 0–100
+ */
+export function setBgBaseOpacity(v: number) {
+  const value = Math.min(Math.max(Math.round(v), 0), 100);
+  bgBaseOpacity.value = value;
+  applyBgBaseOpacity(value);
+  writeString(KEYS.bgBaseOpacity, String(value));
+  void saveGuiConfig({ bgBaseOpacity: value });
+}
+
+/**
  * 设置透明高斯模糊
  *
  * - `v`: 是否启用
@@ -266,6 +299,9 @@ function applyBgClasses() {
 }
 
 watch([bgImage, bgFrosted], applyBgClasses, { immediate: true });
+
+// 底色不透明度先按本地缓存落一次：后端返回前首帧就按上次的值画，不闪一帧全不透明
+applyBgBaseOpacity(bgBaseOpacity.value);
 
 // 背景图变更（设置窗口改动 / 清除）时所有窗口统一向后端取最新状态
 if (isTauri()) {

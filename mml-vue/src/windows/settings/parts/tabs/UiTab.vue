@@ -73,6 +73,8 @@ const {
   setBgOpacity,
   bgBlur,
   setBgBlur,
+  bgBaseOpacity,
+  setBgBaseOpacity,
   bgFrosted,
   setBgFrosted,
 } = props.settings;
@@ -239,6 +241,15 @@ function pageFileCount(id: string): number {
           class="range-apply shrink-0 h-5 px-0.5 border-0 bg-transparent text-accent text-body [font-family:inherit] cursor-pointer transition-[color] duration-[120ms]"
           :disabled="bgLoading || bgSizeDraft === bgNativeSize"
           @click="applyBgSize">{{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgApply") }}</button>
+      </div>
+      <!-- 窗口底色：内容区垫在背景图上的那层底的不透明度，拖动即时预览 -->
+      <div class="range-row row-card is-plain flex items-center gap-3">
+        <span class="range-label w-[72px] shrink-0 text-body text-dim"
+          v-tip="t('winSettings.bgBaseOpacityHint')">{{ t("winSettings.bgBaseOpacity") }}</span>
+        <input class="range" type="range" min="0" max="100" :value="bgBaseOpacity"
+          :aria-label="t('winSettings.bgBaseOpacity')"
+          @input="setBgBaseOpacity(Number(($event.target as HTMLInputElement).value))" />
+        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBaseOpacity }}%</span>
       </div>
     </template>
   </SettingsGroup>

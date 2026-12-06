@@ -533,7 +533,7 @@ html.has-bg .window-frame {
 /* 设置窗口内容区原本靠整窗 --bg 垫底，去掉后文字直接压在背景图上；
    给它补回单层 --bg（小字密集的表单区，直接透图可读性差） */
 html.has-bg .tab-content {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
 }
 
 /* 透明高斯模糊（设置 → 界面 → 背景图里的开关，html.bg-frosted 由 lib/appearance.ts 维护）：
@@ -570,8 +570,6 @@ html.has-bg.bg-frosted :is(
   /* 主窗口 */
   .last-card, .entry-card, .empty-block, .page-back, .motd-card, .motd-refresh,
   .meta-panel, .args-panel, .server-config, .exec-panel, .json-panel, .proxy-panel,
-  /* 主页详情里压在背景图上的「累计游戏时间 · 启动次数」，背景图模式下才垫底 */
-  .meta-stats,
   .news-item, .build-notice, .sidebar-expand,
   /* 侧栏「添加实例」行与主页详情的空图标：都是 --bg-raised / accent-soft，不糊就是两块看穿的方块 */
   .add-inst-row, .multi-detail-icon, .lock-error-badge,

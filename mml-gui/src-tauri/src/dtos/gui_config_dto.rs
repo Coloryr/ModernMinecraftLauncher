@@ -421,6 +421,8 @@ pub struct GuiConfigDto {
     pub bg_frosted: bool,
     /// 背景图原始分辨率，单位 %，取值 10–100
     pub bg_native_size: u32,
+    /// 窗口底色不透明度，单位 %，取值 0–100；背景图模式下内容区垫的那层底
+    pub bg_base_opacity: u32,
     /// 是否首次启动（运行目录里还没有 gui_config.json）；只读，前端据此决定要不要走首启向导
     pub fresh: bool,
 }
@@ -529,6 +531,7 @@ impl From<GuiConfig> for GuiConfigDto {
             bg_blur: c.bg_blur,
             bg_frosted: c.bg_frosted,
             bg_native_size: c.bg_native_size,
+            bg_base_opacity: c.bg_base_opacity,
             // 只读标记，真实值由 window_get_gui_config 填，转回磁盘配置时丢弃
             fresh: false,
         }
@@ -622,6 +625,7 @@ impl From<GuiConfigDto> for GuiConfig {
             bg_blur: d.bg_blur,
             bg_frosted: d.bg_frosted,
             bg_native_size: d.bg_native_size,
+            bg_base_opacity: d.bg_base_opacity,
             // 不属于设置页，由各自的命令维护；保存设置时从旧配置整份带回来
             resource_window: Default::default(),
             config_window: Default::default(),

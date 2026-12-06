@@ -326,6 +326,55 @@
 - 任意值（`text-[19px]` / `z-[200]`）只在原值不在档位时用，改到时归并到档位；带引号的任意值不生成（用下划线形式或放 CSS）。
 - 同一视觉组合出现第三次抽回具名类。
 
+### 16.12 窗口归类
+
+- 窗口按**骨架**归类，不按业务话题：同一类共用骨架、边距、导航与列表口径，窗口里只写这一屏的差异。
+- 已归类：**资源类** = 资源管理 / 资源收藏 / 方块列表；**项目浏览类** = 添加资源 / 添加整合包；**设置类** = 启动器设置 / 生成服务器实例 / 实例云同步（联机大厅同骨架，归组待定）。
+- 其余窗口暂不归类；新增窗口先对照已有类，不为一个窗口另造骨架。
+- 资源类判据（三条都中）：内容区是「左导航 + 右内容」两栏；左栏按分类 / 分组组织并带条目数；右侧是一屏同类项目的列表或网格。
+- 项目浏览类判据：顶部一张筛选卡；中间是项目卡片列表 + 分页；点开详情整页替换成同一个详情页。
+- 设置类判据：左栏是「图标 + 标题 + 一行说明」的标签栏；右栏是「大标题 + 分组 + 行卡片」的设置式页面。
+
+资源类骨架：
+
+- 内容区两栏、整页不滚：两栏 `flex gap-4`（16px），右栏 `min-w-0 flex-1`，右栏内 `flex-col gap-3`（12px）；滚动交给右栏内部的列表容器。
+- 边距就是 `.frame-body` 的 22 / 26，窗口里不另写；分类栏用 `margin: -22px 0 -22px -26px` 吃掉它贴到窗口上、下、左三边。
+- 分类栏只有一份 `components/CategoryRail.vue`：宽度 160–360（`useRailWidth`，三窗口共用一份）、右缘 6px 拖宽热区、选中色块、拖动排序、栏底固定的添加条都由它给。
+  - 资源管理带分类顺序与「添加资源」，现在是另一份实现；改它时向共用件并，不许再加第三份。
+- 右栏 `-mr-[26px]`（`mr-[-26px]`）把常驻滚动条压进右边距，内容右缘与标题栏落在同一条线上。
+- 内容头 / 工具条只有一行：搜索框、筛选与本屏的操作按钮排在同一行，工具按钮按可用宽度在「图标 + 文本」与纯图标之间切换。
+- 列表 / 网格贴窗口下沿，22px 留白只在滚到底时出现；空状态在内容区居中，区分「分类为空」与「搜索无结果」。
+- 多选条、渲染进度条这类临时条压在内容上方，不改变栏位与滚动区口径。
+- 允许的差异只有右栏形态（行 / 卡片网格 / 表格）、内容头控件、空状态文案与图标、本屏独有的弹窗；骨架、边距、分类栏、工具栏外观一律共用。
+
+项目浏览类骨架：
+
+- 外壳 `WindowFrame` + `body-gutter`；内容 `flex flex-col gap-2.5`（10px）。
+- 顶部筛选卡单独一张：`rounded-panel border border-border bg-card px-[18px] py-2.5`，里面排「源 / 类型页签、版本、排序、分类」这些筛选与本窗口的搜索行（输入框 + 搜索按钮）；筛选与搜索可合成一行也可分两行，搜索中整条禁用。
+- 搜索行只有一个来源 `styles/parts/project-search.css`（`.modpack-search` 与 `.res-search` 共用同一组选择器），输入框、按钮与按钮里的转圈不另写。
+- 结果区：上方一条 `.list-bar` 细进度，首次加载用 `.sk-row` 骨架，加载中旧列表 `.is-loading-dim` 压暗；骨架 / 错误 / 空三态都内联在列表里。
+- 列表每页 20（后端分页），底部 `.page-btn` 翻页；切页 `scrollToContentTop`，换批用 `Transition` + `useStaggerEnter(".pack-item")`。
+- 项目卡片只有 `components/ProjectCard.vue`；已安装 / 下载中角标由 `useDownloadBadges` 给，窗口不自己判断。
+- 详情只有 `components/ProjectDetailPage.vue`，整页子页面：返回键在标题栏（`:back` + `@back`），`detailOpen` 由窗口层持有，进出详情不丢列表状态。
+- 下载 / 安装命令立即返回，进度走标题栏指示器与弹窗；资源窗口在列表下挂 `ResourceDownloadBar`（`hide-finished`），整合包窗口不内嵌。
+- 下载源统一用 `lib/projectSources.ts` 的 `sourceOptions` / `pickSource`，选择落 `gui_config.json`（`addModpackSource` / `addResourceSource`），版本与排序不记。
+- 本窗口的弹窗（选存档、选实例、前置勾选、重名确认）用 `BaseModal` + `.modal-text` + `.modal-actions`。
+- 允许的差异只有筛选维度（资源类型、加载器、分组输入）、底部下载条、存档源锁 CurseForge、McMod 占位、本屏独有的弹窗与标题栏上下文。
+
+设置类骨架：
+
+- 外壳 `WindowFrame` + `body-fill` + `body-flush`；根 `flex min-h-0 flex-1`，左栏固定宽、右栏 `flex-1 min-w-0` 自己滚。
+- 左栏只有 `components/ui/TabRail.vue`：图标 + 标题 + 一行说明；条目文案由窗口 `t()` 好再传，TabRail 不认 i18n 键。
+- 右栏留白 `padding: 0 17px 22px 26px`：右边少 9px 让滚动条落在边距里，内容右缘仍是 26px；顶部 22px 留白写在滚动内容里，标题跟着内容滚走。
+- 页面头走 `styles/parts/page.css` 的 `.page-scope` + `.page-head`（19px / 800 标题 + 12px 说明），页面级按钮放标题行右端。
+- 分组用 `.page-group` + `.page-group-title`（3px 强调竖条 + 底部分隔线）；行卡片 `.page-row`，提示行 `.page-hint`。
+- 切页用 `Transition`（淡入 / 位移）；需要错峰的分组用 `useStaggerEnter`，标题只渐变、不位移。
+- 表格页整屏高：页加 `.stretch`，内容区不滚、表格自己滚；表单页由右栏整页滚。
+- 全局上下文（设置搜索、实例选择、云服务器选择）放标题栏的 `.head-select` / 图标键，不放内容区。
+- 背景图 / 材质模式下右栏补一层 `--bg`：`themes.css` 现在只覆盖 `.tab-content`，其余容器要自己补并写一行理由。
+  - 现有偏差（改到时并）：设置窗口还是 `.set-page` / `.set-content-head` / `.group-title`，云同步面板还是 `.cloud-page-head` / `.cloud-body`；两套口径与 `page.css` 相同、类名不同，不许再加第三份。
+- 允许的差异只有左栏条目、页内形态（表单 / 表格 / 文件树）、页面级按钮与标题栏上下文。
+
 ## 17. 版本控制
 
 - 不提交：不跑 `git commit` / `git tag` / `git push`，不改写历史（`git reset` / `git rebase` / `git commit --amend`）。改动留在工作区。

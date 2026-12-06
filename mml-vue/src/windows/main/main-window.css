@@ -308,6 +308,28 @@ html:not(.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   scrollbar-gutter: stable;
 }
 
+/* 背景图 / 材质模式下右侧内容区垫一层底色，与设置窗口的 .tab-content 同一口径：
+   小字与列表直接压在图上读不清。左侧栏自带 --bg-side，顶栏保持半透明 */
+html.has-bg .detail {
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
+}
+
+html.has-material .detail {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
+/* 列表模式的两种页面（实例列表 / 启动器主页）同样垫底色；自定义主页面是 iframe，
+   底色交给页面自己，不在这里盖 —— 有的页面故意透出背景图 */
+html.has-bg .list-mode,
+html.has-bg .news-page {
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
+}
+
+html.has-material .list-mode,
+html.has-material .news-page {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
 /* 切换实例：整页上下滑过 —— 旧的一屏向上滑走，新的一屏同时从下面滑上来。
    两屏同一时刻在跑（去掉 out-in），旧的脱开文档流、新的就地占位；位移各取自己的整页高度，
    所以两屏始终首尾相接，不会叠在一起，也不用靠不透明底去盖对方。
@@ -533,14 +555,6 @@ html:not(.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-/* 背景图模式下这行小字直接压在图上看不清，给它垫一层胶囊底（同资源窗口的空提示）。
-   左缘就落在内容区那条线上：靠负外边距把文字顶回对齐线的话，底色会探出卡片左边 */
-html.has-bg .detail-meta .meta-stats {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--bg-card);
 }
 
 .sep {

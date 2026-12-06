@@ -110,6 +110,8 @@ pub struct BgInfoDto {
     pub frosted: bool,
     /// 原始分辨率，百分比
     pub native_size: u32,
+    /// 窗口底色不透明度，百分比；背景图模式下内容区垫的那层底
+    pub base_opacity: u32,
 }
 
 impl From<&WindowSettingObj> for WindowSettingDto {

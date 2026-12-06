@@ -459,6 +459,9 @@ pub struct GuiConfig {
     pub bg_frosted: bool,
     /// 背景图原始分辨率，单位百分比，取值 10 到 100；后端按此把源图缩放后落盘
     pub bg_native_size: u32,
+    /// 窗口底色不透明度，单位百分比，取值 0 到 100；背景图模式下内容区垫的那层底，
+    /// 100 表示完全盖住背景图，0 表示完全不垫
+    pub bg_base_opacity: u32,
     /// 添加资源 / 下载整合包两个窗口的浏览偏好
     pub resource_window: ResourceWindowConfig,
     /// 配置文件窗口的布局偏好
@@ -489,6 +492,7 @@ impl Default for GuiConfig {
             bg_blur: 0,
             bg_frosted: true,
             bg_native_size: 100,
+            bg_base_opacity: 100,
             resource_window: Default::default(),
             config_window: Default::default(),
         }

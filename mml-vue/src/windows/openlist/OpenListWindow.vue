@@ -1,11 +1,10 @@
 <script setup lang="ts">
 // OpenList 下载源窗口：选服务器 → 浏览目录 → 下载；压缩包交给「添加实例」导入。
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
-import BaseModal from "../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
-import { commands, type OneDriveAccountDto, type OpenListNodeDto, type OpenListRecordDto, type OpenListServerDto } from "../../lib/bindings";
+import { commands, type OneDriveAccountDto, type OpenListNodeDto, type OpenListServerDto } from "../../lib/bindings";
 import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { showToast } from "../../lib/toast";
@@ -37,12 +36,7 @@ const path = ref("/");
 const nodes = ref<OpenListNodeDto[]>([]);
 const busy = ref(false);
 const loading = ref(false);
-const recordOpen = ref(false);
-const recordName = ref("");
-const recordBusy = ref(false);
-const recordsOpen = ref(false);
-const recordsLoading = ref(false);
-const records = ref<OpenListRecordDto[]>([]);
+
 
 const parentPath = computed(() => {
   const parts = path.value.split("/").filter(Boolean);
@@ -132,46 +126,6 @@ async function download(node: OpenListNodeDto) {
   }
 }
 
-/** 打开「新建实例」弹窗：顺手清掉上一次浏览 / 下载留下的错误，别让旧提示落进这个弹窗 */
-function openRecord() {
-  recordOpen.value = true;
-}
-
-/** 往 /mml/instances.json 追加一条实例记录。 */
-async function createRecord() {
-  if (!recordName.value.trim() || recordBusy.value) return;
-  recordBusy.value = true;
-  try {
-    const record = source.value?.kind === "onedrive"
-      ? await commands.onedrive.createInstance(rawId(), recordName.value.trim())
-      : await commands.openlist.createInstance(rawId(), recordName.value.trim());
-    recordOpen.value = false;
-    recordName.value = "";
-    showToast(t("openlist.instanceCreated", { name: record.name }));
-    await showRecords();
-  } catch (reason) {
-    showError(tErr(reason));
-  } finally {
-    recordBusy.value = false;
-  }
-}
-
-/** 读取 /mml/instances.json 并打开实例列表。 */
-async function showRecords() {
-  recordsOpen.value = true;
-  recordsLoading.value = true;
-  try {
-    records.value = source.value?.kind === "onedrive"
-      ? await commands.onedrive.instances(rawId())
-      : await commands.openlist.instances(rawId());
-  } catch (reason) {
-    records.value = [];
-    showError(tErr(reason));
-  } finally {
-    recordsLoading.value = false;
-  }
-}
-
 async function up() {
   if (path.value === "/") return;
   path.value = parentPath.value;
@@ -181,14 +135,6 @@ async function up() {
 watch(serverId, async () => {
   await ensureRoot();
   await loadPath();
-});
-
-/** 新实例弹窗的名字输入框：打开就聚焦，省掉一次点击（弹窗里只有一个输入项） */
-const recordInput = ref<HTMLInputElement | null>(null);
-watch(recordOpen, async (open) => {
-  if (!open) return;
-  await nextTick();
-  recordInput.value?.focus();
 });
 
 useWindowRefresh(async () => {
@@ -213,7 +159,8 @@ onMounted(async () => {
       </select>
     </template>
 
-    <div class="openlist-window flex min-h-0 flex-1 flex-col gap-3">
+    <!-- 内边距交给 WindowFrame 的 .frame-body（22 / 26），与其它窗口同一档 -->
+    <div class="flex min-h-0 flex-1 flex-col gap-3">
       <div v-if="!sources.length" class="flex flex-col items-start gap-2">
         <p class="empty-tip">{{ t("openlist.noServer") }}</p>
         <BaseButton size="sm" @click="openWindow('settings', { tab: 'cloud' })">
@@ -228,8 +175,6 @@ onMounted(async () => {
           <input v-model="path" class="field-input min-w-0 flex-1" :disabled="busy || loading" spellcheck="false"
             @keyup.enter="loadPath" />
           <BaseButton size="sm" :disabled="busy || loading" @click="loadPath">{{ t("openlist.refresh") }}</BaseButton>
-          <BaseButton size="sm" :disabled="busy || loading" @click="openRecord">{{ t("openlist.newInstance") }}</BaseButton>
-          <BaseButton size="sm" :disabled="busy || loading" @click="showRecords">{{ t("openlist.instances") }}</BaseButton>
         </div>
 
         <div class="openlist-list flex min-h-0 flex-1 flex-col overflow-y-auto rounded-card border border-border">
@@ -251,45 +196,13 @@ onMounted(async () => {
         </div>
       </template>
 
-      <div class="flex items-center justify-between gap-2">
-        <span class="field-hint">{{ t("openlist.archiveHint") }}</span>
-        <p v-if="busy" class="field-hint" role="status">{{ t("openlist.downloading") }}</p>
-      </div>
+      <!-- 下载期间给一条状态：按钮会锁住，没有这条就只剩界面没反应 -->
+      <p v-if="busy" class="field-hint" role="status">{{ t("openlist.downloading") }}</p>
     </div>
-
-    <BaseModal v-if="recordOpen" :title="t('openlist.newInstanceTitle')" :close-disabled="recordBusy"
-      @close="recordOpen = false">
-      <p class="modal-text">{{ t("openlist.newInstanceText") }}</p>
-      <input ref="recordInput" v-model="recordName" class="field-input" :disabled="recordBusy" maxlength="60"
-        :placeholder="t('openlist.instanceNamePlaceholder')" />
-      <div class="modal-actions">
-        <BaseButton :disabled="recordBusy" @click="recordOpen = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton variant="primary" :disabled="recordBusy || !recordName.trim()" @click="createRecord">
-          {{ t("openlist.create") }}
-        </BaseButton>
-      </div>
-    </BaseModal>
-
-    <BaseModal v-if="recordsOpen" :title="t('openlist.instancesTitle')" @close="recordsOpen = false">
-      <p v-if="recordsLoading" class="empty-tip">{{ t("openlist.loading") }}</p>
-      <p v-else-if="!records.length" class="empty-tip">{{ t("openlist.instancesEmpty") }}</p>
-      <div v-else class="flex flex-col gap-2">
-        <article v-for="record in records" :key="record.uuid"
-          class="flex flex-col gap-1 rounded-card border border-border p-3">
-          <strong>{{ record.name }}</strong>
-          <span class="text-meta text-dim [overflow-wrap:anywhere]">{{ record.uuid }}</span>
-          <span class="text-meta text-dim">{{ formatTime(Date.parse(record.created)) }}</span>
-        </article>
-      </div>
-    </BaseModal>
   </WindowFrame>
 </template>
 
 <style scoped>
-.openlist-window {
-  padding: 14px 16px 16px;
-}
-
 /* 背景图模式下窗口根是透明的：列表只有描边没有底色，行文字直接压在图上读不了 */
 html.has-bg .openlist-list {
   background: var(--bg);
@@ -322,6 +235,8 @@ html.has-bg .openlist-list {
   cursor: not-allowed;
 }
 
+/* 来源下拉只放服务器名 / 邮箱，比标题栏默认的 280 窄一档，别挤占标题。
+   宽度特例写在窗口自己的样式里，见 styles/titlebar.css 的约定 */
 .head-select {
   max-width: 220px;
 }
