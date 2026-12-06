@@ -462,7 +462,7 @@ pub struct GuiConfig {
     /// 窗口底色不透明度，单位百分比，取值 0 到 100；背景图模式下内容区垫的那层底，
     /// 100 表示完全盖住背景图，0 表示完全不垫
     pub bg_base_opacity: u32,
-    /// 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色
+    /// 窗口底色的颜色，`#rrggbb`；空串表示没设过，界面按默认的亮灰
     pub bg_base_color: String,
     /// 添加资源 / 下载整合包两个窗口的浏览偏好
     pub resource_window: ResourceWindowConfig,

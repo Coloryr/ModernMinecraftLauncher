@@ -308,7 +308,7 @@ export interface GuiConfig {
   bgNativeSize: number;
   /** 窗口底色不透明度，单位 %，取值 0–100；背景图模式下内容区垫的那层底 */
   bgBaseOpacity: number;
-  /** 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色 */
+  /** 窗口底色的颜色，`#rrggbb`；空串表示没设过，按默认的亮灰 */
   bgBaseColor: string;
   /** 是否首次启动（运行目录里还没有 gui_config.json）；只读，前端据此走首启向导 */
   fresh: boolean;

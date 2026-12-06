@@ -90,16 +90,13 @@ const baseColorCustom = computed(
   () => !!bgBaseColor.value && !BASE_COLORS.some((c) => c.color === bgBaseColor.value),
 );
 
-/** 取色器当前值：没选过颜色时从白色开始，不从黑色 */
-const baseColorPick = computed(() => bgBaseColor.value || "#ffffff");
-
 /**
- * 点预设色块：选中的再点一次回到"跟随主题"
+ * 点预设色块：选中即生效，点已选中的不重复写配置
  *
  * - `color`: 预设的 `#rrggbb`
  */
 function pickBaseColor(color: string) {
-  setBgBaseColor(bgBaseColor.value === color ? "" : color);
+  if (bgBaseColor.value !== color) setBgBaseColor(color);
 }
 
 // 窗口外观与自定义界面都属于 gui_config.client，由 useSettingsClient 持有
@@ -211,8 +208,8 @@ function pageFileCount(id: string): number {
       </label>
     </div>
 
-    <!-- 窗口底色：内容区垫在背景图上的那层底。颜色只有黑 / 白 / 灰与自定义，
-         不选时跟随主题背景色；不透明度在同一块里调。没有背景图时这层底不渲染，整块不显示 -->
+    <!-- 窗口底色：内容区垫在背景图上的那层底。颜色只有亮灰 / 暗灰 / 黑 / 白与自定义，
+         默认亮灰；不透明度在同一块里调。没有背景图时这层底不渲染，整块不显示 -->
     <template v-if="bgImage">
       <span class="field-label">{{ t("winSettings.bgBaseColor") }}</span>
       <p class="field-desc">{{ t("winSettings.bgBaseColorHint") }}</p>
@@ -238,7 +235,7 @@ function pageFileCount(id: string): number {
             class="accent-icon accent-check" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="m5 13 4 4L19 7" />
           </svg>
-          <input class="absolute inset-0 opacity-0 cursor-pointer" type="color" :value="baseColorPick"
+          <input class="absolute inset-0 opacity-0 cursor-pointer" type="color" :value="bgBaseColor"
             :aria-label="t('winSettings.bgBaseColor.custom')"
             @input="setBgBaseColor(($event.target as HTMLInputElement).value)" />
         </label>

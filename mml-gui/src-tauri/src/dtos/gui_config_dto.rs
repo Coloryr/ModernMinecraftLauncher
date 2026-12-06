@@ -423,7 +423,7 @@ pub struct GuiConfigDto {
     pub bg_native_size: u32,
     /// 窗口底色不透明度，单位 %，取值 0–100；背景图模式下内容区垫的那层底
     pub bg_base_opacity: u32,
-    /// 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色
+    /// 窗口底色的颜色，`#rrggbb`；空串表示没设过，界面按默认的亮灰
     pub bg_base_color: String,
     /// 是否首次启动（运行目录里还没有 gui_config.json）；只读，前端据此决定要不要走首启向导
     pub fresh: bool,

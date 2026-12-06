@@ -65,7 +65,7 @@ const SETTINGS_INDEX: IndexEntry[] = [
     tab: "ui",
     group: "theme",
     labelKey: "winSettings.bgBaseColor",
-    extra: ["base", "surface", "color", "底色", "窗口底色", "黑", "白", "灰"],
+    extra: ["base", "surface", "color", "底色", "窗口底色", "亮灰", "暗灰", "黑", "白"],
   },
   { tab: "ui", group: "theme", labelKey: "winSettings.bgBaseOpacity", extra: ["opacity", "不透明度", "底色"] },
   { tab: "ui", group: "bgImage", labelKey: "winSettings.bgImage", extra: ["background", "壁纸", "背景"] },

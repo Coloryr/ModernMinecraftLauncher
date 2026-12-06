@@ -318,7 +318,7 @@ export function useSettingsUi() {
         themeValue.value = DEFAULT_THEME;
         setAccent(DEFAULT_ACCENT as (typeof ACCENTS)[number]["id"]);
         setCustomAccent(DEFAULT_CUSTOM_ACCENT);
-        // 窗口底色也在这一组：颜色回到跟随主题、不透明度回到 100
+        // 窗口底色也在这一组：颜色回到默认的亮灰、不透明度回到 100
         setBgBaseColor("");
         baseDraft.value = 100;
         return true;

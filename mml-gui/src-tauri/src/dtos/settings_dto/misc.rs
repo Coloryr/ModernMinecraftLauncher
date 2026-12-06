@@ -112,7 +112,7 @@ pub struct BgInfoDto {
     pub native_size: u32,
     /// 窗口底色不透明度，百分比；背景图模式下内容区垫的那层底
     pub base_opacity: u32,
-    /// 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色
+    /// 窗口底色的颜色，`#rrggbb`；空串表示没设过，界面按默认的亮灰
     pub base_color: String,
 }
 

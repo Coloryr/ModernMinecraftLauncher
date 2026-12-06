@@ -66,25 +66,42 @@ export const bgNativeSize = ref(100);
 /** 窗口底色不透明度，单位 %：背景图模式下内容区垫的那层底，100 完全盖住图、0 不垫 */
 export const bgBaseOpacity = ref(readNumber(KEYS.bgBaseOpacity, 100));
 
+/** 窗口底色的默认值：亮灰，与之前用主题背景色时的亮色外观一致 */
+export const DEFAULT_BG_BASE_COLOR = "#eef1f5";
+
 /** 窗口底色的一个预设色块 */
 export interface BaseColorPreset {
   /** 预设 id，也是 i18n 键的后缀 */
-  id: "black" | "white" | "gray";
+  id: "lightGray" | "darkGray" | "black" | "white";
   /** 色块用的 `#rrggbb` */
   color: string;
   /** 选中对勾的颜色：深色块配浅色对勾 */
   check: string;
 }
 
-/** 窗口底色预设：黑 / 白 / 灰，自定义另走取色器 */
+/** 窗口底色预设：亮灰 / 暗灰 / 黑 / 白，自定义另走取色器 */
 export const BASE_COLORS: BaseColorPreset[] = [
+  { id: "lightGray", color: DEFAULT_BG_BASE_COLOR, check: "#1d2229" },
+  { id: "darkGray", color: "#22262e", check: "#fff" },
   { id: "black", color: "#000000", check: "#fff" },
   { id: "white", color: "#ffffff", check: "#1d2229" },
-  { id: "gray", color: "#808080", check: "#fff" },
 ];
 
-/** 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色 */
-export const bgBaseColor = ref(readString(KEYS.bgBaseColor));
+/**
+ * 把任意值规范成窗口底色
+ *
+ * - `v`: 待规范的原始值
+ *
+ * # 返回值
+ *
+ * 合法 `#rrggbb` 原样返回，其余（含空串）一律回落默认的亮灰
+ */
+function normalizeBaseColor(v: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : DEFAULT_BG_BASE_COLOR;
+}
+
+/** 窗口底色的颜色，`#rrggbb`；没设过时是默认的亮灰 */
+export const bgBaseColor = ref(normalizeBaseColor(readString(KEYS.bgBaseColor)));
 
 /** 后端正在加载 / 处理背景图（加载提示与按钮禁用用） */
 export const bgLoading = ref(false);
@@ -105,7 +122,7 @@ interface BgInfo {
   nativeSize: number;
   /** 窗口底色不透明度，单位 % */
   baseOpacity: number;
-  /** 窗口底色的颜色，`#rrggbb`；空串表示跟随主题背景色 */
+  /** 窗口底色的颜色，`#rrggbb`；后端空串表示没设过，按默认的亮灰 */
   baseColor: string;
 }
 
@@ -120,8 +137,8 @@ function applyBgInfo(info: BgInfo) {
   // 旧后端没有这个字段：缺省按全不透明，与加入它之前的外观一致
   bgBaseOpacity.value = Number.isFinite(info.baseOpacity) ? info.baseOpacity : 100;
   applyBgBaseOpacity(bgBaseOpacity.value);
-  // 旧后端没有这个字段：缺省按跟随主题，与加入它之前的外观一致
-  bgBaseColor.value = typeof info.baseColor === "string" ? info.baseColor : "";
+  // 旧后端没有这个字段：缺省按默认的亮灰，与加入它之前的外观一致
+  bgBaseColor.value = normalizeBaseColor(typeof info.baseColor === "string" ? info.baseColor : "");
   applyBgBaseColor(bgBaseColor.value);
   // 缓存一份 dataURL：下次启动挂载时立即有背景，不闪底色。
   // dataURL 很大，配额写满时会静默失败，仅当次会话生效，见 storage.writeRaw
@@ -293,23 +310,19 @@ export function setBgBaseOpacity(v: number) {
 /**
  * 把窗口底色的颜色落到 CSS 变量上
  *
- * 空串表示跟随主题背景色：删掉变量，样式里的 `var(--bg-base-color, var(--bg))` 自己回落到主题。
- *
- * - `v`: `#rrggbb`，或空串
+ * - `v`: `#rrggbb`；空串或非法值按默认的亮灰
  */
 export function applyBgBaseColor(v: string) {
-  const root = document.documentElement;
-  if (v) root.style.setProperty("--bg-base-color", v);
-  else root.style.removeProperty("--bg-base-color");
+  document.documentElement.style.setProperty("--bg-base-color", normalizeBaseColor(v));
 }
 
 /**
  * 设置窗口底色的颜色
  *
- * - `v`: `#rrggbb`；空串表示跟随主题背景色，非法值同样按空串处理
+ * - `v`: `#rrggbb`；空串或非法值按默认的亮灰
  */
 export function setBgBaseColor(v: string) {
-  const value = /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : "";
+  const value = normalizeBaseColor(v);
   bgBaseColor.value = value;
   applyBgBaseColor(value);
   writeString(KEYS.bgBaseColor, value);
