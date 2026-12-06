@@ -1882,7 +1882,7 @@ export default {
   "winSettings.bgLoadFailed": "背景图加载失败",
   "winSettings.bgNativeSize": "原始大小",
   "winSettings.bgBaseColor": "窗口底色",
-  "winSettings.bgBaseColorHint": "内容区垫在背景图上的那层底；默认亮灰。",
+  "winSettings.bgBaseColorHint": "内容区垫在背景图上的那层底；默认亮灰，亮灰 / 暗灰拉到最大也留一点透。",
   "winSettings.bgBaseColor.lightGray": "亮灰",
   "winSettings.bgBaseColor.darkGray": "暗灰",
   "winSettings.bgBaseColor.black": "黑色",

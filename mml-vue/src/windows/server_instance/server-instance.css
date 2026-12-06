@@ -13,16 +13,6 @@
   padding: 0 17px 22px 26px;
 }
 
-/* 内容区底色：窗口根在背景图 / 材质模式下是透明的，设置窗口的 .tab-content 同样补了一层，
-   不补的话密集表单直接压在图上；材质模式跟设置窗口一样折进窗口透明度 */
-html.has-bg .si-content {
-  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
-}
-
-html.has-material .si-content {
-  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
-}
-
 /* 分页：顶部留白在滚动区里，标题跟着滚。flex: none 让它按内容撑开，页比一屏高时
    由 .si-scroll 滚动 */
 .si-page {

@@ -203,11 +203,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* 背景图模式下窗口根是透明的：列表只有描边没有底色，行文字直接压在图上读不了 */
-html.has-bg .openlist-list {
-  background: var(--bg);
-}
-
 .openlist-row {
   display: flex;
   align-items: center;

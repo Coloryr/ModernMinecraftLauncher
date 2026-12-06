@@ -69,22 +69,32 @@ export const bgBaseOpacity = ref(readNumber(KEYS.bgBaseOpacity, 100));
 /** 窗口底色的默认值：亮灰，与之前用主题背景色时的亮色外观一致 */
 export const DEFAULT_BG_BASE_COLOR = "#eef1f5";
 
+/**
+ * 亮灰 / 暗灰自带的不透明度
+ *
+ * 两种灰是"垫在图上的一层底"，不是实色：滑杆拉到 100% 也留一点透，
+ * 否则一拉满就把背景图整块盖掉。黑 / 白与自定义仍是实色。
+ */
+const GRAY_BASE_ALPHA = 0.9;
+
 /** 窗口底色的一个预设色块 */
 export interface BaseColorPreset {
   /** 预设 id，也是 i18n 键的后缀 */
   id: "lightGray" | "darkGray" | "black" | "white";
   /** 色块用的 `#rrggbb` */
   color: string;
+  /** 颜色自带的不透明度，1 表示实色；与滑杆值相乘 */
+  alpha: number;
   /** 选中对勾的颜色：深色块配浅色对勾 */
   check: string;
 }
 
 /** 窗口底色预设：亮灰 / 暗灰 / 黑 / 白，自定义另走取色器 */
 export const BASE_COLORS: BaseColorPreset[] = [
-  { id: "lightGray", color: DEFAULT_BG_BASE_COLOR, check: "#1d2229" },
-  { id: "darkGray", color: "#22262e", check: "#fff" },
-  { id: "black", color: "#000000", check: "#fff" },
-  { id: "white", color: "#ffffff", check: "#1d2229" },
+  { id: "lightGray", color: DEFAULT_BG_BASE_COLOR, alpha: GRAY_BASE_ALPHA, check: "#1d2229" },
+  { id: "darkGray", color: "#22262e", alpha: GRAY_BASE_ALPHA, check: "#fff" },
+  { id: "black", color: "#000000", alpha: 1, check: "#fff" },
+  { id: "white", color: "#ffffff", alpha: 1, check: "#1d2229" },
 ];
 
 /**
@@ -313,7 +323,28 @@ export function setBgBaseOpacity(v: number) {
  * - `v`: `#rrggbb`；空串或非法值按默认的亮灰
  */
 export function applyBgBaseColor(v: string) {
-  document.documentElement.style.setProperty("--bg-base-color", normalizeBaseColor(v));
+  const color = normalizeBaseColor(v);
+  // 灰底色自带一点透：交给 color-mix 与滑杆值相乘，滑杆拉满也还是半透
+  const preset = BASE_COLORS.find((c) => c.color === color);
+  document.documentElement.style.setProperty(
+    "--bg-base-color",
+    preset && preset.alpha < 1 ? rgbaOf(color, preset.alpha) : color,
+  );
+}
+
+/**
+ * `#rrggbb` + 不透明度 → `rgba(...)`
+ *
+ * - `hex`: `#rrggbb`
+ * - `alpha`: 不透明度，0–1
+ *
+ * # 返回值
+ *
+ * 可直接写进 CSS 的颜色
+ */
+function rgbaOf(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}, ${alpha})`;
 }
 
 /**

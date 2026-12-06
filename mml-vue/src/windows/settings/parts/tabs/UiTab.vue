@@ -411,13 +411,14 @@ function pageFileCount(id: string): number {
     <!-- 窗口透明在建窗时定，切换材质要重开窗口才看得到 -->
     <p v-if="!locked && supportsMaterial" class="field-desc">{{ t("winSettings.windowEffectRestart") }}</p>
 
-    <!-- 透明高斯模糊：叠在背景图上的表面改用背景模糊；没设背景图时置灰 -->
+    <!-- 透明高斯模糊：叠在背景图上的表面改用背景模糊。
+         开关始终可点：没设背景图时只是没有可糊的表面，状态先记着，设上背景图立刻生效 -->
     <div class="switch-row">
       <div class="switch-text">
         <span class="switch-label">{{ t("winSettings.bgFrosted") }}</span>
         <span class="switch-state">{{ t("winSettings.bgFrostedDesc") }}</span>
       </div>
-      <BaseSwitch :model-value="bgFrosted" :disabled="!bgImage" @update:model-value="setBgFrosted" />
+      <BaseSwitch :model-value="bgFrosted" @update:model-value="setBgFrosted" />
     </div>
 
     <!-- 界面动画开关 -->

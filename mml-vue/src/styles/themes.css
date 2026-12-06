@@ -530,15 +530,9 @@ html.has-bg .window-frame {
   background: transparent;
 }
 
-/* 设置窗口内容区原本靠整窗 --bg 垫底，去掉后文字直接压在背景图上；
-   给它补回单层 --bg（小字密集的表单区，直接透图可读性差） */
-html.has-bg .tab-content {
-  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
-}
-
-/* 内容区整体垫底：挂 .win-base 的窗口（资源类 / 项目浏览类）在背景图模式下
-   给 .frame-body 铺一层，列表与表单不再直接压在图上；左侧栏与标题栏保持原样 */
-html.has-bg .window-frame.win-base .frame-body {
+/* 内容区整体垫底：所有子窗口的 .frame-body 都铺一层「窗口底色」，
+   空白的部分也压得住背景图，不再逐窗口各写一条；标题栏与左侧栏保持原样 */
+html.has-bg .window-frame .frame-body {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
@@ -680,13 +674,9 @@ html.has-material .main-window {
   background: transparent;
 }
 
-/* 设置窗内容区原本靠整窗 --bg 垫底；窗根透明后小字会直接压在材质上，补一层折过的底 */
-html.has-material .tab-content {
-  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
-}
-
-/* 资源类 / 项目浏览类的窗口内容区：材质模式按窗口透明度折一层，口径与设置窗一致 */
-html.has-material .window-frame.win-base .frame-body {
+/* 内容区底色：材质模式下窗根透明，所有子窗口的 .frame-body 都按窗口透明度折一层，
+   小字密集的表单才压得住背后的材质；标题栏与左侧栏保持原样 */
+html.has-material .window-frame .frame-body {
   background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
 }
 

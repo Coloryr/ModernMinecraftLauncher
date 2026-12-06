@@ -1249,12 +1249,6 @@ onBeforeUnmount(() => {
    的毛玻璃表里，主题包也按类名覆盖）。这里只留工具类压不住的部分：:deep 穿透、
    覆盖全局 .field-label 的边距、状态色与标题栏下拉的宽度例外。 */
 
-/* 背景图模式下子窗口默认整窗透明，这一页全是表单与裸文字（说明、字段标签、文件树），
-   直接压在图上读不了；给它补回单层 --bg，与设置窗口的 .tab-content 同一口径 */
-html.has-bg .window-frame.export-frame {
-  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
-}
-
 /* 内容左右缘与底部按钮落在同一条 26px 线上。
    容器向右探进 .frame-body 的 26px 内边距，滚动条与内边距合起来正好补回这 26：
    9px 滚动条 + 17px 内边距（不探出去的话，常驻滚动条会把内容再往里挤 9px）。

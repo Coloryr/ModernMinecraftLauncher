@@ -832,12 +832,6 @@ function instanceLabel(inst: StatsInstanceDto): string {
 <style scoped>
 /* 排版 / 间距 / 字号 / 颜色都在模板的工具类上；这里只留动画、状态与伪类 ——
    关键帧名会被 scoped 重写，工具类里引用不到，所以动效整条留在 CSS */
-/* 背景图模式下窗口根是透明的：页脚那行说明与卡片外的留白直接压在图上读不了，
-   补回单层 --bg，与设置、导出、日志窗口同一口径 */
-html.has-bg .window-frame.stats-frame {
-  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
-}
-
 .play-panel {
   /* 图表区高度：纵轴、柱状区、空状态与骨架四处共用，改一处四处一起变 */
   --chart-h: 150px;

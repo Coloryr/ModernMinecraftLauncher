@@ -1881,7 +1881,7 @@ export default {
   "winSettings.bgLoadFailed": "Failed to load the image",
   "winSettings.bgNativeSize": "Native Size",
   "winSettings.bgBaseColor": "Window Base",
-  "winSettings.bgBaseColorHint": "Base layer under the window content over the background image; defaults to light gray.",
+  "winSettings.bgBaseColorHint": "Base layer under the window content over the background image; defaults to light gray, and both grays stay slightly see-through even at full opacity.",
   "winSettings.bgBaseColor.lightGray": "Light Gray",
   "winSettings.bgBaseColor.darkGray": "Dark Gray",
   "winSettings.bgBaseColor.black": "Black",

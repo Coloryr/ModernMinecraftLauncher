@@ -862,16 +862,6 @@ useWindowRefresh(() => {
   color: var(--yellow);
 }
 
-/* 背景图模式下窗口根透明，左栏小字直接压在图上读不清：补回一层 --bg，
-   与设置窗口的 .tab-content 同一口径 */
-html.has-bg .cfg-list {
-  background: var(--bg);
-}
-
-html.has-material .cfg-list {
-  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
-}
-
 /* 侧栏：只留"统一行高"这个与脚本/实测对齐的口径变量 */
 .cfg-list {
   /* 密集文件树使用统一行高，单位像素 */
