@@ -34,10 +34,10 @@
   flex-shrink: 0;
 }
 
-/* 纯图标按钮：文案都在提示与 aria-label 里，不需要横向留白。
+/* 纯图标按钮：文案都在提示与 aria-label 里，不需要横向留白。窗口内工具条上的图标键也挂这一条。
    尺寸跟主窗口的方形图标键（下面那组）同一档 —— 以前这里是"内容 + 左右各 10px"，
    换到子窗口时标题栏按钮比主页面宽一圈，看着像两套 UI */
-.frame-head .ui-btn.icon-btn-head {
+.ui-btn.icon-btn-head {
   width: var(--ctl-h);
   height: var(--ctl-h);
   padding: 0;

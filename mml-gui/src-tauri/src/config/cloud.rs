@@ -1,6 +1,6 @@
 //! 云服务器列表，存放在账户目录的 cloud.json（与 auth.json 同级）。
 //!
-//! 三类共用一份列表：MML 云同步、OpenList、OneDrive。MML 条目用于存档云同步，
+//! 三类共用一份列表：MML 云同步、OpenList、OneDrive。MML 条目用于实例云同步，
 //! OpenList / OneDrive 条目同时供文件源窗口使用。
 
 use mml_base::{inner_path, serialize_tools};

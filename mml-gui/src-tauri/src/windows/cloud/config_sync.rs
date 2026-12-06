@@ -521,6 +521,35 @@ pub fn resource_cloud_set_checked(uuid: String, paths: Vec<String>) -> Result<()
     selection.write(&base).map_err(|_| "err.cloudIo".to_string())
 }
 
+/// 读取配置同步方式。
+///
+/// - `uuid`: 本地实例 UUID
+///
+/// # 返回值
+///
+/// true 表示整份打成压缩包上传，false 表示逐文件；只有网盘用得到这个开关
+#[gui_macros::ipc_group("cloud")]
+#[gui_macros::command]
+pub fn resource_cloud_sync_mode(uuid: String) -> Result<bool, String> {
+    parse_instance(&uuid)?;
+    Ok(cloud_storage::packed(&uuid))
+}
+
+/// 设置配置同步方式，写回实例根目录的清单。
+///
+/// - `uuid`: 本地实例 UUID
+/// - `packed`: true 整包上传，false 逐文件
+#[gui_macros::ipc_group("cloud")]
+#[gui_macros::command]
+pub fn resource_cloud_set_sync_mode(uuid: String, packed: bool) -> Result<(), String> {
+    let _guard = SELECTION_LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+    let instance = parse_instance(&uuid)?;
+    let base = instance.read().unwrap().get_base_path();
+    let mut selection = FileSelection::read(&base).unwrap_or_default();
+    selection.packed = packed;
+    selection.write(&base).map_err(|_| "err.cloudIo".to_string())
+}
+
 /// 上传选中的配置文件和模组。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -584,9 +613,14 @@ pub(super) async fn upload_config_inner(
         return Ok(false);
     }
     let entry = server_entry(&config)?;
+    // 网盘选了整包上传：模组也进同一个包，不再逐文件传
+    let packed = is_storage(&entry) && cloud_storage::packed(&uuid);
     // 模组与资源包按文件处理：有在线信息只记清单，其余传文件；配置文件仍走配置同步
-    let (files, plain): (Vec<String>, Vec<String>) =
-        paths.into_iter().partition(|path| cloud_files::is_scope(path));
+    let (files, plain): (Vec<String>, Vec<String>) = if packed {
+        (Vec::new(), paths)
+    } else {
+        paths.into_iter().partition(|path| cloud_files::is_scope(path))
+    };
 
     let mut changed = false;
     if !plain.is_empty() {

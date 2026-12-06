@@ -142,10 +142,10 @@ pub(crate) const OPENLIST_MIN_WIDTH: f64 = 780.0;
 /// OpenList 窗口最小高度
 pub(crate) const OPENLIST_MIN_HEIGHT: f64 = 520.0;
 
-/// 存档云同步窗口最小宽度：标题栏两枚下拉加存档列表
+/// 实例云同步窗口最小宽度：标题栏两枚下拉加存档列表
 pub(crate) const CLOUD_MIN_WIDTH: f64 = 880.0;
 
-/// 存档云同步窗口最小高度
+/// 实例云同步窗口最小高度
 pub(crate) const CLOUD_MIN_HEIGHT: f64 = 600.0;
 
 /// 已下载资源窗口最小宽度：六列表格加搜索与翻页

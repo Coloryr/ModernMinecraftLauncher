@@ -120,3 +120,29 @@ fn portable_names_and_manifests_are_validated() {
     archive::validate_name("新的世界").unwrap();
     assert!(archive::validate_manifest(&Manifest::from([("a".into(), "bad".into())])).is_err());
 }
+
+/// 打包上传的整包按条目落地：覆盖的文件留备份，包里没有的文件不动
+#[test]
+fn scoped_file_applies_entries_and_keeps_backup() {
+    let root = directory("scoped-file");
+    let source = root.join("source");
+    let target = root.join("target");
+    fs::create_dir_all(source.join("config")).unwrap();
+    fs::create_dir_all(target.join("config")).unwrap();
+    fs::write(source.join("config/a.toml"), b"new").unwrap();
+    fs::write(source.join("config/b.toml"), b"b").unwrap();
+    fs::write(target.join("config/a.toml"), b"old").unwrap();
+    fs::write(target.join("config/keep.toml"), b"keep").unwrap();
+    let manifest = archive::scan(&source).unwrap();
+    let bundle = root.join("bundle.zip");
+    archive::zip_manifest_to(&source, &manifest, &bundle).unwrap();
+    let backup = archive::apply_scoped_file(&target, &bundle, &root.join("backups"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(fs::read(target.join("config/a.toml")).unwrap(), b"new");
+    assert_eq!(fs::read(target.join("config/b.toml")).unwrap(), b"b");
+    assert_eq!(fs::read(target.join("config/keep.toml")).unwrap(), b"keep");
+    assert_eq!(fs::read(backup.join("config/a.toml")).unwrap(), b"old");
+    // 包里没有的旧文件不该出现在备份里
+    assert!(!backup.join("config/keep.toml").exists());
+}

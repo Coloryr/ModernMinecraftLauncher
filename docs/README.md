@@ -9,7 +9,7 @@ M²L（Modern Minecraft Launcher）是一个 Minecraft 启动器。它把“一�
 > **重要限制**：未登录过微软正版账户时，**不能启动离线账户**。请先在账户窗口添加并登录一个
 > 微软账户；登录过之后，离线账户才可用。前端会禁用启动按钮，Rust 后端的启动命令也会再次拒绝。
 
-- 存档云同步（启动器侧）：见[存档云同步使用说明](cloud-sync.md)；服务端是独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)。
+- 实例云同步（启动器侧）：见[实例云同步使用说明](cloud-sync.md)；服务端是独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)。
 - OpenList 下载源：见[OpenList 下载源使用说明](openlist.md)。
 - OneDrive 云盘：见[OneDrive 云盘使用说明](onedrive.md)。
 - 想参与开发或自行构建：见[开发与构建](development.md)。
@@ -157,14 +157,14 @@ MML 服务器包填到 `server.json`（只填发布目录，离开输入框时�
 **云同步实例**：添加过云同步服务器后，页签最右侧多一页「云同步实例」。选服务器与云端实例后下载，
 会按云端 `game.json` 重建实例，并拉回 config / mods / resourcepacks / options 等实例内容。
 已经在本机绑定过的云端实例显示「已存在」，不能再下载。完整云同步流程见
-[存档云同步](cloud-sync.md)。
+[实例云同步](cloud-sync.md)。
 
 ### 3.3 管理实例列表
 
 - **两种视图**：分组（按分组铺开）、列表（只显示当前选中的实例）。
 - **分组**：添加 / 重命名 / 删除；实例可拖到别的分组，组内可拖动排序，分组标题本身也能拖。
 - **右键菜单**：启动、打开文件夹、查看日志、修改配置文件、换图标、重命名、删除、导出、生成服务器实例、
-  云存档同步（打开独立云同步窗口，步骤见[存档云同步](cloud-sync.md)）、创建快捷方式（桌面 `.lnk`，双击即启动该实例，
+  实例云同步（打开独立云同步窗口，步骤见[实例云同步](cloud-sync.md)）、创建快捷方式（桌面 `.lnk`，双击即启动该实例，
   图标取实例自己的图标：PNG 会就地转成同名 `.ico` 供 shell 使用，没有图标才退回启动器图标）；
   分组菜单支持全选、启动全部、转移分组、删除分组。
 - **多选**：右键分组「全选」进入多选，然后批量改分组、批量删除、批量启动；
@@ -350,7 +350,7 @@ Windows 会把它下到启动器目录的 `tools/python`（整个启动器一份
 - 解析 `pack.mcmeta`；启用状态取自 `level.dat` 的 `DataPacks.Enabled/Disabled`。
 - 支持启用 / 禁用 / 删除、批量三种操作、打开目录。删除时会先清掉 `level.dat` 里的引用。
 
-**存档云同步**（资源管理 → 存档 → 存档云同步，或实例右键 → 云同步）：
+**实例云同步**（资源管理 → 存档 → 实例云同步，或实例右键 → 云同步）：
 
 1. 先在设置 → 云同步添加服务端生成的连接链接；
 2. 在云同步窗口标题栏选服务器与实例；
@@ -359,7 +359,7 @@ Windows 会把它下到启动器目录的 `tools/python`（整个启动器一份
 5. 存档列表可上传当前存档为备份、还原或删除备份。
 
 云端实例与本地实例的绑定存在实例自己的 `gui_setting.json`。完整步骤见
-[存档云同步使用说明](cloud-sync.md)；服务端部署与账户管理见 [服务端仓库](https://github.com/Coloryr/mml-cloud-server)。
+[实例云同步使用说明](cloud-sync.md)；服务端部署与账户管理见 [服务端仓库](https://github.com/Coloryr/mml-cloud-server)。
 
 ### 4.3 资源包
 

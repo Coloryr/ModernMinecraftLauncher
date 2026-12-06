@@ -68,7 +68,7 @@ pub(crate) const SERVER_INSTANCE_WINDOW_UUID: Uuid = uuid!("00000000-0000-0000-0
 pub(crate) const DOWNLOADED_RESOURCES_WINDOW_UUID: Uuid =
     uuid!("00000000-0000-0000-0000-000000000015");
 
-/// 存档云同步窗口
+/// 实例云同步窗口
 pub(crate) const CLOUD_WINDOW_UUID: Uuid = uuid!("00000000-0000-0000-0000-000000000016");
 
 /// OpenList 下载源窗口

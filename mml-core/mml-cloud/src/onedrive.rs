@@ -625,6 +625,20 @@ impl Client {
     ///
     /// 文件内容；不存在时返回 `None`
     pub async fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        self.read_with_limit(path, crate::MAX_ARCHIVE).await
+    }
+
+    /// 按指定上限读取一个文件的内容
+    ///
+    /// 配置打包上传后整包会超过默认上限，读它时要把上限抬到包的级别。
+    ///
+    /// - `path`: 以 `/` 开头的文件路径
+    /// - `limit`: 允许的最大字节数
+    ///
+    /// # 返回值
+    ///
+    /// 文件内容；不存在时返回 `None`，超过上限返回 `err.cloudLimit`
+    pub async fn read_with_limit(&self, path: &str, limit: usize) -> Result<Option<Vec<u8>>> {
         let path = normalize(path);
         let response = self
             .request(
@@ -642,14 +656,11 @@ impl Client {
         if !response.status().is_success() {
             return Err(status_error(response.status()));
         }
-        if response
-            .content_length()
-            .is_some_and(|len| len > crate::MAX_ARCHIVE as u64)
-        {
+        if response.content_length().is_some_and(|len| len > limit as u64) {
             return Err(Error::new("err.cloudLimit"));
         }
         let bytes = response.bytes().await.map_err(network)?;
-        if bytes.len() > crate::MAX_ARCHIVE {
+        if bytes.len() > limit {
             return Err(Error::new("err.cloudLimit"));
         }
         Ok(Some(bytes.to_vec()))

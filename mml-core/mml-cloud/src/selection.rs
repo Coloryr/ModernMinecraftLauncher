@@ -31,6 +31,10 @@ pub struct FileSelection {
     pub chosen: bool,
     /// 勾选的文件，相对实例根目录
     pub checked: Vec<String>,
+    /// 上传方式：true 表示整份打成一个压缩包上传，false 表示逐文件
+    ///
+    /// 网盘逐文件 PUT 一次一个文件，几千个文件要跑十几分钟；打包只有一次上传。
+    pub packed: bool,
     /// 上次上传时的体积与修改时间，键是相对路径
     pub synced: BTreeMap<String, SyncedFile>,
 }

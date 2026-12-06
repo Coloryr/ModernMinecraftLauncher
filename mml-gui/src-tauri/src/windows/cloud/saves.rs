@@ -8,6 +8,7 @@ use super::{
     storage as cloud_storage,
 };
 use crate::{
+    config::cloud,
     dtos::integration_dto::{CloudBackupDto, CloudConfigDto},
     err_keys,
     windows::{instance_task, main::launch_gate, resource::parse_instance},
@@ -49,6 +50,34 @@ async fn resolve_save_hint(
         .find(|world| world.name == name && !world.uuid.is_empty())
         .map(|world| world.uuid)
         .ok_or_else(|| "err.cloudMissing".to_string())
+}
+
+/// 解析网盘上这份存档的 uuid：界面给的点名 → 本机身份 → 云端列表按名字
+///
+/// - `uuid`: 本地实例 uuid
+/// - `name`: 存档目录名
+/// - `hint`: 界面带来的云端存档 uuid，可能为空
+/// - `entry`: 云服务器条目
+/// - `remote`: 云端实例 uuid
+///
+/// # 返回值
+///
+/// 云端存档 uuid；找不到时返回 `err.cloudMissing`
+async fn resolve_storage_save(
+    uuid: &str,
+    name: &str,
+    hint: &str,
+    entry: &cloud::Server,
+    remote: &str,
+) -> Result<String, String> {
+    let hint = hint.trim();
+    if !hint.is_empty() {
+        return Ok(hint.to_string());
+    }
+    if let Ok(save) = save_uuid(uuid, name) {
+        return Ok(save);
+    }
+    cloud_storage::find_save(entry, remote, name).await
 }
 
 /// 解析一份存档的云端 uuid
@@ -157,8 +186,10 @@ pub async fn resource_cloud_transfer(
             result = async {
                 match direction.as_str() {
                     "upload" => cloud_storage::save_upload(&uuid, &config, &entry, &name).await,
-                    "download" => cloud_storage::save_download(&uuid, &config, &entry, &name).await,
-                    _ => cloud_storage::save_delete(&uuid, &config, &entry, &name).await,
+                    "download" => {
+                        cloud_storage::save_download(&uuid, &config, &entry, &name, &known).await
+                    }
+                    _ => cloud_storage::save_delete(&uuid, &config, &entry, &name, &known).await,
                 }
             } => result,
         };
@@ -254,6 +285,17 @@ pub async fn resource_cloud_list_backups(
     parse_instance(&uuid)?;
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
+    let entry = server_entry(&config)?;
+    if is_storage(&entry) {
+        let save = resolve_storage_save(&uuid, &name, &save, &entry, &config.remote_uuid).await?;
+        let op = begin_op();
+        let token = op.token();
+        let request = cloud_storage::list_backups(&entry, &config.remote_uuid, &save);
+        return tokio::select! {
+            _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = request => result.map(|list| list.into_iter().map(backup_dto).collect()),
+        };
+    }
     let client = client(&config)?;
     let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
     let op = begin_op();
@@ -278,6 +320,18 @@ pub async fn resource_cloud_list_backups(
     }
 }
 
+/// 网盘的备份条目转成界面用的结构
+fn backup_dto(backup: mml_cloud::storage::RemoteBackup) -> CloudBackupDto {
+    CloudBackupDto {
+        id: backup.name,
+        time: backup.time,
+        note: backup.note,
+        size: backup.size,
+        files: 0,
+        icon: String::new(),
+    }
+}
+
 /// 把本地存档当前内容作为一份完整备份上传。
 ///
 /// - `uuid`: 本地实例 UUID
@@ -298,10 +352,24 @@ pub async fn resource_cloud_upload_backup(
 ) -> Result<CloudBackupDto, String> {
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
-    let save = save_uuid(&uuid, &name)?;
-    let client = client(&config)?;
+    let entry = server_entry(&config)?;
     let op = begin_op();
     let cancel = op.token();
+    if is_storage(&entry) {
+        // 网盘没有"服务端另存"：把云端当前那份读出来再写一份到备份目录。
+        // 本机可能从没下载过这份存档，uuid 只能按名字去云端列表找
+        let save = match save_uuid(&uuid, &name) {
+            Ok(save) => save,
+            Err(_) => cloud_storage::find_save(&entry, &config.remote_uuid, &name).await?,
+        };
+        return tokio::select! {
+            _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = cloud_storage::upload_backup_copy(&entry, &config.remote_uuid, &save, &note) =>
+                result.map(backup_dto),
+        };
+    }
+    let save = save_uuid(&uuid, &name)?;
+    let client = client(&config)?;
     tokio::select! {
         _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
         result = client.put_save_backup(&config.remote_uuid, &save, &name, &note) => result
@@ -341,10 +409,7 @@ pub async fn resource_cloud_upload_local_backup(
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
     let entry = server_entry(&config)?;
-    if is_storage(&entry) {
-        // 网盘没有历史备份这套（备份按存档 uuid 归档），只走 MML 服务端
-        return Err("err.cloudProtocol".into());
-    }
+    let storage = is_storage(&entry);
     let (dir, base) = {
         let instance = parse_instance(&uuid)?;
         let game = instance.read().unwrap();
@@ -359,7 +424,7 @@ pub async fn resource_cloud_upload_local_backup(
         return Err(err_keys::INSTANCE_RUNNING.to_string());
     }
     let task = instance_task::begin(&uuid)?;
-    let client = client(&config)?;
+    let client = if storage { None } else { Some(client(&config)?) };
     let remote = config.remote_uuid.clone();
     let op = begin_op();
     let cancel = op.token();
@@ -383,6 +448,16 @@ pub async fn resource_cloud_upload_local_backup(
             let result = async {
                 archive::zip_manifest_to(&dir, &manifest, &temp)
                     .map_err(|error| error.text())?;
+                let Some(client) = &client else {
+                    // 网盘：没有服务端另存，本地这份打好的包直接传上去
+                    let bytes = std::fs::read(&temp).map_err(|error| error.to_string())?;
+                    return tokio::select! {
+                        _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
+                        result = cloud_storage::upload_backup_file(
+                            &entry, &remote, &meta.uuid, bytes, &note,
+                        ) => result.map(backup_dto),
+                    };
+                };
                 tokio::select! {
                     _ = cancel.cancelled() => Err(err_keys::CANCELLED.into()),
                     result = client.put_save_backup_file(&remote, &meta.uuid, &name, &temp, &note) => result
@@ -430,8 +505,18 @@ pub async fn resource_cloud_download_backup(
     let task = instance_task::begin(&uuid)?;
     let sync_id = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     let sync = launch_gate::begin_sync(sync_id)?;
-    let client = client(&config)?;
-    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
+    let entry = server_entry(&config)?;
+    let client = if is_storage(&entry) {
+        None
+    } else {
+        Some(client(&config)?)
+    };
+    let save = match &client {
+        Some(client) => {
+            resolve_save_hint(client, &config.remote_uuid, &uuid, &name, &save).await?
+        }
+        None => resolve_storage_save(&uuid, &name, &save, &entry, &config.remote_uuid).await?,
+    };
     let (root, backups) = save_dirs(&uuid, &name)?;
     let op = begin_op();
     let cancel = op.token();
@@ -452,10 +537,16 @@ pub async fn resource_cloud_download_backup(
                         .map_err(|error| error.text())?;
                 }
                 // 备份包可能有几个 GB：流式落盘再按文件还原
-                client
-                    .pull_save_backup_to(&config.remote_uuid, &save, &id, &temp)
-                    .await
-                    .map_err(|error| error.text())?;
+                if let Some(client) = &client {
+                    client
+                        .pull_save_backup_to(&config.remote_uuid, &save, &id, &temp)
+                        .await
+                        .map_err(|error| error.text())?;
+                } else {
+                    let bytes =
+                        cloud_storage::pull_backup(&entry, &config.remote_uuid, &save, &id).await?;
+                    std::fs::write(&temp, bytes).map_err(|error| error.to_string())?;
+                }
                 mml_cloud::backup::restore_save(&temp, &root, &backups)
                     .map_err(|error| error.text())
             };
@@ -492,10 +583,18 @@ pub async fn resource_cloud_delete_backup(
 ) -> Result<(), String> {
     let config = normalize(config)?;
     archive::validate_name(&name).map_err(|error| error.text())?;
-    let client = client(&config)?;
-    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
+    let entry = server_entry(&config)?;
     let op = begin_op();
     let token = op.token();
+    if is_storage(&entry) {
+        let save = resolve_storage_save(&uuid, &name, &save, &entry, &config.remote_uuid).await?;
+        return tokio::select! {
+            _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
+            result = cloud_storage::delete_backup(&entry, &config.remote_uuid, &save, &id) => result,
+        };
+    }
+    let client = client(&config)?;
+    let save = resolve_save_hint(&client, &config.remote_uuid, &uuid, &name, &save).await?;
     tokio::select! {
         _ = token.cancelled() => Err(err_keys::CANCELLED.into()),
         result = client.delete_save_backup(&config.remote_uuid, &save, &id) =>

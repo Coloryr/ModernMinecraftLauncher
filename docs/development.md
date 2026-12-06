@@ -5,7 +5,7 @@
 
 ## 技术栈
 
-- **内核**：Rust workspace（`mml-core/` 本体 + 23 个子 crate，edition 2024）；存档云同步服务端已拆成独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)
+- **内核**：Rust workspace（`mml-core/` 本体 + 23 个子 crate，edition 2024）；实例云同步服务端已拆成独立仓库 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)
 - **界面**：Tauri 2 桌面壳（`mml-gui/`）+ Vue 3 / Vite 前端（`mml-vue/`）
 - **IPC**：Rust 源码是命令与 DTO 的唯一来源，`ipc-gen` 生成独立的 npm 契约包 `mml-ipc`，
   启动器前端与自定义主页面共用
@@ -193,7 +193,7 @@ vendor 插件的还原方式见 [AGENTS.md](../AGENTS.md) §3。
 前端调试版是第三种产物，不替代正式 / 预发布：`build/build-frontend-debug.*` 用
 `frontend-debug` feature（带 `tauri/devtools`）与 `[profile.prerelease]`，前端按
 `npm run build:frontend-debug` 生成不压缩、带 source map 的 dist。界面标「调试版」，
-按 F12 打开控制台；它不改变 `isSourceBuild`，联机大厅 / 云存档这些半成品仍不会露出。
+按 F12 打开控制台；它不改变 `isSourceBuild`，联机大厅 / 云同步这些半成品仍不会露出。
 发版时 CI 在各平台正式构建之后顺手再跑一遍，产物随同一个 Release 上传，文件名带
 `-frontend-debug`。
 

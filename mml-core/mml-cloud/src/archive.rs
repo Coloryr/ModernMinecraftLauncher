@@ -844,6 +844,68 @@ pub fn apply(target: &Path, bytes: &[u8], backup_root: &Path) -> Result<Option<P
     result
 }
 
+/// 从磁盘上的 ZIP 把文件应用到已有目录，只触碰包里列出的文件。
+///
+/// 与 [`apply_scoped`] 的区别：整包按条目流式读，几百 MB 的配置包不必整份进内存。
+///
+/// - `root`: 目标根目录
+/// - `zip`: 已经落盘的 ZIP
+/// - `backup_root`: 将被覆盖的旧文件备份的父目录
+///
+/// # 返回值
+///
+/// 有文件被改动时返回本次备份目录，否则返回 `None`。
+pub fn apply_scoped_file(root: &Path, zip: &Path, backup_root: &Path) -> Result<Option<PathBuf>> {
+    let file = File::open(zip)?;
+    let mut archive = ZipArchive::new(io::BufReader::new(file))?;
+    if archive.len() > MAX_FILES {
+        return Err(Error::new("err.cloudLimit"));
+    }
+    fs::create_dir_all(root)?;
+    fs::create_dir_all(backup_root)?;
+    let backup = backup_root.join(Uuid::new_v4().to_string());
+    let mut touched = false;
+    let mut total = 0u64;
+    let mut names = HashSet::new();
+    for index in 0..archive.len() {
+        let mut item = archive.by_index(index)?;
+        let name = item.name()?.trim_end_matches('/').to_string();
+        relative_path(&name)?;
+        if !names.insert(name.to_lowercase())
+            || item
+                .unix_mode()
+                .is_some_and(|mode| mode & 0o170000 == 0o120000)
+        {
+            return Err(Error::new("err.cloudPath"));
+        }
+        if item.is_dir() || name == "session.lock" {
+            continue;
+        }
+        total = total.saturating_add(item.size());
+        if total > MAX_UNPACKED {
+            return Err(Error::new("err.cloudLimit"));
+        }
+        let path = root.join(relative_path(&name)?);
+        fs::create_dir_all(path.parent().ok_or_else(|| Error::new("err.cloudPath"))?)?;
+        if path.is_file() {
+            let target = backup.join(relative_path(&name)?);
+            fs::create_dir_all(target.parent().ok_or_else(|| Error::new("err.cloudPath"))?)?;
+            fs::copy(&path, &target)?;
+        }
+        // 先写临时文件再替换，写一半失败不会毁掉原文件
+        let temporary = path.with_extension(format!("cloud-{}.tmp", Uuid::new_v4()));
+        let mut output = File::create(&temporary)?;
+        io::copy(&mut item, &mut output)?;
+        drop(output);
+        if path.exists() {
+            fs::remove_file(&path)?;
+        }
+        fs::rename(&temporary, &path)?;
+        touched = true;
+    }
+    Ok(touched.then_some(backup))
+}
+
 /// 把一份清单打成完整 ZIP，用于配置同步与备份下载。
 ///
 /// - `root`: 清单对应的目录

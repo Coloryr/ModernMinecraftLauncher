@@ -35,7 +35,7 @@
 | 分发 | 实例导出（直接压缩 / CurseForge / Modrinth / MMC / HMCL）、生成实例信息、服务器包（实例 + 启动器配置）、服务器实例（MML / HMCL）与可直接导入 MMC / Prism 的服务器包 |
 | 界面 | 多窗口与单窗口两种模式，暗色 / 亮色 / 跟随系统，中英双语；可导入自定义主页面、样式包，或整页重写主窗口 |
 | 数据升级 | 启动时把旧版本的下载索引自动升级到新存储（带进度、可中断续跑），完成后发系统通知 |
-| 云同步(制作中) | 可以将实例信息，实例存档上传至服务器保存，进行存档云同步等操作 |
+| 云同步(制作中) | 可以将实例信息，实例存档上传至服务器保存，进行实例云同步等操作 |
 
 ## 截图
 
@@ -197,7 +197,7 @@ ModernColoryrMinecraftLauncher/
 各子项目的详细说明见其 README：[mml-gui](mml-gui/README.md)、[mml-vue](mml-vue/README.md)、
 [mml-ipc](mml-ipc/README.md)、[custom](custom/README.md)、[mml-theme-studio](mml-theme-studio/README.md)。
 
-存档云同步服务端已拆成独立仓库
+实例云同步服务端已拆成独立仓库
 [Coloryr/mml-cloud-server](https://github.com/Coloryr/mml-cloud-server)，按 AGPL-3.0 发布；
 本仓只保留客户端的云同步协议实现（`mml-core/mml-cloud`）。
 
@@ -225,7 +225,7 @@ ModernColoryrMinecraftLauncher/
 
 ## 待完成列表
 - MCMOD搜索
-- 存档云同步(ColorMC)
+- 实例云同步(ColorMC)
 - 映射大厅 / 联机
 - 启动器自更新
 

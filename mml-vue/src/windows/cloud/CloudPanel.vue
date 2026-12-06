@@ -20,6 +20,8 @@ import { showError } from "../../lib/errorDialog";
 import { onCloudUploadProgress } from "../../lib/api";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
+import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import TabRail from "../../components/ui/TabRail.vue";
 import VirtualList from "../../components/ui/VirtualList.vue";
 import CloudTree from "./parts/CloudTree.vue";
@@ -359,6 +361,9 @@ async function reload() {
       // 暂停与「还没绑定过」都返回 enabled=false，只能靠本地绑定区分这两种状态
       bound.value = (await commands.cloud.boundServer(props.uuid)) === props.serverId;
       status.value = await commands.cloud.status(props.uuid, snapshotConfig);
+      // 只有网盘有这个问题：MML 服务端本来就是一个压缩包，没有选项
+      packed.value =
+        props.kind === "mml" ? false : await commands.cloud.syncMode(props.uuid);
       await syncConfigFiles();
     });
   } finally {
@@ -532,6 +537,32 @@ const lockReason = computed(() => (running.value ? t("cloud.instanceRunningHint"
 /** 新建云端实例：直接建，创建中的提示挂在按钮旁边，失败走错误弹窗 */
 const creating = ref(false);
 
+/** 网盘的上传方式：true 表示整份打成压缩包上传，false 表示逐文件 */
+const packed = ref(false);
+/** 分段控件的选中值，切换就写回实例清单，后端上传时按它选方式 */
+const syncMode = computed({
+  get: () => (packed.value ? "bundle" : "file"),
+  set: (value: string) => {
+    void applySyncMode(value === "bundle");
+  },
+});
+const syncModeOptions = computed(() => [
+  { value: "file", label: t("cloud.syncModeFile") },
+  { value: "bundle", label: t("cloud.syncModeBundle") },
+]);
+
+/**
+ * 写回上传方式
+ *
+ * - `next`: true 整包上传，false 逐文件
+ */
+async function applySyncMode(next: boolean) {
+  await run(async () => {
+    await commands.cloud.setSyncMode(props.uuid, next);
+    packed.value = next;
+  });
+}
+
 async function createInstance() {
   if (creating.value) return;
   creating.value = true;
@@ -634,14 +665,16 @@ async function toggleBackups(name: string, remote = "") {
   await run(async () => { await loadBackups(name, remote); });
 }
 
-async function uploadBackup(name: string, remote = "") {
+async function uploadBackup(name: string, local: boolean, remote = "") {
   await run(async () => {
     const current = snapshot();
     // 备注可选：填了带着上传，空着就直接传
     const note = backupNote.value.trim();
-    // 云端还没有存档内容时服务端没有东西可另存，改按本地目录打包并建出记录
-    if (remote) await commands.cloud.uploadBackup(props.uuid, current, name, note);
-    else await commands.cloud.uploadLocalBackup(props.uuid, current, name, note);
+    // 网盘没有服务端另存：本地有存档就打本地这份（一次上行），只存在云端时才复制云端那份。
+    // MML 服务端另存是本地拷贝，更快，所以那边一律走服务端
+    const packLocal = !remote || (local && props.kind !== "mml");
+    if (packLocal) await commands.cloud.uploadLocalBackup(props.uuid, current, name, note);
+    else await commands.cloud.uploadBackup(props.uuid, current, name, note);
     backupNote.value = "";
     showToast(t("cloud.backupUploaded"));
     status.value = await commands.cloud.status(props.uuid, current);
@@ -770,7 +803,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
           </BaseButton>
           <BaseButton size="sm" :disabled="busy || running || !checkedIn(activeCategory).length" v-tip="lockReason"
             @click="uploadSelected(checkedIn(activeCategory).map((file) => file.path))">
-            {{ t("cloud.uploadSelected", { count: checkedIn(activeCategory).length }) }}
+            {{ t("cloud.uploadSelected") }}
           </BaseButton>
         </div>
       </header>
@@ -816,14 +849,14 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 
             <div v-if="status.enabled" class="cloud-config flex min-h-0 flex-1 flex-col gap-2">
               <div class="cloud-group-head">
-                <div class="flex min-w-0 items-center gap-2">
-                  <h3 class="cloud-group-title">{{ t("cloud.filesTitle") }}</h3>
-                  <span class="cloud-group-count">{{ t("cloud.filesSelected", { n: selectedTotal, total: fileTotal }) }}</span>
+                <div class="flex min-w-0 shrink-0 items-center gap-2">
+                  <h3 class="cloud-group-title whitespace-nowrap">{{ t("cloud.filesTitle") }}</h3>
+                  <span class="cloud-group-count whitespace-nowrap">{{ t("cloud.filesSelected", { n: selectedTotal, total: fileTotal }) }}</span>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <BaseButton size="sm" :disabled="busy" @click="refresh">
-                    {{ t("cloud.refresh") }}
-                  </BaseButton>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <!-- 网盘逐文件上传一个文件一次请求，几千个文件要跑十几分钟：打包只传一次 -->
+                  <SegmentedTabs v-if="kind !== 'mml'" v-model="syncMode" :options="syncModeOptions"
+                    :disabled="busy || running" v-tip="t('cloud.syncModeHint')" />
                   <BaseButton size="sm" :disabled="busy" @click="selectAll(true)">
                     {{ t("cloud.selectAll") }}
                   </BaseButton>
@@ -832,13 +865,18 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   </BaseButton>
                   <BaseButton size="sm" :disabled="busy || running || !fileChecked.size" v-tip="lockReason"
                     @click="uploadSelected(uploadPaths)">
-                    {{ t("cloud.uploadSelected", { count: fileChecked.size }) }}
+                    {{ t("cloud.uploadSelected") }}
                   </BaseButton>
                   <BaseButton size="sm" :disabled="busy || running || !hasCloudConfig"
                     :aria-label="t('cloud.downloadConfig')"
                     v-tip="running ? lockReason : hasCloudConfig ? '' : t('cloud.downloadConfigEmpty')"
                     @click="downloadConfig">
                     {{ t("cloud.downloadConfig") }}
+                  </BaseButton>
+                  <!-- 刷新是纯图标，放最右边，跟标题栏的图标键同一套外观 -->
+                  <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="busy"
+                    v-tip="t('cloud.refresh')" :aria-label="t('cloud.refresh')" @click="refresh">
+                    <GlyphIcon name="refresh" :size="15" />
                   </BaseButton>
                 </div>
               </div>
@@ -912,10 +950,12 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         <div v-else key="worlds" class="cloud-pane flex flex-col gap-4">
           <div class="cloud-group-head">
             <h3 class="cloud-group-title">{{ t("cloud.worlds") }}</h3>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2">
               <p v-if="busy" class="field-hint" role="status">{{ t("cloud.working") }}</p>
-              <BaseButton size="sm" :disabled="busy || !status?.enabled" @click="refresh">
-                {{ t("cloud.refresh") }}
+              <!-- 与「同步文件」那一行一致：刷新是右端的图标键 -->
+              <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="busy || !status?.enabled"
+                v-tip="t('cloud.refresh')" :aria-label="t('cloud.refresh')" @click="refresh">
+                <GlyphIcon name="refresh" :size="15" />
               </BaseButton>
             </div>
           </div>
@@ -959,7 +999,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                           ? request(row.name, 'upload', undefined, row.remote?.uuid ?? '')
                           : transferNow(row.name, 'upload', '')">{{
                           t("cloud.upload") }}</BaseButton>
-                      <BaseButton v-if="kind === 'mml'" size="sm"
+                      <BaseButton size="sm"
                         :class="{ 'is-open': expanded === row.name }" :disabled="busy" @click="toggleBackups(row.name, row.remote?.uuid ?? '')">
                         {{ t("cloud.showBackups") }}<template v-if="row.remote"> ({{ row.remote.backups }})</template>
                       </BaseButton>
@@ -984,7 +1024,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                     :aria-label="t('cloud.backupNote')" :placeholder="t('cloud.backupNotePlaceholder')" />
                   <!-- 云端没有内容时这份备份要从本地目录打包，游戏跑着就不让点 -->
                   <BaseButton size="sm" :disabled="busy || (running && !row.content)" v-tip="lockReason"
-                    @click="uploadBackup(row.name, row.content ? row.remote?.uuid ?? '' : '')">
+                    @click="uploadBackup(row.name, !!row.local, row.content ? row.remote?.uuid ?? '' : '')">
                     {{ t("cloud.backupUpload") }}
                   </BaseButton>
                 </div>

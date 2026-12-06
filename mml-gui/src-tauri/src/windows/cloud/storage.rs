@@ -236,8 +236,8 @@ pub(super) async fn status(
             .worlds
             .into_iter()
             .map(|world| CloudWorldDto {
-                // 网盘后端按目录名定位，没有单独的云端 uuid
-                uuid: String::new(),
+                // 网盘上存档目录名就是云端 uuid
+                uuid: world.uuid,
                 name: world.name,
                 time: world.time,
                 files: 0,
@@ -247,6 +247,17 @@ pub(super) async fn status(
             })
             .collect(),
     })
+}
+
+/// 这个实例是不是按整包上传
+///
+/// 网盘逐文件太慢时用；选项存在实例根目录的 `cloud_files.json`，重开窗口也还在。
+pub(super) fn packed(uuid: &str) -> bool {
+    let Ok(instance) = parse_instance(uuid) else {
+        return false;
+    };
+    let base = instance.read().unwrap().get_base_path();
+    mml_cloud::selection::FileSelection::read(&base).is_some_and(|item| item.packed)
 }
 
 /// 上传实例配置整包
@@ -259,7 +270,17 @@ pub(super) async fn upload_config(
     let paths = mml_cloud::storage::config_paths();
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     let name = instance_name(uuid)?;
-    store(entry, &config.remote_uuid)?
+    let store = store(entry, &config.remote_uuid)?;
+    if packed(uuid) {
+        let changed = store
+            .upload_config_packed(&dirs.base, &refs, &name, &|_, _, _| {})
+            .await
+            .map_err(key)?;
+        // 模组与资源包已经在整包里，逐文件模式的清单留着只会让「模组」页显示过期条目
+        store.remove_files().await.map_err(key)?;
+        return Ok(changed);
+    }
+    store
         .upload_config(&dirs.base, &refs, &name)
         .await
         .map_err(key)
@@ -285,8 +306,17 @@ pub(super) async fn upload_config_selected(
     let dirs = dirs(uuid)?;
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     let name = instance_name(uuid)?;
-    // 只传选中的文件：网盘那边会把它们合并进现有 config.zip，未选中的云端文件不动
-    store(entry, &config.remote_uuid)?
+    let store = store(entry, &config.remote_uuid)?;
+    if packed(uuid) {
+        let changed = store
+            .upload_config_packed(&dirs.base, &refs, &name, progress)
+            .await
+            .map_err(key)?;
+        store.remove_files().await.map_err(key)?;
+        return Ok(changed);
+    }
+    // 只传选中的文件：网盘那边会把它们合并进现有配置，未选中的云端文件不动
+    store
         .upload_config_selected_with(&dirs.base, &refs, &name, progress)
         .await
         .map_err(key)
@@ -337,6 +367,92 @@ pub(crate) async fn download_instance(
     Ok(())
 }
 
+/// 网盘上按存档名找云端 uuid
+///
+/// - `entry`: 云服务器条目
+/// - `remote`: 云端实例 UUID
+/// - `name`: 存档目录名
+///
+/// # 返回值
+///
+/// 云端存档 uuid；云端没有这份存档时返回 `err.cloudMissing`
+pub(super) async fn find_save(
+    entry: &cloud::Server,
+    remote: &str,
+    name: &str,
+) -> Result<String, String> {
+    let list = store(entry, remote)?.list_saves().await.map_err(key)?;
+    list.into_iter()
+        .find(|save| save.name == name)
+        .map(|save| save.uuid)
+        .ok_or_else(|| "err.cloudMissing".to_string())
+}
+
+/// 列出一份存档的历史备份
+pub(super) async fn list_backups(
+    entry: &cloud::Server,
+    remote: &str,
+    save: &str,
+) -> Result<Vec<mml_cloud::storage::RemoteBackup>, String> {
+    store(entry, remote)?
+        .list_save_backups(save)
+        .await
+        .map_err(key)
+}
+
+/// 把云端当前版本另存成一份历史备份
+pub(super) async fn upload_backup_copy(
+    entry: &cloud::Server,
+    remote: &str,
+    save: &str,
+    note: &str,
+) -> Result<mml_cloud::storage::RemoteBackup, String> {
+    store(entry, remote)?
+        .put_save_backup_copy(save, note)
+        .await
+        .map_err(key)
+}
+
+/// 上传一份打好的备份包
+pub(super) async fn upload_backup_file(
+    entry: &cloud::Server,
+    remote: &str,
+    save: &str,
+    bytes: Vec<u8>,
+    note: &str,
+) -> Result<mml_cloud::storage::RemoteBackup, String> {
+    store(entry, remote)?
+        .put_save_backup(save, bytes, note)
+        .await
+        .map_err(key)
+}
+
+/// 取回一份历史备份
+pub(super) async fn pull_backup(
+    entry: &cloud::Server,
+    remote: &str,
+    save: &str,
+    name: &str,
+) -> Result<Vec<u8>, String> {
+    store(entry, remote)?
+        .pull_save_backup(save, name)
+        .await
+        .map_err(key)
+}
+
+/// 删除一份历史备份
+pub(super) async fn delete_backup(
+    entry: &cloud::Server,
+    remote: &str,
+    save: &str,
+    name: &str,
+) -> Result<(), String> {
+    store(entry, remote)?
+        .delete_save_backup(save, name)
+        .await
+        .map_err(key)
+}
+
 /// 上传一个存档：首次分配 uuid，整包上传
 pub(super) async fn save_upload(
     uuid: &str,
@@ -352,7 +468,12 @@ pub(super) async fn save_upload(
     index.write(&dirs.base).map_err(key)?;
     let manifest = mml_cloud::archive::scan(&dir).map_err(key)?;
     let bytes = mml_cloud::archive::zip_manifest(&dir, &manifest).map_err(key)?;
-    store(entry, &config.remote_uuid)?
+    let store = store(entry, &config.remote_uuid)?;
+    // 内容一样就不用传，界面提示「无需同步」
+    if store.base_matches(&meta.uuid, &bytes).await.map_err(key)? {
+        return Ok(false);
+    }
+    store
         .put_save_base(&meta.uuid, name, bytes)
         .await
         .map_err(key)?;
@@ -365,6 +486,7 @@ pub(super) async fn save_download(
     config: &CloudConfigDto,
     entry: &cloud::Server,
     name: &str,
+    known: &str,
 ) -> Result<bool, String> {
     let dirs = dirs(uuid)?;
     let dir = dirs.saves.join(name);
@@ -375,7 +497,15 @@ pub(super) async fn save_download(
             name: name.to_string(),
         })
     });
-    let save = meta.ok_or_else(|| "err.cloudMissing".to_string())?;
+    // 本机没传过这份存档时只能靠界面带来的云端 uuid
+    let save = match meta {
+        Some(meta) => meta,
+        None if !known.is_empty() => mml_cloud::saves::SaveMeta {
+            uuid: known.to_string(),
+            name: name.to_string(),
+        },
+        None => return Err("err.cloudMissing".into()),
+    };
     let bytes = store(entry, &config.remote_uuid)?
         .pull_save_base(&save.uuid)
         .await
@@ -385,6 +515,13 @@ pub(super) async fn save_download(
     std::fs::write(&temp, &bytes).map_err(|error| error.to_string())?;
     mml_cloud::backup::restore_save(&temp, &dir, &dirs.backup_saves).map_err(key)?;
     let _ = std::fs::remove_file(&temp);
+    // 记下这份存档的云端身份：下次上传复用它，不会在云端多出一份
+    if mml_cloud::saves::SaveMeta::read(&dir).is_none() {
+        save.write(&dir).map_err(key)?;
+    }
+    let mut index = mml_cloud::saves::SaveIndex::read(&dirs.base);
+    index.bind(&save.uuid, name);
+    index.write(&dirs.base).map_err(key)?;
     Ok(true)
 }
 
@@ -394,8 +531,14 @@ pub(super) async fn save_delete(
     config: &CloudConfigDto,
     entry: &cloud::Server,
     name: &str,
+    known: &str,
 ) -> Result<bool, String> {
-    let save = super::saves::save_uuid(uuid, name)?;
+    // 本机没传过这份存档时只能靠界面带来的云端 uuid
+    let save = if known.is_empty() {
+        super::saves::save_uuid(uuid, name)?
+    } else {
+        known.to_string()
+    };
     store(entry, &config.remote_uuid)?
         .delete_save(&save)
         .await
