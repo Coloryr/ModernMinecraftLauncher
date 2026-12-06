@@ -131,19 +131,6 @@
   overflow-y: scroll;
 }
 
-/* 背景图模式：只有**直接压在图上、没有卡片兜底**的文字才垫一层底 ——
-   空状态，以及存档的「自动进入」行、数据包的「选择存档」行。
-   不整块铺列表：那样会把背景图压掉一大片；列表行自己是卡片，自带底色就够 */
-html.has-bg .resource-layout .pane-swap>.empty-tip,
-html.has-bg .resource-layout .item-list:not(.mod-groups) .empty-tip,
-html.has-bg .resource-layout .shot-list>.empty-tip {
-  width: fit-content;
-  margin: auto;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: var(--bg-card);
-}
-
 /* 空状态在整块列表区**居中**，不顶着上沿。三种容器各居一次：
    .pane-swap 的直接子节点（无匹配 / 未选实例）、VirtualList 的行容器、截图网格。
    有行时这些提示不存在，规则不会影响正常列表 */
@@ -157,22 +144,6 @@ html.has-bg .resource-layout .shot-list>.empty-tip {
    flex-basis 取 auto、不收缩：有行时它本来就被内容撑满，总高度与滚动位置都不变 */
 .resource-layout .item-list>.vlist-rows {
   flex: 1 0 auto;
-}
-
-/* 加载中那行「读取中 x / x」也压在图上，同样垫一层底；左右 12px 与列表行的文字对齐 */
-html.has-bg .resource-layout .item-list .load-progress {
-  width: 100%;
-  padding: 4px 12px;
-  border-radius: 10px;
-  background: var(--bg-card);
-}
-
-/* 左右内边距与列表行一致（12px），标签才和下面各行的文字对齐 */
-html.has-bg .resource-layout .auto-enter-row,
-html.has-bg .resource-layout .dp-save-row {
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--bg-card);
 }
 
 .resource-layout .item-row {

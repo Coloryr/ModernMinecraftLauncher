@@ -536,6 +536,12 @@ html.has-bg .tab-content {
   background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
 }
 
+/* 内容区整体垫底：挂 .win-base 的窗口（资源类 / 项目浏览类）在背景图模式下
+   给 .frame-body 铺一层，列表与表单不再直接压在图上；左侧栏与标题栏保持原样 */
+html.has-bg .window-frame.win-base .frame-body {
+  background: color-mix(in srgb, var(--bg) var(--bg-base-alpha, 100%), transparent);
+}
+
 /* 透明高斯模糊（设置 → 界面 → 背景图里的开关，html.bg-frosted 由 lib/appearance.ts 维护）：
    叠在背景图上的成块表面改用「半透明底 + 背景模糊」，文字不再被图上的细节干扰。
 
@@ -676,6 +682,11 @@ html.has-material .main-window {
 
 /* 设置窗内容区原本靠整窗 --bg 垫底；窗根透明后小字会直接压在材质上，补一层折过的底 */
 html.has-material .tab-content {
+  background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
+}
+
+/* 资源类 / 项目浏览类的窗口内容区：材质模式按窗口透明度折一层，口径与设置窗一致 */
+html.has-material .window-frame.win-base .frame-body {
   background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
 }
 

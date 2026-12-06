@@ -1043,7 +1043,7 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('winTitle.collect')" body-fill @close="$emit('close')">
+  <WindowFrame class="win-base" enter=":scope > *" :title="t('winTitle.collect')" body-fill @close="$emit('close')">
     <!-- 已经有收藏时，两个"去挑收藏"的入口收进标题栏：内容区留给卡片，
          空状态下它们仍在占位框里（那里是引导，需要文字） -->
     <template #head-right>

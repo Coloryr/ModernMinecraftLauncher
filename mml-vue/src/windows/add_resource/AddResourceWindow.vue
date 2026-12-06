@@ -371,7 +371,8 @@ async function loadSource() {
       .sort((a, b) => a.label.localeCompare(b.label));
   } catch (e) {
     if (mine !== sourceSeq) return;
-    error.value = tErr(e);
+    // mcmod 的排序 / 版本 / 分类也是附加信息：拿不到就不搜这一页，但不报错
+    error.value = source.value === "mcmod" ? "" : tErr(e);
     searching.value = false;
     return;
   }
@@ -438,7 +439,8 @@ async function search() {
     }
     items.value = [];
     total.value = 0;
-    error.value = tErr(e);
+    // mcmod 是附加的百科源：接口不可用时静默跳过，别拿整段 HTML 报文占住列表
+    error.value = source.value === "mcmod" ? "" : tErr(e);
     listView.value += 1;
   } finally {
     if (mine === searchSeq) searching.value = false;
@@ -1062,7 +1064,7 @@ onActivated(async () => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('winTitle.addResource')" :back="detailOpen ? t('winCommon.back') : ''" body-gutter
+  <WindowFrame class="win-base" enter=":scope > *" :title="t('winTitle.addResource')" :back="detailOpen ? t('winCommon.back') : ''" body-gutter
     @close="$emit('close')" @back="closeDetail()">
     <!-- 标题栏：目标实例。本窗口是"装进哪个实例"的上下文，没实例就直说 -->
     <template #head-right>

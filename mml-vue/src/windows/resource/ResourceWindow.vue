@@ -305,7 +305,7 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="depTitle" :back="depItem ? t('actions.back') : ''"
+  <WindowFrame class="win-base" enter=":scope > *" :title="depTitle" :back="depItem ? t('actions.back') : ''"
     @back="depItem = null" @close="$emit('close')">
     <!-- 标题栏：当前实例（原先挤在左侧分类栏顶部）+ 下载资源入口；子页面不显示 -->
     <template #head-right>

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use mml_base::file_item::FileItemObj;
+use mml_base::file_item::{FileItemObj, LaterRun};
 use mml_game::launcher::file_online_info_obj::OnlineInfoObj;
 use mml_game::launcher::{FileType, ModPackType};
 use mml_game::{curseforge, modrinth};
@@ -263,6 +263,41 @@ pub async fn add_resource_download(
         _ => (String::new(), String::new()),
     };
 
+    // 同一个项目已经装着别的文件（换版本）：新文件到位后把旧文件收掉，别在同一目录里
+    // 并排放两个版本。处置与「更新」同一条 —— 交给下载器的 ReplaceOld；原本禁用着的继续禁用
+    let (replace_old, old_disabled) = {
+        let mut old = None;
+        let mut disabled = false;
+        if matches!(
+            file_type,
+            FileType::Mod | FileType::Resourcepack | FileType::Shaderpack
+        ) {
+            let game = instance.read().unwrap();
+            let table = game.read_online_info();
+            if let Some(info) = table.get(&pid) {
+                let plain = dir.join(&info.file);
+                if plain.is_file() {
+                    old = Some(plain);
+                } else {
+                    let suffixed = PathBuf::from(format!(
+                        "{}{}",
+                        plain.display(),
+                        names::DISABLED_DOT_EXT
+                    ));
+                    if suffixed.is_file() {
+                        old = Some(suffixed);
+                        disabled = true;
+                    }
+                }
+            }
+        }
+        // 同名时下载会就地覆盖，不必再删
+        (old.filter(|path| *path != obj.file), disabled)
+    };
+    if let Some(old) = replace_old.as_ref() {
+        obj.later = LaterRun::ReplaceOld(old.clone());
+    }
+
     // 资源映射：公共目录里已有同一份文件就直接硬链接，否则下载到公共目录后再映射回来
     let target = obj.file.clone();
     let base = instance.read().unwrap().get_base_path();
@@ -333,6 +368,22 @@ pub async fn add_resource_download(
         drop(map);
         emit_add_resource_status(&app, build_status(&app));
 
+        // 换版本：公共目录里已有新文件，不走下载器，旧文件要在这里自己收掉
+        if let Some(old) = replace_old.as_ref() {
+            let obj = mml_game::game_mods::ModObj {
+                file: old.clone(),
+                ..Default::default()
+            };
+            if let Err(err) = obj.delete() {
+                mml_log::error_type(err);
+            }
+        }
+        if old_disabled {
+            if let Err(err) = mml_game::game_mods::add_disable_suffix(&target) {
+                mml_log::error_type(err);
+            }
+        }
+
         let name = online_info.name.clone();
         let game = instance.read().unwrap();
         let mut list = game.read_online_info();
@@ -353,6 +404,8 @@ pub async fn add_resource_download(
     let save_zip = obj.file.clone();
     let pid2 = pid.clone();
     let app2 = app.clone();
+    // 换版本且原来是禁用着的：下载收尾后给新文件补上后缀（与「更新」同一处理）
+    let suffix_target = target.clone();
 
     // 后台任务：下载 → 终态标记 → 存档导入 / 已下载标记 → 延时移除
     tauri::async_runtime::spawn(async move {
@@ -424,6 +477,13 @@ pub async fn add_resource_download(
                 })
                 .await
                 {
+                    mml_log::error_type(err);
+                }
+            }
+
+            // 换版本时原本禁用着：新文件补上后缀，别让这次安装把它启用
+            if old_disabled {
+                if let Err(err) = mml_game::game_mods::add_disable_suffix(&suffix_target) {
                     mml_log::error_type(err);
                 }
             }

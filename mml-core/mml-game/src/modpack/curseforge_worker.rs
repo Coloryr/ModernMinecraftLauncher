@@ -248,6 +248,13 @@ impl ModPackWorker for CurseForgeWorker {
         };
         // 下完 / 失败都要补链：成功能链接，失败时已有同哈希文件也能收回公共目录
         crate::game_link::finish_downloads(plans);
+        // 整合包自带的重复模组（清单里的旧版 + overrides 里的新版）收掉旧的那份
+        if result.is_ok()
+            && let Some(game) = &self.base.game
+            && let Err(err) = crate::modpack::dedupe::dedupe_pack_mods(game).await
+        {
+            mml_log::error_type(err);
+        }
         result
     }
 

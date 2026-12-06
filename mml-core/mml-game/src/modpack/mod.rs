@@ -28,6 +28,7 @@ use crate::{
 };
 
 pub mod curseforge_worker;
+pub mod dedupe;
 pub mod diff;
 pub mod manifest;
 pub mod modrinth_worker;

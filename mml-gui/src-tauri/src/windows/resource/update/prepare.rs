@@ -120,6 +120,24 @@ pub(super) fn finish_one(instance: &GameInstance, entry: PendingUpdate) -> Resul
     // 这里只是兜底；同名时 `stale_file` 本来就返回 `None`
     if let Some(stale) = stale_file(&entry.old, &entry.obj.file) {
         old_delete(stale)?;
+        // 旧文件在 `link_info.json` 里的映射记录也要摘掉：启动前的补链检查按记录里的
+        // **路径**来补，记录留着就会按旧文件名把新文件再链一份回来，看着像"旧版本没删掉"。
+        // 禁用着的文件记录里存的是启用时的名字，后缀先去掉
+        if mml_link::is_enabled() {
+            let mut target = stale.to_path_buf();
+            let text = target.to_string_lossy().to_string();
+            for ext in [names::DISABLE_DOT_EXT, names::DISABLED_DOT_EXT] {
+                if let Some(stripped) = text.strip_suffix(ext) {
+                    target = std::path::PathBuf::from(stripped);
+                    break;
+                }
+            }
+            let (uuid, base) = {
+                let game = instance.read().unwrap();
+                (game.uuid, game.get_base_path())
+            };
+            mml_link::remove_link(uuid, &base, &target);
+        }
     }
     // 原本禁用着：给新文件补上后缀，别让更新把用户禁用的模组启用了
     if entry.disable {
