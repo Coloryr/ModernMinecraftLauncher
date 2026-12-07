@@ -181,7 +181,10 @@ pub(super) fn save() {
             backup_file(&file);
         }
 
-        let nbt_file = NbtFile::new(nbt.to_nbt(), CompressType::GZip);
+        // 不压缩：统计每次整份重写，键值对又存在 HashMap 里、写出顺序每次都不一样，
+        // 压缩后的字节数会跟着上下飘（同一份数据 826~849 字节），看着像数据在变。
+        // 明文 NBT 的长度只跟数据量有关，想直接看内容也方便
+        let nbt_file = NbtFile::new(nbt.to_nbt(), CompressType::None);
         let stream = &mut path_helper::open_write(&file)?;
         nbt_file.write(stream)?;
         // 记下自己这次写出去的指纹，下次保存才分得清"外部改过"与"自己写的"

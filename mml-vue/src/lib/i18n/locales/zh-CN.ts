@@ -1487,8 +1487,10 @@ export default {
   "launch.renderdocTip": "使用 RenderDoc 启动；首次会自动下载（约 100MB）",
   // 调试器启动：JVM 远程调试与渲染调试各自开关
   "debugger.entry": "使用调试器启动",
-  // 启动按钮右侧的下拉：调试启动 + 导出启动参数
+  // 启动按钮右侧的下拉：在日志窗口打开 + 调试启动 + 导出启动参数
   "launchMenu.more": "更多启动方式",
+  "launchMenu.openLog": "在日志窗口打开",
+  "launchMenu.openLogTip": "这次启动后直接把日志窗口带出来，不用开实例设置里的「自动打开日志窗口」",
   "launchMenu.exportArgs": "导出启动参数",
   "launchMenu.exportArgsTip": "把这次启动的 Java 命令、工作目录、参数与环境变量存成可直接运行的脚本（Windows 用 bat / ps1，其它平台用 sh），含登录令牌",
   "launchMenu.exported": "已导出启动参数",
@@ -2435,6 +2437,7 @@ export default {
   "winStats.range7": "近 7 天",
   "winStats.range30": "近 30 天",
   "winStats.range90": "近 90 天",
+  "winStats.rangeAll": "全部时间",
   "winStats.rangePlay": "时间段内游玩",
   "winStats.activeDays": "有游玩的天数",
   "winStats.dailyAverage": "日均游玩",
@@ -2446,7 +2449,6 @@ export default {
   "winStats.times": "{n} 次",
   "winStats.pieTip": "{name} · {value} · {pct}%",
   "winStats.pieAria": "这一天各实例的游玩时长占比",
-  "winStats.dblHint": "双击柱子可以放大到这一段；只剩一天时看该天的实例占比",
   "winStats.modeBars": "柱状图",
   "winStats.modePie": "饼图",
   "winStats.deleted": "已删除",
@@ -2467,8 +2469,8 @@ export default {
   "winStats.hours": "{h} 小时",
   "winStats.noData": "暂无数据",
   "winStats.running": "运行中",
-  "winStats.viewGlobal": "全局",
-  "winStats.viewInstance": "单实例",
+  "winStats.toInstance": "只看单实例",
+  "winStats.toGlobal": "切回全局汇总",
 
   // 皮肤窗口
   "winSkin.noSkin": "无法获取该账户的皮肤（离线账户或皮肤下载失败）",

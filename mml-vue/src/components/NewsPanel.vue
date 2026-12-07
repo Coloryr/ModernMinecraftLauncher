@@ -171,11 +171,13 @@ function tagColor(tag: string) {
   gap: 16px;
 }
 
-html.bg-frosted .news-list.is-loading-dim {
+/* 只有背景图模式才有毛玻璃卡片：那时压暗容器会把 backdrop-filter 一起压掉，
+   改成压暗卡片里的内容；没有背景图时照常压暗整块 */
+html.has-bg.bg-frosted .news-list.is-loading-dim {
   opacity: 1;
 }
 
-html.bg-frosted .news-list.is-loading-dim .news-item > * {
+html.has-bg.bg-frosted .news-list.is-loading-dim .news-item > * {
   opacity: 0.55;
 }
 

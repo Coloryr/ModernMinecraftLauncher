@@ -1033,11 +1033,18 @@ defineExpose({ scrollToInstance });
   padding-left: var(--side-pad-x);
   padding-right: calc(var(--side-pad-x) - 9px);
   background: var(--bg-side);
-  /* 侧栏在透明 / 毛玻璃主题下是半透明的，粘滞头要挡住底下滚过的行 */
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   box-shadow: 0 1px 0 var(--border);
   z-index: 2;
+}
+
+/* 毛玻璃：透明高斯模糊开着时，粘滞头改成 80% 底色 + 背景模糊，
+   底下滚过的实例透出来糊一层。**不要求背景图** —— 它背后就是列表内容，
+   没有图也有东西可糊；背景图模式下 --bg-side 本身半透明，折完再透一档。
+   模糊比全局毛玻璃表的 14px 小一档：这一条只有 48px 高，糊太狠会连分组名一起发虚 */
+html.bg-frosted .group-sticky {
+  background: color-mix(in srgb, var(--bg-side) 80%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.06);
+  backdrop-filter: blur(12px) saturate(1.06);
 }
 
 /* 每种虚拟行的高度都钉死：窗口与滚动条长度按这些常量算，改这里要同时改脚本的 ROW_H_* */

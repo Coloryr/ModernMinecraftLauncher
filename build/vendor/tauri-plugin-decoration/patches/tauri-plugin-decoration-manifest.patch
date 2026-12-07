@@ -1,0 +1,13 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -19,8 +19,8 @@
+ ]
+ links = "tauri-plugin-decoration"
+ license = "MIT"
+-homepage = "https://github.com/oovz/tauri-plugin-decoration"
+ repository = "https://github.com/oovz/tauri-plugin-decoration"
++# M²L 本地修改：homepage 与 repository 相同，cargo 的 redundant_homepage 会告警，删掉
+ 
+ [features]
+ default = []

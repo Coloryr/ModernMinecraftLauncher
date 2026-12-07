@@ -1486,8 +1486,10 @@ export default {
   "launch.renderdocTip": "Launch with RenderDoc; downloads it on first use (about 100 MB)",
   // Debugger launch: JVM remote debugging and render debugging are separate switches
   "debugger.entry": "Launch with a debugger",
-  // The dropdown next to the launch button: debug launch + export arguments
+  // The dropdown next to the launch button: open in log window + debug launch + export arguments
   "launchMenu.more": "More launch options",
+  "launchMenu.openLog": "Open in log window",
+  "launchMenu.openLogTip": "Bring up the log window for this launch right away, without the instance's auto-open setting",
   "launchMenu.exportArgs": "Export launch arguments",
   "launchMenu.exportArgsTip": "Save this launch's Java command, working directory, arguments and environment as a runnable script (bat / ps1 on Windows, sh elsewhere); it contains your login token",
   "launchMenu.exported": "Launch arguments exported",
@@ -2434,6 +2436,7 @@ export default {
   "winStats.range7": "Last 7 days",
   "winStats.range30": "Last 30 days",
   "winStats.range90": "Last 90 days",
+  "winStats.rangeAll": "All time",
   "winStats.rangePlay": "Playtime in range",
   "winStats.activeDays": "Active days",
   "winStats.dailyAverage": "Daily average",
@@ -2445,7 +2448,6 @@ export default {
   "winStats.times": "{n} launches",
   "winStats.pieTip": "{name} · {value} · {pct}%",
   "winStats.pieAria": "Share of playtime per instance on this day",
-  "winStats.dblHint": "Double-click a bar to zoom into that span; a single day shows the per-instance share",
   "winStats.modeBars": "Bars",
   "winStats.modePie": "Pie",
   "winStats.deleted": "Deleted",
@@ -2466,8 +2468,8 @@ export default {
   "winStats.hours": "{h} hours",
   "winStats.noData": "No data",
   "winStats.running": "Running",
-  "winStats.viewGlobal": "Global",
-  "winStats.viewInstance": "Per Instance",
+  "winStats.toInstance": "Single instance view",
+  "winStats.toGlobal": "Back to global overview",
 
   // Skin window
   "winSkin.noSkin": "No skin available for this account (offline account or download failed)",

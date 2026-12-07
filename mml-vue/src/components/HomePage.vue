@@ -427,7 +427,9 @@ function onLobby() {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: var(--ctl-h);
+  /* 这卡片里是 52px 的实例图标，按钮按标准控件高（--ctl-h）显小，单给一档 40px；
+     启动态「阶段 + 进度条」两行也放得下 */
+  height: 40px;
   /* 定一个下限：进度那两行（阶段 + 进度条）要放得开，标签长短也不让卡片左右跳 */
   min-width: 140px;
   /* 右边留出下拉箭头的热区 */

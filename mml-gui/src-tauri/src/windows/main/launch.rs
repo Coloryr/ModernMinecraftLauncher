@@ -619,10 +619,10 @@ pub fn main_launch_commands(uuid: String) -> Result<Option<LaunchCommandDto>, St
     Ok((commands.pre.is_some() || commands.post.is_some()).then_some(commands))
 }
 
-/// 启动前检查：游戏内手柄已开启，但这次启动不会注入 ColorASM
+/// 启动前检查：接了手柄、游戏内手柄已开启，但这次启动不会注入 ColorASM
 ///
 /// 手柄输入要经 ColorASM 的 IPC 通道才能进游戏，没注入时手柄在游戏里不生效。
-/// 前端据此在启动前询问用户是否打开 ColorASM。
+/// 前端据此在启动前询问用户是否打开 ColorASM；没接手柄时问了也用不上，直接跳过。
 ///
 /// - `uuid`: 实例 uuid
 ///
@@ -670,10 +670,14 @@ fn colorasm_enabled(inst: &InstanceSettingObj) -> bool {
         .unwrap_or_else(|| mml_config::read_config().jvm_arg.colorasm.unwrap_or(false))
 }
 
-/// 游戏内手柄是否开启
+/// 游戏内手柄这次是否真会生效：接着手柄 + 当前生效的映射打开了游戏内开关
 ///
-/// 取当前生效的那份映射；读不到配置时按没开启处理。
+/// 只开开关、没接手柄时手柄根本进不了游戏，别为它弹一次 ColorASM 询问。
+/// 读不到配置时按没开启处理。
 fn gamepad_in_game() -> bool {
+    if mml_gamepad::pads().is_empty() {
+        return false;
+    }
     mml_gamepad::profiles()
         .into_iter()
         .find(|item| item.active)

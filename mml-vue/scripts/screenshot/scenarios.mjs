@@ -2153,8 +2153,10 @@ export const scenarios = [
     size: [1150, 800],
     commands: base(),
     actions: [
-      { eval: click(".inst-select"), after: 300 },
-      { eval: clickText("其他", ".inst-menu"), after: 500 },
+      // 单实例视图只能从标题栏那颗图标键切过去
+      { eval: click(".stats-view-btn"), after: 300 },
+      { eval: click(".instance-select"), after: 300 },
+      { eval: clickText("其他", ".select-menu"), after: 500 },
     ],
   },
   {

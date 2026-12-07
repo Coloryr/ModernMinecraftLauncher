@@ -212,11 +212,14 @@
   animation: mode-slide-in 0.22s var(--ease-out);
 }
 
-html:not(.bg-frosted) .main.mode-swap .sidebar-slot {
+/* 只在真的有毛玻璃表面时跳过淡入（背景图 + 开关都开着）：
+   祖先一淡 backdrop-filter 就丢。没有背景图时只有粘滞分组头带模糊，
+   切换的 260ms 里丢掉它无所谓，淡入照常 */
+html:not(.has-bg.bg-frosted) .main.mode-swap .sidebar-slot {
   animation-name: mode-sidebar-in, mode-fade-in;
 }
 
-html:not(.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
+html:not(.has-bg.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   animation-name: mode-slide-in, mode-fade-in;
 }
 
@@ -474,10 +477,10 @@ html.has-material .news-page {
 }
 
 /* 分组模式的启动按钮：外观同列表模式（.launch-main-btn），只是铺满右侧那一列；
-   固定最小高度，加载态切换不跳动 */
+   高度沿用那一份，左右内边距归零让文案在整列里居中 */
 .play-btn {
   width: 100%;
-  padding: 16px 0;
+  padding: 0;
 }
 
 /* 服务器 MOTD 卡片的**摆位**：主页面最上方、内容区之前，占一行居中。
@@ -760,13 +763,15 @@ html.has-material .news-page {
 }
 
 /* 主启动按钮的视觉：列表模式与分组模式共用这一份 —— 渐变底、悬停才跑的
-   流动 / 呼吸光晕 / 高光扫过。尺寸各自覆盖：列表模式 230×46，分组模式铺满右侧那一列 */
+   流动 / 呼吸光晕 / 高光扫过。尺寸各自覆盖：列表模式定宽 230，分组模式铺满右侧那一列 */
 .launch-main-btn {
   position: relative;
   /* 高光扫过要裁掉溢出的那截；呼吸光晕走 box-shadow，不受裁切影响 */
   overflow: hidden;
-  /* 高度与字号取分组模式那一档：两种模式统一成同一个观感 */
-  min-height: 52px;
+  /* 高度写死：启动态里是「阶段 + 进度条」两行，比空闲态那一行高一点，
+     靠 min-height 撑的话按钮会跟着变高；上下内边距归零，内容盒就是整颗按钮 */
+  height: 52px;
+  padding: 0 30px;
   font-size: 15px;
   /* 重写一遍背景：--accent-grad 拉宽到 220% 才有横向「流动」的位移空间。
      不靠顺序、靠这条选择器的高优先级压住 BaseButton 的 .v-primary */

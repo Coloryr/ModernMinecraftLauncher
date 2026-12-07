@@ -16,9 +16,15 @@ type Done = () => void;
 /** 统一的入场缓动，各处动画共用一条曲线 */
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-/** 本页有没有毛玻璃表面：没有这个类时一棵子树里都不会有 backdrop-filter，跳过扫描 */
+/**
+ * 本页有没有毛玻璃表面：没有背景图时一棵子树里都不会有 backdrop-filter，跳过扫描
+ *
+ * 开关（bg-frosted）在没有背景图时也会挂上，但那时只有侧栏的粘滞分组头带模糊，
+ * 不参与换页入场，所以这里仍要求 has-bg
+ */
 function frostedMode(): boolean {
-  return document.documentElement.classList.contains("bg-frosted");
+  const root = document.documentElement;
+  return root.classList.contains("bg-frosted") && root.classList.contains("has-bg");
 }
 
 /**

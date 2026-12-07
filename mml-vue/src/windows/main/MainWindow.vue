@@ -2352,12 +2352,19 @@ async function handleStartArg() {
  *
  * - `kind`: 用哪个图形调试器启动；不传就是普通启动
  * - `jvmDebug`: JVM 远程调试端口；给了就加 JDWP 参数
+ *
+ * # 返回值
+ *
+ * 启动请求已交给后端时返回 `true`；被离线限制拦住、启动前弹窗里取消或启动失败返回 `false`
  */
-async function launch(kind: "renderdoc" | "nsight" | null = null, jvmDebug: number | null = null) {
-  if (!selected.value || selected.value.running) return;
+async function launch(
+  kind: "renderdoc" | "nsight" | null = null,
+  jvmDebug: number | null = null,
+): Promise<boolean> {
+  if (!selected.value || selected.value.running) return false;
   if (offlineLaunchBlocked.value) {
     showError(t("err.offlineNeedPremium"));
-    return;
+    return false;
   }
   const uuid = selected.value.uuid;
   markLaunching(uuid);
@@ -2368,21 +2375,34 @@ async function launch(kind: "renderdoc" | "nsight" | null = null, jvmDebug: numb
     if (!(await launchGame(uuid, undefined, kind === "renderdoc", kind === "nsight", jvmDebug ?? undefined))) {
       clearLaunching(uuid);
       statusText.value = t("launch.ready");
-      return;
+      return false;
     }
   } catch (e) {
     clearLaunching(uuid);
     statusText.value = t("launch.failed");
     showError(tErr(e));
+    return false;
   }
+  return true;
 }
 
-/** 启动按钮右侧的下拉菜单：调试启动与导出启动参数 */
+/**
+ * 在日志窗口打开：照常启动，启动请求被接受后直接把该实例的日志窗口带出来
+ *
+ * 只这一次生效，与实例设置里的「自动打开日志窗口」无关；启动前弹窗里取消则不打开。
+ */
+async function launchInLogWindow() {
+  const inst = selected.value;
+  if (!inst) return;
+  if (await launch()) openWindow("log", { uuid: inst.uuid });
+}
+
+/** 启动按钮右侧的下拉菜单：在日志窗口打开、调试启动、导出启动参数、换账户启动 */
 const launchMenuOpen = ref(false);
 /** 下拉菜单相对视口的位置，打开时按按钮矩形算 */
 const launchMenuPos = ref({ x: 0, y: 0 });
 
-/** 启动附加动作（调试启动 / 导出启动参数）是否可用：与启动按钮同口径，运行中 / 启动中 / 离线限制都按住 */
+/** 启动附加动作（在日志窗口打开 / 调试启动 / 导出启动参数）是否可用：与启动按钮同口径，运行中 / 启动中 / 离线限制都按住 */
 const canLaunchMenu = computed(
   () =>
     !!selected.value &&
@@ -2392,9 +2412,14 @@ const canLaunchMenu = computed(
     !isPreparing.value,
 );
 
-/** 下拉菜单项：调试启动（macOS 没有）、导出启动参数 */
+/** 下拉菜单项：在日志窗口打开、调试启动（macOS 没有）、导出启动参数、换账户启动 */
 const launchMenuItems = computed<RowMenuItem[]>(() => {
-  const items: RowMenuItem[] = [];
+  const items: RowMenuItem[] = [{
+    id: "log",
+    label: t("launchMenu.openLog"),
+    tip: t("launchMenu.openLogTip"),
+    disabled: !canLaunchMenu.value,
+  }];
   if (renderdocSupported) {
     items.push({
       id: "debug",
@@ -2438,6 +2463,7 @@ function openLaunchMenu(event: MouseEvent) {
  */
 function onLaunchMenuPick(id: string) {
   launchMenuOpen.value = false;
+  if (id === "log") void launchInLogWindow();
   if (id === "debug") launchDebugger();
   if (id === "export") void exportLaunchArgs();
   if (id === "account") openAccountPick();

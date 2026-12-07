@@ -385,12 +385,13 @@ export const bgLayerStyle = computed(() => {
   };
 });
 
-// 有背景图时给 <html> 挂 has-bg（themes.css 里的半透明表面变量生效），
-// 开了透明高斯模糊再加 bg-frosted（叠层改用背景模糊）
+// 有背景图时给 <html> 挂 has-bg（themes.css 里的半透明表面变量生效）；
+// 透明高斯模糊按开关挂 bg-frosted，**不要求有背景图**：粘滞分组头这类
+// "背后是页面内容"的表面没有图也能糊，有图时再叠加 has-bg 的半透明表
 function applyBgClasses() {
   const has = !!bgImage.value;
   document.documentElement.classList.toggle("has-bg", has);
-  document.documentElement.classList.toggle("bg-frosted", has && bgFrosted.value);
+  document.documentElement.classList.toggle("bg-frosted", bgFrosted.value);
 }
 
 watch([bgImage, bgFrosted], applyBgClasses, { immediate: true });

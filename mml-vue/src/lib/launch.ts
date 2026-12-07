@@ -55,7 +55,8 @@ export async function launchGame(
   }
 
   // 游戏内手柄要经 ColorASM 的 IPC 才能进游戏：没注入时先问一次。
-  // 选「不开启」照常启动，只是手柄在游戏里不生效；后端判断要不要问
+  // 选「不开启」照常启动，只是手柄在游戏里不生效；后端判断要不要问，
+  // 没接手柄时它直接返回 false，这里就不再弹
   const gamepadAsm = await api.gamepadNeedsAsm(uuid).catch(() => false);
   if (gamepadAsm) {
     const answer = await askGamepadAsm();

@@ -4,6 +4,8 @@
 // 运行中每 5 秒刷新，图表里的今天会跟着本次运行继续长
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
+import BaseButton from "../../components/ui/BaseButton.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import InstanceIcon from "../../components/InstanceIcon.vue";
 import DaySharePie from "./parts/DaySharePie.vue";
 import { instanceColor } from "../../lib/instanceColor";
@@ -28,9 +30,9 @@ defineEmits<{ (e: "close"): void }>();
 /** 窗口框架：拿它的内容区当行虚拟化的滚动容器 */
 const frame = ref<{ bodyEl: HTMLElement | null } | null>(null);
 
-/** 打开窗口时的分层入场：摘要卡 → 图表面板 → 汇总表 → 脚注，见 useStaggerEnter */
+/** 打开窗口时的分层入场：摘要卡 → 图表面板 → 汇总表，见 useStaggerEnter */
 const { enter: statsEnter } = useStaggerEnter(
-  ".stats-view, .summary-card, .play-panel, .stats-table",
+  ".summary-card, .play-panel, .stats-table",
   { duration: 280, step: 50, offset: 12 },
 );
 /** 行容器的根元素 */
@@ -122,11 +124,14 @@ const visibleInstances = computed(() =>
 
 // ---------------- 游玩时间图：实例 + 时间段 ----------------
 
-/** 可选时间段，值是统计天数；默认近 30 天 */
-const RANGE_DAYS = [7, 30, 90] as const;
+/** 可选时间段，值是统计天数；all 表示从第一条记录起，不含天数 */
+type RangeKey = "7" | "30" | "90" | "all";
 
-/** 当前时间段，取值为 RANGE_DAYS 里的字符串 */
-const range = ref("30");
+/** 预设时间段，按按钮顺序 */
+const RANGES: RangeKey[] = ["7", "30", "90", "all"];
+
+/** 当前时间段，默认近 30 天 */
+const range = ref<RangeKey>("30");
 
 /** 是否走自定义日期范围；开着时隐藏 7 / 30 / 90 预设 */
 const customRange = ref(false);
@@ -138,8 +143,22 @@ const todayDate = ref(localDate(new Date()));
 
 /** 时间段选项文案，语言切换后跟着重算 */
 const rangeOptions = computed(() =>
-  RANGE_DAYS.map((days) => ({ value: String(days), label: t("winStats.range" + days) })),
+  RANGES.map((value) => ({
+    value,
+    label: value === "all" ? t("winStats.rangeAll") : t("winStats.range" + value),
+  })),
 );
+
+/**
+ * 当前预设区间的天数
+ *
+ * # 返回值
+ *
+ * 近 7 / 30 / 90 天返回对应天数；「全部时间」返回 `null`，由调用方按第一条记录起算
+ */
+function rangeDays(): number | null {
+  return range.value === "all" ? null : Number(range.value);
+}
 
 /** 当前实例数，不含已删除的 */
 const currentCount = computed(() => data.value?.instances.filter((inst) => !inst.deleted).length ?? 0);
@@ -149,15 +168,14 @@ const deletedCount = computed(() => data.value?.instances.filter((inst) => inst.
 /** 图表选中的实例；空串表示全部实例 */
 const selectedUuid = ref("");
 
-/** 展示方式：全局汇总 / 单实例 */
+/** 展示方式：全局汇总 / 单实例；标题栏那颗图标键来回切 */
 type StatsView = "global" | "instance";
 const view = ref<StatsView>("global");
 
-/** 两个页签的选项 */
-const viewOptions = computed(() => [
-  { value: "global", label: t("winStats.viewGlobal") },
-  { value: "instance", label: t("winStats.viewInstance") },
-]);
+/** 全局汇总 ↔ 单实例：标题栏图标键点一下换一边，当前在哪一边由下面的内容体现 */
+function toggleView() {
+  view.value = view.value === "global" ? "instance" : "global";
+}
 
 // 切回全局时把实例选择清掉：图表与累计口径都回到全局合计
 watch(view, (now) => {
@@ -360,10 +378,16 @@ async function loadPlaytime() {
     // 两端填反了也不报错，按用户想要的那段画
     if (from > to) [from, to] = [to, from];
   } else {
-    // 预设区间贴着"统计最后一天"往前数，不越过第一条记录
+    // 预设区间贴着"统计最后一天"往前数，不越过第一条记录；
+    // 「全部时间」直接从第一条记录起，没有记录时就是最后那天一天
     const end = maxDate.value ? parseLocalDate(maxDate.value) : new Date();
+    const days = rangeDays();
     const start = new Date(end);
-    start.setDate(start.getDate() - (Number(range.value) - 1));
+    if (days === null) {
+      if (minDate.value) start.setTime(parseLocalDate(minDate.value).getTime());
+    } else {
+      start.setDate(start.getDate() - (days - 1));
+    }
     from = localDate(start);
     to = localDate(end);
     if (minDate.value && from < minDate.value) from = minDate.value;
@@ -507,8 +531,13 @@ function setCustomRange(on: boolean) {
   // 第一次打开时用当前预设区间起手，用户不至于面对两个空日期框
   if (on && (!fromDate.value || !toDate.value)) {
     const end = maxDate.value ? parseLocalDate(maxDate.value) : new Date();
+    const days = rangeDays();
     const start = new Date(end);
-    start.setDate(start.getDate() - (Number(range.value) - 1));
+    if (days === null) {
+      if (minDate.value) start.setTime(parseLocalDate(minDate.value).getTime());
+    } else {
+      start.setDate(start.getDate() - (days - 1));
+    }
     let from = localDate(start);
     if (minDate.value && from < minDate.value) from = minDate.value;
     fromDate.value = from;
@@ -617,232 +646,239 @@ function instanceLabel(inst: StatsInstanceDto): string {
 
 <template>
   <WindowFrame ref="frame" class="stats-frame" :title="t('features.stats')" body-gutter @close="$emit('close')">
-    <!-- 两种看法：全局合计 / 单实例。实例列表只在单实例页签里出现 -->
-    <div class="stats-view mb-4 flex items-center gap-3">
-      <SegmentedTabs v-model="view" :options="viewOptions" />
-    </div>
+    <!-- 全局汇总 / 单实例只在标题栏切：一颗图标键，点一下换过去、再点一下换回来。
+         图标画的是"切过去之后"那一边，当前在哪一边看下面的内容（摘要卡 / 表格） -->
+    <template #head-right>
+      <BaseButton size="sm" variant="ghost" class="icon-btn-head stats-view-btn"
+        :class="{ 'is-on': view === 'instance' }"
+        v-tip="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')"
+        :aria-label="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')" @click="toggleView">
+        <GlyphIcon :name="view === 'global' ? 'user' : 'globe'" :size="15" />
+      </BaseButton>
+    </template>
 
-    <div v-if="view === 'global'" class="summary mb-4 flex flex-wrap gap-3.5">
-      <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
-        <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ currentCount }}</span>
-        <span class="summary-label text-meta text-dim">{{ t("winStats.instances") }}</span>
-      </div>
-      <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
-        <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ deletedCount }}</span>
-        <span class="summary-label text-meta text-dim">{{ t("winStats.deletedInstances") }}</span>
-      </div>
-      <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
-        <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ data?.launchCount ?? 0 }}</span>
-        <span class="summary-label text-meta text-dim">{{ t("winStats.totalLaunch") }}</span>
-      </div>
-      <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
-        <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]" :class="{ danger: (data?.launchErrorCount ?? 0) > 0 }">{{
-          data?.launchErrorCount ?? 0 }}</span>
-        <span class="summary-label text-meta text-dim">{{ t("winStats.totalFailed") }}</span>
-      </div>
-      <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
-        <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ totalPlay }}</span>
-        <span class="summary-label text-meta text-dim">{{ t("winStats.totalPlay") }}</span>
-      </div>
-    </div>
-
-    <!-- 游玩时间图：工具条里选实例与时间段，图表跟着两者变 -->
-    <section class="play-panel relative mb-4 rounded-panel border border-border bg-card p-4">
-      <!-- 工具条固定两行：第一行标题 + 实例 + 时间区间，第二行三个区间统计。
-           标题与两个控件组各占自己的格子，谁都不按内容去挤别人，换实例时版式不动 -->
-      <div class="play-bar flex flex-col gap-3 pb-3">
-        <div class="play-top flex flex-wrap items-center gap-3">
-          <h2 class="play-title m-0 flex-none text-heading font-bold text-fg">{{ t("winStats.playTitle") }}</h2>
-          <InstanceSelect v-if="view === 'instance'" class="inst-picker min-w-[120px] flex-[1_1_auto]" :instances="instanceOptions" :model-value="selectedUuid"
-            :empty-label="t('winStats.allInstances')" :menu-min-width="240"
-            @update:model-value="pickInstance" />
-          <div class="range-controls flex flex-none flex-wrap items-center gap-2">
-            <label class="range-custom flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-body text-fg select-none">
-              <BaseSwitch :model-value="customRange" @update:model-value="setCustomRange" />
-              <span>{{ t("winStats.customRange") }}</span>
-            </label>
-            <SegmentedTabs v-if="!customRange" v-model="range" :options="rangeOptions" />
-          </div>
-          <!-- 自定义时间段：日期框跟在开关后面，缩窄后与第一行同排；窄窗才整组换行。
-               这里不加进出场过渡：关掉开关时日期行要在原位多留 180ms，
-               同排的分段控件会同时出现，窄窗里会闪一下换行 -->
-          <div v-if="customRange" class="range-row flex flex-none items-center gap-2">
-            <BaseDatePicker v-model="fromDate" class="range-date w-[120px]" :min="minDate" :max="toDate || maxDate || todayDate"
-              :aria-label="t('winStats.dateFrom')" />
-            <span class="range-sep text-dim">–</span>
-            <BaseDatePicker v-model="toDate" class="range-date w-[120px]" :min="fromDate || minDate" :max="maxDate || todayDate"
-              :aria-label="t('winStats.dateTo')" />
-          </div>
-          <!-- 形态切换：单日固定饼图，不给切。只画图标，文案进提示与读屏名 -->
-          <SegmentedTabs v-if="!isSingleDay" v-model="chartMode" class="chart-mode" :options="chartModeOptions"
-            icon-only />
+    <!-- 整页一列：摘要 → 图表 → 表格。这一层撑满内容区，多出来的高度由图表区吃掉 -->
+    <div class="stats-body flex min-h-full flex-col">
+      <div v-if="view === 'global'" class="summary mb-4 flex flex-wrap gap-3.5">
+        <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
+          <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ currentCount }}</span>
+          <span class="summary-label text-meta text-dim">{{ t("winStats.instances") }}</span>
         </div>
-
-        <div class="play-stats flex items-end gap-6">
-          <div class="play-stat flex flex-col gap-0.5">
-            <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ hoursShort(playtime?.totalSeconds ?? 0) }}</span>
-            <span class="play-cap text-meta text-dim">{{ t("winStats.rangePlay") }}</span>
-          </div>
-          <div class="play-stat flex flex-col gap-0.5">
-            <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ playtime?.activeDays ?? 0 }}</span>
-            <span class="play-cap text-meta text-dim">{{ t("winStats.activeDays") }}</span>
-          </div>
-          <div class="play-stat flex flex-col gap-0.5">
-            <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ hoursShort((playtime?.totalSeconds ?? 0) / Math.max(1, dayCount)) }}</span>
-            <span class="play-cap text-meta text-dim">{{ t("winStats.dailyAverage") }}</span>
-          </div>
-          <!-- 累计口径贴在统计行右端：选中实例时是该实例的累计，全部实例时是全局合计 -->
-          <p v-if="data" class="play-total m-0 mb-px ml-auto overflow-hidden text-ellipsis whitespace-nowrap text-meta text-dim" :title="playSub">{{ playSub }}</p>
+        <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
+          <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ deletedCount }}</span>
+          <span class="summary-label text-meta text-dim">{{ t("winStats.deletedInstances") }}</span>
+        </div>
+        <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
+          <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ data?.launchCount ?? 0 }}</span>
+          <span class="summary-label text-meta text-dim">{{ t("winStats.totalLaunch") }}</span>
+        </div>
+        <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
+          <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]" :class="{ danger: (data?.launchErrorCount ?? 0) > 0 }">{{
+            data?.launchErrorCount ?? 0 }}</span>
+          <span class="summary-label text-meta text-dim">{{ t("winStats.totalFailed") }}</span>
+        </div>
+        <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
+          <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ totalPlay }}</span>
+          <span class="summary-label text-meta text-dim">{{ t("winStats.totalPlay") }}</span>
         </div>
       </div>
 
-      <!-- 图表区：只选一天时换成饼图看实例占比，多天时是柱状图。
-           零记录与还没读到时各给一句说明，不留空框 -->
-      <div v-if="showPie && dayRows.length > 0" class="day-share flex flex-col gap-3.5">
-        <div :key="chartKey" class="ring-row flex justify-around gap-4 py-1">
-          <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.seconds }))"
-            :title="t('winStats.colHours')" kind="hours" />
-          <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.count }))"
-            :title="t('winStats.colCount')" kind="count" />
-          <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.failed }))"
-            :title="t('winStats.colFailed')" kind="count" />
-        </div>
-        <!-- 三个环共用一份图例：同一实例在三个环里是同一个颜色，图例列也对齐 -->
-        <div class="day-legend flex flex-col gap-1.5">
-          <div class="legend-head grid grid-cols-[minmax(0,1fr)_92px_72px_72px] items-center gap-2 text-meta tabular-nums text-dim">
-            <span>{{ t("winStats.colInstance") }}</span>
-            <span>{{ t("winStats.colHours") }}</span>
-            <span>{{ t("winStats.colCount") }}</span>
-            <span>{{ t("winStats.colFailed") }}</span>
-          </div>
-          <div v-for="(row, index) in dayRows" :key="row.uuid" class="legend-item grid grid-cols-[minmax(0,1fr)_92px_72px_72px] items-center gap-2 text-body tabular-nums"
-            :style="{ animationDelay: Math.min(index * 12, 180) + 'ms' }">
-            <span class="legend-name flex min-w-0 items-center gap-2">
-              <span class="legend-dot h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: instanceColor(row.uuid) }"></span>
-              <span class="legend-text min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" :title="row.name">{{ row.name }}</span>
-            </span>
-            <span>{{ hoursOf(row.seconds) }}</span>
-            <span>{{ timesOf(row.count) }}</span>
-            <span :class="{ danger: row.failed > 0 }">{{ timesOf(row.failed) }}</span>
-          </div>
-        </div>
-      </div>
-      <div v-else-if="playtime && playtime.totalSeconds > 0" class="chart flex gap-2">
-        <div class="chart-y flex h-[var(--chart-h)] w-10 flex-col items-end justify-between whitespace-nowrap text-caption text-dim">
-          <span>{{ axisTop }}</span>
-          <span>{{ axisMid }}</span>
-          <span>{{ axisBottom }}</span>
-        </div>
-        <div class="chart-main min-w-0 flex-1 overflow-hidden">
-          <div class="chart-body relative h-[var(--chart-h)]">
-            <div class="chart-lines pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
-              <span class="border-t border-dashed border-border"></span>
-              <span class="border-t border-dashed border-border"></span>
-              <span class="border-t border-dashed border-border"></span>
+      <!-- 游玩时间图：工具条里选实例与时间段，图表跟着两者变 -->
+      <section class="play-panel relative flex flex-1 flex-col rounded-panel border border-border bg-card p-4">
+        <!-- 工具条固定两行：第一行标题 + 实例 + 时间区间，第二行三个区间统计。
+             标题与两个控件组各占自己的格子，谁都不按内容去挤别人，换实例时版式不动 -->
+        <div class="play-bar flex flex-col gap-3 pb-3">
+          <div class="play-top flex flex-wrap items-center gap-3">
+            <h2 class="play-title m-0 flex-none text-heading font-bold text-fg">{{ t("winStats.playTitle") }}</h2>
+            <InstanceSelect v-if="view === 'instance'" class="inst-picker min-w-[120px] flex-[1_1_auto]" :instances="instanceOptions" :model-value="selectedUuid"
+              :empty-label="t('winStats.allInstances')" :menu-min-width="240"
+              @update:model-value="pickInstance" />
+            <div class="range-controls flex flex-none flex-wrap items-center gap-2">
+              <label class="range-custom flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-body text-fg select-none">
+                <BaseSwitch :model-value="customRange" @update:model-value="setCustomRange" />
+                <span>{{ t("winStats.customRange") }}</span>
+              </label>
+              <SegmentedTabs v-if="!customRange" v-model="range" :options="rangeOptions" />
             </div>
-            <div :key="chartKey" class="chart-bars absolute inset-0 grid items-end" :style="{ gridTemplateColumns: chartColumns, gap: chartGap }">
-              <div v-for="(bar, index) in chartBars" :key="bar.from" class="chart-slot flex h-full items-end justify-center">
-                <div class="chart-bar relative w-full max-w-[34px] overflow-hidden rounded-t-[3px] bg-accent" :class="{ empty: bar.seconds === 0 }" :style="{
-                  height: bar.seconds > 0 ? barHeight(bar.seconds) : undefined,
-                  animationDelay: Math.min(index * 6, 360) + 'ms',
-                }" v-tip="barTip(bar)" @dblclick="pickRange(bar.from, bar.to)">
-                  <span v-if="bar.failed > 0" class="chart-bar-fail absolute bottom-0 left-0 right-0 bg-red" :style="{ height: failHeight(bar) }"></span>
-                </div>
+            <!-- 自定义时间段：日期框跟在开关后面，缩窄后与第一行同排；窄窗才整组换行。
+                 这里不加进出场过渡：关掉开关时日期行要在原位多留 180ms，
+                 同排的分段控件会同时出现，窄窗里会闪一下换行 -->
+            <div v-if="customRange" class="range-row flex flex-none items-center gap-2">
+              <BaseDatePicker v-model="fromDate" class="range-date w-[120px]" :min="minDate" :max="toDate || maxDate || todayDate"
+                :aria-label="t('winStats.dateFrom')" />
+              <span class="range-sep text-dim">–</span>
+              <BaseDatePicker v-model="toDate" class="range-date w-[120px]" :min="fromDate || minDate" :max="maxDate || todayDate"
+                :aria-label="t('winStats.dateTo')" />
+            </div>
+            <!-- 形态切换：单日固定饼图，不给切。只画图标，文案进提示与读屏名 -->
+            <SegmentedTabs v-if="!isSingleDay" v-model="chartMode" class="chart-mode ml-auto" :options="chartModeOptions"
+              icon-only />
+          </div>
+
+          <div class="play-stats flex items-end gap-6">
+            <div class="play-stat flex flex-col gap-0.5">
+              <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ hoursShort(playtime?.totalSeconds ?? 0) }}</span>
+              <span class="play-cap text-meta text-dim">{{ t("winStats.rangePlay") }}</span>
+            </div>
+            <div class="play-stat flex flex-col gap-0.5">
+              <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ playtime?.activeDays ?? 0 }}</span>
+              <span class="play-cap text-meta text-dim">{{ t("winStats.activeDays") }}</span>
+            </div>
+            <div class="play-stat flex flex-col gap-0.5">
+              <span class="play-num text-display font-extrabold tabular-nums text-fg">{{ hoursShort((playtime?.totalSeconds ?? 0) / Math.max(1, dayCount)) }}</span>
+              <span class="play-cap text-meta text-dim">{{ t("winStats.dailyAverage") }}</span>
+            </div>
+            <!-- 累计口径贴在统计行右端：选中实例时是该实例的累计，全部实例时是全局合计 -->
+            <p v-if="data" class="play-total m-0 mb-px ml-auto overflow-hidden text-ellipsis whitespace-nowrap text-meta text-dim" :title="playSub">{{ playSub }}</p>
+          </div>
+        </div>
+
+        <!-- 图表区：只选一天时换成饼图看实例占比，多天时是柱状图。
+             零记录与还没读到时各给一句说明，不留空框。
+             这一层 flex-1：窗口拉高时多出来的高度落在这里，柱子与骨架跟着长 -->
+        <div class="chart-area flex min-h-[var(--chart-h)] flex-1 flex-col">
+          <div v-if="showPie && dayRows.length > 0" class="day-share flex flex-1 flex-col justify-center gap-3.5">
+            <div :key="chartKey" class="ring-row flex justify-around gap-4 py-1">
+              <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.seconds }))"
+                :title="t('winStats.colHours')" kind="hours" />
+              <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.count }))"
+                :title="t('winStats.colCount')" kind="count" />
+              <DaySharePie :items="dayRows.map((r) => ({ uuid: r.uuid, name: r.name, value: r.failed }))"
+                :title="t('winStats.colFailed')" kind="count" />
+            </div>
+            <!-- 三个环共用一份图例：同一实例在三个环里是同一个颜色，图例列也对齐 -->
+            <div class="day-legend flex flex-col gap-1.5">
+              <div class="legend-head grid grid-cols-[minmax(0,1fr)_92px_72px_72px] items-center gap-2 text-meta tabular-nums text-dim">
+                <span>{{ t("winStats.colInstance") }}</span>
+                <span>{{ t("winStats.colHours") }}</span>
+                <span>{{ t("winStats.colCount") }}</span>
+                <span>{{ t("winStats.colFailed") }}</span>
+              </div>
+              <div v-for="(row, index) in dayRows" :key="row.uuid" class="legend-item grid grid-cols-[minmax(0,1fr)_92px_72px_72px] items-center gap-2 text-body tabular-nums"
+                :style="{ animationDelay: Math.min(index * 12, 180) + 'ms' }">
+                <span class="legend-name flex min-w-0 items-center gap-2">
+                  <span class="legend-dot h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: instanceColor(row.uuid) }"></span>
+                  <span class="legend-text min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" :title="row.name">{{ row.name }}</span>
+                </span>
+                <span>{{ hoursOf(row.seconds) }}</span>
+                <span>{{ timesOf(row.count) }}</span>
+                <span :class="{ danger: row.failed > 0 }">{{ timesOf(row.failed) }}</span>
               </div>
             </div>
           </div>
-          <div class="chart-x mt-1.5 grid" :style="{ gridTemplateColumns: chartColumns, gap: chartGap }">
-            <span v-for="(bar, index) in chartBars" :key="bar.from" class="relative h-[15px]">
-              <i v-if="showXLabel(index)"
-                class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-caption not-italic text-dim">{{ xLabel(bar.from) }}</i>
-            </span>
+          <div v-else-if="playtime && playtime.totalSeconds > 0" class="chart flex flex-1 gap-2">
+            <div class="chart-y flex w-10 flex-col items-end justify-between whitespace-nowrap text-caption text-dim">
+              <span>{{ axisTop }}</span>
+              <span>{{ axisMid }}</span>
+              <span>{{ axisBottom }}</span>
+            </div>
+            <div class="chart-main flex min-w-0 flex-1 flex-col overflow-hidden">
+              <div class="chart-body relative min-h-0 flex-1">
+                <div class="chart-lines pointer-events-none absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+                  <span class="border-t border-dashed border-border"></span>
+                  <span class="border-t border-dashed border-border"></span>
+                  <span class="border-t border-dashed border-border"></span>
+                </div>
+                <div :key="chartKey" class="chart-bars absolute inset-0 grid items-end" :style="{ gridTemplateColumns: chartColumns, gap: chartGap }">
+                  <div v-for="(bar, index) in chartBars" :key="bar.from" class="chart-slot flex h-full items-end justify-center">
+                    <div class="chart-bar relative w-full max-w-[34px] overflow-hidden rounded-t-[3px] bg-accent" :class="{ empty: bar.seconds === 0 }" :style="{
+                      height: bar.seconds > 0 ? barHeight(bar.seconds) : undefined,
+                      animationDelay: Math.min(index * 6, 360) + 'ms',
+                    }" v-tip="barTip(bar)" @dblclick="pickRange(bar.from, bar.to)">
+                      <span v-if="bar.failed > 0" class="chart-bar-fail absolute bottom-0 left-0 right-0 bg-red" :style="{ height: failHeight(bar) }"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-x mt-1.5 grid shrink-0" :style="{ gridTemplateColumns: chartColumns, gap: chartGap }">
+                <span v-for="(bar, index) in chartBars" :key="bar.from" class="relative h-[15px]">
+                  <i v-if="showXLabel(index)"
+                    class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-caption not-italic text-dim">{{ xLabel(bar.from) }}</i>
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <!-- 加载中：按当前形态给一份骨架，形状与真图一致，数据到了原地换成真图，版式不跳 -->
-      <div v-else-if="!playtimeLoaded && showPie" class="day-share-sk" role="status"
-        :aria-label="t('winStats.loading')">
-        <div class="ring-row">
-          <span v-for="i in 3" :key="i" class="sk sk-ring"></span>
-        </div>
-        <div class="sk-legend">
-          <span v-for="(width, i) in SKELETON_LEGEND" :key="i" class="sk sk-line"
-            :style="{ width: width + '%' }"></span>
-        </div>
-      </div>
-      <div v-else-if="!playtimeLoaded" class="chart" role="status" :aria-label="t('winStats.loading')">
-        <div class="chart-y flex h-[var(--chart-h)] w-10 flex-col items-end justify-between whitespace-nowrap text-caption text-dim">
-          <span v-for="i in 3" :key="i" class="sk sk-tick block h-2.5 w-[22px] rounded-ctl"></span>
-        </div>
-        <div class="chart-main min-w-0 flex-1 overflow-hidden">
-          <div class="sk-bars grid h-[var(--chart-h)] grid-cols-12 items-end gap-0.5">
-            <span v-for="(height, i) in SKELETON_BARS" :key="i" class="sk sk-bar w-full max-w-[34px] justify-self-center rounded-t-[3px]"
-              :style="{ height: height + '%' }"></span>
+          <!-- 加载中：按当前形态给一份骨架，形状与真图一致，数据到了原地换成真图，版式不跳 -->
+          <div v-else-if="!playtimeLoaded && showPie" class="day-share-sk" role="status"
+            :aria-label="t('winStats.loading')">
+            <div class="ring-row">
+              <span v-for="i in 3" :key="i" class="sk sk-ring"></span>
+            </div>
+            <div class="sk-legend">
+              <span v-for="(width, i) in SKELETON_LEGEND" :key="i" class="sk sk-line"
+                :style="{ width: width + '%' }"></span>
+            </div>
           </div>
-          <div class="sk-x mt-1.5 flex h-[15px] justify-between">
-            <span v-for="i in 6" :key="i" class="sk sk-tick block h-2.5 w-[22px] rounded-ctl"></span>
+          <div v-else-if="!playtimeLoaded" class="chart flex flex-1" role="status" :aria-label="t('winStats.loading')">
+            <div class="chart-y flex w-10 flex-col items-end justify-between whitespace-nowrap text-caption text-dim">
+              <span v-for="i in 3" :key="i" class="sk sk-tick block h-2.5 w-[22px] rounded-ctl"></span>
+            </div>
+            <div class="chart-main flex min-w-0 flex-1 flex-col overflow-hidden">
+              <div class="sk-bars grid min-h-0 flex-1 grid-cols-12 items-end gap-0.5">
+                <span v-for="(height, i) in SKELETON_BARS" :key="i" class="sk sk-bar w-full max-w-[34px] justify-self-center rounded-t-[3px]"
+                  :style="{ height: height + '%' }"></span>
+              </div>
+              <div class="sk-x mt-1.5 flex h-[15px] shrink-0 justify-between">
+                <span v-for="i in 6" :key="i" class="sk sk-tick block h-2.5 w-[22px] rounded-ctl"></span>
+              </div>
+            </div>
           </div>
+          <div v-else class="chart-empty flex min-h-[var(--chart-h)] flex-1 items-center justify-center rounded-card border border-dashed border-border text-body text-dim">{{ t("winStats.chartEmpty") }}</div>
         </div>
-      </div>
-      <div v-else class="chart-empty flex h-[var(--chart-h)] items-center justify-center rounded-card border border-dashed border-border text-body text-dim">{{ t("winStats.chartEmpty") }}</div>
+      </section>
 
-      <!-- 双击是隐藏操作，给一句话提示；单日已经是饼图，不用再说 -->
-      <p v-if="!showPie && playtime && playtime.totalSeconds > 0" class="chart-hint m-0 mt-2 text-meta text-dim">
-        {{ t("winStats.dblHint") }}
-      </p>
-    </section>
-
-    <!-- 实例汇总：行虚拟化，几百个实例也只渲染视口附近那几行。
-         滚动容器是 WindowFrame 的内容区（整页滚动不变），上下留白撑住总高度 -->
-    <div v-if="view === 'instance'" class="stats-table overflow-hidden rounded-panel border border-border bg-card" role="table">
-      <div class="stats-head grid h-10 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 border-b border-border bg-side px-4 text-meta font-semibold text-dim" role="row">
-        <span role="columnheader" :aria-sort="ariaSort('name')">
-          <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('name')">
-            {{ t("winStats.colInstance") }}
-            <span v-if="sortKey === 'name'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
-          </button>
-        </span>
-        <span role="columnheader" :aria-sort="ariaSort('count')">
-          <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('count')">
-            {{ t("winStats.colCount") }}
-            <span v-if="sortKey === 'count'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
-          </button>
-        </span>
-        <span role="columnheader" :aria-sort="ariaSort('failed')">
-          <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('failed')">
-            {{ t("winStats.colFailed") }}
-            <span v-if="sortKey === 'failed'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
-          </button>
-        </span>
-        <span role="columnheader" :aria-sort="ariaSort('seconds')">
-          <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('seconds')">
-            {{ t("winStats.colHours") }}
-            <span v-if="sortKey === 'seconds'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
-          </button>
-        </span>
-        <span role="columnheader" :aria-sort="ariaSort('last')">
-          <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('last')">
-            {{ t("winStats.colLast") }}
-            <span v-if="sortKey === 'last'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
-          </button>
-        </span>
-      </div>
-      <div v-if="!data || data.instances.length === 0" class="empty-cell p-6 text-center text-body text-dim">{{ t("winStats.noData") }}</div>
-      <div v-else ref="rowsEl" class="stats-rows"
-        :style="{ paddingTop: padTop + 'px', paddingBottom: padBottom + 'px' }">
-        <div v-for="inst in visibleInstances" :key="inst.uuid"
-          class="stats-row grid h-12 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 px-4 text-body tabular-nums shadow-[inset_0_-1px_0_var(--border)]"
-          :class="{ 'row-active': inst.uuid === selectedUuid }" role="row" @click="pickInstance(inst.uuid)">
-          <div class="cell-inst inst-cell flex min-w-0 items-center gap-2.5 font-semibold" role="cell">
-            <InstanceIcon :name="inst.name" :uuid="inst.uuid" :size="30" />
-            <span class="inst-name overflow-hidden text-ellipsis whitespace-nowrap">{{ inst.name }}</span>
-            <span v-if="inst.deleted" class="deleted-tag shrink-0 whitespace-nowrap rounded-pill border border-border px-1.5 py-0.5 text-caption font-semibold text-dim">{{ t("winStats.deleted") }}</span>
-            <span v-else-if="inst.running" class="running-tag shrink-0 whitespace-nowrap rounded-pill border border-accent px-1.5 py-0.5 text-caption font-semibold text-accent">{{ t("winStats.running") }}</span>
+      <!-- 实例汇总：行虚拟化，几百个实例也只渲染视口附近那几行。
+           滚动容器是 WindowFrame 的内容区（整页滚动不变），上下留白撑住总高度 -->
+      <div v-if="view === 'instance'" class="stats-table mt-4 overflow-hidden rounded-panel border border-border bg-card" role="table">
+        <div class="stats-head grid h-10 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 border-b border-border bg-side px-4 text-meta font-semibold text-dim" role="row">
+          <span role="columnheader" :aria-sort="ariaSort('name')">
+            <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('name')">
+              {{ t("winStats.colInstance") }}
+              <span v-if="sortKey === 'name'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            </button>
+          </span>
+          <span role="columnheader" :aria-sort="ariaSort('count')">
+            <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('count')">
+              {{ t("winStats.colCount") }}
+              <span v-if="sortKey === 'count'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            </button>
+          </span>
+          <span role="columnheader" :aria-sort="ariaSort('failed')">
+            <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('failed')">
+              {{ t("winStats.colFailed") }}
+              <span v-if="sortKey === 'failed'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            </button>
+          </span>
+          <span role="columnheader" :aria-sort="ariaSort('seconds')">
+            <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('seconds')">
+              {{ t("winStats.colHours") }}
+              <span v-if="sortKey === 'seconds'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            </button>
+          </span>
+          <span role="columnheader" :aria-sort="ariaSort('last')">
+            <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('last')">
+              {{ t("winStats.colLast") }}
+              <span v-if="sortKey === 'last'" class="sort-arrow inline-block w-2.5 text-caption text-accent">{{ sortDesc ? "▼" : "▲" }}</span>
+            </button>
+          </span>
+        </div>
+        <div v-if="!data || data.instances.length === 0" class="empty-cell p-6 text-center text-body text-dim">{{ t("winStats.noData") }}</div>
+        <div v-else ref="rowsEl" class="stats-rows"
+          :style="{ paddingTop: padTop + 'px', paddingBottom: padBottom + 'px' }">
+          <div v-for="inst in visibleInstances" :key="inst.uuid"
+            class="stats-row grid h-12 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 px-4 text-body tabular-nums shadow-[inset_0_-1px_0_var(--border)]"
+            :class="{ 'row-active': inst.uuid === selectedUuid }" role="row" @click="pickInstance(inst.uuid)">
+            <div class="cell-inst inst-cell flex min-w-0 items-center gap-2.5 font-semibold" role="cell">
+              <InstanceIcon :name="inst.name" :uuid="inst.uuid" :size="30" />
+              <span class="inst-name overflow-hidden text-ellipsis whitespace-nowrap">{{ inst.name }}</span>
+              <span v-if="inst.deleted" class="deleted-tag shrink-0 whitespace-nowrap rounded-pill border border-border px-1.5 py-0.5 text-caption font-semibold text-dim">{{ t("winStats.deleted") }}</span>
+              <span v-else-if="inst.running" class="running-tag shrink-0 whitespace-nowrap rounded-pill border border-accent px-1.5 py-0.5 text-caption font-semibold text-accent">{{ t("winStats.running") }}</span>
+            </div>
+            <span role="cell">{{ inst.count }}</span>
+            <span :class="{ danger: inst.failed > 0 }" role="cell">{{ inst.failed }}</span>
+            <span role="cell">{{ hoursOf(inst.seconds) }}</span>
+            <span role="cell">{{ fmtTime(inst.last) }}</span>
           </div>
-          <span role="cell">{{ inst.count }}</span>
-          <span :class="{ danger: inst.failed > 0 }" role="cell">{{ inst.failed }}</span>
-          <span role="cell">{{ hoursOf(inst.seconds) }}</span>
-          <span role="cell">{{ fmtTime(inst.last) }}</span>
         </div>
       </div>
     </div>
@@ -863,7 +899,34 @@ function instanceLabel(inst: StatsInstanceDto): string {
   color: var(--red);
 }
 
-/* 单实例页签里点哪一行就切到哪个实例：整行可点，选中行给一层强调底 */
+/* 标题栏的全局 / 单实例切换键：停在单实例时点亮，一眼看出当前不是全局口径。
+   底色比幽灵键的悬停底更重，所以悬停要另给一条，不然按下去像没反应 */
+.stats-view-btn.is-on {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.stats-view-btn.is-on:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* 纵轴三格要跟柱状区对齐：底部让出横轴标签那一行（15px 高 + 6px 间距），
+   不让「0h」落到日期标签下面。柱状区与骨架都是 flex-1，所以这里只补这一条 */
+.chart-y {
+  padding-bottom: 21px;
+}
+
+/* 虚线在柱状区的顶 / 中 / 底三条边上，标签却按"行盒"排：首尾两个要各自挪半行，
+   让文字中线压在虚线上，不然「10h」低半行、「0h」高半行，看着像线画歪了 */
+.chart-y > span:first-child {
+  transform: translateY(-50%);
+}
+
+.chart-y > span:last-child {
+  transform: translateY(50%);
+}
+
+/* 单实例视图里点哪一行就切到哪个实例：整行可点，选中行给一层强调底 */
 .stats-row {
   cursor: pointer;
   transition: background-color 0.12s var(--ease-out);
