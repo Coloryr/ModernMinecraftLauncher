@@ -203,6 +203,23 @@ pub fn window_close_window(
     close_window_from_uuid(&app, &uuid)
 }
 
+/// 某个标签的窗口是否还开着
+///
+/// 前端用它决定提示落到哪个窗口：实例日志窗口开着时，退出码提示由日志窗口自己给，
+/// 主窗口不再弹一次。
+///
+/// - `app`: 应用句柄
+/// - `label`: 窗口标签，如 `mml-log-<实例uuid>`
+///
+/// # 返回值
+///
+/// 窗口还在时返回 `true`
+#[gui_macros::ipc_group("windows")]
+#[gui_macros::command]
+pub fn window_is_open(app: AppHandle, label: String) -> bool {
+    app.get_webview_window(&label).is_some()
+}
+
 /// 打开一个功能窗口；**已经在时按新 query 重新加载**，带新参数重开时用
 ///
 /// 与 [`window_open_window`] 的区别全在"窗口已存在"那一支：那个只聚焦，

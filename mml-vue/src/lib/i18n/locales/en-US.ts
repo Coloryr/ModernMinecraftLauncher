@@ -853,6 +853,7 @@ export default {
   "blocks.size.sm": "S",
   "blocks.size.md": "M",
   "blocks.size.lg": "L",
+  "blocks.size.custom": "Custom",
   "blocks.size.title": "Icon size",
   "blocks.view3d": "3D",
   "blocks.view2d": "2D",
@@ -2465,7 +2466,8 @@ export default {
   "winStats.hours": "{h} hours",
   "winStats.noData": "No data",
   "winStats.running": "Running",
-  "winStats.foot": "Statistics come from the launcher's launch and playtime records; deleted instances keep their history",
+  "winStats.viewGlobal": "Global",
+  "winStats.viewInstance": "Per Instance",
 
   // Skin window
   "winSkin.noSkin": "No skin available for this account (offline account or download failed)",

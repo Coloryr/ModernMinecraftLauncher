@@ -269,14 +269,18 @@ onUnmounted(() => {
   /* 栏自己不滚：只有上面的分类列表滚，栏底的添加键固定不动 */
   overflow: hidden;
   /* 占满窗口左侧：向外吃掉内容区的内边距（上下 22、左 26），贴到窗口三面；
-     底色与右侧描边跟主窗口侧栏同一套 */
+     底色与右侧描边跟主窗口侧栏同一套。
+     栏本身不留内边距：留白交给滚动容器，滚动内容才能顶到窗口边、
+     滚动条才能贴住栏的右边 */
   margin: -22px 0 -22px -26px;
-  padding: 22px 8px 22px 12px;
+  padding: 0;
   background: var(--bg-side);
   border-right: 1px solid var(--border);
 }
 
-/* 分类列表：整栏里唯一滚动的那一段；上下留白由栏自己的 padding 给 */
+/* 分类列表：整栏里唯一滚动的一段。
+   上下与左边各 12；右边只留 3px，常驻滚动条（9px）占掉剩下的宽度，
+   内容右缘因此也是 12，滚动条基本贴着栏边 */
 .cat-scroll {
   position: relative;
   flex: 1;
@@ -286,7 +290,7 @@ onUnmounted(() => {
   gap: 2px;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 0;
+  padding: 12px 3px 12px 12px;
 }
 
 /* 选中色块：分类切换时在栏内上下滑动 */
@@ -366,7 +370,8 @@ onUnmounted(() => {
 /* 栏底的添加键：不参与滚动，永远贴在这一栏底部，与上面的分类留 6px */
 .cat-new-slot {
   flex-shrink: 0;
-  padding: 6px 0 0;
+  /* 与分类项的左右留白对齐；底部 12 与上下留白同档 */
+  padding: 6px 12px 12px;
 }
 
 /* 拖拽落点占位：虚线框 + 被拖分类的名字与数量 */

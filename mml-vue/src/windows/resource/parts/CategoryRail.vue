@@ -218,7 +218,8 @@ onUnmounted(() => {
    底色与右侧描边跟主窗口侧栏、资源收藏 / 方块列表的分类栏同一套 */
 .cat-nav {
   margin: -22px 0 -22px -26px;
-  padding: 22px 8px 22px 12px;
+  /* 四边统一 12：上下不再比左边大，左右也一样（这一栏不滚动，没有滚动条要补偿） */
+  padding: 12px;
   background: var(--bg-side);
   border-right: 1px solid var(--border);
 }

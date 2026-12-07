@@ -12,15 +12,15 @@ import AsyncImage from "../../../components/ui/AsyncImage.vue";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
 import type { BlockItemDto } from "../../../lib/bindings";
-import { BLOCK_SIZES, type BlockSize } from "../types";
+import type { BlockSizeMetrics } from "../types";
 
 const props = defineProps<{
   /** 过滤后的方块条目，按后端顺序 */
   items: BlockItemDto[];
   /** 搜索词，用于名字高亮 */
   keyword: string;
-  /** 图标尺寸档，决定列宽、格高与字号 */
-  size: BlockSize;
+  /** 网格度量：图标边长、列最小宽、格高、间距与字号（尺寸档或自定义） */
+  metrics: BlockSizeMetrics;
   /** 详情里正在看的方块（网格里高亮） */
   activeId: string | null;
   /** 玩家皮肤分类的原始 id：这类格子带悬停删除角标 */
@@ -87,7 +87,7 @@ const BOTTOM_SPACE = 64;
 
 // ---------- 度量 ----------
 
-const metrics = computed(() => BLOCK_SIZES[props.size]);
+const metrics = computed(() => props.metrics);
 const gap = computed(() => metrics.value.gap);
 /** 虚拟滚动的行高；必须与实际渲染的格子高度一致 */
 const rowH = computed(() => metrics.value.cell + metrics.value.gap);

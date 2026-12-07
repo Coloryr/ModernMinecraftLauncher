@@ -101,8 +101,9 @@ function shouldBlockKey(e: KeyboardEvent): boolean {
   if (editable) {
     if (e.ctrlKey || e.metaKey) return !EDIT_KEYS.has(e.key.toLowerCase());
     if (e.key === "F5") return true;
-    // 单行输入框的 Enter 是提交快捷键；textarea 的 Enter 是换行，保留
-    if (e.key === "Enter" && !editable.isContentEditable && editable.tagName !== "TEXTAREA") return true;
+    // 单行输入框的 Enter 是它自己的提交快捷键（搜索 / 新建分组 / 重命名都靠它），
+    // 不能拦：这条拦截在 window 的捕获阶段 stopImmediatePropagation，
+    // 拦了输入框上的 @keydown.enter 就永远收不到。textarea 的 Enter 是换行，同样放行
     return false;
   }
   return !NON_SHORTCUT_KEYS.has(e.key);

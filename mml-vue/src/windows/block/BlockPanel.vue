@@ -8,7 +8,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
 import { SKIN_CAT } from "./types";
-import { BLOCK_SIZE_ORDER, type BlockSize } from "./types";
+import {
+  BLOCK_IMG_MAX,
+  BLOCK_IMG_MIN,
+  BLOCK_SIZES,
+  BLOCK_SIZE_ORDER,
+  customBlockMetrics,
+} from "./types";
 import CategoryRail from "../../components/CategoryRail.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import BlockGrid from "./parts/BlockGrid.vue";
@@ -16,6 +22,7 @@ import BlockDetailModal from "./parts/BlockDetailModal.vue";
 import InstancePickModal from "./parts/InstancePickModal.vue";
 import SkinAddModal from "./parts/SkinAddModal.vue";
 import RowMenu, { type RowMenuItem } from "../../components/ui/RowMenu.vue";
+import NumberStepper from "../../components/ui/NumberStepper.vue";
 import SearchBox from "../../components/ui/SearchBox.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -56,6 +63,7 @@ const {
   keyword,
   cat,
   size,
+  customSize,
   cats,
   catCounts,
   catLabel,
@@ -415,13 +423,20 @@ async function onSkinSubmit(input: string) {
   }
 }
 
-/** 尺寸滑杆的档位下标，小 → 中 → 大 */
-const sizeIndex = computed(() => Math.max(0, BLOCK_SIZE_ORDER.indexOf(size.value)));
+/** 当前网格度量：五档预设，或自定义边长 */
+const sizeMetrics = computed(() =>
+  size.value === "custom" ? customBlockMetrics(customSize.value) : BLOCK_SIZES[size.value],
+);
 
-/** 滑杆拖动：下标换算回尺寸档 */
+/** 尺寸滑杆的下标：0–4 是五档，最后一格是「自定义」 */
+const sizeIndex = computed(() =>
+  size.value === "custom" ? BLOCK_SIZE_ORDER.length : Math.max(0, BLOCK_SIZE_ORDER.indexOf(size.value)),
+);
+
+/** 滑杆拖动：前五格换算回尺寸档，拖到最后一格切自定义 */
 function onSizeSlider(event: Event) {
   const next = BLOCK_SIZE_ORDER[Number((event.target as HTMLInputElement).value)];
-  if (next) size.value = next as BlockSize;
+  size.value = next ?? "custom";
 }
 
 /** 右键菜单里删除分组：只断开这个方块的归属，分组本身保留 */
@@ -564,7 +579,7 @@ async function onDetailRemove() {
           </BaseButton>
         </div>
 
-        <BlockGrid :key="cat" :enter="gridAnim" :items="filtered" :keyword="keyword" :size="size"
+        <BlockGrid :key="cat" :enter="gridAnim" :items="filtered" :keyword="keyword" :metrics="sizeMetrics"
           :active-id="detail?.id ?? null" :skin-cat="SKIN_CAT" :filtered="isFiltered" :is-favorite="isFavorite"
           :toggle-favorite="toggleFavorite" :select-mode="multiSelect" :is-selected="(id) => selectedIds.has(id)"
           @open="openDetail" @remove-skin="removeSkin" @clear-filters="clearFilters" @item-menu="openBlockMenu"
@@ -572,13 +587,20 @@ async function onDetailRemove() {
       </div>
     </div>
 
-    <!-- 尺寸滑杆：右下角，小 → 大连续调图标大小 -->
+    <!-- 尺寸滑杆：右下角，小 → 大；最后一格是自定义，右侧换成像素步进器 -->
     <div v-if="rendered"
       class="size-dock absolute bottom-[8px] right-[34px] z-20 flex items-center gap-2 rounded-pill border border-border bg-card px-3 py-1.5 shadow-[var(--shadow-md)]">
       <span class="size-edge text-meta text-dim">{{ t("blocks.size.sm") }}</span>
-      <input class="size-range" type="range" min="0" max="2" step="1" :value="sizeIndex"
+      <input class="size-range" type="range" min="0" :max="BLOCK_SIZE_ORDER.length" step="1" :value="sizeIndex"
         :aria-label="t('blocks.size.title')" :title="t('blocks.size.title')" @input="onSizeSlider" />
       <span class="size-edge text-meta text-dim">{{ t("blocks.size.lg") }}</span>
+      <template v-if="size === 'custom'">
+        <NumberStepper v-model="customSize" :min="BLOCK_IMG_MIN" :max="BLOCK_IMG_MAX" :step="4" />
+        <span class="text-meta text-dim">px</span>
+      </template>
+      <button v-else type="button" class="size-custom text-meta text-accent" @click="size = 'custom'">
+        {{ t("blocks.size.custom") }}
+      </button>
     </div>
 
     <!-- 未渲染：提示卡；渲染中显示进度说明，不再给按钮 -->
@@ -684,6 +706,20 @@ async function onDetailRemove() {
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+/* 切到自定义尺寸的文字按钮：与滑杆同一行的轻量入口 */
+.size-custom {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.12s var(--ease-out);
+}
+
+.size-custom:hover {
+  color: var(--accent-hover);
 }
 
 /* 渲染进度条：两端文字按内容宽度，条子占满中段 */

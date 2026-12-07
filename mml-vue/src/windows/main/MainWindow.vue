@@ -38,7 +38,7 @@ import { useDownloadProgress } from "../../composables/useDownloadProgress";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
 import { useRefreshKey } from "../../composables/useRefreshKey";
 import { KEYS, onStorageChange, readJson, writeJson } from "../../lib/storage";
-import { multiWindow, openWindow } from "../windowManager";
+import { currentKind, multiWindow, openWindow } from "../windowManager";
 import { latestCrash } from "../../lib/crash";
 import { launchGame } from "../../lib/launch";
 import {
@@ -586,6 +586,27 @@ function openLogWindow() {
   if (selected.value) openWindow("log", { uuid: selected.value.uuid });
 }
 
+/**
+ * 这个实例的日志窗口是不是开着
+ *
+ * 多窗口模式问后端（窗口标签 `mml-log-<uuid>`）；单窗口模式日志是同一窗口里的页面，
+ * 看当前页是不是日志。查询失败按"没开"处理 —— 宁可多弹一次提示，也别把错误吞掉。
+ *
+ * - `uuid`: 实例 uuid
+ *
+ * # 返回值
+ *
+ * 日志窗口 / 日志页开着时返回 `true`
+ */
+async function logWindowOpen(uuid: string): Promise<boolean> {
+  if (!multiWindow.value) return currentKind.value === "log";
+  try {
+    return await commands.windows.isOpen(`mml-log-${uuid}`);
+  } catch {
+    return false;
+  }
+}
+
 /** 异常退出：自动开日志窗口，优先最新崩溃报告，没有就回运行日志并滚到底 */
 async function openLogForCrash(uuid: string) {
   let crash: string | null = null;
@@ -595,6 +616,24 @@ async function openLogForCrash(uuid: string) {
     console.error("[MainWindow] 查找崩溃报告失败", e);
   }
   openWindow("log", { uuid, logFile: crash ?? undefined, logBottom: true });
+}
+
+/**
+ * 非 0 退出：开日志窗口看崩溃；窗口本来就开着时退出码提示由它自己给
+ *
+ * 日志窗口收到同一条退出事件后会弹崩溃 / 上传提示，主窗口再弹一次就是重复的
+ * （用户反馈：日志窗口开着时按测试启动，主窗口背后还弹一个「已退出（代码 1）」）。
+ *
+ * - `uuid`: 退出的实例
+ * - `code`: 退出码
+ */
+async function reportCrashExit(uuid: string, code: number) {
+  const open = await logWindowOpen(uuid);
+  // 已经开着时只是聚焦到它；没开就按最新崩溃报告开一个
+  void openLogForCrash(uuid);
+  if (open) return;
+  // 只有选中的实例才在主页上说一句；后台实例只开日志
+  if (uuid === selected.value?.uuid) showError(t("launch.exitedCode", { code }));
 }
 
 function toggleSettings() {
@@ -1762,8 +1801,9 @@ async function subscribeEvents() {
       onGameExit((e) => {
       // 先收状态：后台实例退出时也要把按钮/绿点放开，不能只在选中时才清
       clearLaunching(e.uuid);
-      // 非 0 退出：不管退出的是不是当前选中的实例，都自动开日志看崩溃
-      if (e.code !== 0) void openLogForCrash(e.uuid);
+      // 非 0 退出：不管退出的是不是当前选中的实例，都自动开日志看崩溃；
+      // 日志窗口本来就开着时，退出码提示交给它自己，主窗口不再弹一次
+      if (e.code !== 0) void reportCrashExit(e.uuid, e.code);
       // 这一局的时长 / 次数刚记进内核统计；后台实例退出也要重拉，别只认当前选中的那个
       void refreshStats();
       if (e.uuid !== selected.value?.uuid) return;
@@ -1771,8 +1811,6 @@ async function subscribeEvents() {
         e.code === 0 ? t("launch.exited") : t("launch.exitedCode", { code: e.code });
       launchStage.value = "";
       statePct.value = null;
-      // 状态行只在运行中显示，退出之后界面上什么都不剩：非正常退出得说出来
-      if (e.code !== 0) showError(t("launch.exitedCode", { code: e.code }));
     }),
     onJavaMissing((java) => {
       javaMissing.value = java;

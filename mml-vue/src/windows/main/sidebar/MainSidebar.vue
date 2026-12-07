@@ -25,7 +25,7 @@ const props = defineProps<{
   groups: GroupView[];
   /** 过滤后的分组，分组列表实际渲染的就是它 */
   filteredGroups: GroupView[];
-  /** 是否正在搜索；搜索时分组强制展开，便于查看命中结果 */
+  /** 是否正在搜索；搜索时分组默认全部展开，但允许在本次搜索里手动再收起 */
   searching: boolean;
   /** 当前选中实例 */
   selected: InstanceInfoDto | null;
@@ -90,17 +90,55 @@ const animatingGroups = ref<Set<string>>(new Set());
 const groupAnimJobs = new Map<string, { from: number; to: number; start: number }>();
 let groupAnimFrame = 0;
 
+/** 搜索期间用户手动收起的分组：只影响本次搜索，搜索结束后清空 */
+const searchCollapsed = ref<Set<string>>(new Set());
+
+/**
+ * 分组当前是否收起
+ *
+ * 搜索时分组的默认状态是展开（好看见命中结果），这时点标题只改本次搜索的临时状态，
+ * 不动持久化的收起记录；非搜索时直接读持久状态。
+ *
+ * - `id`: 分组 uuid
+ */
+function groupCollapsed(id: string): boolean {
+  return props.searching ? searchCollapsed.value.has(id) : props.isCollapsed(id);
+}
+
+/**
+ * 点分组标题：搜索时切换本次搜索的临时收起，其余交给主窗口切持久状态
+ *
+ * - `id`: 分组 uuid
+ */
+function toggleGroup(id: string) {
+  if (!props.searching) {
+    props.onGroupTitleClick(id);
+    return;
+  }
+  const next = new Set(searchCollapsed.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  searchCollapsed.value = next;
+}
+
+// 退出搜索后临时收起作废，回到持久状态
+watch(
+  () => props.searching,
+  (on) => {
+    if (!on) searchCollapsed.value = new Set();
+  },
+);
+
 /**
  * 某个分组的实例列表是否展开
  *
  * 收起动画期间虽然状态已经变成收起，也要继续渲染组内行，等高度动画走完再卸掉。
- * 拖拽实例 / 搜索 / 多选时强制展开，便于投放与查看结果。
+ * 拖拽实例 / 多选时强制展开，便于投放与查看结果；搜索时由 groupCollapsed 决定。
  */
 function isGroupOpen(id: string) {
   return (
     animatingGroups.value.has(id) ||
-    !props.isCollapsed(id) ||
-    props.searching ||
+    !groupCollapsed(id) ||
     props.multiSelect ||
     props.dragActive?.kind === "instance"
   );
@@ -702,8 +740,8 @@ defineExpose({ scrollToInstance });
             <div v-if="row.kind === 'group'" class="vrow vrow-group" :data-group="row.group.id" :data-gi="row.gi">
               <div class="group-title-row flex w-full items-center gap-1.5" @contextmenu.prevent="onGroupContext($event, row.group.id)"
                 @pointerdown="onDragPointerDown($event, { kind: 'group', groupId: row.group.id, groupName: row.group.name })">
-                <button class="group-title" v-tip="t('group.collapse')" @click="onGroupTitleClick(row.group.id)">
-                  <svg class="group-chevron" :class="{ collapsed: isCollapsed(row.group.id) }" viewBox="0 0 24 24"
+                <button class="group-title" v-tip="t('group.collapse')" @click="toggleGroup(row.group.id)">
+                  <svg class="group-chevron" :class="{ collapsed: groupCollapsed(row.group.id) }" viewBox="0 0 24 24"
                     width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="m6 9 6 6 6-6" />
                   </svg>
@@ -820,8 +858,8 @@ defineExpose({ scrollToInstance });
       <div v-if="stickyGroup" class="group-sticky" :data-group="stickyGroup.id" :data-gi="stickyIndex"
         @contextmenu.prevent="onGroupContext($event, stickyGroup.id)" @wheel.prevent="onStickyWheel"
         @pointerdown="onDragPointerDown($event, { kind: 'group', groupId: stickyGroup.id, groupName: stickyGroup.name })">
-        <button class="group-title" v-tip="t('group.collapse')" @click="onGroupTitleClick(stickyGroup.id)">
-          <svg class="group-chevron" :class="{ collapsed: isCollapsed(stickyGroup.id) }" viewBox="0 0 24 24" width="13"
+        <button class="group-title" v-tip="t('group.collapse')" @click="toggleGroup(stickyGroup.id)">
+          <svg class="group-chevron" :class="{ collapsed: groupCollapsed(stickyGroup.id) }" viewBox="0 0 24 24" width="13"
             height="13" fill="none" stroke="currentColor" stroke-width="1.5">
             <path d="m6 9 6 6 6-6" />
           </svg>

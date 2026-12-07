@@ -30,6 +30,7 @@ export function createCommands(invoke: Invoke) {
       getWindowSizes: () => invoke<WindowSizeDto[]>("window_get_window_sizes"),
       isFullscreen: () => invoke<boolean>("window_is_fullscreen"),
       isMaximized: () => invoke<boolean>("window_is_maximized"),
+      isOpen: (label: string) => invoke<boolean>("window_is_open", { label }),
       logFrontend: (window: string, message: string) => invoke<void>("window_log_frontend", { window, message }),
       minimize: () => invoke<void>("window_minimize"),
       openDevtools: () => invoke<void>("window_open_devtools"),

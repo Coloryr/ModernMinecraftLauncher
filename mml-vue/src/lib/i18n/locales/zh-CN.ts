@@ -853,6 +853,7 @@ export default {
   "blocks.size.sm": "小",
   "blocks.size.md": "中",
   "blocks.size.lg": "大",
+  "blocks.size.custom": "自定义",
   "blocks.size.title": "图标大小",
   "blocks.view3d": "3D",
   "blocks.view2d": "2D",
@@ -2466,7 +2467,8 @@ export default {
   "winStats.hours": "{h} 小时",
   "winStats.noData": "暂无数据",
   "winStats.running": "运行中",
-  "winStats.foot": "统计来自启动器的启动与游戏时长记录，已删除的实例保留历史统计",
+  "winStats.viewGlobal": "全局",
+  "winStats.viewInstance": "单实例",
 
   // 皮肤窗口
   "winSkin.noSkin": "无法获取该账户的皮肤（离线账户或皮肤下载失败）",

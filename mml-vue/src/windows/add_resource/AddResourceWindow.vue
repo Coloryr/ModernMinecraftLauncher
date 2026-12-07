@@ -629,7 +629,12 @@ function loadDetail(pid: string) {
   return api.getResourceDetail(activeSource(), pid);
 }
 
-/** 详情页取版本列表；资源接口按实例取数 */
+/**
+ * 详情页取版本列表；资源接口按实例取数
+ *
+ * 加载器跟列表页同一份：模组只列当前加载器（默认跟着目标实例）的版本，
+ * 否则详情的「版本列表」会把 Fabric / Forge 的版本混在一起。
+ */
 function loadFiles(pid: string, pageNo: number, fileVersion: string | null) {
   return api.getResourceFiles(
     instanceUuid.value,
@@ -638,7 +643,7 @@ function loadFiles(pid: string, pageNo: number, fileVersion: string | null) {
     type.value,
     pageNo,
     fileVersion,
-    null,
+    type.value === "mod" ? loader.value : null,
   );
 }
 

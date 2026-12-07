@@ -30,7 +30,7 @@ const frame = ref<{ bodyEl: HTMLElement | null } | null>(null);
 
 /** 打开窗口时的分层入场：摘要卡 → 图表面板 → 汇总表 → 脚注，见 useStaggerEnter */
 const { enter: statsEnter } = useStaggerEnter(
-  ".summary-card, .play-panel, .stats-table, .foot-note",
+  ".stats-view, .summary-card, .play-panel, .stats-table",
   { duration: 280, step: 50, offset: 12 },
 );
 /** 行容器的根元素 */
@@ -148,6 +148,21 @@ const deletedCount = computed(() => data.value?.instances.filter((inst) => inst.
 
 /** 图表选中的实例；空串表示全部实例 */
 const selectedUuid = ref("");
+
+/** 展示方式：全局汇总 / 单实例 */
+type StatsView = "global" | "instance";
+const view = ref<StatsView>("global");
+
+/** 两个页签的选项 */
+const viewOptions = computed(() => [
+  { value: "global", label: t("winStats.viewGlobal") },
+  { value: "instance", label: t("winStats.viewInstance") },
+]);
+
+// 切回全局时把实例选择清掉：图表与累计口径都回到全局合计
+watch(view, (now) => {
+  if (now === "global") selectedUuid.value = "";
+});
 
 /** 当前选中的实例；全部实例或实例已消失时为 null */
 const selectedInstance = computed(() =>
@@ -602,7 +617,12 @@ function instanceLabel(inst: StatsInstanceDto): string {
 
 <template>
   <WindowFrame ref="frame" class="stats-frame" :title="t('features.stats')" body-gutter @close="$emit('close')">
-    <div class="summary mb-4 flex flex-wrap gap-3.5">
+    <!-- 两种看法：全局合计 / 单实例。实例列表只在单实例页签里出现 -->
+    <div class="stats-view mb-4 flex items-center gap-3">
+      <SegmentedTabs v-model="view" :options="viewOptions" />
+    </div>
+
+    <div v-if="view === 'global'" class="summary mb-4 flex flex-wrap gap-3.5">
       <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
         <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ currentCount }}</span>
         <span class="summary-label text-meta text-dim">{{ t("winStats.instances") }}</span>
@@ -633,7 +653,7 @@ function instanceLabel(inst: StatsInstanceDto): string {
       <div class="play-bar flex flex-col gap-3 pb-3">
         <div class="play-top flex flex-wrap items-center gap-3">
           <h2 class="play-title m-0 flex-none text-heading font-bold text-fg">{{ t("winStats.playTitle") }}</h2>
-          <InstanceSelect class="inst-picker min-w-[120px] flex-[1_1_auto]" :instances="instanceOptions" :model-value="selectedUuid"
+          <InstanceSelect v-if="view === 'instance'" class="inst-picker min-w-[120px] flex-[1_1_auto]" :instances="instanceOptions" :model-value="selectedUuid"
             :empty-label="t('winStats.allInstances')" :menu-min-width="240"
             @update:model-value="pickInstance" />
           <div class="range-controls flex flex-none flex-wrap items-center gap-2">
@@ -643,16 +663,16 @@ function instanceLabel(inst: StatsInstanceDto): string {
             </label>
             <SegmentedTabs v-if="!customRange" v-model="range" :options="rangeOptions" />
           </div>
-          <!-- 自定义时间段：日期框跟在开关后面，缩窄后与第一行同排；窄窗才整组换行 -->
-          <Transition name="range-in">
-            <div v-if="customRange" class="range-row flex flex-none items-center gap-2">
-              <BaseDatePicker v-model="fromDate" class="range-date w-[120px]" :min="minDate" :max="toDate || maxDate || todayDate"
-                :aria-label="t('winStats.dateFrom')" />
-              <span class="range-sep text-dim">–</span>
-              <BaseDatePicker v-model="toDate" class="range-date w-[120px]" :min="fromDate || minDate" :max="maxDate || todayDate"
-                :aria-label="t('winStats.dateTo')" />
-            </div>
-          </Transition>
+          <!-- 自定义时间段：日期框跟在开关后面，缩窄后与第一行同排；窄窗才整组换行。
+               这里不加进出场过渡：关掉开关时日期行要在原位多留 180ms，
+               同排的分段控件会同时出现，窄窗里会闪一下换行 -->
+          <div v-if="customRange" class="range-row flex flex-none items-center gap-2">
+            <BaseDatePicker v-model="fromDate" class="range-date w-[120px]" :min="minDate" :max="toDate || maxDate || todayDate"
+              :aria-label="t('winStats.dateFrom')" />
+            <span class="range-sep text-dim">–</span>
+            <BaseDatePicker v-model="toDate" class="range-date w-[120px]" :min="fromDate || minDate" :max="maxDate || todayDate"
+              :aria-label="t('winStats.dateTo')" />
+          </div>
           <!-- 形态切换：单日固定饼图，不给切。只画图标，文案进提示与读屏名 -->
           <SegmentedTabs v-if="!isSingleDay" v-model="chartMode" class="chart-mode" :options="chartModeOptions"
             icon-only />
@@ -774,7 +794,7 @@ function instanceLabel(inst: StatsInstanceDto): string {
 
     <!-- 实例汇总：行虚拟化，几百个实例也只渲染视口附近那几行。
          滚动容器是 WindowFrame 的内容区（整页滚动不变），上下留白撑住总高度 -->
-    <div class="stats-table overflow-hidden rounded-panel border border-border bg-card" role="table">
+    <div v-if="view === 'instance'" class="stats-table overflow-hidden rounded-panel border border-border bg-card" role="table">
       <div class="stats-head grid h-10 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 border-b border-border bg-side px-4 text-meta font-semibold text-dim" role="row">
         <span role="columnheader" :aria-sort="ariaSort('name')">
           <button type="button" class="sort-btn inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-inherit transition-colors duration-[0.12s] hover:text-fg [font:inherit]" @click="toggleSort('name')">
@@ -810,7 +830,9 @@ function instanceLabel(inst: StatsInstanceDto): string {
       <div v-if="!data || data.instances.length === 0" class="empty-cell p-6 text-center text-body text-dim">{{ t("winStats.noData") }}</div>
       <div v-else ref="rowsEl" class="stats-rows"
         :style="{ paddingTop: padTop + 'px', paddingBottom: padBottom + 'px' }">
-        <div v-for="inst in visibleInstances" :key="inst.uuid" class="stats-row grid h-12 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 px-4 text-body tabular-nums shadow-[inset_0_-1px_0_var(--border)]" role="row">
+        <div v-for="inst in visibleInstances" :key="inst.uuid"
+          class="stats-row grid h-12 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 px-4 text-body tabular-nums shadow-[inset_0_-1px_0_var(--border)]"
+          :class="{ 'row-active': inst.uuid === selectedUuid }" role="row" @click="pickInstance(inst.uuid)">
           <div class="cell-inst inst-cell flex min-w-0 items-center gap-2.5 font-semibold" role="cell">
             <InstanceIcon :name="inst.name" :uuid="inst.uuid" :size="30" />
             <span class="inst-name overflow-hidden text-ellipsis whitespace-nowrap">{{ inst.name }}</span>
@@ -825,7 +847,6 @@ function instanceLabel(inst: StatsInstanceDto): string {
       </div>
     </div>
 
-    <p class="foot-note mt-2.5 text-meta text-dim">{{ t("winStats.foot") }}</p>
   </WindowFrame>
 </template>
 
@@ -840,6 +861,20 @@ function instanceLabel(inst: StatsInstanceDto): string {
 /* 有失败时把这一个数字标红 */
 .summary-num.danger {
   color: var(--red);
+}
+
+/* 单实例页签里点哪一行就切到哪个实例：整行可点，选中行给一层强调底 */
+.stats-row {
+  cursor: pointer;
+  transition: background-color 0.12s var(--ease-out);
+}
+
+.stats-row:hover {
+  background-color: var(--bg-hover);
+}
+
+.stats-row.row-active {
+  background-color: var(--accent-soft);
 }
 
 /* 柱子只留动画与过渡：几何与底色在模板的工具类上，.empty 态要盖过它们所以留着 */
@@ -902,18 +937,6 @@ function instanceLabel(inst: StatsInstanceDto): string {
 
 .legend-item .danger {
   color: var(--red);
-}
-
-/* 自定义日期行：开关打开时淡入并轻微下落 */
-.range-in-enter-active,
-.range-in-leave-active {
-  transition: opacity 0.18s var(--ease-out), transform 0.18s var(--ease-out);
-}
-
-.range-in-enter-from,
-.range-in-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
 }
 
 /* 环骨架：先落位，再开始呼吸；动画属性会被 .ring-row > * 覆盖，所以整条留在这里 */
