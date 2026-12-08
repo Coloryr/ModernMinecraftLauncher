@@ -30,8 +30,6 @@ export const WORLD_BLOCK_IDS = {
   log: "minecraft:oak_log",
   /** 树冠 */
   leaves: "minecraft:oak_leaves",
-  /** 云 */
-  cloud: "minecraft:white_wool",
   /** 沙滩 */
   sand: "minecraft:sand",
   /** 水 */

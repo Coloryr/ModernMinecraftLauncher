@@ -86,6 +86,14 @@ pub(super) fn render_icon(
             }
             render_baked(gpu, archive, model, textures, None)?
         }
+        IconSpec::Cube(tex_rel) => {
+            // 流体没有带 elements 的模型：自己拼一个整块立方体，2D 面与 3D 图标都照常出
+            let BakedModelTextures { model, textures } = bake_cube(archive, tex_rel, tex_cache)?;
+            if is_full_cube(&model) {
+                flat = flat_faces(&model, &textures);
+            }
+            render_baked(gpu, archive, model, textures, None)?
+        }
         IconSpec::Head(tex_rel, hat) => {
             let BakedModelTextures { model, textures } =
                 bake_head(archive, tex_rel, *hat, tex_cache)?;
@@ -202,6 +210,82 @@ pub(super) fn is_full_cube(model: &BakedModel) -> bool {
     }
 
     min.iter().all(|each| each.abs() <= EPS) && max.iter().all(|each| (each - 1.0).abs() <= EPS)
+}
+
+/// 流体这类没有 elements 的方块：拼一个 0..1 的整块立方体，六个面贴同一张图
+///
+/// - `archive`: 客户端 jar 归档
+/// - `tex`: 贴图相对路径，如 `block/water_still`
+/// - `cache`: 跨模型复用的贴图缓存
+///
+/// # 返回值
+///
+/// 见 [`BakedModelTextures`]；贴图读不到时返回 `None`
+fn bake_cube(
+    archive: &BaseArchive,
+    tex: &'static str,
+    cache: &mut HashMap<String, Pixmap>,
+) -> Option<BakedModelTextures> {
+    let path = crate::model::texture_path(tex)?;
+    let pixmap = crate::model::load_texture(archive, cache, &path)?;
+    let mut textures = HashMap::new();
+    textures.insert(tex.to_string(), pixmap);
+
+    // 六个面：顶点在 0 / 1 上，角序从面外侧看逆时针；uv 铺满整张图
+    const UV: [[f32; 2]; 4] = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
+    const WHITE: [[f32; 4]; 4] = [[1.0, 1.0, 1.0, 1.0]; 4];
+    let faces: [([[f32; 3]; 4], [f32; 3]); 6] = [
+        (
+            [[0.0, 1.0, 0.0], [0.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 0.0]],
+            [0.0, 1.0, 0.0],
+        ),
+        (
+            [[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0]],
+            [0.0, -1.0, 0.0],
+        ),
+        (
+            [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0]],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [[1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [0.0, 1.0, 1.0], [0.0, 0.0, 1.0]],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 1.0, 1.0], [1.0, 0.0, 1.0]],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [[0.0, 0.0, 1.0], [0.0, 1.0, 1.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]],
+            [-1.0, 0.0, 0.0],
+        ),
+    ];
+    let quads = faces
+        .into_iter()
+        .map(|(pos, normal)| Quad {
+            pos,
+            uv: UV,
+            normal,
+            color: WHITE,
+            tex: tex.to_string(),
+            translucent: false,
+            fullbright: false,
+        })
+        .collect();
+
+    Some(BakedModelTextures {
+        model: BakedModel {
+            quads,
+            gui_light_3d: true,
+            // 与方块一致的等轴测 gui 变换
+            transform: crate::model::GuiTransform {
+                rotation: [30.0, 225.0, 0.0],
+                translation: [0.0; 3],
+                scale: [0.625; 3],
+            },
+        },
+        textures,
+    })
 }
 
 /// 按面出 2D 平面贴图：顶 / 侧 / 底，取不到的为 `None`

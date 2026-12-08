@@ -37,6 +37,9 @@ pub enum IconSpec {
     /// 骷髅/凋灵骷髅/苦力怕走 mobHeadLayer，64×32 单层。
     /// 玩家头离线取不到皮肤缓存，用默认皮肤；猪灵头耳朵/龙头下颌是自定义模型，仍是 Skip
     Head(&'static str, bool),
+    /// 流体这类没有带 elements 的方块模型（水 / 岩浆由流体渲染器画），
+    /// 直接拼一个 0..1 的整块立方体，贴图取 `textures/` 下的相对路径，如 `block/water_still`
+    Cube(&'static str),
     /// 实体渲染，跳过
     Skip,
 }
@@ -5772,5 +5775,10 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
         "minecraft:yellow_wool_stairs",
         "coloredBlocks",
         IconSpec::Model("block/yellow_wool_stairs"),
+    ),
+    (
+        "minecraft:water",
+        "natural",
+        IconSpec::Cube("block/water_still"),
     ),
 ];

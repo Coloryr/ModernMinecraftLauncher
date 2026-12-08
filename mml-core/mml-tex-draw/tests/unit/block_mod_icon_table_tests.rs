@@ -31,6 +31,8 @@ fn icon_table_consistent() {
                     "{id} Form内层规格非法"
                 );
             }
+            // 流体：贴图相对路径非空
+            IconSpec::Cube(tex) => assert!(!tex.is_empty(), "{id} 流体贴图为空"),
             IconSpec::Skip => {}
         }
     }

@@ -524,6 +524,12 @@ const GROUND_ROW = HILL_BOTTOM_ROW;
 const GROUND_SEED = 20261209;
 /** 生成好的地表：只算一次，重画直接用 */
 let groundCache: McGround | null = null;
+/** 云的底色：原版的云是一层白，不贴方块贴图 */
+const CLOUD = "#f6f8fc";
+/** 云的底面，稍暗一档 */
+const CLOUD_SHADE = "#eef2f9";
+/** 水贴图还没渲染出来时的兜底色，就是原版水的固有色 */
+const WATER_FALLBACK = "#3f76e4";
 /** 太阳本体 */
 const SUN = "#fff3b8";
 /** 太阳中间那格 */
@@ -573,14 +579,12 @@ function tile(ctx: CanvasRenderingContext2D, col: number, row: number, img: HTML
 }
 
 /**
- * 画天空：天色渐变 + 方太阳 + 羊毛云
+ * 画天空：天色渐变 + 方太阳 + 白云
  *
  * 天色从顶上的正蓝过渡到地平线的浅蓝，原版也是这么过渡的；
- * 云按格子一块块铺，贴图按像素放大。
- *
- * - `world`: 方块贴图，缺羊毛就只画天色和太阳
+ * 云按格子铺平色（不用方块贴图），最下面一行压暗一档。
  */
-function drawSky(ctx: CanvasRenderingContext2D, world: WorldTextures) {
+function drawSky(ctx: CanvasRenderingContext2D) {
   const cols = Math.ceil(REPORT_W / SKY_CELL);
   const sky = backdropSky(cols, SKY_ROWS);
   // 天色铺到远山脚下：山脊比天空条低时，缝里露出来的也是天色而不是底色
@@ -599,19 +603,17 @@ function drawSky(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   ctx.fillRect(sx, sy, size, size);
   ctx.fillStyle = SUN_CORE;
   ctx.fillRect(sx + SKY_CELL, sy + SKY_CELL, SKY_CELL, SKY_CELL);
-  // 云：一格一块羊毛
-  const cloud = world.cloud;
-  if (!cloud) return;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  // 云：一格一块平色，最下面一行压暗一档，不做方块贴图
   sky.clouds.forEach((item) => {
+    const bottomRow = item.shape.length - 1;
     item.shape.forEach((line, dy) => {
+      ctx.fillStyle = dy === bottomRow ? CLOUD_SHADE : CLOUD;
       for (let dx = 0; dx < line.length; dx += 1) {
-        if (line[dx] === "#") tile(ctx, item.col + dx, item.row + dy, cloud);
+        if (line[dx] !== "#") continue;
+        ctx.fillRect((item.col + dx) * SKY_CELL, (item.row + dy) * SKY_CELL, SKY_CELL, SKY_CELL);
       }
     });
   });
-  ctx.restore();
 }
 
 /**
@@ -648,10 +650,15 @@ function drawGround(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   ctx.imageSmoothingEnabled = false;
   for (let col = 0; col < cols; col += 1) {
     const top = ground.surface[col];
-    // 水画在地表块上面那几行，水面与两岸齐平
-    if (water && ground.waterFrom[col] >= 0) {
-      for (let row = ground.waterFrom[col]; row <= ground.waterTo[col]; row += 1) {
-        tile(ctx, col, row, water);
+    // 水画在地表块上面那几行，水面与两岸齐平；贴图还没渲染出来时用水的固有色兜底
+    const from = ground.waterFrom[col];
+    if (from >= 0) {
+      const to = ground.waterTo[col];
+      if (water) {
+        for (let row = from; row <= to; row += 1) tile(ctx, col, row, water);
+      } else {
+        ctx.fillStyle = WATER_FALLBACK;
+        ctx.fillRect(col * SKY_CELL, from * SKY_CELL, SKY_CELL, (to - from + 1) * SKY_CELL);
       }
     }
     // 塘底与岸边铺沙，其余是草皮
@@ -681,7 +688,7 @@ function paintBackdrop(ctx: CanvasRenderingContext2D, world: WorldTextures | und
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, REPORT_W, REPORT_H);
   if (!world || Object.keys(world).length === 0) return;
-  drawSky(ctx, world);
+  drawSky(ctx);
   drawFarHills(ctx);
   drawGround(ctx, world);
 }
