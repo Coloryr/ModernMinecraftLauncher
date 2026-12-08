@@ -147,7 +147,7 @@ export const api = {
    * 全局启动计数，以及每实例的启动次数与累计时长
    */
   async getStatsData(): Promise<StatsDataDto> {
-    return commands.stats.data();
+    return commands.stats.getData();
   },
 
   /**
@@ -162,7 +162,7 @@ export const api = {
    * 每天的游玩秒数（没有记录的日期补 0）、区间累计与有游玩的天数
    */
   async getStatsPlaytime(uuid: string | null, from: string, to: string): Promise<StatsPlaytimeDto> {
-    return commands.stats.playtime(uuid, from, to);
+    return commands.stats.getPlaytime(uuid, from, to);
   },
 
   /**

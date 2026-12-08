@@ -26,6 +26,12 @@ pub struct StatsInstanceDto {
     pub running: bool,
     /// 是否已删除：当前实例列表里没有它，只保留历史统计
     pub deleted: bool,
+    /// 游戏版本号，如 1.21.1；已删除的实例取统计里的版本快照，没有时为空串
+    pub version: String,
+    /// 加载器 ID，如 fabric / normal；没有快照时为空串
+    pub loader: String,
+    /// 加载器版本号；原版或没有快照时为空串
+    pub loader_version: String,
 }
 
 /// 统计快照，全局计数 + 每实例汇总

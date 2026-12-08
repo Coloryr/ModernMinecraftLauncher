@@ -174,6 +174,27 @@ pub(super) fn save() {
         nbt.data
             .insert("GameNames".to_string(), game_names.to_nbt());
 
+        // 版本快照：ColorMC 没有这一项，它读自己的统计时会忽略
+        let mut game_meta = NbtCompound::new();
+        for (key, meta) in &count.game_meta {
+            let mut com = NbtCompound::new();
+            com.data.insert(
+                "Version".to_string(),
+                NbtString::new(meta.version.clone()).to_nbt(),
+            );
+            com.data.insert(
+                "Loader".to_string(),
+                NbtString::new(meta.loader.clone()).to_nbt(),
+            );
+            com.data.insert(
+                "LoaderVersion".to_string(),
+                NbtString::new(meta.loader_version.clone()).to_nbt(),
+            );
+            game_meta.data.insert(key.to_string(), com.to_nbt());
+        }
+        nbt.data
+            .insert("GameMeta".to_string(), game_meta.to_nbt());
+
         drop(count);
 
         // 覆盖前把上一版留成 count.dat.bak：真被空统计盖掉时还能捞回来

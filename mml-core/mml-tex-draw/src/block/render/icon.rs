@@ -241,6 +241,7 @@ pub(super) fn flat_face(
     textures: &HashMap<String, Pixmap>,
     pick: impl Fn(&[f32; 3]) -> bool,
 ) -> Option<(Vec<u8>, String)> {
+    // 先按「面积 × 不透明占比」挑出这一面最该用的那张，用它定朝向
     let mut best: Option<(f32, &Quad)> = None;
     for quad in model.quads.iter().filter(|quad| pick(&quad.normal)) {
         let Some(tex) = textures.get(&quad.tex) else {
@@ -252,13 +253,47 @@ pub(super) fn flat_face(
             best = Some((score, quad));
         }
     }
+    let best = best?;
+    let normal = best.1.normal;
+    let size = BLOCK_SIZE as u32;
 
-    let quad = best?.1;
+    // 同一朝向的整面贴图按模型顺序叠一遍：草方块的草皮覆盖层就是叠在泥土侧面上，
+    // 只取一张的话草皮会被丢掉，出来是纯泥土。非整面的贴图（拼出来的几何）不参与叠加。
+    let mut canvas = vec![0u8; (size * size * 4) as usize];
+    let mut key = String::new();
+    for quad in model.quads.iter().filter(|quad| quad.normal == normal) {
+        let Some(tex) = textures.get(&quad.tex) else {
+            continue;
+        };
+        let frame = first_frame(tex);
+        if !covers_whole_face(&quad.uv) {
+            continue;
+        }
+        let mut rgba = to_straight_rgba(frame.data());
+        // 群系 / 物品染色记在顶点色里，贴图本身不带色，这里补上一层
+        let tint = quad.color[0];
+        if tint != [1.0, 1.0, 1.0, 1.0] {
+            for px in rgba.chunks_exact_mut(4) {
+                for (i, channel) in px.iter_mut().enumerate().take(3) {
+                    *channel = (f32::from(*channel) * tint[i]).round().clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+        let scaled = scale_nearest(&rgba, frame.width(), frame.height(), size);
+        blend_over(&mut canvas, &scaled);
+        key.push_str(&format!("{}|{tint:?};", quad.tex));
+    }
+    if key.is_empty() {
+        // 这一面没有整面贴图：退回只出挑中的那一张
+        return single_face(best.1, textures);
+    }
+    Some((encode_png(size, &canvas)?, key))
+}
+
+/// 一张 quad 的贴图单独出图，`flat_face` 在没法叠加时的退路
+fn single_face(quad: &Quad, textures: &HashMap<String, Pixmap>) -> Option<(Vec<u8>, String)> {
     let frame = first_frame(textures.get(&quad.tex)?);
-    // 与 3D 路径同一个换算：tiny-skia 的 Pixmap 数据是预乘 RGBA，只反除 alpha，不换通道
     let mut rgba = to_straight_rgba(frame.data());
-
-    // 群系 / 物品染色记在顶点色里，贴图本身不带色，这里补上一层
     let tint = quad.color[0];
     if tint != [1.0, 1.0, 1.0, 1.0] {
         for px in rgba.chunks_exact_mut(4) {
@@ -267,17 +302,41 @@ pub(super) fn flat_face(
             }
         }
     }
-
-    // 贴图指纹：同路径 + 同染色出来的图完全一样，用来把上下同图的面并组
-    let key = format!("{}|{tint:?}", quad.tex);
     let size = BLOCK_SIZE as u32;
     Some((
-        encode_png(
-            size,
-            &scale_nearest(&rgba, frame.width(), frame.height(), size),
-        )?,
-        key,
+        encode_png(size, &scale_nearest(&rgba, frame.width(), frame.height(), size))?,
+        format!("{}|{tint:?}", quad.tex),
     ))
+}
+
+/// uv 是不是铺满整张贴图，0..1 的四个角都在
+fn covers_whole_face(uv: &[[f32; 2]; 4]) -> bool {
+    const EPS: f32 = 1e-3;
+    let (mut min_u, mut max_u, mut min_v, mut max_v) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for each in uv {
+        min_u = min_u.min(each[0]);
+        max_u = max_u.max(each[0]);
+        min_v = min_v.min(each[1]);
+        max_v = max_v.max(each[1]);
+    }
+    min_u.abs() <= EPS && (max_u - 1.0).abs() <= EPS && min_v.abs() <= EPS && (max_v - 1.0).abs() <= EPS
+}
+
+/// 把一层直通 alpha 的像素叠到画布上，源在上
+fn blend_over(dst: &mut [u8], src: &[u8]) {
+    for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+        let sa = f32::from(s[3]) / 255.0;
+        if sa <= 0.0 {
+            continue;
+        }
+        let da = f32::from(d[3]) / 255.0;
+        let out_a = sa + da * (1.0 - sa);
+        for i in 0..3 {
+            let value = (f32::from(s[i]) * sa + f32::from(d[i]) * da * (1.0 - sa)) / out_a;
+            d[i] = value.round().clamp(0.0, 255.0) as u8;
+        }
+        d[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+    }
 }
 
 /// 动画贴图取首帧，静态贴图原样克隆

@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::save::save;
 use super::time::{duration_from_ticks, ticks_to_date};
 use super::{COUNT, READ_OK};
-use super::{CountObj, GameTimeData, LaunchLogData};
+use super::{CountObj, GameMetaData, GameTimeData, LaunchLogData};
 
 /// 解析一份统计文件
 ///
@@ -104,6 +104,25 @@ pub(super) fn parse_file(file: &Path) -> CoreResult<CountObj> {
             {
                 count.game_names.insert(uuid, str.data.clone());
             }
+        }
+    }
+
+    if let Some(game_meta) = nbt.get_compound("GameMeta") {
+        for (key, value) in &game_meta.data {
+            let Ok(uuid) = Uuid::parse_str(key) else {
+                continue;
+            };
+            let Some(com) = value.as_compound() else {
+                continue;
+            };
+            count.game_meta.insert(
+                uuid,
+                GameMetaData {
+                    version: com.get_string("Version").unwrap_or_default(),
+                    loader: com.get_string("Loader").unwrap_or_default(),
+                    loader_version: com.get_string("LoaderVersion").unwrap_or_default(),
+                },
+            );
         }
     }
 

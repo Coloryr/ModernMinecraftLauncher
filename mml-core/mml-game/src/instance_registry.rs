@@ -105,11 +105,16 @@ pub(crate) fn add_to_group(obj: InstanceSettingObj, group: Option<Uuid>) -> Game
     obj.save();
     let key = obj.uuid.clone();
     let name = obj.name.clone();
+    // 版本快照要在把 obj 交出去之前取
+    let version = obj.version.clone();
+    let loader = obj.loader.id();
+    let loader_version = obj.loader_version.clone().unwrap_or_default();
     let game: Arc<RwLock<InstanceSettingObj>> = Arc::new(RwLock::new(obj));
 
     INSTANCES.write().unwrap().insert(key, game.clone());
     // 名字先记进统计快照：就算这个实例马上又被删掉，统计窗口也还叫得出名字
     game_count::remember_name(&key, &name);
+    game_count::remember_meta(&key, &version, loader, &loader_version);
 
     // 登记到分组表；分组已独立存储，不存在的组会被自动创建
     game_group::register_instance(key, group);

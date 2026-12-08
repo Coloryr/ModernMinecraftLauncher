@@ -26,7 +26,8 @@ use super::events::close_run;
 use super::file::{merge_pending, parse_file};
 use super::save::{run, save, save_async};
 use super::{
-    COUNT, COUNT_FILE, CountObj, FILE_STAMP, GameCountObj, IS_RUN, IS_SAVE, READ_OK, TIME_LIST,
+    COUNT, COUNT_FILE, CountObj, FILE_STAMP, GameCountObj, GameMetaData, IS_RUN, IS_SAVE, READ_OK,
+    TIME_LIST,
 };
 
 /// 初始化游戏统计
@@ -97,6 +98,29 @@ pub(crate) fn remember_name(uuid: &Uuid, name: &str) {
     save_async();
 }
 
+/// 记住实例的版本快照，统计窗口按游戏版本 / 加载器分组时用
+///
+/// 版本没变就直接返回，不重复落盘。
+///
+/// - `uuid`: 实例标识
+/// - `version`: 游戏版本号，如 1.21.1
+/// - `loader`: 加载器 ID，取 LoaderType::id，原版是 normal
+/// - `loader_version`: 加载器版本号，原版传空串
+pub(crate) fn remember_meta(uuid: &Uuid, version: &str, loader: &str, loader_version: &str) {
+    let mut count = COUNT.write().unwrap();
+    let meta = GameMetaData {
+        version: version.to_string(),
+        loader: loader.to_string(),
+        loader_version: loader_version.to_string(),
+    };
+    if count.game_meta.get(uuid).is_some_and(|old| old == &meta) {
+        return;
+    }
+    count.game_meta.insert(*uuid, meta);
+    drop(count);
+    save_async();
+}
+
 /// 读取统计数据
 ///
 /// 文件不存在或解析失败时退回空统计，错误只记日志不向外抛。
@@ -132,13 +156,21 @@ pub(super) fn read() {
         }
     }
 
-    // 使用当前所有实例刷新游戏名字
+    // 使用当前所有实例刷新游戏名字与版本快照：老统计里没有的字段，下次启动自动补上
     {
         let instances = get_instances();
         let mut count = COUNT.write().unwrap();
         for game in instances {
             let read = game.read().unwrap();
             count.game_names.insert(read.uuid, read.name.clone());
+            count.game_meta.insert(
+                read.uuid,
+                GameMetaData {
+                    version: read.version.clone(),
+                    loader: read.loader.id().to_string(),
+                    loader_version: read.loader_version.clone().unwrap_or_default(),
+                },
+            );
         }
     }
 

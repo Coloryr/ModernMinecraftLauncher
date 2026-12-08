@@ -300,16 +300,22 @@
 - `cd mml-vue && npm run lint` 必须 0 error；`vue/no-mutating-props` 是已知共享设置对象模式，不新增。
 - 样式靠 review：字号 / 圆角 / 间距 / 颜色是否都在档位，有没有抄第二套外观。
 
-### 16.9 窗口子页面
+### 16.9 子窗口
 
-- 窗口的"下一层"做成子页面：用 `WindowFrame` 的 `:title` 与 `:back`，页面里不自己画返回键。
-- 内容区整块替换：主内容 `v-if="!sub"`、子页面 `v-if="sub"` 并列，不串 `v-else`。
-- 是否在子页面由窗口层持有；下层组件只 `emit` 打开事件。
-- 画布 / 表格类开 `body-flush`。
-- 页面级按钮放 `#head-right`，经 `defineExpose` 调子页面方法。
-- 子页面自己听 `Esc` 并 `emit('close')`。
-- 进子页面隐藏实例标签、下载入口这类主页面元素。
-- 参考：`AddModpackWindow` 的整合包详情、`ResourceWindow` 的模组依赖图。
+- **定义**：窗口的"下一层"在同一窗口里**覆盖上去**，叫**子窗口** —— 标题栏换成子窗口的标题 + 返回键，内容区整块替换。
+  既不是弹窗（`BaseModal`），也不是新开一个 Tauri 窗口；"从这一屏点进去看另一屏"（表格 / 详情 / 报告 / 依赖图）都用它。
+- 返回键用 `WindowFrame` 的 `:title` 与 `:back`（`back` 文案即悬停提示与读屏名），页面里不自己画返回键；
+  标题由窗口层按"子窗口是否打开"切换。
+- 内容区整块替换：主内容 `v-if="!sub"`、子窗口 `v-if="sub"` 并列，不串 `v-else`。
+- 是否在子窗口由窗口层持有；下层组件只 `emit` 打开事件。
+- 画布 / 表格类开 `body-flush`（整页不滚，滚动交给内部容器）。
+- 子窗口打开时隐藏主页面专属的元素：标题栏那几个按钮整槽 `<template v-if="!sub" #head-right>` 摘掉，
+  实例标签、下载入口同样收起来。
+- 页面级按钮（导出 / 保存 / 应用）放 `#head-right`，或子窗口页头那一行的右端（页头有选项卡时并排）；
+  经 `defineExpose` 调子窗口方法。只有并列二选一才用 `accent`。
+- 子窗口自己听 `Esc` 关闭（`keydown` 挂 `document`，`onBeforeUnmount` 摘掉），与返回键是同一条出口。
+- 退出子窗口回到主页面时状态不丢：选中项、滚动位置、时间段都由窗口层持有，进子窗口只换渲染。
+- 参考：`AddModpackWindow` 的整合包详情、`ResourceWindow` 的模组依赖图、`StatsWindow` 的年度游玩报告。
 
 ### 16.10 标题栏按钮
 
@@ -357,7 +363,7 @@
 - 结果区：上方一条 `.list-bar` 细进度，首次加载用 `.sk-row` 骨架，加载中旧列表 `.is-loading-dim` 压暗；骨架 / 错误 / 空三态都内联在列表里。
 - 列表每页 20（后端分页），底部 `.page-btn` 翻页；切页 `scrollToContentTop`，换批用 `Transition` + `useStaggerEnter(".pack-item")`。
 - 项目卡片只有 `components/ProjectCard.vue`；已安装 / 下载中角标由 `useDownloadBadges` 给，窗口不自己判断。
-- 详情只有 `components/ProjectDetailPage.vue`，整页子页面：返回键在标题栏（`:back` + `@back`），`detailOpen` 由窗口层持有，进出详情不丢列表状态。
+- 详情只有 `components/ProjectDetailPage.vue`，整页子窗口（§16.9）：返回键在标题栏（`:back` + `@back`），`detailOpen` 由窗口层持有，进出详情不丢列表状态。
 - 下载 / 安装命令立即返回，进度走标题栏指示器与弹窗；资源窗口在列表下挂 `ResourceDownloadBar`（`hide-finished`），整合包窗口不内嵌。
 - 下载源统一用 `lib/projectSources.ts` 的 `sourceOptions` / `pickSource`，选择落 `gui_config.json`（`addModpackSource` / `addResourceSource`），版本与排序不记。
 - 本窗口的弹窗（选存档、选实例、前置勾选、重名确认）用 `BaseModal` + `.modal-text` + `.modal-actions`。

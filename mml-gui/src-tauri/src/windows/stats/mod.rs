@@ -103,6 +103,9 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
     let mut items: Vec<StatsInstanceDto> = Vec::new();
     let mut seen: HashSet<Uuid> = HashSet::new();
 
+    // 已删除的实例没有实例配置，版本取统计里最后记下的那份快照
+    let meta_of = |uuid: &Uuid| count.game_meta.get(uuid).cloned().unwrap_or_default();
+
     for game in mml_game::get_instances() {
         let g = game.read().unwrap();
         seen.insert(g.uuid);
@@ -117,11 +120,15 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
             last: a.last,
             running: a.running,
             deleted: false,
+            version: g.version.clone(),
+            loader: g.loader.id().to_string(),
+            loader_version: g.loader_version.clone().unwrap_or_default(),
         });
     }
     for uuid in agg.keys() {
         if !seen.contains(uuid) {
             let a = agg[uuid];
+            let meta = meta_of(uuid);
             items.push(StatsInstanceDto {
                 uuid: uuid.to_string(),
                 name: count
@@ -136,6 +143,9 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
                 last: a.last,
                 running: a.running,
                 deleted: true,
+                version: meta.version,
+                loader: meta.loader,
+                loader_version: meta.loader_version,
             });
         }
     }
@@ -145,6 +155,7 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
         if seen.contains(uuid) || agg.contains_key(uuid) {
             continue;
         }
+        let meta = meta_of(uuid);
         items.push(StatsInstanceDto {
             uuid: uuid.to_string(),
             name: name.clone(),
@@ -155,6 +166,9 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
             last: None,
             running: false,
             deleted: true,
+            version: meta.version,
+            loader: meta.loader,
+            loader_version: meta.loader_version,
         });
     }
     // 最近游玩的排前面，没记录的按名字排
@@ -167,6 +181,40 @@ pub fn stats_get_data() -> Result<StatsDataDto, String> {
         total_seconds: count.all_time.num_seconds().max(0) as u64,
         instances: items,
     })
+}
+
+/// 启动器图标的 data URL，年度报告的头图用
+///
+/// 图标编进二进制（128px 那版），不读磁盘也不依赖窗口图标。
+///
+/// # 返回值
+///
+/// `data:image/png;base64,...`，可直接塞进 `<img src>`
+#[gui_macros::command]
+pub fn stats_launcher_icon() -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let bytes = include_bytes!("../../../icons/128x128.png");
+    format!("data:image/png;base64,{}", STANDARD.encode(bytes))
+}
+
+/// 把游玩报告的 PNG 写到用户选的路径
+///
+/// 图片由前端用 canvas 画（字体与颜色跟着当前主题走），这里只负责落盘：
+/// 前端没有任意路径的写权限，落点由保存框给出。
+///
+/// - `path`: 落点文件绝对路径
+/// - `data`: PNG 字节的 Base64，前端从 canvas 的 data URL 里截出来
+///
+/// # 返回值
+///
+/// 写入成功返回 `Ok(())`；Base64 解不开或写文件失败返回错误文本
+#[gui_macros::command]
+pub fn stats_save_report(path: String, data: String) -> Result<(), String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let bytes = STANDARD
+        .decode(data.as_bytes())
+        .map_err(|err| err.to_string())?;
+    std::fs::write(&path, bytes).map_err(|err| err.to_string())
 }
 
 /// 获取某实例在指定日期范围内的每日游玩时长

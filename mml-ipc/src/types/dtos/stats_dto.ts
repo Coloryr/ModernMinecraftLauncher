@@ -10,6 +10,9 @@ export type StatsInstanceDto = {
   last: number | null,
   running: boolean,
   deleted: boolean,
+  version: string,
+  loader: string,
+  loaderVersion: string,
 };
 
 export type StatsDataDto = {

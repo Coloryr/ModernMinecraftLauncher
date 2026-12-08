@@ -65,6 +65,8 @@ pub struct CountObj {
     pub launch_logs: HashMap<Uuid, Vec<LaunchLogData>>,
     /// 实例名快照，按 uuid 分组；实例删掉后仍能显示名字
     pub game_names: HashMap<Uuid, String>,
+    /// 实例的版本快照，按 uuid 分组；按游戏版本 / 加载器统计时用它
+    pub game_meta: HashMap<Uuid, GameMetaData>,
 }
 
 impl Default for CountObj {
@@ -78,8 +80,22 @@ impl Default for CountObj {
             game_runs: HashMap::new(),
             launch_logs: HashMap::new(),
             game_names: HashMap::new(),
+            game_meta: HashMap::new(),
         }
     }
+}
+
+/// 实例的版本快照
+///
+/// 统计窗口按游戏版本 / 加载器分组时用；实例删掉后仍保留最后一次记下的值。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameMetaData {
+    /// 游戏版本号，如 1.21.1
+    pub version: String,
+    /// 加载器 ID，取 LoaderType::id，如 fabric；空串表示还没记过
+    pub loader: String,
+    /// 加载器版本号，原版为空串
+    pub loader_version: String,
 }
 
 /// 一次游戏运行的时间段
@@ -104,7 +120,7 @@ pub struct LaunchLogData {
 
 pub use self::events::{game_close, launch_done, launch_error};
 pub use self::file::merge_file;
-pub(crate) use self::lifecycle::remember_name;
+pub(crate) use self::lifecycle::{remember_meta, remember_name};
 pub use self::lifecycle::{get_count, init, stop};
 pub use self::save::save_async;
 

@@ -477,8 +477,10 @@ export function createCommands(invoke: Invoke) {
       getSnapshot: (uuid: string) => invoke<ServerInstanceSnapshotDto>("server_instance_get_snapshot", { uuid }),
     },
     stats: {
-      data: () => invoke<StatsDataDto>("stats_get_data"),
-      playtime: (uuid: string | null, from: string, to: string) => invoke<StatsPlaytimeDto>("stats_get_playtime", { uuid, from, to }),
+      getData: () => invoke<StatsDataDto>("stats_get_data"),
+      getPlaytime: (uuid: string | null, from: string, to: string) => invoke<StatsPlaytimeDto>("stats_get_playtime", { uuid, from, to }),
+      launcherIcon: () => invoke<string>("stats_launcher_icon"),
+      saveReport: (path: string, data: string) => invoke<void>("stats_save_report", { path, data }),
     },
   };
 }
