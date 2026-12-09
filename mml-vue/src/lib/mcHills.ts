@@ -48,8 +48,8 @@ function ridge(seed: number, cols: number, base: number, amp: number, freq: numb
  */
 export function generateFarHills(seed: number, cols: number, base: number): McHillLayer[] {
   return [
-    { color: "#bcd4e4", profile: ridge(seed + 1, cols, base - 1, 2.4, 0.075) },
-    { color: "#a2c0cb", profile: ridge(seed + 2, cols, base + 1, 2, 0.11) },
-    { color: "#84a9a4", profile: ridge(seed + 3, cols, base + 3, 1.7, 0.16) },
+    { color: "#bcd4e4", profile: ridge(seed + 1, cols, base - 1, 1.8, 0.075) },
+    { color: "#a2c0cb", profile: ridge(seed + 2, cols, base + 1, 1.5, 0.11) },
+    { color: "#84a9a4", profile: ridge(seed + 3, cols, base + 3, 1.2, 0.16) },
   ];
 }

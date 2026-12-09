@@ -11,6 +11,8 @@ import { INSTANCE_ART, pixelArtBlocks } from "../../lib/instancePixelArt";
 import { generateFarHills, type McHillLayer } from "../../lib/mcHills";
 import { generateGround, type McGround } from "../../lib/mcGround";
 import { generateSky, type McSky } from "../../lib/mcSky";
+import { generateStrata, type McStrata } from "../../lib/mcStrata";
+import { generateTrees, type McTree } from "../../lib/mcTrees";
 
 /** 顶部的一个高亮数字 */
 export interface ReportStat {
@@ -512,7 +514,7 @@ export interface ReportImages {
 
 /** 天空一格的边长，单位 px；宽 1080 正好 36 格 */
 const SKY_CELL = 30;
-/** 天空占顶部几行：只占上面一小条，下面的地形后面再接 */
+/** 天空占顶部几行：只占上面一小条，再往下是远山与地表 */
 const SKY_ROWS = 12;
 /** 天空的高度，单位 px */
 const SKY_H = SKY_ROWS * SKY_CELL;
@@ -520,16 +522,30 @@ const SKY_H = SKY_ROWS * SKY_CELL;
 const HILL_BOTTOM_ROW = SKY_ROWS + 10;
 /** 地表所在的行：这一行是草方块侧面 */
 const GROUND_ROW = HILL_BOTTOM_ROW;
-/** 地表的种子：固定，泥土深浅与水塘位置每次一样 */
+/** 地表的种子：固定，地表起伏与泥土深浅每次一样 */
 const GROUND_SEED = 20261209;
+/** 水塘的种子：这次启动随机抽一个，位置与大小每次不同，地表不动 */
+const POND_SEED = Math.floor(Math.random() * 0x7fffffff);
+/** 画布总行数：底图一直铺到画布底 */
+const WORLD_ROWS = Math.ceil(REPORT_H / SKY_CELL);
+/** 地下分层的种子 */
+const STRATA_SEED = 20261210;
+/** 树的种子 */
+const TREE_SEED = 20261211;
 /** 生成好的地表：只算一次，重画直接用 */
 let groundCache: McGround | null = null;
+/** 生成好的地下分层 */
+let strataCache: McStrata | null = null;
+/** 生成好的树 */
+let treeCache: McTree[] | null = null;
 /** 云的底色：原版的云是一层白，不贴方块贴图 */
 const CLOUD = "#f6f8fc";
 /** 云的底面，稍暗一档 */
 const CLOUD_SHADE = "#eef2f9";
 /** 水贴图还没渲染出来时的兜底色，就是原版水的固有色 */
 const WATER_FALLBACK = "#3f76e4";
+/** 水的着色：贴图本身是灰度，原版按生物群系染色，这里统一乘上偏亮的水色 */
+const WATER_TINT = "#6ea8ff";
 /** 太阳本体 */
 const SUN = "#fff3b8";
 /** 太阳中间那格 */
@@ -564,8 +580,50 @@ function backdropSky(cols: number, rows: number): McSky {
  * 从远到近的几层，见 [`McHillLayer`]
  */
 function backdropHills(cols: number): McHillLayer[] {
-  hillCache ??= generateFarHills(SKY_SEED, cols, SKY_ROWS + 1);
+  hillCache ??= generateFarHills(SKY_SEED, cols, HILL_BOTTOM_ROW - 3);
   return hillCache;
+}
+
+/**
+ * 取地表，第一次用到时按种子生成
+ *
+ * - `cols`: 列数
+ *
+ * # 返回值
+ *
+ * 见 [`McGround`]
+ */
+function backdropGround(cols: number): McGround {
+  groundCache ??= generateGround(GROUND_SEED, cols, GROUND_ROW, POND_SEED);
+  return groundCache;
+}
+
+/**
+ * 每列泥土在草皮（或沙层）下面占几格
+ *
+ * 沙与泥土合计最多 5 格，草皮那一行不会被泥土盖掉。
+ */
+function dirtRowsOf(ground: McGround, col: number): number {
+  const sand = Math.max(1, ground.sand[col]);
+  return Math.max(0, Math.min(5 - sand, ground.dirt[col]));
+}
+
+/** 每列石头从第几行开始：草皮（或沙层）加下面的泥土 */
+function stoneStartOf(ground: McGround, col: number): number {
+  return ground.surface[col] + Math.max(1, ground.sand[col]) + dirtRowsOf(ground, col);
+}
+
+/** 取地下分层，第一次用到时按种子生成 */
+function backdropStrata(cols: number): McStrata {
+  strataCache ??= generateStrata(STRATA_SEED, cols, GROUND_ROW, WORLD_ROWS);
+  return strataCache;
+}
+
+/** 取地表的树 */
+function backdropTrees(cols: number): McTree[] {
+  const ground = backdropGround(cols);
+  treeCache ??= generateTrees(TREE_SEED, cols, ground.surface, (col) => ground.waterFrom[col] >= 0);
+  return treeCache;
 }
 
 /**
@@ -599,6 +657,12 @@ function drawSky(ctx: CanvasRenderingContext2D) {
   const sx = sky.sun.col * SKY_CELL;
   const sy = sky.sun.row * SKY_CELL;
   const size = sky.sun.size * SKY_CELL;
+  // 外面一圈光晕，方块太阳压在天色上不至于是一块硬边黄
+  const halo = ctx.createRadialGradient(sx + size / 2, sy + size / 2, size * 0.3, sx + size / 2, sy + size / 2, size * 1.9);
+  halo.addColorStop(0, "rgba(255, 246, 205, 0.5)");
+  halo.addColorStop(1, "rgba(255, 246, 205, 0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(sx - size, sy - size, size * 3, size * 3);
   ctx.fillStyle = SUN;
   ctx.fillRect(sx, sy, size, size);
   ctx.fillStyle = SUN_CORE;
@@ -644,7 +708,7 @@ function drawFarHills(ctx: CanvasRenderingContext2D) {
  */
 function drawGround(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   const cols = Math.ceil(REPORT_W / SKY_CELL);
-  const ground = (groundCache ??= generateGround(GROUND_SEED, cols, GROUND_ROW));
+  const ground = backdropGround(cols);
   const { grass, dirt, sand, water } = world;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -656,6 +720,12 @@ function drawGround(ctx: CanvasRenderingContext2D, world: WorldTextures) {
       const to = ground.waterTo[col];
       if (water) {
         for (let row = from; row <= to; row += 1) tile(ctx, col, row, water);
+        // 灰度水贴图乘一层蓝，才是原版那种水色
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.fillStyle = WATER_TINT;
+        ctx.fillRect(col * SKY_CELL, from * SKY_CELL, SKY_CELL, (to - from + 1) * SKY_CELL);
+        ctx.restore();
       } else {
         ctx.fillStyle = WATER_FALLBACK;
         ctx.fillRect(col * SKY_CELL, from * SKY_CELL, SKY_CELL, (to - from + 1) * SKY_CELL);
@@ -669,16 +739,102 @@ function drawGround(ctx: CanvasRenderingContext2D, world: WorldTextures) {
       tile(ctx, col, top, grass);
     }
     if (!dirt) continue;
-    // 沙层下面（没沙就在草皮下面）接泥土；沙 + 土一共不超过 5 格，草皮那一行不能被盖掉
+    // 沙层下面（没沙就在草皮下面）接泥土，格数由 dirtRowsOf 统一算
     const first = Math.max(1, sandRows);
-    const dirtRows = Math.max(0, Math.min(5 - Math.max(1, sandRows), ground.dirt[col]));
-    for (let i = 0; i < dirtRows; i += 1) tile(ctx, col, top + first + i, dirt);
+    for (let i = 0; i < dirtRowsOf(ground, col); i += 1) tile(ctx, col, top + first + i, dirt);
   }
   ctx.restore();
 }
 
 /**
- * 铺底图：现在只有天空，地形后面再往上叠
+ * 画地下：泥土下面是石头与深板岩，最下两行基岩，再按种子撒矿脉
+ *
+ * 贴图缺哪层就少画哪层，缺某种矿就不画那几格。
+ *
+ * - `world`: 方块贴图
+ */
+function drawStrata(ctx: CanvasRenderingContext2D, world: WorldTextures) {
+  const cols = Math.ceil(REPORT_W / SKY_CELL);
+  const ground = backdropGround(cols);
+  const strata = backdropStrata(cols);
+  const { stone, deepslate, bedrock } = world;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (let col = 0; col < cols; col += 1) {
+    const start = stoneStartOf(ground, col);
+    for (let row = start; row < WORLD_ROWS; row += 1) {
+      const img = row >= strata.bedrock ? bedrock : row >= strata.deepslate[col] ? deepslate : stone;
+      if (img) tile(ctx, col, row, img);
+    }
+  }
+  // 泥土团与砾石团压在石头里，先于矿脉画
+  const pockets = new Set<string>();
+  strata.pockets.forEach((pocket) => {
+    const img = world[pocket.kind];
+    if (!img || pocket.row < stoneStartOf(ground, pocket.col)) return;
+    const key = pocket.col + ":" + pocket.row;
+    if (pockets.has(key)) return;
+    pockets.add(key);
+    tile(ctx, pocket.col, pocket.row, img);
+  });
+  // 矿脉压在最上面，同一格只留一种，先落的算
+  const seen = new Set<string>();
+  strata.ores.forEach((ore) => {
+    const img = world[ore.kind];
+    if (!img || ore.row < stoneStartOf(ground, ore.col)) return;
+    const key = ore.col + ":" + ore.row;
+    if (seen.has(key)) return;
+    seen.add(key);
+    tile(ctx, ore.col, ore.row, img);
+  });
+  ctx.restore();
+}
+
+/**
+ * 画地表的树：先立树干，再盖树冠
+ *
+ * 树冠三行，顶上一行 3 格宽、中间 5 格宽、下面一行 3 格宽，中间那行盖住树干头。
+ *
+ * - `world`: 方块贴图
+ */
+function drawTrees(ctx: CanvasRenderingContext2D, world: WorldTextures) {
+  const cols = Math.ceil(REPORT_W / SKY_CELL);
+  const trees = backdropTrees(cols);
+  const { log, leaves } = world;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  trees.forEach((tree) => {
+    const top = tree.base - tree.trunk;
+    if (log) {
+      for (let row = tree.base - 1; row >= top; row -= 1) tile(ctx, tree.col, row, log);
+    }
+    if (!leaves) return;
+    // 高一点的树给更宽的树冠，整排树不会都是同一个剪影
+    const canopy =
+      tree.trunk >= 6
+        ? [
+            { row: top - 1, half: 2 },
+            { row: top, half: 3 },
+            { row: top + 1, half: 2 },
+            { row: top + 2, half: 1 },
+          ]
+        : [
+            { row: top - 1, half: 1 },
+            { row: top, half: 2 },
+            { row: top + 1, half: 1 },
+          ];
+    canopy.forEach(({ row, half }) => {
+      if (row < 0) return;
+      for (let col = tree.col - half; col <= tree.col + half; col += 1) {
+        if (col >= 0 && col < cols) tile(ctx, col, row, leaves);
+      }
+    });
+  });
+  ctx.restore();
+}
+
+/**
+ * 铺底图：天空、远山、地表、地下分层与树，从远到近一层层叠上去
  *
  * - `world`: 方块贴图，缺图就只铺底色
  * - `hue`: 主题强调色的色相，底图缺图时的兜底色按它压暗
@@ -691,6 +847,8 @@ function paintBackdrop(ctx: CanvasRenderingContext2D, world: WorldTextures | und
   drawSky(ctx);
   drawFarHills(ctx);
   drawGround(ctx, world);
+  drawStrata(ctx, world);
+  drawTrees(ctx, world);
 }
 
 // TEMP: 只画底图，给底图预览用；底图定稿后删掉

@@ -24,6 +24,8 @@ export const WORLD_BLOCK_IDS = {
   dirt: "minecraft:dirt",
   /** 更深处 */
   stone: "minecraft:stone",
+  /** 石头里的砾石团 */
+  gravel: "minecraft:gravel",
   /** 最深处 */
   deepslate: "minecraft:deepslate",
   /** 树干 */
