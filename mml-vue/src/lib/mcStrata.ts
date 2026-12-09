@@ -60,12 +60,12 @@ const TRANSITION = 8;
  * 次数按原版「每区块尝试次数」折算：这幅图约 2.25 个区块宽。
  */
 const ORES: { kind: McOreKind; tries: number; min: number; max: number; from: number; to: number }[] = [
-  { kind: "coal", tries: 22, min: 2, max: 4, from: 0.05, to: 0.9 },
-  { kind: "copper", tries: 16, min: 2, max: 4, from: 0.15, to: 0.8 },
-  { kind: "iron", tries: 12, min: 2, max: 4, from: 0.3, to: 0.95 },
-  { kind: "gold", tries: 4, min: 2, max: 3, from: 0.55, to: 0.95 },
-  { kind: "redstone", tries: 6, min: 2, max: 4, from: 0.75, to: 1 },
-  { kind: "lapis", tries: 4, min: 2, max: 3, from: 0.6, to: 0.95 },
+  { kind: "coal", tries: 14, min: 3, max: 5, from: 0.05, to: 0.9 },
+  { kind: "copper", tries: 10, min: 3, max: 5, from: 0.15, to: 0.8 },
+  { kind: "iron", tries: 8, min: 2, max: 4, from: 0.3, to: 0.95 },
+  { kind: "gold", tries: 3, min: 2, max: 3, from: 0.55, to: 0.95 },
+  { kind: "redstone", tries: 4, min: 2, max: 4, from: 0.75, to: 1 },
+  { kind: "lapis", tries: 3, min: 2, max: 3, from: 0.6, to: 0.95 },
   { kind: "diamond", tries: 2, min: 2, max: 3, from: 0.8, to: 1 },
 ];
 
@@ -133,7 +133,8 @@ export function generateStrata(
   // 洞穴：低频噪声掏洞室，两条噪声同时贴中值时连成隧道
   const caves = new Set<string>();
   for (let col = 0; col < cols; col += 1) {
-    const start = Math.max(surface[col] + 3, top);
+    // 离地表 7 格起才挖：泥土层和草皮底下不该被洞直接掏穿
+    const start = Math.max(surface[col] + 7, top);
     for (let row = start; row < bedrock; row += 1) {
       // 洞室：低频噪声的「白」部分挖空，洞是一大片一大片的
       const room = noise2(col * 0.26, row * 0.26, seed + 301);
