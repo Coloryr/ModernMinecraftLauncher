@@ -11,8 +11,8 @@ import { INSTANCE_ART, pixelArtBlocks } from "../../lib/instancePixelArt";
 import { generateFarHills, type McHillLayer } from "../../lib/mcHills";
 import { generateGround, type McGround } from "../../lib/mcGround";
 import { generateSky, type McSky } from "../../lib/mcSky";
-import { generateStrata, type McStrata } from "../../lib/mcStrata";
-import { generateTrees, type McTree } from "../../lib/mcTrees";
+import { cellKey, deepslateAt, generateStrata, type McStrata } from "../../lib/mcStrata";
+import { canopyOf, generateTrees, type McTree } from "../../lib/mcTrees";
 
 /** 顶部的一个高亮数字 */
 export interface ReportStat {
@@ -522,10 +522,12 @@ const SKY_H = SKY_ROWS * SKY_CELL;
 const HILL_BOTTOM_ROW = SKY_ROWS + 10;
 /** 地表所在的行：这一行是草方块侧面 */
 const GROUND_ROW = HILL_BOTTOM_ROW;
+/** 远山铺到哪一行：比最低的地表还低几格，地表凹下去时山脚不会露出天色 */
+const HILL_FILL_ROW = GROUND_ROW + 4;
 /** 地表的种子：固定，地表起伏与泥土深浅每次一样 */
 const GROUND_SEED = 20261209;
-/** 水塘的种子：这次启动随机抽一个，位置与大小每次不同，地表不动 */
-const POND_SEED = Math.floor(Math.random() * 0x7fffffff);
+/** 水位行：比地表基准低一行，地形凹下去的地方自然积水 */
+const SEA_ROW = GROUND_ROW + 1;
 /** 画布总行数：底图一直铺到画布底 */
 const WORLD_ROWS = Math.ceil(REPORT_H / SKY_CELL);
 /** 地下分层的种子 */
@@ -544,8 +546,14 @@ const CLOUD = "#f6f8fc";
 const CLOUD_SHADE = "#eef2f9";
 /** 水贴图还没渲染出来时的兜底色，就是原版水的固有色 */
 const WATER_FALLBACK = "#3f76e4";
-/** 水的着色：贴图本身是灰度，原版按生物群系染色，这里统一乘上偏亮的水色 */
-const WATER_TINT = "#6ea8ff";
+/** 水的浅处色：水面附近偏亮，但不至于发白 */
+const WATER_SHALLOW = "#7aa8ef";
+/** 水的深处色：就是原版水的固有色，往下乘成这个色 */
+const WATER_DEEP = "#3f76e4";
+/** 洞穴里的暗色：洞壁没有光照，比深板岩还暗一档 */
+const CAVE_FILL = "#141821";
+/** 底图上的暗罩浓度：报告内容都压在世界上面，白字要透得出来 */
+const SCRIM_ALPHA = 0.55;
 /** 太阳本体 */
 const SUN = "#fff3b8";
 /** 太阳中间那格 */
@@ -594,35 +602,35 @@ function backdropHills(cols: number): McHillLayer[] {
  * 见 [`McGround`]
  */
 function backdropGround(cols: number): McGround {
-  groundCache ??= generateGround(GROUND_SEED, cols, GROUND_ROW, POND_SEED);
+  groundCache ??= generateGround(GROUND_SEED, cols, GROUND_ROW, SEA_ROW);
   return groundCache;
 }
 
-/**
- * 每列泥土在草皮（或沙层）下面占几格
- *
- * 沙与泥土合计最多 5 格，草皮那一行不会被泥土盖掉。
- */
+/** 每列泥土在地表块（草皮或湖底）下面占几格 */
 function dirtRowsOf(ground: McGround, col: number): number {
-  const sand = Math.max(1, ground.sand[col]);
-  return Math.max(0, Math.min(5 - sand, ground.dirt[col]));
+  return Math.max(0, ground.dirt[col]);
 }
 
-/** 每列石头从第几行开始：草皮（或沙层）加下面的泥土 */
+/** 每列石头从第几行开始：地表块加下面的泥土 */
 function stoneStartOf(ground: McGround, col: number): number {
-  return ground.surface[col] + Math.max(1, ground.sand[col]) + dirtRowsOf(ground, col);
+  return ground.surface[col] + 1 + dirtRowsOf(ground, col);
 }
 
 /** 取地下分层，第一次用到时按种子生成 */
 function backdropStrata(cols: number): McStrata {
-  strataCache ??= generateStrata(STRATA_SEED, cols, GROUND_ROW, WORLD_ROWS);
+  strataCache ??= generateStrata(STRATA_SEED, cols, GROUND_ROW, WORLD_ROWS, backdropGround(cols).surface);
   return strataCache;
 }
 
 /** 取地表的树 */
 function backdropTrees(cols: number): McTree[] {
   const ground = backdropGround(cols);
-  treeCache ??= generateTrees(TREE_SEED, cols, ground.surface, (col) => ground.waterFrom[col] >= 0);
+  treeCache ??= generateTrees(
+    TREE_SEED,
+    cols,
+    ground.surface,
+    (col) => ground.waterFrom[col] < 0 && !ground.sand[col],
+  );
   return treeCache;
 }
 
@@ -646,7 +654,7 @@ function drawSky(ctx: CanvasRenderingContext2D) {
   const cols = Math.ceil(REPORT_W / SKY_CELL);
   const sky = backdropSky(cols, SKY_ROWS);
   // 天色铺到远山脚下：山脊比天空条低时，缝里露出来的也是天色而不是底色
-  const bottom = HILL_BOTTOM_ROW * SKY_CELL;
+  const bottom = HILL_FILL_ROW * SKY_CELL;
   const grad = ctx.createLinearGradient(0, 0, 0, bottom);
   grad.addColorStop(0, sky.zenith);
   grad.addColorStop(SKY_H / bottom, sky.horizon);
@@ -692,11 +700,53 @@ function drawFarHills(ctx: CanvasRenderingContext2D) {
     const next = layers[index + 1];
     ctx.fillStyle = layer.color;
     layer.profile.forEach((row, col) => {
-      const end = next ? next.profile[col] : HILL_BOTTOM_ROW;
+      const end = next ? next.profile[col] : HILL_FILL_ROW;
       const height = (end - row + 1) * SKY_CELL;
       if (height > 0) ctx.fillRect(col * SKY_CELL, row * SKY_CELL, SKY_CELL, height);
     });
   });
+}
+
+/**
+ * 画一列水
+ *
+ * 按原版流体的观感分三层：贴图打底 → 乘一层从水面到池底的蓝（光是会被水吸收的）→
+ * 水面一道亮线、水与沙的交界一道暗线。只铺一张平色板的话，水看不出深浅。
+ *
+ * - `col`: 列号
+ * - `from` / `to`: 水的首行与末行（含）
+ * - `img`: 水的侧面贴图，缺图时用固有色兜底
+ * - `grad`: 整个水塘共用的一条深度渐变，按列各算会一块块深浅不匀
+ */
+function drawWaterColumn(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  from: number,
+  to: number,
+  img: HTMLImageElement | undefined,
+  grad: CanvasGradient,
+) {
+  const x = col * SKY_CELL;
+  const y = from * SKY_CELL;
+  const height = (to - from + 1) * SKY_CELL;
+  ctx.save();
+  if (img) {
+    for (let row = from; row <= to; row += 1) tile(ctx, col, row, img);
+  } else {
+    ctx.fillStyle = WATER_FALLBACK;
+    ctx.fillRect(x, y, SKY_CELL, height);
+  }
+  // 灰度贴图乘一层从浅到深的蓝：浅水发亮、深水发暗
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, SKY_CELL, height);
+  ctx.globalCompositeOperation = "source-over";
+  // 水面一道细亮线；水与沙交界压一道暗线
+  ctx.fillStyle = "rgba(236, 246, 255, 0.35)";
+  ctx.fillRect(x, y, SKY_CELL, 1);
+  ctx.fillStyle = "rgba(8, 32, 72, 0.22)";
+  ctx.fillRect(x, y + height - 1, SKY_CELL, 1);
+  ctx.restore();
 }
 
 /**
@@ -712,44 +762,44 @@ function drawGround(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   const { grass, dirt, sand, water } = world;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  // 整个水塘共用一条深度渐变：按水面到池底算，按列各算会一块块深浅不匀。
+  // 没有水塘时不建渐变 —— 空数组取 Math.min 是 Infinity，会拿到一条非法的渐变
+  const wet = ground.waterFrom.filter((row) => row >= 0);
+  const grad =
+    wet.length > 0
+      ? (() => {
+          const top = Math.min(...wet);
+          const bottom = Math.max(...ground.waterTo);
+          const edge = ctx.createLinearGradient(0, top * SKY_CELL, 0, (bottom + 1) * SKY_CELL);
+          edge.addColorStop(0, WATER_SHALLOW);
+          edge.addColorStop(1, WATER_DEEP);
+          return edge;
+        })()
+      : null;
   for (let col = 0; col < cols; col += 1) {
     const top = ground.surface[col];
-    // 水画在地表块上面那几行，水面与两岸齐平；贴图还没渲染出来时用水的固有色兜底
+    // 水面那一行到湖底之间全是水；湖底那一格是沙，不铺草皮
     const from = ground.waterFrom[col];
-    if (from >= 0) {
-      const to = ground.waterTo[col];
-      if (water) {
-        for (let row = from; row <= to; row += 1) tile(ctx, col, row, water);
-        // 灰度水贴图乘一层蓝，才是原版那种水色
-        ctx.save();
-        ctx.globalCompositeOperation = "multiply";
-        ctx.fillStyle = WATER_TINT;
-        ctx.fillRect(col * SKY_CELL, from * SKY_CELL, SKY_CELL, (to - from + 1) * SKY_CELL);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = WATER_FALLBACK;
-        ctx.fillRect(col * SKY_CELL, from * SKY_CELL, SKY_CELL, (to - from + 1) * SKY_CELL);
-      }
-    }
-    // 塘底与岸边铺沙，其余是草皮
+    if (from >= 0 && grad) drawWaterColumn(ctx, col, from, ground.waterTo[col], water, grad);
+    // 地表块：沙滩与湖底铺沙，其余干地是草皮；水塘里的地表块是湖底，被水盖着
     const sandRows = ground.sand[col];
     if (sandRows > 0) {
       if (sand) for (let i = 0; i < sandRows; i += 1) tile(ctx, col, top + i, sand);
-    } else if (grass) {
+    } else if (from < 0 && grass) {
       tile(ctx, col, top, grass);
     }
     if (!dirt) continue;
-    // 沙层下面（没沙就在草皮下面）接泥土，格数由 dirtRowsOf 统一算
-    const first = Math.max(1, sandRows);
-    for (let i = 0; i < dirtRowsOf(ground, col); i += 1) tile(ctx, col, top + first + i, dirt);
+    // 泥土从地表块下面一行开始，格数由 dirtRowsOf 统一算
+    for (let i = 0; i < dirtRowsOf(ground, col); i += 1) tile(ctx, col, top + 1 + i, dirt);
   }
   ctx.restore();
 }
 
 /**
- * 画地下：泥土下面是石头与深板岩，最下两行基岩，再按种子撒矿脉
+ * 画地下：泥土下面是石头 → 深板岩（8 格过渡）→ 参差的基岩，中间掏洞穴、撒矿脉与异色岩
  *
- * 贴图缺哪层就少画哪层，缺某种矿就不画那几格。
+ * 洞穴格直接不画，露出后面的天色 / 洞壁；矿与异色岩都跳过洞穴格。
+ * 贴图缺哪种就少画哪几格。
  *
  * - `world`: 方块贴图
  */
@@ -763,70 +813,74 @@ function drawStrata(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   for (let col = 0; col < cols; col += 1) {
     const start = stoneStartOf(ground, col);
     for (let row = start; row < WORLD_ROWS; row += 1) {
-      const img = row >= strata.bedrock ? bedrock : row >= strata.deepslate[col] ? deepslate : stone;
+      // 洞穴：不铺方块，填一层暗色当洞里的阴影 —— 直接留空会露出海报底色，像缺了一块
+      if (strata.caves.has(cellKey(col, row))) {
+        ctx.fillStyle = CAVE_FILL;
+        ctx.fillRect(col * SKY_CELL, row * SKY_CELL, SKY_CELL, SKY_CELL);
+        continue;
+      }
+      const key = cellKey(col, row);
+      // 基岩：最底下一层整片，上面四层有零星缺口
+      const isBedrock = row >= strata.bedrock && !strata.bedrockHoles.has(key);
+      const img = isBedrock ? bedrock : deepslateAt(strata, col, row) ? deepslate : stone;
       if (img) tile(ctx, col, row, img);
     }
   }
-  // 泥土团与砾石团压在石头里，先于矿脉画
-  const pockets = new Set<string>();
-  strata.pockets.forEach((pocket) => {
-    const img = world[pocket.kind];
-    if (!img || pocket.row < stoneStartOf(ground, pocket.col)) return;
-    const key = pocket.col + ":" + pocket.row;
-    if (pockets.has(key)) return;
-    pockets.add(key);
-    tile(ctx, pocket.col, pocket.row, img);
-  });
-  // 矿脉压在最上面，同一格只留一种，先落的算
-  const seen = new Set<string>();
-  strata.ores.forEach((ore) => {
-    const img = world[ore.kind];
-    if (!img || ore.row < stoneStartOf(ground, ore.col)) return;
-    const key = ore.col + ":" + ore.row;
-    if (seen.has(key)) return;
-    seen.add(key);
-    tile(ctx, ore.col, ore.row, img);
+  // 异色岩只落在纯石头段：过渡带的格已经混了深板岩，不再盖
+  const inStone = (col: number, row: number) =>
+    row >= stoneStartOf(ground, col) && row < strata.deepslate[col] - strata.band;
+  const drawn = new Set<string>();
+  const put = (col: number, row: number, img: HTMLImageElement | undefined) => {
+    if (!img) return;
+    const key = cellKey(col, row);
+    if (drawn.has(key)) return;
+    drawn.add(key);
+    tile(ctx, col, row, img);
+  };
+  // 矿脉压在异色岩下面：两种都落在石头里，矿更多更碎
+  strata.ores.forEach((ore) => put(ore.col, ore.row, world[ore.kind]));
+  strata.rocks.forEach((rock) => {
+    if (!inStone(rock.col, rock.row)) return;
+    put(rock.col, rock.row, world[rock.kind]);
   });
   ctx.restore();
 }
 
 /**
- * 画地表的树：先立树干，再盖树冠
+ * 画地表的树：先立树干，再按原版的树冠层铺叶子
  *
- * 树冠三行，顶上一行 3 格宽、中间 5 格宽、下面一行 3 格宽，中间那行盖住树干头。
+ * 橡木与白桦的树冠都是四层，从顶到下半宽 1 / 1 / 2 / 2（见 `CANOPY_HALF`）；
+ * 最下面那层与树干顶同行，中间那格留着树干。缺哪种贴图就少画哪几格。
  *
  * - `world`: 方块贴图
  */
 function drawTrees(ctx: CanvasRenderingContext2D, world: WorldTextures) {
   const cols = Math.ceil(REPORT_W / SKY_CELL);
   const trees = backdropTrees(cols);
-  const { log, leaves } = world;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   trees.forEach((tree) => {
+    const birch = tree.kind === "birch";
+    const log = birch ? world.birchLog : world.log;
+    const leaves = birch ? world.birchLeaves : world.leaves;
+    // 树干顶那一行，树冠最下面一层压在它上面
     const top = tree.base - tree.trunk;
     if (log) {
       for (let row = tree.base - 1; row >= top; row -= 1) tile(ctx, tree.col, row, log);
     }
     if (!leaves) return;
-    // 高一点的树给更宽的树冠，整排树不会都是同一个剪影
-    const canopy =
-      tree.trunk >= 6
-        ? [
-            { row: top - 1, half: 2 },
-            { row: top, half: 3 },
-            { row: top + 1, half: 2 },
-            { row: top + 2, half: 1 },
-          ]
-        : [
-            { row: top - 1, half: 1 },
-            { row: top, half: 2 },
-            { row: top + 1, half: 1 },
-          ];
-    canopy.forEach(({ row, half }) => {
+    // 树冠层数随干高变，短树的冠不能照四层铺，不然盖成一顶大帽子
+    const canopy = canopyOf(tree.trunk);
+    const crownTop = top - (canopy.length - 1);
+    canopy.forEach((half, index) => {
+      const row = crownTop + index;
       if (row < 0) return;
-      for (let col = tree.col - half; col <= tree.col + half; col += 1) {
-        if (col >= 0 && col < cols) tile(ctx, col, row, leaves);
+      for (let dx = -half; dx <= half; dx += 1) {
+        const col = tree.col + dx;
+        if (col < 0 || col >= cols) continue;
+        // 树干顶那一行的中间是树干，叶子不盖它
+        if (index === canopy.length - 1 && dx === 0) continue;
+        tile(ctx, col, row, leaves);
       }
     });
   });
@@ -838,8 +892,14 @@ function drawTrees(ctx: CanvasRenderingContext2D, world: WorldTextures) {
  *
  * - `world`: 方块贴图，缺图就只铺底色
  * - `hue`: 主题强调色的色相，底图缺图时的兜底色按它压暗
+ * - `scrim`: 是否压暗罩；只画底图的预览不压
  */
-function paintBackdrop(ctx: CanvasRenderingContext2D, world: WorldTextures | undefined, hue: number) {
+function paintBackdrop(
+  ctx: CanvasRenderingContext2D,
+  world: WorldTextures | undefined,
+  hue: number,
+  scrim = true,
+) {
   const bg = hsl(hue, 0.42, 0.16);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, REPORT_W, REPORT_H);
@@ -849,6 +909,13 @@ function paintBackdrop(ctx: CanvasRenderingContext2D, world: WorldTextures | und
   drawGround(ctx, world);
   drawStrata(ctx, world);
   drawTrees(ctx, world);
+  if (!scrim) return;
+  // 同色相的暗罩：方块世界仍透得出来，白字与暗卡压在它上面才立得住
+  ctx.save();
+  ctx.globalAlpha = SCRIM_ALPHA;
+  ctx.fillStyle = hsl(hue, 0.5, 0.1);
+  ctx.fillRect(0, 0, REPORT_W, REPORT_H);
+  ctx.restore();
 }
 
 // TEMP: 只画底图，给底图预览用；底图定稿后删掉
@@ -866,7 +933,7 @@ export function drawBackdropPreview(canvas: HTMLCanvasElement, world: WorldTextu
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   const theme = readTheme();
   const rgb = parseColor(theme.accent) ?? [47, 111, 228];
-  paintBackdrop(ctx, world, toHsl(rgb)[0]);
+  paintBackdrop(ctx, world, toHsl(rgb)[0], false);
 }
 
 

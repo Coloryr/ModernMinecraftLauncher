@@ -24,6 +24,9 @@ pub(crate) use crate::windows::web_assets::WebArchive as HomeArchive;
 /// 进程内常驻的包句柄；`None` 表示没导入过
 pub(super) static HANDLE: OnceLock<Mutex<Option<Arc<HomeArchive>>>> = OnceLock::new();
 
+/// 替换压缩包的写锁：本地导入与网络升级都经 `home.tmp`，必须串行
+pub(super) static WRITE: Mutex<()> = Mutex::new(());
+
 /// 取常驻句柄所在的格子，首次调用时初始化为 `None`
 ///
 /// # 返回值
@@ -116,7 +119,14 @@ pub(crate) fn reload() {
 ///
 /// 导入后的新状态；类型不符、入口缺失或 zip 非法时返回对应错误键
 pub(crate) fn import_archive(path: &Path) -> Result<CustomHomeInfoDto, String> {
+    // 网络升级正在下载 / 替换：再导入一份只会被它覆盖，直接拒绝
+    if super::remote::is_updating() {
+        return Err(crate::err_keys::CUSTOM_HOME_UPDATING.to_string());
+    }
     theme::detect_theme(path, Some(ThemeKind::Home))?;
+    let _guard = WRITE
+        .lock()
+        .map_err(|_| crate::err_keys::CUSTOM_HOME_UPDATING.to_string())?;
     replace_atomic(path, &zip_path())?;
     // 句柄换成新包；旧句柄的 Arc 还活着也不影响，它指向的是已被替换的旧文件
     reload();

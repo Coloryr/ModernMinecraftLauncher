@@ -319,6 +319,10 @@ pub struct ClientConfig {
     pub lock_instance: String,
     /// 自定义主页面：启用后主窗口的启动器主页换成 base_dir/home 里的 index.html
     pub custom_home: bool,
+    /// 自定义主页面更新清单地址：清单 JSON 的直链，空串表示只用本地导入的包
+    pub custom_home_url: String,
+    /// 自定义主页面：启动时按 `custom_home_url` 检查并拉取新包
+    pub custom_home_auto_update: bool,
     /// 自定义 CSS 总开关；关闭后已安装的样式保留但不生效
     pub custom_css_on: bool,
     /// 已安装的自定义 CSS，顺序即注入顺序；文件本身在 `custom_ui/css`
@@ -361,6 +365,8 @@ impl Default for ClientConfig {
             motd_server: String::new(),
             lock_instance: String::new(),
             custom_home: false,
+            custom_home_url: String::new(),
+            custom_home_auto_update: true,
             custom_css_on: false,
             custom_css: Vec::new(),
             custom_page_on: false,

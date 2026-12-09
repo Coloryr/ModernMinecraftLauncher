@@ -250,6 +250,10 @@ pub struct ClientConfigDto {
     pub lock_client: bool,
     /// 自定义主页面：启用后主窗口的启动器主页换成导入的页面
     pub custom_home: bool,
+    /// 自定义主页面更新清单地址：清单 JSON 的直链，空串表示不联网升级
+    pub custom_home_url: String,
+    /// 自定义主页面：启动时按地址检查并拉取新包
+    pub custom_home_auto_update: bool,
     /// 自定义 CSS 总开关
     pub custom_css_on: bool,
     /// 已安装的自定义 CSS，顺序即注入顺序
@@ -298,6 +302,8 @@ impl From<ClientConfig> for ClientConfigDto {
             lock_instance: c.lock_instance,
             lock_client: crate::client_lock::locked(),
             custom_home: c.custom_home,
+            custom_home_url: c.custom_home_url,
+            custom_home_auto_update: c.custom_home_auto_update,
             custom_css_on: c.custom_css_on,
             custom_css: c.custom_css.into_iter().map(Into::into).collect(),
             custom_page_on: c.custom_page_on,
@@ -336,6 +342,8 @@ impl From<ClientConfigDto> for ClientConfig {
             motd_server: c.motd_server,
             lock_instance: c.lock_instance,
             custom_home: c.custom_home,
+            custom_home_url: c.custom_home_url,
+            custom_home_auto_update: c.custom_home_auto_update,
             custom_css_on: c.custom_css_on,
             custom_css: c.custom_css.into_iter().map(Into::into).collect(),
             custom_page_on: c.custom_page_on,
@@ -494,6 +502,8 @@ impl From<GuiConfig> for GuiConfigDto {
                 lock_instance: c.client.lock_instance,
                 lock_client: crate::client_lock::locked(),
                 custom_home: c.client.custom_home,
+                custom_home_url: c.client.custom_home_url,
+                custom_home_auto_update: c.client.custom_home_auto_update,
                 custom_css_on: c.client.custom_css_on,
                 custom_css: c.client.custom_css.into_iter().map(Into::into).collect(),
                 custom_page_on: c.client.custom_page_on,
@@ -589,6 +599,8 @@ impl From<GuiConfigDto> for GuiConfig {
                 motd_server: d.client.motd_server,
                 lock_instance: d.client.lock_instance,
                 custom_home: d.client.custom_home,
+                custom_home_url: d.client.custom_home_url,
+                custom_home_auto_update: d.client.custom_home_auto_update,
                 custom_css_on: d.client.custom_css_on,
                 custom_css: d.client.custom_css.into_iter().map(Into::into).collect(),
                 custom_page_on: d.client.custom_page_on,

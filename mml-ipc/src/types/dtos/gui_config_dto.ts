@@ -67,6 +67,8 @@ export type ClientConfigDto = {
   lockInstance: string,
   lockClient: boolean,
   customHome: boolean,
+  customHomeUrl: string,
+  customHomeAutoUpdate: boolean,
   customCssOn: boolean,
   customCss: CustomCssItemDto[],
   customPageOn: boolean,

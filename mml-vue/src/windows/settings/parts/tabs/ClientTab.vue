@@ -13,6 +13,7 @@ import InstanceSelect from "../../../../components/InstanceSelect.vue";
 import NumberStepper from "../../../../components/ui/NumberStepper.vue";
 import SettingsGroup from "../SettingsGroup.vue";
 import { selectedInstance } from "../../../../lib/settings";
+import { customHomeUpdate, manualCustomHomeUpdate } from "../../../../lib/customHomeUpdate";
 import { useModalKeys } from "../../../../composables/useModalKeys";
 import { openWindow } from "../../../../windows/windowManager";
 import type { useSettingsClient } from "../../composables/useSettingsClient";
@@ -75,6 +76,16 @@ const {
   setClientLock,
   clearClientLock,
 } = props.settings;
+
+/**
+ * 点「立即检查」：输入框是 change 才落盘，先提交地址，再拉清单。
+ * 有更新时全局升级弹窗自己开始下载，没有更新只弹一句"已是最新"。
+ */
+async function checkCustomHomeUpdate() {
+  client.value.customHomeUrl = client.value.customHomeUrl.trim();
+  await applyClient();
+  await manualCustomHomeUpdate();
+}
 
 /**
  * 实例锁定下拉的选项
@@ -306,13 +317,36 @@ watch(lockServerError, async (msg) => {
       <BaseSwitch v-model="client.customHome" @update:model-value="applyClient" />
     </div>
     <div class="custom-home-row">
-      <BaseButton size="sm" :disabled="importingCustomHome" @click="importCustomHome">
+      <BaseButton size="sm" :disabled="importingCustomHome || customHomeUpdate.phase === 'downloading'"
+        @click="importCustomHome">
         {{ t("winSettings.customHomeImport") }}
       </BaseButton>
-      <BaseButton size="sm" variant="danger" :disabled="!customHome?.installed" @click="removeCustomHome">
+      <BaseButton size="sm" variant="danger"
+        :disabled="!customHome?.installed || customHomeUpdate.phase === 'downloading'" @click="removeCustomHome">
         {{ t("winSettings.customHomeRemove") }}
       </BaseButton>
       <span class="custom-home-state">{{ customHomeState }}</span>
+    </div>
+
+    <!-- 网络升级：服务器包可以只带地址，玩家端按它拉包；地址落盘后才允许点拉取 -->
+    <label class="field-label" for="set-custom-home-url">{{ t("winSettings.customHomeUrl") }}</label>
+    <div class="path-row">
+      <input id="set-custom-home-url" v-model="client.customHomeUrl" class="field-input" spellcheck="false"
+        autocomplete="off" :placeholder="t('winSettings.customHomeUrlPlaceholder')" @change="applyClient" />
+      <BaseButton size="sm" :disabled="customHomeUpdate.phase === 'downloading' || !client.customHomeUrl.trim()"
+        @click="checkCustomHomeUpdate">
+        {{ customHomeUpdate.phase === "downloading" ? t("winSettings.customHomeUpdating") : t("winSettings.customHomeUpdate") }}
+      </BaseButton>
+    </div>
+    <p class="field-desc">{{ t("winSettings.customHomeUrlDesc") }}</p>
+
+    <div class="switch-row" :class="{ dim: !client.customHomeUrl.trim() }">
+      <div class="switch-text">
+        <span class="switch-label">{{ t("winSettings.customHomeAutoUpdate") }}</span>
+        <span class="switch-state">{{ t("winSettings.customHomeAutoUpdateDesc") }}</span>
+      </div>
+      <BaseSwitch v-model="client.customHomeAutoUpdate" :disabled="!client.customHomeUrl.trim()"
+        @update:model-value="applyClient" />
     </div>
 
     <!-- 导入中提示：导入只是校验 + 复制压缩包，通常瞬间完成，所以没有进度百分比 -->

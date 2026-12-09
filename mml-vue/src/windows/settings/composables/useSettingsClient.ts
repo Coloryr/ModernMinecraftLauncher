@@ -553,8 +553,10 @@ export function useSettingsClient() {
         client.value.commandNotice = d.commandNotice;
         break;
       case "customHome":
-        // 只把开关恢复成默认；导入的压缩包是用户的东西，恢复默认不动它
+        // 只把开关与网络地址恢复成默认；导入的压缩包是用户的东西，恢复默认不动它
         client.value.customHome = d.customHome;
+        client.value.customHomeUrl = d.customHomeUrl;
+        client.value.customHomeAutoUpdate = d.customHomeAutoUpdate;
         break;
       case "music":
         client.value.musicOn = d.musicOn;

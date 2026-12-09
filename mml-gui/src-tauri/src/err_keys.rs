@@ -241,6 +241,25 @@ pub const THEME_ZIP_UNSUPPORTED: &str = "err.themeZipUnsupported";
 /// 压缩比异常，疑似 zip 炸弹
 pub const THEME_ZIP_RATIO: &str = "err.themeZipRatio";
 
+// ---------- 自定义主页面 ----------
+
+/// 自定义主页面更新清单地址为空
+pub const CUSTOM_HOME_URL_EMPTY: &str = "err.customHomeUrlEmpty";
+/// 自定义主页面更新地址不是 http / https 直链
+pub const CUSTOM_HOME_URL_INVALID: &str = "err.customHomeUrlInvalid";
+/// 下载自定义主页面压缩包失败
+pub const CUSTOM_HOME_DOWNLOAD: &str = "err.customHomeDownload";
+/// 拉取自定义主页面更新清单失败
+pub const CUSTOM_HOME_MANIFEST_FETCH: &str = "err.customHomeManifestFetch";
+/// 更新清单不是合法 JSON，或缺少必需字段
+pub const CUSTOM_HOME_MANIFEST: &str = "err.customHomeManifest";
+/// 更新清单里的 SHA1 不是 40 位十六进制
+pub const CUSTOM_HOME_SHA1: &str = "err.customHomeSha1";
+/// 下载的压缩包 SHA1 与清单不一致
+pub const CUSTOM_HOME_VERIFY: &str = "err.customHomeVerify";
+/// 已有一次自定义主页面升级在跑
+pub const CUSTOM_HOME_UPDATING: &str = "err.customHomeUpdating";
+
 // ---------- 自定义界面 ----------
 
 /// 整页包条目太多或解压后太大，按 zip 炸弹拒绝

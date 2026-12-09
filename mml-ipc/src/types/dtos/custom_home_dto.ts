@@ -16,3 +16,21 @@ export type CustomHomeInfoDto = {
   fileCount: number,
 };
 
+export type CustomHomeUpdateCheckDto = {
+  available: boolean,
+  installed: boolean,
+  version: string,
+  notes: string[],
+  size: number,
+};
+
+export type CustomHomeUpdateProgressDto = {
+  downloaded: number,
+  total: number,
+};
+
+export type CustomHomeUpdateDto = {
+  info: CustomHomeInfoDto,
+  updated: boolean,
+};
+

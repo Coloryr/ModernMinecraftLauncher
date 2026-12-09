@@ -110,6 +110,10 @@ const customUi = ref<CustomUiInfoDto | null>(null);
 const customHome = ref<CustomHomeInfoDto | null>(null);
 /** GUI 配置，导出前检查实例 / 登录方式锁定用 */
 const guiConfig = ref<GuiConfigDto | null>(null);
+/** 自定义主页面可随包带走：本地有包，或只配了网络升级地址（玩家端按地址拉取） */
+const serverHomeAvailable = computed(
+  () => !!customHome.value?.installed || !!(guiConfig.value?.client.customHomeUrl ?? "").trim(),
+);
 /** 没锁实例或登录方式时的询问弹窗 */
 const lockWarnOpen = ref(false);
 /** 服务器包多选的实例 uuid，按实例列表顺序 */
@@ -1000,9 +1004,9 @@ onBeforeUnmount(() => {
                   :disabled="busy || !serverOptions.guiConfig || !customUi?.css.length" />
                 {{ t("winExport.serverCustomCss") }}
               </label>
-              <label class="check-row flex cursor-pointer items-center gap-2 text-body" :class="{ 'is-disabled': !serverOptions.guiConfig || !customHome?.installed }">
+              <label class="check-row flex cursor-pointer items-center gap-2 text-body" :class="{ 'is-disabled': !serverOptions.guiConfig || !serverHomeAvailable }">
                 <input v-model="serverOptions.home" type="checkbox"
-                  :disabled="busy || !serverOptions.guiConfig || !customHome?.installed" />
+                  :disabled="busy || !serverOptions.guiConfig || !serverHomeAvailable" />
                 {{ t("winExport.serverCustomHome") }}
               </label>
             </div>

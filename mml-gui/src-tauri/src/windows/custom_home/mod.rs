@@ -11,6 +11,8 @@
 //! | [`custom_home_import`] | 导入 zip：校验入口后原子替换 `home`，并重开句柄 |
 //! | [`HomeArchive`] | 常驻的只读句柄，`BaseArchive` 内部用 `Mutex`，逐条目读取 |
 //! | [`custom_home_status`] | 现算状态：zip 的 mtime 即破缓存版本号，磁盘上不存派生状态 |
+//! | [`remote::custom_home_check`] | 拉更新清单、比 SHA1，只回答"有没有新版本"，不下载 zip |
+//! | [`remote::custom_home_update`] | 按清单下载 zip，校验 SHA1 后原子替换并重开句柄，进度发给调用窗口 |
 //! | [`custom_home_remove`] | 删除 zip 并释放句柄 |
 //! | [`custom_home_open_dir`] | 在文件管理器里定位压缩包，便于服主替换 / 备份 |
 //! | [`url_custom_home`] | `mml-home` 协议 handler，路径穿越防护的唯一强制安全项 |
@@ -31,6 +33,7 @@ use std::{
 use tauri::{AppHandle, Emitter};
 
 use crate::dtos::CustomHomeInfoDto;
+use crate::err_keys;
 use crate::listens;
 use crate::windows::theme::{self, ThemeInfo, ThemeKind};
 
@@ -110,7 +113,7 @@ fn zip_version(zip: &Path) -> String {
 ///
 /// 已导入情况、启用开关、类型与主题元数据、入口 / 脚本 / 样式 URL、
 /// 内容版本号与包内文件数
-fn current_info() -> CustomHomeInfoDto {
+pub(super) fn current_info() -> CustomHomeInfoDto {
     let zip = zip_path();
     let handle = open_handle();
     // 句柄能读出来才算「已导入」：包损坏 / 没有入口页时这里就是 false，主窗口会回落
@@ -207,6 +210,14 @@ pub async fn custom_home_import(app: AppHandle, path: String) -> Result<CustomHo
 /// 删除文件失败返回 IO 错误信息
 #[gui_macros::command]
 pub fn custom_home_remove(app: AppHandle) -> Result<(), String> {
+    // 网络升级正在下载 / 替换：删了也会被它重新写回来，直接拒绝
+    if remote::is_updating() {
+        return Err(err_keys::CUSTOM_HOME_UPDATING.to_string());
+    }
+    // 与导入 / 网络升级共用写锁：升级正在替换时不能把目标文件抽走
+    let _guard = archive::WRITE
+        .lock()
+        .map_err(|_| err_keys::CUSTOM_HOME_UPDATING.to_string())?;
     let zip = zip_path();
     if zip.exists() {
         std::fs::remove_file(&zip).map_err(|err| err.to_string())?;
@@ -237,5 +248,11 @@ pub fn custom_home_open_dir() -> Result<(), String> {
     mml_sys::open_helper::open_file(&target);
     Ok(())
 }
+
+// ================= 网络升级 =================
+//
+// 清单拉取、SHA1 校验、下载进度与替换都在 `remote`，命令仍属于 custom_home 组。
+
+pub(crate) mod remote;
 
 // ================= mml-home 协议 =================

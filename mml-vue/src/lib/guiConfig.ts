@@ -243,6 +243,10 @@ export interface ClientConfig {
   lockClient: boolean;
   /** 自定义主页面：启用后主窗口的启动器主页换成导入的页面 */
   customHome: boolean;
+  /** 自定义主页面更新清单地址：清单 JSON 的直链，空串表示不联网升级 */
+  customHomeUrl: string;
+  /** 自定义主页面：启动时按清单检查并拉取新包；关掉后仍会在本地没包时检查一次 */
+  customHomeAutoUpdate: boolean;
   /** 自定义 CSS 总开关；关闭后已安装的样式保留但不生效 */
   customCssOn: boolean;
   /** 已安装的自定义 CSS，顺序即注入顺序 */
@@ -515,6 +519,9 @@ export function defaultConfig(): GuiConfig {
       lockInstance: readString(KEYS.lockInstance),
       lockClient: false,
       customHome: readFlag(KEYS.customHome),
+      // 网络升级地址只认 gui_config，前端不给本地兜底；自动升级默认开，配了地址就生效
+      customHomeUrl: "",
+      customHomeAutoUpdate: true,
       // 自定义界面的开关与条目只认 gui_config，前端不给本地兜底
       customCssOn: false,
       customCss: [],

@@ -16,37 +16,49 @@ export interface BlockTextures {
 /** 占位用的方块：原版草方块，与实例列表的占位图同一块 */
 export const PLACEHOLDER_BLOCK_ID = "minecraft:grass_block";
 
-/** 年度报告底图用的方块：草方块做地表、泥土与石头做剖面、原木与树叶做树、羊毛做云 */
+/** 年度报告底图用的方块：草方块做地表、石头与深板岩做剖面、原木与树叶做树 */
 export const WORLD_BLOCK_IDS = {
   /** 地表草方块 */
   grass: "minecraft:grass_block",
   /** 地表下第一层 */
   dirt: "minecraft:dirt",
-  /** 更深处 */
+  /** 更深处的整片石头 */
   stone: "minecraft:stone",
-  /** 石头里的砾石团 */
-  gravel: "minecraft:gravel",
-  /** 最深处 */
+  /** 石头里的闪长岩团 */
+  diorite: "minecraft:diorite",
+  /** 石头里的花岗岩团 */
+  granite: "minecraft:granite",
+  /** 石头里的安山岩团 */
+  andesite: "minecraft:andesite",
+  /** 石头下面的深板岩 */
   deepslate: "minecraft:deepslate",
-  /** 树干 */
+  /** 橡木树干 */
   log: "minecraft:oak_log",
-  /** 树冠 */
+  /** 橡木树冠 */
   leaves: "minecraft:oak_leaves",
-  /** 沙滩 */
+  /** 白桦树干 */
+  birchLog: "minecraft:birch_log",
+  /** 白桦树冠 */
+  birchLeaves: "minecraft:birch_leaves",
+  /** 湖底与水边的沙滩 */
   sand: "minecraft:sand",
   /** 水 */
   water: "minecraft:water",
   /** 煤 */
   coal: "minecraft:coal_ore",
+  /** 铜 */
+  copper: "minecraft:copper_ore",
   /** 铁 */
   iron: "minecraft:iron_ore",
   /** 金 */
   gold: "minecraft:gold_ore",
   /** 红石 */
   redstone: "minecraft:redstone_ore",
+  /** 青金石 */
+  lapis: "minecraft:lapis_ore",
   /** 钻石 */
   diamond: "minecraft:diamond_ore",
-  /** 最底下两行基岩 */
+  /** 最底下几行基岩 */
   bedrock: "minecraft:bedrock",
 } as const;
 

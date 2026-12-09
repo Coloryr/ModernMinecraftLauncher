@@ -25,6 +25,7 @@ import {
   openInstanceDir,
 } from "../../lib/api";
 import { commands } from "../../lib/bindings";
+import { autoCheckCustomHomeUpdate } from "../../lib/customHomeUpdate";
 import { loadGuiConfig, saveGuiConfig, startupIsFresh, type ClientConfig } from "../../lib/guiConfig";
 import { locale, t, tErr } from "../../lib/i18n";
 import { ISSUES_URL } from "../../lib/links";
@@ -1581,6 +1582,8 @@ const clientConfig = ref<ClientConfig>({
   lockInstance: "",
   lockClient: false,
   customHome: false,
+  customHomeUrl: "",
+  customHomeAutoUpdate: true,
   customCssOn: false,
   customCss: [],
   customPageOn: false,
@@ -2028,6 +2031,10 @@ async function doInit() {
     await langReady;
     await oldDataReady;
     closeSplash();
+    // 自定义主页面网络升级：配置、主页状态与 HTTP 客户端都就绪后再检查，
+    // 有更新会弹升级窗口；失败只当没检查过，不挡启动
+    const cfg = await configReady.catch(() => null);
+    void autoCheckCustomHomeUpdate(cfg?.client ?? null);
     // 启动后异步探测云同步服务器，离线只提示，不挡启动
     void testCloudServers();
     // 启动参数（命令行 / 协议）留到实例表就绪之后再执行

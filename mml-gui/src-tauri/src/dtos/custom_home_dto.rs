@@ -34,3 +34,39 @@ pub struct CustomHomeInfoDto {
     /// 包内文件数，不含目录条目
     pub file_count: u32,
 }
+
+/// 网络升级清单的检查结果，`custom_home_check` 的返回值
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomHomeUpdateCheckDto {
+    /// 清单里的 SHA1 与本地压缩包是否不同；本地没有包也算有更新
+    pub available: bool,
+    /// 本地是否已有能用的包；自动升级关掉时用它决定要不要做首次安装
+    pub installed: bool,
+    /// 清单里的版本号，空串表示没写
+    pub version: String,
+    /// 更新说明，清单里的字符串按行拆开或直接给数组
+    pub notes: Vec<String>,
+    /// 新包大小，单位字节；清单没写时为 0，进度改用响应头
+    pub size: u64,
+}
+
+/// 网络升级下载进度，`custom-home-update-progress` 事件负载
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomHomeUpdateProgressDto {
+    /// 已下载字节数
+    pub downloaded: u64,
+    /// 总字节数；服务器没给 Content-Length、清单也没写大小时为 0
+    pub total: u64,
+}
+
+/// 网络升级结果，`custom_home_update` 的返回值
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomHomeUpdateDto {
+    /// 升级后的状态；没有更新时就是当前状态
+    pub info: CustomHomeInfoDto,
+    /// 是否真的替换了压缩包；清单 SHA1 与本地一致时为 false
+    pub updated: bool,
+}

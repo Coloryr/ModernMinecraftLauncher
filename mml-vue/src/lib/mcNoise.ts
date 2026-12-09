@@ -59,3 +59,52 @@ export function noise2(x: number, y: number, seed: number): number {
   const d = hash2(xi + 1, yi + 1, seed);
   return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
+
+/**
+ * 一维 Perlin 梯度噪声：与游戏地形用的是同一类噪声
+ *
+ * 格点上取随机梯度，格内按五次曲线插值，输出连续且有正负。
+ *
+ * - `x`: 采样坐标，单位格
+ * - `seed`: 种子
+ *
+ * # 返回值
+ *
+ * -1 到 1 之间的小数
+ */
+export function perlin1(x: number, seed: number): number {
+  const xi = Math.floor(x);
+  const xf = x - xi;
+  // 五次平滑：一阶、二阶导数在格点上都连续，山脊不会出现折角
+  const u = xf * xf * xf * (xf * (xf * 6 - 15) + 10);
+  const g0 = hash2(xi, 0, seed) * 2 - 1;
+  const g1 = hash2(xi + 1, 0, seed) * 2 - 1;
+  const v0 = g0 * xf;
+  const v1 = g1 * (xf - 1);
+  return v0 + (v1 - v0) * u;
+}
+
+/**
+ * 多倍频 Perlin 叠加：一层大起伏上叠几层小起伏，地形才有主坡也有碎坡
+ *
+ * - `x`: 采样坐标，单位格
+ * - `seed`: 种子
+ * - `octaves`: 叠几层，缺省 4
+ *
+ * # 返回值
+ *
+ * -1 到 1 之间的小数
+ */
+export function fbm1(x: number, seed: number, octaves = 4): number {
+  let sum = 0;
+  let norm = 0;
+  let amp = 1;
+  let freq = 1;
+  for (let i = 0; i < octaves; i += 1) {
+    sum += perlin1(x * freq, seed + i * 1013) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return sum / norm;
+}

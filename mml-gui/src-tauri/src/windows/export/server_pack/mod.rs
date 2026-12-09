@@ -151,6 +151,12 @@ pub(super) fn export_pack(
     let home = crate::windows::custom_home::zip_path();
     let home_on = options.home && home.is_file();
     let mut ui = gui_config::get();
+    // 服务器可以只带地址：玩家首次启动按它拉包，不必把整个 zip 塞进包。
+    // 没勾自定义主页面时连地址一起清掉，别把导出者配的地址带出去
+    let home_remote = options.home && !ui.client.custom_home_url.trim().is_empty();
+    if !options.home {
+        ui.client.custom_home_url.clear();
+    }
     let mut css_packages = Vec::new();
     if options.css {
         for item in &ui.client.custom_css {
@@ -179,7 +185,7 @@ pub(super) fn export_pack(
     ui.client
         .custom_css
         .retain(|item| options.css && crate::windows::custom_ui::css_package(&item.id).is_file());
-    ui.client.custom_home = options.home && home_on;
+    ui.client.custom_home = options.home && (home_on || home_remote);
     ui.client.custom_page_on = options.page && page_on;
     // 导出仍只带选中的那一份，落成旧的单包名；导入端升级逻辑会把它收进 pages/
     ui.client.custom_pages.clear();

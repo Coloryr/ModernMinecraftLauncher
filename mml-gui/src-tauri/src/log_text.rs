@@ -479,6 +479,50 @@ pub enum LogText {
         /// 失败原因
         error: String,
     },
+    /// 自定义主页面开始下载新包
+    CustomHomeUpdateStart {
+        /// 清单里的版本号，空串表示没写
+        version: String,
+    },
+    /// 自定义主页面网络升级完成
+    CustomHomeUpdateSuccess {
+        /// 新包的版本；包没写 theme.json 的版本时为空串
+        version: String,
+    },
+    /// 自定义主页面网络升级拿到空响应
+    CustomHomeUpdateEmpty,
+    /// 自定义主页面网络升级拿到的包超过体积上限
+    CustomHomeUpdateTooLarge {
+        /// 响应体字节数
+        bytes: u64,
+    },
+    /// 自定义主页面网络升级下载失败
+    CustomHomeUpdateFailed {
+        /// 失败原因
+        error: String,
+    },
+    /// 自定义主页面更新清单拉取失败
+    CustomHomeManifestFailed {
+        /// 失败原因
+        error: String,
+    },
+    /// 自定义主页面更新清单解析失败
+    CustomHomeManifestInvalid {
+        /// 失败原因
+        error: String,
+    },
+    /// 自定义主页面网络升级的 SHA1 与清单不一致
+    CustomHomeSha1Mismatch {
+        /// 清单里写的 SHA1
+        expected: String,
+        /// 下载下来的 SHA1
+        actual: String,
+    },
+    /// 自定义主页面网络升级地址为空或协议不对
+    CustomHomeUrlInvalid {
+        /// 设置里填的原始地址，空串表示没填
+        url: String,
+    },
     /// 自定义界面压缩包里没有入口文件
     CustomUiArchiveMissing {
         /// 入口文件名
@@ -1039,6 +1083,43 @@ impl LogText {
             LogText::ArchiveOpenFailed { error } => {
                 format!("[custom_home] 打开压缩包失败：{error}")
             }
+            LogText::CustomHomeUpdateStart { version } => {
+                if version.is_empty() {
+                    String::from("[custom_home] 开始下载自定义主页面新包")
+                } else {
+                    format!("[custom_home] 开始下载自定义主页面新包：{version}")
+                }
+            }
+            LogText::CustomHomeUpdateSuccess { version } => {
+                if version.is_empty() {
+                    String::from("[custom_home] 自定义主页面已升级")
+                } else {
+                    format!("[custom_home] 自定义主页面已升级：{version}")
+                }
+            }
+            LogText::CustomHomeUpdateEmpty => String::from("[custom_home] 网络升级拿到空响应"),
+            LogText::CustomHomeUpdateTooLarge { bytes } => {
+                format!("[custom_home] 网络升级的压缩包超过上限：{bytes} 字节")
+            }
+            LogText::CustomHomeUpdateFailed { error } => {
+                format!("[custom_home] 网络升级失败：{error}")
+            }
+            LogText::CustomHomeManifestFailed { error } => {
+                format!("[custom_home] 更新清单拉取失败：{error}")
+            }
+            LogText::CustomHomeManifestInvalid { error } => {
+                format!("[custom_home] 更新清单解析失败：{error}")
+            }
+            LogText::CustomHomeSha1Mismatch { expected, actual } => {
+                format!("[custom_home] 下载包的 SHA1 与清单不一致：期望 {expected}，实际 {actual}")
+            }
+            LogText::CustomHomeUrlInvalid { url } => {
+                if url.is_empty() {
+                    String::from("[custom_home] 网络升级地址为空")
+                } else {
+                    format!("[custom_home] 网络升级地址不合法：{url}")
+                }
+            }
             LogText::CustomUiArchiveMissing { name } => {
                 format!("[custom_ui] 压缩包里没有 {name}")
             }
@@ -1440,6 +1521,45 @@ impl LogText {
             }
             LogText::ArchiveOpenFailed { error } => {
                 format!("[custom_home] failed to open the archive: {error}")
+            }
+            LogText::CustomHomeUpdateStart { version } => {
+                if version.is_empty() {
+                    String::from("[custom_home] downloading the new home page archive")
+                } else {
+                    format!("[custom_home] downloading the new home page archive: {version}")
+                }
+            }
+            LogText::CustomHomeUpdateSuccess { version } => {
+                if version.is_empty() {
+                    String::from("[custom_home] the home page was upgraded")
+                } else {
+                    format!("[custom_home] the home page was upgraded: {version}")
+                }
+            }
+            LogText::CustomHomeUpdateEmpty => {
+                String::from("[custom_home] the network upgrade got an empty response")
+            }
+            LogText::CustomHomeUpdateTooLarge { bytes } => {
+                format!("[custom_home] the downloaded archive is too large: {bytes} bytes")
+            }
+            LogText::CustomHomeUpdateFailed { error } => {
+                format!("[custom_home] network upgrade failed: {error}")
+            }
+            LogText::CustomHomeManifestFailed { error } => {
+                format!("[custom_home] failed to fetch the update manifest: {error}")
+            }
+            LogText::CustomHomeManifestInvalid { error } => {
+                format!("[custom_home] invalid update manifest: {error}")
+            }
+            LogText::CustomHomeSha1Mismatch { expected, actual } => {
+                format!("[custom_home] SHA1 mismatch: expected {expected}, got {actual}")
+            }
+            LogText::CustomHomeUrlInvalid { url } => {
+                if url.is_empty() {
+                    String::from("[custom_home] the network upgrade URL is empty")
+                } else {
+                    format!("[custom_home] invalid network upgrade URL: {url}")
+                }
             }
             LogText::CustomUiArchiveMissing { name } => {
                 format!("[custom_ui] the archive has no {name}")

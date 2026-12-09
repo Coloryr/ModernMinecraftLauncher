@@ -30,6 +30,7 @@ import { setModpackFallbackToast, useModpackStatus } from "./lib/modpackTasks";
 import { initMusic } from "./lib/music";
 import { useResourceStatus } from "./lib/resourceTasks";
 import { initJavaTasks, javaTasks } from "./lib/javaTasks";
+import { initCustomHomeUpdate } from "./lib/customHomeUpdate";
 import AppToast from "./components/ui/AppToast.vue";
 import AppErrorDialog from "./components/ui/AppErrorDialog.vue";
 import UpgradeOverlay from "./components/UpgradeOverlay.vue";
@@ -47,6 +48,7 @@ import ServerPackUpdateModal from "./components/ServerPackUpdateModal.vue";
 import ServerPackModsModal from "./components/ServerPackModsModal.vue";
 import LaunchCancelModal from "./components/LaunchCancelModal.vue";
 import GamepadAsmModal from "./components/GamepadAsmModal.vue";
+import CustomHomeUpdateDialog from "./components/CustomHomeUpdateDialog.vue";
 
 /** 下载管理：既是可切换的窗口页，也会在单窗口模式下当悬浮弹窗用（下面单独渲染一份） */
 const DownloadWindow = defineAsyncComponent(() => import("./windows/download/DownloadWindow.vue"));
@@ -205,6 +207,8 @@ onMounted(async () => {
   unsubJavaStatus = await initJavaTasks();
   // 自定义音乐：读一遍配置，配了就起播（自动播放被拦时停在未播放，等标题栏那枚按钮）
   unsubMusic = await initMusic();
+  // 自定义主页面网络升级的下载进度：只收本窗口发起的那次，后端用 emit_to 定向发
+  await initCustomHomeUpdate();
 });
 
 onUnmounted(() => {
@@ -274,6 +278,8 @@ const closeAskButton = computed(() =>
          下载窗口 / 下载管理弹窗之上不显示 -->
     <JavaInstallPopup v-if="showJavaInstallPopup" :tasks="javaTasks"
       @close="closeJavaPopup" />
+    <!-- 自定义主页面升级：更新说明 + 下载进度，完成后再提示重启 -->
+    <CustomHomeUpdateDialog />
     <!-- 全局轻提示（所有窗口统一）：只用于成功 / 状态提示，错误一律走下面的弹窗 -->
     <AppToast />
     <!-- 全局错误弹窗（所有窗口统一）：错误提示必须让用户看到并确认 -->

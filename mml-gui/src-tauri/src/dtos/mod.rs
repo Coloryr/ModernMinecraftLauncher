@@ -60,7 +60,9 @@ pub use config_dto::{
     BytesSliceDto, ChunkFindDto, ConfigHunkDto, ConfigNbtDto, ConfigTextDto, FileItemDto,
     FileItemType, McaChunkDto, NbtEditDto, NbtKindDto, NbtNodeDto, NbtOpDto,
 };
-pub use custom_home_dto::CustomHomeInfoDto;
+pub use custom_home_dto::{
+    CustomHomeInfoDto, CustomHomeUpdateCheckDto, CustomHomeUpdateDto, CustomHomeUpdateProgressDto,
+};
 pub use custom_ui_dto::{CustomUiCssDto, CustomUiInfoDto, CustomUiPageDto};
 pub use download_dto::{
     DownloadItemEvent, DownloadStatusDto, DownloadTaskDto, DownloadTaskEvent, DownloadThreadDto,
