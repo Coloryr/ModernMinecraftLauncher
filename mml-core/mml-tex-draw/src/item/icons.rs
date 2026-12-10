@@ -1,5 +1,5 @@
-//! 26.3 物品创造分组表：生成脚本从 CreativeModeTabs.class 反编译源一次性提取，
-//! 26.3增量更新，提交后可手工维护。每行：物品ID、itemGroup lang键尾段。
+//! 26.4 物品创造分组表：生成脚本从 CreativeModeTabs.class 反编译源一次性提取，
+//! 26.4增量更新，提交后可手工维护。每行：物品ID、itemGroup lang键尾段。
 //! 同一物品出现在多个分组时取靠前的，创造栏里它在两个分组都出现。
 
 /// 每项：物品ID、创造分组
@@ -359,6 +359,9 @@ pub const ITEM_ICONS: &[(&str, &str)] = &[
     ("host_armor_trim_smithing_template", "ingredients"),
     ("howl_pottery_sherd", "ingredients"),
     ("ice", "natural"),
+    ("ice_ball", "combat"),
+    ("ice_crystal", "natural"),
+    ("icicle", "natural"),
     ("infested_chiseled_stone_bricks", "functional"),
     ("infested_cobblestone", "functional"),
     ("infested_cracked_stone_bricks", "functional"),
@@ -483,6 +486,7 @@ pub const ITEM_ICONS: &[(&str, &str)] = &[
     ("music_disc_creator", "tools"),
     ("music_disc_creator_music_box", "tools"),
     ("music_disc_far", "tools"),
+    ("music_disc_flurry", "tools"),
     ("music_disc_lava_chicken", "tools"),
     ("music_disc_mall", "tools"),
     ("music_disc_mellohi", "tools"),

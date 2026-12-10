@@ -28,6 +28,8 @@ pub struct WorldgenDataPack {
     pub noises: HashMap<String, NoiseParamsJson>,
     /// `density_function/*.json` 节点表，键如 `minecraft:overworld/sloped_cheese`
     pub density_functions: HashMap<String, DfJson>,
+    /// 新版材质规则展开后的规则树；老版数据只看 `surface_rule`
+    pub material_rule: Option<super::surface::SurfaceRuleJson>,
 }
 
 impl WorldgenDataPack {
@@ -43,23 +45,40 @@ impl WorldgenDataPack {
         let mut density_functions = HashMap::new();
 
         // 从已知引用出发做递归按需加载，无需遍历全量条目
-        let mut df_queue: Vec<DfJson> = vec![
-            overworld.noise_router.barrier.clone(),
-            overworld.noise_router.fluid_level_floodedness.clone(),
-            overworld.noise_router.fluid_level_spread.clone(),
-            overworld.noise_router.lava.clone(),
-            overworld.noise_router.temperature.clone(),
-            overworld.noise_router.vegetation.clone(),
-            overworld.noise_router.continents.clone(),
-            overworld.noise_router.erosion.clone(),
-            overworld.noise_router.depth.clone(),
-            overworld.noise_router.ridges.clone(),
-            overworld.noise_router.preliminary_surface_level.clone(),
-            overworld.noise_router.final_density.clone(),
-            overworld.noise_router.vein_toggle.clone(),
-            overworld.noise_router.vein_ridged.clone(),
-            overworld.noise_router.vein_gap.clone(),
-        ];
+        let router = &overworld.noise_router;
+        let mut df_queue: Vec<DfJson> = [
+            router.barrier.as_ref(),
+            router.fluid_level_floodedness.as_ref(),
+            router.fluid_level_spread.as_ref(),
+            router.lava.as_ref(),
+            router.temperature.as_ref(),
+            router.vegetation.as_ref(),
+            router.continents.as_ref(),
+            router.erosion.as_ref(),
+            router.depth.as_ref(),
+            router.ridges.as_ref(),
+            router.preliminary_surface_level.as_ref(),
+            router.final_density.as_ref(),
+            router.vein_toggle.as_ref(),
+            router.vein_ridged.as_ref(),
+            router.vein_gap.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect();
+        // 新版把含水层参数单独放一块，里面的密度函数也要按需加载
+        if let Some(aquifers) = &overworld.aquifers {
+            for node in [
+                &aquifers.barrier,
+                &aquifers.fluid_level_floodedness,
+                &aquifers.fluid_level_spread,
+                &aquifers.lava,
+                &aquifers.surface_level,
+            ] {
+                df_queue.push(node.clone());
+            }
+        }
 
         while let Some(node) = df_queue.pop() {
             collect_refs_and_load(
@@ -94,10 +113,17 @@ impl WorldgenDataPack {
             ensure_noise(extra_noise, archive, &mut noises)?;
         }
 
+        // 新版材质规则：在这里就展开成规则树，切片阶段直接拿来求值
+        let material_rule = match &overworld.material_rule {
+            Some(id) => Some(super::surface::MaterialRuleLoader::new(archive).load_rule(id)?),
+            None => None,
+        };
+
         Ok(Self {
             overworld,
             noises,
             density_functions,
+            material_rule,
         })
     }
 }
@@ -167,6 +193,7 @@ fn collect_refs_and_load(
             | DfObjectJson::QuarterNegative { argument }
             | DfObjectJson::Squeeze { argument }
             | DfObjectJson::Invert { argument }
+            | DfObjectJson::Negate { argument }
             | DfObjectJson::BlendDensity { argument }
             | DfObjectJson::FlatCache { argument }
             | DfObjectJson::Cache2d { argument }
@@ -174,8 +201,28 @@ fn collect_refs_and_load(
             | DfObjectJson::Interpolated { argument } => {
                 collect_refs_and_load(argument, archive, noises, dfs, queue)?;
             }
+            DfObjectJson::Cache { input } | DfObjectJson::Upscale { input } => {
+                collect_refs_and_load(input, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::Lerp {
+                alpha,
+                first,
+                second,
+            } => {
+                collect_refs_and_load(alpha, archive, noises, dfs, queue)?;
+                collect_refs_and_load(first, archive, noises, dfs, queue)?;
+                collect_refs_and_load(second, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::IntervalSelect { input, functions } => {
+                collect_refs_and_load(input, archive, noises, dfs, queue)?;
+                for item in functions {
+                    collect_refs_and_load(item, archive, noises, dfs, queue)?;
+                }
+            }
             DfObjectJson::Add { argument1, argument2 }
+            | DfObjectJson::Sub { argument1, argument2 }
             | DfObjectJson::Mul { argument1, argument2 }
+            | DfObjectJson::Div { argument1, argument2 }
             | DfObjectJson::Min { argument1, argument2 }
             | DfObjectJson::Max { argument1, argument2 } => {
                 collect_refs_and_load(argument1, archive, noises, dfs, queue)?;
@@ -229,8 +276,10 @@ fn collect_refs_and_load(
             }
             DfObjectJson::OldBlendedNoise { .. }
             | DfObjectJson::YClampedGradient { .. }
+            | DfObjectJson::Gradient { .. }
             | DfObjectJson::BlendAlpha {}
             | DfObjectJson::BlendOffset {}
+            | DfObjectJson::Beardifier {}
             | DfObjectJson::EndIslands {} => {}
         },
     }
@@ -253,14 +302,51 @@ fn collect_spline_refs(
     Ok(())
 }
 
-/// 噪声 JSON 参数
+/// 噪声 JSON 参数：老版是 `firstOctave` + `amplitudes`，新版拆成基准振幅与倍频修饰
 #[derive(Debug, Clone, Deserialize)]
 pub struct NoiseParamsJson {
-    /// 起始倍频
-    #[serde(rename = "firstOctave")]
-    pub first_octave: i32,
-    /// 各倍频振幅
-    pub amplitudes: Vec<f64>,
+    /// 老版起始倍频
+    #[serde(rename = "firstOctave", default)]
+    pub first_octave: Option<i32>,
+    /// 老版各倍频振幅
+    #[serde(default)]
+    pub amplitudes: Option<Vec<f64>>,
+    /// 新版起始倍频
+    #[serde(rename = "base_octave", default)]
+    pub base_octave: Option<i32>,
+    /// 新版倍频振幅修饰，按基准振幅缩放
+    #[serde(default)]
+    pub amplitude_modifiers: Option<Vec<f64>>,
+    /// 新版基准振幅
+    #[serde(default)]
+    pub base_amplitude: Option<f64>,
+    /// 新版倍频层数
+    #[serde(default)]
+    pub octave_count: Option<usize>,
+}
+
+impl NoiseParamsJson {
+    /// 起始倍频：新版叫 `base_octave`
+    pub fn first_octave(&self) -> i32 {
+        self.first_octave
+            .or(self.base_octave)
+            .unwrap_or(0)
+    }
+
+    /// 各倍频振幅：新版把基准振幅拆了出来，这里乘回去
+    pub fn amplitudes(&self) -> Vec<f64> {
+        if let Some(list) = &self.amplitudes {
+            return list.clone();
+        }
+        // 只写 base_octave / base_amplitude 的噪声只有一个倍频，振幅就是基准振幅
+        let modifiers = self
+            .amplitude_modifiers
+            .clone()
+            .unwrap_or_else(|| vec![1.0]);
+        let count = self.octave_count.unwrap_or(modifiers.len()).min(modifiers.len());
+        let base = self.base_amplitude.unwrap_or(1.0);
+        modifiers.into_iter().take(count).map(|m| m * base).collect()
+    }
 }
 
 /// 维度形状参数
@@ -270,51 +356,133 @@ pub struct NoiseShapeJson {
     pub min_y: i32,
     /// 总高度（主世界为 384）
     pub height: i32,
-    /// 水平噪声单元大小（1 代表 4 格）
+    /// 水平噪声单元大小（1 代表 4 格）；新版数据不写，缺省 1
+    #[serde(default = "default_size_horizontal")]
     pub size_horizontal: i32,
-    /// 垂直噪声单元大小（2 代表 8 格）
+    /// 垂直噪声单元大小（2 代表 8 格）；新版数据不写，缺省 2
+    #[serde(default = "default_size_vertical")]
     pub size_vertical: i32,
 }
 
-/// 方块状态 JSON
-#[derive(Debug, Clone, Deserialize)]
-pub struct BlockStateJson {
-    /// 方块 ID，如 `minecraft:stone`
-    #[serde(rename = "Name")]
-    pub name: String,
+/// 水平噪声单元大小的缺省值
+fn default_size_horizontal() -> i32 {
+    1
 }
 
-/// `noise_settings/*.json` 顶层结构
-#[derive(Debug, Clone, Deserialize)]
-pub struct NoiseSettingsJson {
-    pub noise: NoiseShapeJson,
-    pub sea_level: i32,
-    pub default_block: BlockStateJson,
-    pub default_fluid: BlockStateJson,
-    pub aquifers_enabled: bool,
-    pub ore_veins_enabled: bool,
-    pub noise_router: NoiseRouterJson,
-    pub surface_rule: serde_json::Value,
+/// 垂直噪声单元大小的缺省值
+fn default_size_vertical() -> i32 {
+    2
 }
 
-/// `noise_router` 全部 15 条通道
+/// 开关字段的缺省值：新版数据不再写这两个开关，缺省都开着
+fn default_true() -> bool {
+    true
+}
+
+/// 默认固体方块：26.4 的 overworld.json 不写这个字段
+fn default_block_state() -> BlockStateJson {
+    BlockStateJson::Plain("minecraft:stone".to_string())
+}
+
+/// 默认流体：缺省是水
+fn default_fluid_state() -> BlockStateJson {
+    BlockStateJson::Plain("minecraft:water".to_string())
+}
+
+/// 方块状态 JSON：新版直接写方块 ID，老版是带 `Name` 的对象
 #[derive(Debug, Clone, Deserialize)]
-pub struct NoiseRouterJson {
+#[serde(untagged)]
+pub enum BlockStateJson {
+    /// 纯方块 ID
+    Plain(String),
+    /// 带 `Name` 的对象
+    Object {
+        /// 方块 ID，如 `minecraft:stone`
+        #[serde(rename = "Name")]
+        name: String,
+    },
+}
+
+impl BlockStateJson {
+    /// 取方块 ID
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Plain(name) => name,
+            Self::Object { name } => name,
+        }
+    }
+}
+
+/// 含水层参数：新版从 `noise_router` 拆出来单独一块
+#[derive(Debug, Clone, Deserialize)]
+pub struct AquifersJson {
     pub barrier: DfJson,
     pub fluid_level_floodedness: DfJson,
     pub fluid_level_spread: DfJson,
     pub lava: DfJson,
-    pub temperature: DfJson,
-    pub vegetation: DfJson,
-    pub continents: DfJson,
-    pub erosion: DfJson,
-    pub depth: DfJson,
-    pub ridges: DfJson,
-    pub preliminary_surface_level: DfJson,
-    pub final_density: DfJson,
-    pub vein_toggle: DfJson,
-    pub vein_ridged: DfJson,
-    pub vein_gap: DfJson,
+    pub surface_level: DfJson,
+}
+
+/// `noise_settings/*.json` 顶层结构，新旧格式字段都收下
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseSettingsJson {
+    pub noise: NoiseShapeJson,
+    pub sea_level: i32,
+    /// 默认固体方块；26.4 起不再写这个字段，缺省是石头
+    #[serde(default = "default_block_state")]
+    pub default_block: BlockStateJson,
+    /// 默认流体；缺省是水
+    #[serde(default = "default_fluid_state")]
+    pub default_fluid: BlockStateJson,
+    #[serde(default = "default_true")]
+    pub aquifers_enabled: bool,
+    #[serde(default = "default_true")]
+    pub ore_veins_enabled: bool,
+    pub noise_router: NoiseRouterJson,
+    /// 新版含水层参数
+    #[serde(default)]
+    pub aquifers: Option<AquifersJson>,
+    /// 老版内联地表规则
+    #[serde(default)]
+    pub surface_rule: Option<serde_json::Value>,
+    /// 新版地表材质规则引用，如 `minecraft:overworld`
+    #[serde(default)]
+    pub material_rule: Option<String>,
+}
+
+/// `noise_router` 的通道：新旧格式字段集合不同，全部按可选收
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseRouterJson {
+    #[serde(default)]
+    pub barrier: Option<DfJson>,
+    #[serde(default)]
+    pub fluid_level_floodedness: Option<DfJson>,
+    #[serde(default)]
+    pub fluid_level_spread: Option<DfJson>,
+    #[serde(default)]
+    pub lava: Option<DfJson>,
+    #[serde(default)]
+    pub temperature: Option<DfJson>,
+    #[serde(default)]
+    pub vegetation: Option<DfJson>,
+    #[serde(default)]
+    pub continents: Option<DfJson>,
+    #[serde(default)]
+    pub erosion: Option<DfJson>,
+    #[serde(default)]
+    pub depth: Option<DfJson>,
+    #[serde(default)]
+    pub ridges: Option<DfJson>,
+    #[serde(default)]
+    pub preliminary_surface_level: Option<DfJson>,
+    #[serde(default)]
+    pub final_density: Option<DfJson>,
+    #[serde(default)]
+    pub vein_toggle: Option<DfJson>,
+    #[serde(default)]
+    pub vein_ridged: Option<DfJson>,
+    #[serde(default)]
+    pub vein_gap: Option<DfJson>,
 }
 
 /// 密度函数 JSON 表达
@@ -331,37 +499,85 @@ pub enum DfJson {
 #[serde(tag = "type")]
 pub enum DfObjectJson {
     #[serde(rename = "minecraft:abs")]
-    Abs { argument: DfJson },
+    Abs {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:square")]
-    Square { argument: DfJson },
+    Square {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:cube")]
-    Cube { argument: DfJson },
+    Cube {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:half_negative")]
-    HalfNegative { argument: DfJson },
+    HalfNegative {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:quarter_negative")]
-    QuarterNegative { argument: DfJson },
+    QuarterNegative {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:squeeze")]
-    Squeeze { argument: DfJson },
+    Squeeze {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:invert")]
-    Invert { argument: DfJson },
+    Invert {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
+    #[serde(rename = "minecraft:negate")]
+    Negate {
+        #[serde(alias = "input", alias = "argument")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:add")]
     Add {
+        #[serde(alias = "left")]
         argument1: DfJson,
+        #[serde(alias = "right")]
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:sub")]
+    Sub {
+        #[serde(alias = "left")]
+        argument1: DfJson,
+        #[serde(alias = "right")]
         argument2: DfJson,
     },
     #[serde(rename = "minecraft:mul")]
     Mul {
+        #[serde(alias = "left")]
         argument1: DfJson,
+        #[serde(alias = "right")]
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:div")]
+    Div {
+        #[serde(alias = "left")]
+        argument1: DfJson,
+        #[serde(alias = "right")]
         argument2: DfJson,
     },
     #[serde(rename = "minecraft:min")]
     Min {
+        #[serde(alias = "left")]
         argument1: DfJson,
+        #[serde(alias = "right")]
         argument2: DfJson,
     },
     #[serde(rename = "minecraft:max")]
     Max {
+        #[serde(alias = "left")]
         argument1: DfJson,
+        #[serde(alias = "right")]
         argument2: DfJson,
     },
     #[serde(rename = "minecraft:clamp")]
@@ -369,6 +585,25 @@ pub enum DfObjectJson {
         input: DfJson,
         min: f64,
         max: f64,
+    },
+    #[serde(rename = "minecraft:lerp")]
+    Lerp {
+        alpha: DfJson,
+        first: DfJson,
+        second: DfJson,
+    },
+    #[serde(rename = "minecraft:interval_select")]
+    IntervalSelect {
+        input: DfJson,
+        functions: Vec<DfJson>,
+    },
+    #[serde(rename = "minecraft:gradient")]
+    Gradient {
+        axis: String,
+        from_coordinate: f64,
+        to_coordinate: f64,
+        from_value: f64,
+        to_value: f64,
     },
     #[serde(rename = "minecraft:y_clamped_gradient")]
     YClampedGradient {
@@ -392,9 +627,15 @@ pub enum DfObjectJson {
         y_scale: f64,
     },
     #[serde(rename = "minecraft:shift_a")]
-    ShiftA { argument: String },
+    ShiftA {
+        #[serde(alias = "noise")]
+        argument: String,
+    },
     #[serde(rename = "minecraft:shift_b")]
-    ShiftB { argument: String },
+    ShiftB {
+        #[serde(alias = "noise")]
+        argument: String,
+    },
     #[serde(rename = "minecraft:shifted_noise")]
     ShiftedNoise {
         noise: String,
@@ -432,15 +673,43 @@ pub enum DfObjectJson {
     #[serde(rename = "minecraft:blend_offset")]
     BlendOffset {},
     #[serde(rename = "minecraft:blend_density")]
-    BlendDensity { argument: DfJson },
+    BlendDensity {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
+    #[serde(rename = "minecraft:beardifier")]
+    Beardifier {},
+    #[serde(rename = "minecraft:cache")]
+    Cache {
+        #[serde(alias = "argument")]
+        input: DfJson,
+    },
     #[serde(rename = "minecraft:flat_cache")]
-    FlatCache { argument: DfJson },
+    FlatCache {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:cache_2d")]
-    Cache2d { argument: DfJson },
+    Cache2d {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:cache_once")]
-    CacheOnce { argument: DfJson },
+    CacheOnce {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
     #[serde(rename = "minecraft:interpolated")]
-    Interpolated { argument: DfJson },
+    Interpolated {
+        #[serde(alias = "input")]
+        argument: DfJson,
+    },
+    /// 26.4 起的低分辨率升采样节点，切片管线自己按 4×8 插值，这里直接透传
+    #[serde(rename = "minecraft:upscale")]
+    Upscale {
+        #[serde(alias = "argument")]
+        input: DfJson,
+    },
     #[serde(rename = "minecraft:end_islands")]
     EndIslands {},
 }
@@ -499,6 +768,25 @@ pub enum DfNode {
     Mul(DfId, DfId),
     Min(DfId, DfId),
     Max(DfId, DfId),
+    Sub(DfId, DfId),
+    Div(DfId, DfId),
+    Negate(DfId),
+    Lerp {
+        alpha: DfId,
+        first: DfId,
+        second: DfId,
+    },
+    IntervalSelect {
+        input: DfId,
+        functions: Vec<DfId>,
+    },
+    Gradient {
+        axis: u8,
+        from_coordinate: f64,
+        to_coordinate: f64,
+        from_value: f64,
+        to_value: f64,
+    },
     Clamp(DfId, f64, f64),
     YClampedGradient {
         from_y: i32,
@@ -561,10 +849,14 @@ pub struct CompiledNoiseRouter {
     pub aquifer_random: XoroshiroPositionalRandomFactory,
     pub ore_random: XoroshiroPositionalRandomFactory,
 
-    pub barrier: DfId,
-    pub fluid_level_floodedness: DfId,
-    pub fluid_level_spread: DfId,
-    pub lava: DfId,
+    /// 含水层屏障；新版数据里有，老版在 noise_router 里
+    pub barrier: Option<DfId>,
+    /// 含水层淹没度
+    pub fluid_level_floodedness: Option<DfId>,
+    /// 含水层水位扩张
+    pub fluid_level_spread: Option<DfId>,
+    /// 含水层熔岩判定
+    pub lava: Option<DfId>,
     pub temperature: DfId,
     pub vegetation: DfId,
     pub continents: DfId,
@@ -573,9 +865,10 @@ pub struct CompiledNoiseRouter {
     pub ridges: DfId,
     pub preliminary_surface_level: DfId,
     pub final_density: DfId,
-    pub vein_toggle: DfId,
-    pub vein_ridged: DfId,
-    pub vein_gap: DfId,
+    /// 矿脉三通道；新版数据已没有，相关地形改用材质规则里的矿脉节点
+    pub vein_toggle: Option<DfId>,
+    pub vein_ridged: Option<DfId>,
+    pub vein_gap: Option<DfId>,
 }
 
 /// 按列复用的 2D 缓存，避免同一 `(x, z)` 列重复计算 `flat_cache` / `cache_2d`
@@ -636,8 +929,8 @@ impl<'a> Compiler<'a> {
         let mut rng = self.positional_factory.from_hash_of(id);
         let noise = Arc::new(NormalNoise::create(
             &mut rng,
-            params.first_octave,
-            &params.amplitudes,
+            params.first_octave(),
+            &params.amplitudes(),
         ));
         self.noises.insert(id.to_string(), noise.clone());
         Ok(noise)
@@ -714,6 +1007,69 @@ impl<'a> Compiler<'a> {
                     let b = self.compile_df(argument2)?;
                     Ok(self.push(DfNode::Max(a, b)))
                 }
+                DfObjectJson::Sub { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Sub(a, b)))
+                }
+                DfObjectJson::Div { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Div(a, b)))
+                }
+                DfObjectJson::Negate { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Negate(a)))
+                }
+                DfObjectJson::Lerp {
+                    alpha,
+                    first,
+                    second,
+                } => {
+                    let a = self.compile_df(alpha)?;
+                    let f = self.compile_df(first)?;
+                    let s = self.compile_df(second)?;
+                    Ok(self.push(DfNode::Lerp {
+                        alpha: a,
+                        first: f,
+                        second: s,
+                    }))
+                }
+                DfObjectJson::IntervalSelect { input, functions } => {
+                    let i = self.compile_df(input)?;
+                    let mut ids = Vec::with_capacity(functions.len());
+                    for item in functions {
+                        ids.push(self.compile_df(item)?);
+                    }
+                    Ok(self.push(DfNode::IntervalSelect {
+                        input: i,
+                        functions: ids,
+                    }))
+                }
+                DfObjectJson::Gradient {
+                    axis,
+                    from_coordinate,
+                    to_coordinate,
+                    from_value,
+                    to_value,
+                } => {
+                    let axis = match axis.as_str() {
+                        "x" => 0u8,
+                        "z" => 2u8,
+                        _ => 1u8,
+                    };
+                    Ok(self.push(DfNode::Gradient {
+                        axis,
+                        from_coordinate: *from_coordinate,
+                        to_coordinate: *to_coordinate,
+                        from_value: *from_value,
+                        to_value: *to_value,
+                    }))
+                }
+                DfObjectJson::Cache { input } | DfObjectJson::Upscale { input } => {
+                    self.compile_df(input)
+                }
+                DfObjectJson::Beardifier {} => Ok(self.push(DfNode::Constant(0.0))),
                 DfObjectJson::Clamp { input, min, max } => {
                     let a = self.compile_df(input)?;
                     Ok(self.push(DfNode::Clamp(a, *min, *max)))
@@ -911,21 +1267,66 @@ impl CompiledNoiseRouter {
         }
 
         let nr = &pack.overworld.noise_router;
-        let barrier = compiler.compile_df(&nr.barrier)?;
-        let fluid_level_floodedness = compiler.compile_df(&nr.fluid_level_floodedness)?;
-        let fluid_level_spread = compiler.compile_df(&nr.fluid_level_spread)?;
-        let lava = compiler.compile_df(&nr.lava)?;
-        let temperature = compiler.compile_df(&nr.temperature)?;
-        let vegetation = compiler.compile_df(&nr.vegetation)?;
-        let continents = compiler.compile_df(&nr.continents)?;
-        let erosion = compiler.compile_df(&nr.erosion)?;
-        let depth = compiler.compile_df(&nr.depth)?;
-        let ridges = compiler.compile_df(&nr.ridges)?;
-        let preliminary_surface_level = compiler.compile_df(&nr.preliminary_surface_level)?;
-        let final_density = compiler.compile_df(&nr.final_density)?;
-        let vein_toggle = compiler.compile_df(&nr.vein_toggle)?;
-        let vein_ridged = compiler.compile_df(&nr.vein_ridged)?;
-        let vein_gap = compiler.compile_df(&nr.vein_gap)?;
+        let aquifers = pack.overworld.aquifers.as_ref();
+        // 含水层通道：新版从 noise_router 挪到了 aquifers，两处都认
+        let barrier = nr
+            .barrier
+            .as_ref()
+            .or(aquifers.map(|a| &a.barrier))
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let fluid_level_floodedness = nr
+            .fluid_level_floodedness
+            .as_ref()
+            .or(aquifers.map(|a| &a.fluid_level_floodedness))
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let fluid_level_spread = nr
+            .fluid_level_spread
+            .as_ref()
+            .or(aquifers.map(|a| &a.fluid_level_spread))
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let lava = nr
+            .lava
+            .as_ref()
+            .or(aquifers.map(|a| &a.lava))
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let required = |node: &Option<DfJson>, name: &str| -> Result<DfJson, String> {
+            node.clone()
+                .ok_or_else(|| format!("noise_router 缺少 {name} 通道"))
+        };
+        let temperature = compiler.compile_df(&required(&nr.temperature, "temperature")?)?;
+        let vegetation = compiler.compile_df(&required(&nr.vegetation, "vegetation")?)?;
+        let continents = compiler.compile_df(&required(&nr.continents, "continents")?)?;
+        let erosion = compiler.compile_df(&required(&nr.erosion, "erosion")?)?;
+        let depth = compiler.compile_df(&required(&nr.depth, "depth")?)?;
+        let ridges = compiler.compile_df(&required(&nr.ridges, "ridges")?)?;
+        // 新版把 preliminary_surface_level 挪到了 aquifers.surface_level
+        let prelim_node = nr
+            .preliminary_surface_level
+            .clone()
+            .or_else(|| aquifers.map(|a| a.surface_level.clone()));
+        let preliminary_surface_level = compiler.compile_df(
+            &prelim_node.ok_or_else(|| "noise_router 缺少 preliminary_surface_level 通道".to_string())?,
+        )?;
+        let final_density = compiler.compile_df(&required(&nr.final_density, "final_density")?)?;
+        let vein_toggle = nr
+            .vein_toggle
+            .as_ref()
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let vein_ridged = nr
+            .vein_ridged
+            .as_ref()
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
+        let vein_gap = nr
+            .vein_gap
+            .as_ref()
+            .map(|node| compiler.compile_df(node))
+            .transpose()?;
 
         Ok(Self {
             nodes: compiler.nodes,
@@ -995,6 +1396,57 @@ impl CompiledNoiseRouter {
                 let va = self.eval(*a, x, y, z, cache);
                 let vb = self.eval(*b, x, y, z, cache);
                 va.max(vb)
+            }
+            DfNode::Sub(a, b) => self.eval(*a, x, y, z, cache) - self.eval(*b, x, y, z, cache),
+            DfNode::Div(a, b) => {
+                let vb = self.eval(*b, x, y, z, cache);
+                if vb == 0.0 {
+                    0.0
+                } else {
+                    self.eval(*a, x, y, z, cache) / vb
+                }
+            }
+            DfNode::Negate(a) => -self.eval(*a, x, y, z, cache),
+            DfNode::Lerp {
+                alpha,
+                first,
+                second,
+            } => {
+                let t = self.eval(*alpha, x, y, z, cache);
+                let f = self.eval(*first, x, y, z, cache);
+                let s = self.eval(*second, x, y, z, cache);
+                f + t * (s - f)
+            }
+            DfNode::IntervalSelect { input, functions } => {
+                if functions.is_empty() {
+                    return 0.0;
+                }
+                let v = self.eval(*input, x, y, z, cache).floor() as i64;
+                let idx = v.clamp(0, functions.len() as i64 - 1) as usize;
+                self.eval(functions[idx], x, y, z, cache)
+            }
+            DfNode::Gradient {
+                axis,
+                from_coordinate,
+                to_coordinate,
+                from_value,
+                to_value,
+            } => {
+                let coord = match axis {
+                    0 => x as f64,
+                    2 => z as f64,
+                    _ => y as f64,
+                };
+                if coord <= *from_coordinate {
+                    *from_value
+                } else if coord >= *to_coordinate {
+                    *to_value
+                } else if (*to_coordinate - *from_coordinate).abs() < f64::EPSILON {
+                    *from_value
+                } else {
+                    let t = (coord - *from_coordinate) / (*to_coordinate - *from_coordinate);
+                    from_value + t * (to_value - from_value)
+                }
             }
             DfNode::Clamp(a, lo, hi) => self.eval(*a, x, y, z, cache).clamp(*lo, *hi),
             DfNode::YClampedGradient {
@@ -1183,3 +1635,4 @@ impl CompiledNoiseRouter {
         inv * y0 + t * y1 + t * inv * (inv * d0 + t * d1)
     }
 }
+

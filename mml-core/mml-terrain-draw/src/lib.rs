@@ -40,12 +40,35 @@ mod tests {
                 return Some(path);
             }
         }
-        let repo_jar = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/debug/mml/minecraft/libraries/net/minecraft/client/26.1.1/client-26.1.1.jar");
-        if repo_jar.exists() {
-            return Some(repo_jar);
+        // 调试数据目录与 tex-draw 的测试工具目录都可能放着客户端 jar，取版本最高的一份
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dirs = [
+            root.join("target/debug/mml/minecraft/libraries/net/minecraft/client"),
+            root.join("mml-core/mml-tex-draw/tests/out/tools"),
+        ];
+        let mut best: Option<(String, PathBuf)> = None;
+        for dir in dirs {
+            for entry in std::fs::read_dir(dir).ok()?.flatten() {
+                let path = entry.path();
+                let files: Vec<PathBuf> = if path.is_dir() {
+                    std::fs::read_dir(&path)
+                        .map(|items| items.flatten().map(|item| item.path()).collect())
+                        .unwrap_or_default()
+                } else {
+                    vec![path]
+                };
+                for file in files {
+                    let name = file.file_name()?.to_string_lossy().to_string();
+                    if !name.starts_with("client-") || !name.ends_with(".jar") {
+                        continue;
+                    }
+                    if best.as_ref().is_none_or(|(known, _)| name > *known) {
+                        best = Some((name, file));
+                    }
+                }
+            }
         }
-        None
+        best.map(|(_, path)| path)
     }
 
     #[test]

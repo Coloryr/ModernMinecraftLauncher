@@ -10,7 +10,7 @@ use crate::block::TextureRefObj;
 
 use super::*;
 
-/// ===== 模型 JSON 结构，自带完整 display 解析，26.3 语义 =====
+/// ===== 模型 JSON 结构，自带完整 display 解析，26.4 语义 =====
 
 /// 模型 JSON 顶层结构
 #[derive(Deserialize)]

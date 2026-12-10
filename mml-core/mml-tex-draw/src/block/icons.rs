@@ -1,4 +1,4 @@
-//! 26.3 固定方块图标表：生成脚本一次性提取，26.3增量更新，提交后可手工维护
+//! 26.4 固定方块图标表：生成脚本一次性提取，26.4增量更新，提交后可手工维护
 //!
 //! 每行：方块ID、创造模式分类，即itemGroup lang键尾段、渲染规格。
 //! 渲染规格取自 assets/minecraft/items/*.json，即创造物品栏图标定义：
@@ -779,6 +779,11 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
         "buildingBlocks",
         IconSpec::Model("block/bricks"),
     ),
+    (
+        "minecraft:brittle_ice",
+        "natural",
+        IconSpec::Model("block/brittle_ice_0"),
+    ),
     ("minecraft:brown_banner", "coloredBlocks", IconSpec::Skip),
     (
         "minecraft:brown_bed",
@@ -875,8 +880,28 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
     ),
     (
         "minecraft:calcite",
-        "natural",
+        "buildingBlocks",
         IconSpec::Model("block/calcite"),
+    ),
+    (
+        "minecraft:calcite_pillar",
+        "buildingBlocks",
+        IconSpec::Model("block/calcite_pillar"),
+    ),
+    (
+        "minecraft:calcite_slab",
+        "buildingBlocks",
+        IconSpec::Model("block/calcite_slab"),
+    ),
+    (
+        "minecraft:calcite_stairs",
+        "buildingBlocks",
+        IconSpec::Model("block/calcite_stairs"),
+    ),
+    (
+        "minecraft:calcite_wall",
+        "buildingBlocks",
+        IconSpec::Model("block/calcite_wall_inventory"),
     ),
     (
         "minecraft:calibrated_sculk_sensor",
@@ -1056,6 +1081,11 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
         IconSpec::Model("block/chiseled_nether_bricks"),
     ),
     (
+        "minecraft:chiseled_packed_ice",
+        "buildingBlocks",
+        IconSpec::Model("block/chiseled_packed_ice"),
+    ),
+    (
         "minecraft:chiseled_polished_blackstone",
         "buildingBlocks",
         IconSpec::Model("block/chiseled_polished_blackstone"),
@@ -1079,6 +1109,11 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
         "minecraft:chiseled_sandstone",
         "buildingBlocks",
         IconSpec::Model("block/chiseled_sandstone"),
+    ),
+    (
+        "minecraft:chiseled_soulshale",
+        "ingredients",
+        IconSpec::Model("block/chiseled_soulshale"),
     ),
     (
         "minecraft:chiseled_stone_bricks",
@@ -3432,8 +3467,28 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
     ),
     (
         "minecraft:packed_ice",
-        "natural",
+        "buildingBlocks",
         IconSpec::Model("block/packed_ice"),
+    ),
+    (
+        "minecraft:packed_ice_brick_slab",
+        "buildingBlocks",
+        IconSpec::Model("block/packed_ice_brick_slab"),
+    ),
+    (
+        "minecraft:packed_ice_brick_stairs",
+        "buildingBlocks",
+        IconSpec::Model("block/packed_ice_brick_stairs"),
+    ),
+    (
+        "minecraft:packed_ice_brick_wall",
+        "buildingBlocks",
+        IconSpec::Model("block/packed_ice_brick_wall_inventory"),
+    ),
+    (
+        "minecraft:packed_ice_bricks",
+        "buildingBlocks",
+        IconSpec::Model("block/packed_ice_bricks"),
     ),
     (
         "minecraft:packed_mud",
@@ -3763,6 +3818,46 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
         "minecraft:polished_blackstone_wall",
         "buildingBlocks",
         IconSpec::Model("block/polished_blackstone_wall_inventory"),
+    ),
+    (
+        "minecraft:polished_calcite",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite"),
+    ),
+    (
+        "minecraft:polished_calcite_brick_slab",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_brick_slab"),
+    ),
+    (
+        "minecraft:polished_calcite_brick_stairs",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_brick_stairs"),
+    ),
+    (
+        "minecraft:polished_calcite_brick_wall",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_brick_wall_inventory"),
+    ),
+    (
+        "minecraft:polished_calcite_bricks",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_bricks"),
+    ),
+    (
+        "minecraft:polished_calcite_slab",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_slab"),
+    ),
+    (
+        "minecraft:polished_calcite_stairs",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_stairs"),
+    ),
+    (
+        "minecraft:polished_calcite_wall",
+        "buildingBlocks",
+        IconSpec::Model("block/polished_calcite_wall_inventory"),
     ),
     (
         "minecraft:polished_cinnabar",
@@ -4475,13 +4570,33 @@ pub const BLOCK_ICONS: &[(&str, &str, IconSpec)] = &[
     ),
     (
         "minecraft:snow",
-        "natural",
+        "buildingBlocks",
         IconSpec::Model("block/snow_height2"),
     ),
     (
         "minecraft:snow_block",
-        "natural",
+        "buildingBlocks",
         IconSpec::Model("block/snow_block"),
+    ),
+    (
+        "minecraft:snow_brick_slab",
+        "buildingBlocks",
+        IconSpec::Model("block/snow_brick_slab"),
+    ),
+    (
+        "minecraft:snow_brick_stairs",
+        "buildingBlocks",
+        IconSpec::Model("block/snow_brick_stairs"),
+    ),
+    (
+        "minecraft:snow_brick_wall",
+        "buildingBlocks",
+        IconSpec::Model("block/snow_brick_wall_inventory"),
+    ),
+    (
+        "minecraft:snow_bricks",
+        "buildingBlocks",
+        IconSpec::Model("block/snow_bricks"),
     ),
     (
         "minecraft:soul_campfire",

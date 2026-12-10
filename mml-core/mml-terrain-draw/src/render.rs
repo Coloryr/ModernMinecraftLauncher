@@ -87,6 +87,8 @@ impl RenderedSliceImage {
 }
 
 /// 将 `TerrainSlice` 渲染为带天空和原版贴图的 RGBA 位图
+///
+/// 洞穴与地下镂空直接铺黑，不做补全。
 pub fn render_slice(
     slice: &TerrainSlice,
     tex_source: TextureSource,
@@ -164,27 +166,12 @@ pub fn render_slice(
             } else {
                 1.0
             };
-            let cave_factor = if config.cave_lighting {
-                0.55 + (f32::from(l_val) / 15.0) * 0.90
-            } else {
-                1.0
-            };
-
-            // 地下洞穴背景岩壁（在 cave_air 或地表以下镂空方块后方绘制深色石壁，不透出天空）
+            // 地下洞穴与镂空：直接铺黑，不透出天空
             let is_underground_void = block_id == "minecraft:cave_air"
                 || (y < slice.surface_y[col] && is_transparent_block(block_id));
             if is_underground_void {
-                let bg = if y <= 0 {
-                    [18u8, 19, 24]
-                } else {
-                    [26u8, 28, 34]
-                };
-                let bg_lit = [
-                    (f32::from(bg[0]) * cave_factor).round().clamp(0.0, 255.0) as u8,
-                    (f32::from(bg[1]) * cave_factor).round().clamp(0.0, 255.0) as u8,
-                    (f32::from(bg[2]) * cave_factor).round().clamp(0.0, 255.0) as u8,
-                ];
-                fill_rect(&mut rgba, img_w, dst_x0, dst_y0, tile_size, tile_size, bg_lit);
+                // 空洞不补全：直接铺黑
+                fill_rect(&mut rgba, img_w, dst_x0, dst_y0, tile_size, tile_size, [0, 0, 0]);
                 if block_id == "minecraft:cave_air" {
                     continue;
                 }

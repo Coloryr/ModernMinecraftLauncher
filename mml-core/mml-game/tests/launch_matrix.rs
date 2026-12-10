@@ -1,4 +1,4 @@
-//! 启动矩阵测试：原版 / Forge / Fabric / NeoForge / Cleanroom / LiteLoader × 26.3 / 1.12.2 / 1.7.10
+//! 启动矩阵测试：原版 / Forge / Fabric / NeoForge / Cleanroom / LiteLoader × 26.4 / 1.12.2 / 1.7.10
 //!
 //! Cleanroom 只有 1.12.2、LiteLoader 只有 1.7.10 与 1.12.2，其余格子记「不适用」，不算失败。
 //!
@@ -17,7 +17,7 @@
 //!
 //! ```text
 //! launch("1.12.2", LoaderType::Forge, "14.23.5.2864").await
-//! launch_auto("26.3", LoaderType::NeoForge).await   // 加载器版本自己去上游查
+//! launch_auto("26.4", LoaderType::NeoForge).await   // 加载器版本自己去上游查
 //! ```
 //!
 //! 记三种结果：
@@ -518,7 +518,7 @@ fn java_hint(version: &str, loader: LoaderType) -> &'static str {
 
 /// 原版各版的执行体，给 [`launch_one_normal`] 与 [`launch_one_auto`] 共用
 async fn run_normal() {
-    report(launch("26.3", LoaderType::Normal, "").await);
+    report(launch("26.4", LoaderType::Normal, "").await);
     report(launch("1.21.1", LoaderType::Normal, "").await);
     report(launch("1.16.5", LoaderType::Normal, "").await);
     report(launch("1.12.2", LoaderType::Normal, "").await);
@@ -536,7 +536,7 @@ async fn run_forge_new() {
     report(launch("1.21.6", LoaderType::Forge, "56.0.9").await);
     report(launch("1.21.11", LoaderType::Forge, "61.2.3").await);
     report(launch("26.1.2", LoaderType::Forge, "64.1.4").await);
-    report(launch("26.3", LoaderType::Forge, "66.0.11").await);
+    report(launch("26.4", LoaderType::Forge, "67.0.0").await);
 }
 
 /// Forge 1.12.2 各版执行体
@@ -559,7 +559,7 @@ async fn run_forge_old() {
 
 /// Fabric 执行体
 async fn run_fabric() {
-    report(launch("26.3", LoaderType::Fabric, "0.19.5").await);
+    report(launch("26.4", LoaderType::Fabric, "0.19.5").await);
     report(launch("26.1", LoaderType::Fabric, "0.19.5").await);
     report(launch("1.21.11", LoaderType::Fabric, "0.19.5").await);
     report(launch("1.20.1", LoaderType::Fabric, "0.19.5").await);
@@ -568,7 +568,8 @@ async fn run_fabric() {
 
 /// NeoForge 执行体
 async fn run_neoforge() {
-    report(launch("26.3", LoaderType::NeoForge, "26.3.0.83").await);
+    // 26.4 的 NeoForge 版本号随 MC 走，交给上游查
+    report(launch_auto("26.4", LoaderType::NeoForge).await);
     report(launch("26.1.1", LoaderType::NeoForge, "26.1.1.15-beta").await);
     report(launch("1.21.11", LoaderType::NeoForge, "21.11.48").await);
     report(launch("1.21.6", LoaderType::NeoForge, "21.6.20-beta").await);

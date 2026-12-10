@@ -1,7 +1,7 @@
 //! 头颅渲染工具：从客户端 jar 给原版头颅逐个出图，再用本地皮肤文件出一张
 //!
 //! 运行：`cargo run -p mml-tex-draw --example render_heads`
-//! 环境变量 MML_TEST_JAR 指定客户端 jar，缺省 `tests/out/tools/client-26.3.jar`
+//! 环境变量 MML_TEST_JAR 指定客户端 jar，缺省 `tests/out/tools/client-26.4.jar`
 //! 输出：tests/out/head_*.png
 
 use std::{collections::HashMap, path::PathBuf};
@@ -16,7 +16,7 @@ fn ref_jar() -> PathBuf {
     std::env::var("MML_TEST_JAR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/out/tools/client-26.3.jar")
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/out/tools/client-26.4.jar")
         })
 }
 

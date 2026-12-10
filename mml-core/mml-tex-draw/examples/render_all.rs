@@ -292,7 +292,7 @@ async fn render_all_items() {
         items.len()
     );
     // 创造分组取自 icons.rs 的分组表。别钉 apple / foodAndDrink：
-    // 那份表按 26.3 生成，而这里渲染的是 Mojang 当前 latest release，
+    // 那份表按 26.4 生成，而这里渲染的是 Mojang 当前 latest release，
     // 两边版本一错开，物品和分组名都会对不上。取跨版本稳定的物品验链路即可。
     assert_eq!(
         mml_tex_draw::item_cat("minecraft:stick").as_deref(),

@@ -260,7 +260,7 @@ pub const ZGC: &str = "-XX:+ZGenerational";
 pub const LANG_ZH_CN: &str = "zh_CN";
 pub const LANG_EN_US: &str = "en_US";
 
-pub const NOW_VERSION: &str = "26.3";
+pub const NOW_VERSION: &str = "26.4";
 
 /// 安装
 pub const COMMAND_INSTALL: &str = "--install";

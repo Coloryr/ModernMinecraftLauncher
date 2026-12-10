@@ -17,7 +17,7 @@ fn ref_jar() -> PathBuf {
         .unwrap_or_else(|_| {
             // 优先用渲染测试已下载的客户端 jar tests/out/run，其次 H 盘 Temp 的反编译参考 jar
             let run_jar = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
-                "tests/out/run/minecraft/libraries/net/minecraft/client/26.3/client-26.3.jar",
+                "tests/out/run/minecraft/libraries/net/minecraft/client/26.4/client-26.4.jar",
             );
             if run_jar.exists() {
                 run_jar

@@ -149,13 +149,31 @@ impl WorldGenEngine {
         let sea_level = self.pack.overworld.sea_level;
 
         let router = CompiledNoiseRouter::compile(&self.pack, config.seed)?;
-        let surface_sys = SurfaceSystem::compile(
-            &self.pack.overworld.surface_rule,
-            min_y,
-            height as i32,
-            &router.noises,
-            &router.positional_factory,
-        )?;
+        // 新版数据只有材质规则，老版只有内联 surface_rule
+        let surface_sys = match &self.pack.material_rule {
+            Some(rule) => SurfaceSystem::compile_with_root(
+                rule.clone(),
+                min_y,
+                height as i32,
+                &router.noises,
+                &router.positional_factory,
+            )?,
+            None => {
+                let rule = self
+                    .pack
+                    .overworld
+                    .surface_rule
+                    .as_ref()
+                    .ok_or_else(|| "overworld.json 既没有材质规则也没有 surface_rule".to_string())?;
+                SurfaceSystem::compile(
+                    rule,
+                    min_y,
+                    height as i32,
+                    &router.noises,
+                    &router.positional_factory,
+                )?
+            }
+        };
 
         // 1. 按 4×8 噪声单元并行采样 `final_density`（匹配原版 NoiseChunk 插值粒度）
         let cell_w = (self.pack.overworld.noise.size_horizontal.max(1) * 4) as usize; // 4
@@ -225,8 +243,8 @@ impl WorldGenEngine {
 
         let id_air = intern("minecraft:air");
         let id_cave_air = intern("minecraft:cave_air");
-        let id_stone = intern(&self.pack.overworld.default_block.name);
-        let id_water = intern(&self.pack.overworld.default_fluid.name);
+        let id_stone = intern(self.pack.overworld.default_block.name());
+        let id_water = intern(self.pack.overworld.default_fluid.name());
         let id_lava = intern("minecraft:lava");
 
         let mut grid = vec![id_air; width * height];
@@ -260,15 +278,19 @@ impl WorldGenEngine {
                 if density > 0.0 {
                     // 原版 OreVeinifier（大型铜矿脉/铁矿脉）
                     let mut block_id = id_stone;
-                    if self.pack.overworld.ore_veins_enabled
+                    if let (Some(vein_toggle), Some(vein_ridged), Some(vein_gap)) = (
+                        router.vein_toggle,
+                        router.vein_ridged,
+                        router.vein_gap,
+                    ) && self.pack.overworld.ore_veins_enabled
                         && config.enable_ores
                         && (-60..=50).contains(&y)
                     {
-                        let vt = router.eval(router.vein_toggle, wx, y, config.z, &mut cache);
+                        let vt = router.eval(vein_toggle, wx, y, config.z, &mut cache);
                         if vt.abs() > 0.4 {
-                            let vr = router.eval(router.vein_ridged, wx, y, config.z, &mut cache);
+                            let vr = router.eval(vein_ridged, wx, y, config.z, &mut cache);
                             if vr < 0.0 {
-                                let vg = router.eval(router.vein_gap, wx, y, config.z, &mut cache);
+                                let vg = router.eval(vein_gap, wx, y, config.z, &mut cache);
                                 if vg > -0.3 {
                                     if vt > 0.0 && y > 0 {
                                         block_id = if vg > 0.1 {
@@ -296,15 +318,16 @@ impl WorldGenEngine {
                     if config.enable_aquifers && y <= -54 {
                         grid[idx] = id_lava;
                     } else if config.enable_aquifers && y < 40 {
-                        let flooded = router.eval(
-                            router.fluid_level_floodedness,
-                            wx,
-                            y,
-                            config.z,
-                            &mut cache,
-                        );
+                        // 新版数据把含水层通道放进 aquifers 里；没有就当作没有水
+                        let flooded = router
+                            .fluid_level_floodedness
+                            .map(|id| router.eval(id, wx, y, config.z, &mut cache))
+                            .unwrap_or(0.0);
                         if flooded > 0.48 {
-                            let lava_n = router.eval(router.lava, wx, y, config.z, &mut cache);
+                            let lava_n = router
+                                .lava
+                                .map(|id| router.eval(id, wx, y, config.z, &mut cache))
+                                .unwrap_or(0.0);
                             grid[idx] = if lava_n > 0.3 && y < 0 {
                                 id_lava
                             } else {

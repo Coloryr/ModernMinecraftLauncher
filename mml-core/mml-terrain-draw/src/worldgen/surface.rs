@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use mml_base::archives::BaseArchive;
 use serde::Deserialize;
 
 use super::biome::is_cold_enough_to_snow;
@@ -33,11 +34,48 @@ impl VerticalAnchorJson {
     }
 }
 
-/// 方块状态 JSON
+/// 方块状态 JSON：新版材质规则直接写方块 ID，老版 surface_rule 是带 `Name` 的对象
 #[derive(Debug, Clone, Deserialize)]
-pub struct RuleBlockStateJson {
-    #[serde(rename = "Name")]
-    pub name: String,
+#[serde(untagged)]
+pub enum RuleBlockStateJson {
+    /// 纯方块 ID
+    Plain(String),
+    /// 带 `Name` 的对象
+    Object {
+        /// 方块 ID，如 `minecraft:stone`
+        #[serde(rename = "Name")]
+        name: String,
+    },
+}
+
+impl RuleBlockStateJson {
+    /// 取方块 ID
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Plain(name) => name,
+            Self::Object { name } => name,
+        }
+    }
+}
+
+/// 群系判定字段：新版规则可以写单个 ID，也可以写数组
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum OneOrManyIds {
+    /// 单个 ID
+    One(String),
+    /// 一组 ID
+    Many(Vec<String>),
+}
+
+impl OneOrManyIds {
+    /// 展开成切片，交给条件求值
+    pub fn as_slice(&self) -> &[String] {
+        match self {
+            Self::One(id) => std::slice::from_ref(id),
+            Self::Many(list) => list,
+        }
+    }
 }
 
 /// `surface_rule` 规则节点 JSON
@@ -55,6 +93,25 @@ pub enum SurfaceRuleJson {
     Block { result_state: RuleBlockStateJson },
     #[serde(rename = "minecraft:bandlands")]
     Bandlands {},
+    /// 大型矿脉：新版把铜 / 铁矿脉也做成了材质规则
+    #[serde(rename = "minecraft:ore_vein")]
+    OreVein {
+        /// 矿脉形状密度函数
+        density: String,
+        /// 脉体边缘的填充块
+        filler_block: String,
+        /// 判断是否为缝隙的密度函数
+        filler_gap: String,
+        /// 矿石方块
+        ore_block: String,
+        /// 粗矿块
+        raw_ore_block: String,
+        /// 粗矿块出现概率，0 到 1
+        #[serde(default)]
+        raw_ore_chance: f64,
+        /// 富集度密度函数
+        richness: String,
+    },
 }
 
 /// `surface_rule` 条件节点 JSON
@@ -77,7 +134,7 @@ pub enum SurfaceConditionJson {
         surface_type: String,
     },
     #[serde(rename = "minecraft:biome")]
-    Biome { biome_is: Vec<String> },
+    Biome { biome_is: OneOrManyIds },
     #[serde(rename = "minecraft:y_above")]
     YAbove {
         anchor: VerticalAnchorJson,
@@ -89,6 +146,9 @@ pub enum SurfaceConditionJson {
         noise: String,
         min_threshold: f64,
         max_threshold: f64,
+        /// 新版字段：按三维坐标采样噪声，而不是固定取 y=0
+        #[serde(default)]
+        is_3d: bool,
     },
     #[serde(rename = "minecraft:water")]
     Water {
@@ -130,7 +190,22 @@ impl SurfaceSystem {
     ) -> Result<Self, String> {
         let root_rule: SurfaceRuleJson = serde_json::from_value(rule_val.clone())
             .map_err(|e| format!("解析 surface_rule 失败: {e}"))?;
+        Self::compile_with_root(root_rule, min_y, height, noises, base_factory)
+    }
 
+    /// 从已解析好的规则树编译地表系统
+    ///
+    /// - `root_rule`: 规则树，见 [`SurfaceRuleJson`]
+    /// - `min_y` / `height`: 维度范围
+    /// - `noises`: 已实例化的噪声表
+    /// - `base_factory`: 根随机工厂
+    pub fn compile_with_root(
+        root_rule: SurfaceRuleJson,
+        min_y: i32,
+        height: i32,
+        noises: &HashMap<String, Arc<NormalNoise>>,
+        base_factory: &XoroshiroPositionalRandomFactory,
+    ) -> Result<Self, String> {
         let mut random_factories = HashMap::new();
         collect_random_names(&root_rule, base_factory, &mut random_factories);
 
@@ -205,8 +280,10 @@ impl SurfaceSystem {
                     None
                 }
             }
-            SurfaceRuleJson::Block { result_state } => Some(result_state.name.as_str()),
+            SurfaceRuleJson::Block { result_state } => Some(result_state.name()),
             SurfaceRuleJson::Bandlands {} => Some(self.bandlands_block(ctx.x, ctx.y, ctx.z)),
+            // 大型矿脉要按密度函数逐格判定，这里不做替换，交给切片管线自己的矿脉阶段
+            SurfaceRuleJson::OreVein { .. } => None,
         }
     }
 
@@ -258,7 +335,7 @@ impl SurfaceSystem {
                 depth <= threshold
             }
             SurfaceConditionJson::Biome { biome_is } => {
-                biome_is.iter().any(|b| b == ctx.biome)
+                biome_is.as_slice().iter().any(|b| b == ctx.biome)
             }
             SurfaceConditionJson::YAbove {
                 anchor,
@@ -277,11 +354,14 @@ impl SurfaceSystem {
                 noise,
                 min_threshold,
                 max_threshold,
+                is_3d,
             } => {
                 let Some(n) = self.noises.get(noise) else {
                     return false;
                 };
-                let v = n.get_value(ctx.x as f64, 0.0, ctx.z as f64);
+                // 三维噪声按当前 Y 采样，二维的固定在 y=0（与原版一致）
+                let sample_y = if *is_3d { ctx.y as f64 } else { 0.0 };
+                let v = n.get_value(ctx.x as f64, sample_y, ctx.z as f64);
                 v >= *min_threshold && v <= *max_threshold
             }
             SurfaceConditionJson::Water {
@@ -338,7 +418,9 @@ fn collect_random_names(
             collect_cond_randoms(if_true, base, out);
             collect_random_names(then_run, base, out);
         }
-        SurfaceRuleJson::Block { .. } | SurfaceRuleJson::Bandlands {} => {}
+        SurfaceRuleJson::Block { .. }
+        | SurfaceRuleJson::Bandlands {}
+        | SurfaceRuleJson::OreVein { .. } => {}
     }
 }
 
@@ -410,4 +492,293 @@ fn make_bands(
             }
         }
     }
+}
+
+/// 新版材质规则加载器
+///
+/// 新版数据把地表规则拆成 `material_rule/**.json` 与 `material_condition/*.json`，
+/// 节点里可以直接写 ID 引用别的规则或条件；这里按需读文件、递归展开成 [`SurfaceRuleJson`] 树。
+/// 老版内联的 `surface_rule` 仍然走 serde 反序列化。
+pub struct MaterialRuleLoader<'a> {
+    archive: &'a BaseArchive,
+    /// 已展开的规则，键是带命名空间的 ID
+    rules: HashMap<String, SurfaceRuleJson>,
+    /// 已展开的条件
+    conditions: HashMap<String, SurfaceConditionJson>,
+    /// 正在展开的 ID，挡住循环引用
+    stack: Vec<String>,
+}
+
+impl<'a> MaterialRuleLoader<'a> {
+    /// 新建加载器
+    ///
+    /// - `archive`: 客户端 jar 归档
+    pub fn new(archive: &'a BaseArchive) -> Self {
+        Self {
+            archive,
+            rules: HashMap::new(),
+            conditions: HashMap::new(),
+            stack: Vec::new(),
+        }
+    }
+
+    /// 加载一份材质规则，引用到的规则与条件会在这一步一并展开
+    ///
+    /// - `id`: 规则 ID，如 `minecraft:overworld`
+    ///
+    /// # 返回值
+    ///
+    /// 展开后的规则树，见 [`SurfaceRuleJson`]
+    pub fn load_rule(&mut self, id: &str) -> Result<SurfaceRuleJson, String> {
+        if let Some(rule) = self.rules.get(id) {
+            return Ok(rule.clone());
+        }
+        let key = format!("rule:{id}");
+        if self.stack.iter().any(|entry| entry == &key) {
+            return Err(format!("材质规则循环引用: {id}"));
+        }
+        self.stack.push(key);
+        let value = self.read_json("material_rule", id)?;
+        let rule = self.parse_rule(&value)?;
+        self.stack.pop();
+        self.rules.insert(id.to_string(), rule.clone());
+        Ok(rule)
+    }
+
+    fn read_json(&self, kind: &str, id: &str) -> Result<serde_json::Value, String> {
+        let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
+        let file = format!("data/{ns}/worldgen/{kind}/{path}.json");
+        let bytes = self
+            .archive
+            .read(&file)
+            .map_err(|e| format!("读取 {file} 失败: {e:?}"))?;
+        serde_json::from_slice(&bytes).map_err(|e| format!("解析 {file} 失败: {e}"))
+    }
+
+    fn parse_rule(&mut self, value: &serde_json::Value) -> Result<SurfaceRuleJson, String> {
+        if let serde_json::Value::String(id) = value {
+            return self.load_rule(id);
+        }
+        let map = value
+            .as_object()
+            .ok_or_else(|| "材质规则节点应为对象或 ID".to_string())?;
+        let kind = map
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "材质规则缺少 type".to_string())?;
+        match kind {
+            "minecraft:sequence" => {
+                let list = map
+                    .get("sequence")
+                    .and_then(serde_json::Value::as_array)
+                    .ok_or_else(|| "sequence 规则缺少 sequence 数组".to_string())?;
+                let mut sequence = Vec::with_capacity(list.len());
+                for item in list {
+                    sequence.push(self.parse_rule(item)?);
+                }
+                Ok(SurfaceRuleJson::Sequence { sequence })
+            }
+            "minecraft:condition" => {
+                let if_true = self.parse_condition(
+                    map.get("if_true")
+                        .ok_or_else(|| "condition 规则缺少 if_true".to_string())?,
+                )?;
+                let then_run = self.parse_rule(
+                    map.get("then_run")
+                        .ok_or_else(|| "condition 规则缺少 then_run".to_string())?,
+                )?;
+                Ok(SurfaceRuleJson::Condition {
+                    if_true,
+                    then_run: Box::new(then_run),
+                })
+            }
+            "minecraft:block" => Ok(SurfaceRuleJson::Block {
+                result_state: parse_state(
+                    map.get("result_state")
+                        .ok_or_else(|| "block 规则缺少 result_state".to_string())?,
+                )?,
+            }),
+            "minecraft:bandlands" => Ok(SurfaceRuleJson::Bandlands {}),
+            "minecraft:ore_vein" => Ok(SurfaceRuleJson::OreVein {
+                density: text_of(map, "density")?,
+                filler_block: text_of(map, "filler_block")?,
+                filler_gap: text_of(map, "filler_gap")?,
+                ore_block: text_of(map, "ore_block")?,
+                raw_ore_block: text_of(map, "raw_ore_block")?,
+                raw_ore_chance: map
+                    .get("raw_ore_chance")
+                    .and_then(serde_json::Value::as_f64)
+                    .unwrap_or(0.0),
+                richness: text_of(map, "richness")?,
+            }),
+            other => Err(format!("未知的材质规则类型: {other}")),
+        }
+    }
+
+    fn load_condition(&mut self, id: &str) -> Result<SurfaceConditionJson, String> {
+        if let Some(cond) = self.conditions.get(id) {
+            return Ok(cond.clone());
+        }
+        let key = format!("cond:{id}");
+        if self.stack.iter().any(|entry| entry == &key) {
+            return Err(format!("材质条件循环引用: {id}"));
+        }
+        self.stack.push(key);
+        let value = self.read_json("material_condition", id)?;
+        let cond = self.parse_condition(&value)?;
+        self.stack.pop();
+        self.conditions.insert(id.to_string(), cond.clone());
+        Ok(cond)
+    }
+
+    fn parse_condition(&mut self, value: &serde_json::Value) -> Result<SurfaceConditionJson, String> {
+        if let serde_json::Value::String(id) = value {
+            return self.load_condition(id);
+        }
+        let map = value
+            .as_object()
+            .ok_or_else(|| "材质条件应为对象或 ID".to_string())?;
+        let kind = map
+            .get("type")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| "材质条件缺少 type".to_string())?;
+        let cond = match kind {
+            "minecraft:vertical_gradient" => SurfaceConditionJson::VerticalGradient {
+                random_name: text_of(map, "random_name")?,
+                true_at_and_below: parse_anchor(
+                    map.get("true_at_and_below")
+                        .ok_or_else(|| "vertical_gradient 缺少 true_at_and_below".to_string())?,
+                )?,
+                false_at_and_above: parse_anchor(
+                    map.get("false_at_and_above")
+                        .ok_or_else(|| "vertical_gradient 缺少 false_at_and_above".to_string())?,
+                )?,
+            },
+            "minecraft:above_preliminary_surface" => SurfaceConditionJson::AbovePreliminarySurface {},
+            "minecraft:stone_depth" => SurfaceConditionJson::StoneDepth {
+                offset: int_of(map, "offset")?,
+                add_surface_depth: bool_of(map, "add_surface_depth")?,
+                secondary_depth_range: int_of(map, "secondary_depth_range")?,
+                surface_type: text_of(map, "surface_type")?,
+            },
+            "minecraft:biome" => SurfaceConditionJson::Biome {
+                biome_is: parse_ids(
+                    map.get("biome_is")
+                        .ok_or_else(|| "biome 条件缺少 biome_is".to_string())?,
+                )?,
+            },
+            "minecraft:y_above" => SurfaceConditionJson::YAbove {
+                anchor: parse_anchor(
+                    map.get("anchor")
+                        .ok_or_else(|| "y_above 缺少 anchor".to_string())?,
+                )?,
+                surface_depth_multiplier: int_of(map, "surface_depth_multiplier")?,
+                add_stone_depth: bool_of(map, "add_stone_depth")?,
+            },
+            "minecraft:noise_threshold" => SurfaceConditionJson::NoiseThreshold {
+                noise: text_of(map, "noise")?,
+                min_threshold: float_of(map, "min_threshold")?,
+                max_threshold: float_of(map, "max_threshold")?,
+                is_3d: map
+                    .get("is_3d")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false),
+            },
+            "minecraft:water" => SurfaceConditionJson::Water {
+                offset: int_of(map, "offset")?,
+                surface_depth_multiplier: int_of(map, "surface_depth_multiplier")?,
+                add_stone_depth: bool_of(map, "add_stone_depth")?,
+            },
+            "minecraft:temperature" => SurfaceConditionJson::Temperature {},
+            "minecraft:steep" => SurfaceConditionJson::Steep {},
+            "minecraft:hole" => SurfaceConditionJson::Hole {},
+            "minecraft:not" => SurfaceConditionJson::Not {
+                invert: Box::new(self.parse_condition(
+                    map.get("invert")
+                        .ok_or_else(|| "not 条件缺少 invert".to_string())?,
+                )?),
+            },
+            other => return Err(format!("未知的材质条件类型: {other}")),
+        };
+        Ok(cond)
+    }
+}
+
+/// 取字段为字符串
+fn text_of(map: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<String, String> {
+    map.get(key)
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| format!("材质节点缺少 {key}"))
+}
+
+/// 取字段为整数
+fn int_of(map: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<i32, String> {
+    map.get(key)
+        .and_then(serde_json::Value::as_i64)
+        .map(|v| v as i32)
+        .ok_or_else(|| format!("材质节点缺少 {key}"))
+}
+
+/// 取字段为小数
+fn float_of(map: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<f64, String> {
+    map.get(key)
+        .and_then(serde_json::Value::as_f64)
+        .ok_or_else(|| format!("材质节点缺少 {key}"))
+}
+
+/// 取字段为布尔
+fn bool_of(map: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<bool, String> {
+    map.get(key)
+        .and_then(serde_json::Value::as_bool)
+        .ok_or_else(|| format!("材质节点缺少 {key}"))
+}
+
+/// 解析方块状态：字符串或带 `Name` 的对象
+fn parse_state(value: &serde_json::Value) -> Result<RuleBlockStateJson, String> {
+    if let Some(name) = value.as_str() {
+        return Ok(RuleBlockStateJson::Plain(name.to_string()));
+    }
+    let map = value
+        .as_object()
+        .ok_or_else(|| "result_state 应为方块 ID 或对象".to_string())?;
+    Ok(RuleBlockStateJson::Object {
+        name: text_of(map, "Name")?,
+    })
+}
+
+/// 解析垂直锚点
+fn parse_anchor(value: &serde_json::Value) -> Result<VerticalAnchorJson, String> {
+    let map = value
+        .as_object()
+        .ok_or_else(|| "垂直锚点应为对象".to_string())?;
+    if let Some(v) = map.get("absolute").and_then(serde_json::Value::as_i64) {
+        return Ok(VerticalAnchorJson::Absolute { absolute: v as i32 });
+    }
+    if let Some(v) = map.get("above_bottom").and_then(serde_json::Value::as_i64) {
+        return Ok(VerticalAnchorJson::AboveBottom { above_bottom: v as i32 });
+    }
+    if let Some(v) = map.get("below_top").and_then(serde_json::Value::as_i64) {
+        return Ok(VerticalAnchorJson::BelowTop { below_top: v as i32 });
+    }
+    Err("垂直锚点缺少 absolute / above_bottom / below_top".to_string())
+}
+
+/// 解析群系列表：字符串或数组
+fn parse_ids(value: &serde_json::Value) -> Result<OneOrManyIds, String> {
+    if let Some(id) = value.as_str() {
+        return Ok(OneOrManyIds::One(id.to_string()));
+    }
+    let list = value
+        .as_array()
+        .ok_or_else(|| "群系字段应为 ID 或数组".to_string())?;
+    let mut out = Vec::with_capacity(list.len());
+    for item in list {
+        out.push(
+            item.as_str()
+                .ok_or_else(|| "群系数组里应为 ID".to_string())?
+                .to_string(),
+        );
+    }
+    Ok(OneOrManyIds::Many(out))
 }
