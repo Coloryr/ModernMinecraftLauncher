@@ -1,0 +1,1185 @@
+//! 原版 Minecraft 数据驱动 `DensityFunction` AST 与 `NoiseRouter`
+//!
+//! 直接从客户端 jar 的 `data/minecraft/worldgen/` 加载：
+//! - `noise_settings/overworld.json`
+//! - `density_function/**/*.json`
+//! - `noise/*.json`
+//! 并按当前世界种子编译为可高速求值的原版密度图。
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use mml_base::archives::BaseArchive;
+use serde::Deserialize;
+
+use super::noise::{BlendedNoise, NormalNoise};
+use super::random::{XoroshiroPositionalRandomFactory, XoroshiroRandomSource};
+
+/// 密度函数节点 ID（在 `NoiseRouter` 节点池中的索引）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DfId(pub usize);
+
+/// 客户端 jar 中的原始世界生成配置包（可跨多个种子复用，无需重复读 jar）
+#[derive(Debug, Clone)]
+pub struct WorldgenDataPack {
+    /// 主世界 noise_settings
+    pub overworld: NoiseSettingsJson,
+    /// `noise/*.json` 参数表，键如 `minecraft:continentalness`
+    pub noises: HashMap<String, NoiseParamsJson>,
+    /// `density_function/*.json` 节点表，键如 `minecraft:overworld/sloped_cheese`
+    pub density_functions: HashMap<String, DfJson>,
+}
+
+impl WorldgenDataPack {
+    /// 从已打开的客户端 jar 归档按需加载主世界全部 worldgen JSON
+    pub fn load_from_archive(archive: &BaseArchive) -> Result<Self, String> {
+        let ov_bytes = archive
+            .read("data/minecraft/worldgen/noise_settings/overworld.json")
+            .map_err(|e| format!("读取 overworld.json 失败: {e:?}"))?;
+        let overworld: NoiseSettingsJson = serde_json::from_slice(&ov_bytes)
+            .map_err(|e| format!("解析 overworld.json 失败: {e}"))?;
+
+        let mut noises = HashMap::new();
+        let mut density_functions = HashMap::new();
+
+        // 从已知引用出发做递归按需加载，无需遍历全量条目
+        let mut df_queue: Vec<DfJson> = vec![
+            overworld.noise_router.barrier.clone(),
+            overworld.noise_router.fluid_level_floodedness.clone(),
+            overworld.noise_router.fluid_level_spread.clone(),
+            overworld.noise_router.lava.clone(),
+            overworld.noise_router.temperature.clone(),
+            overworld.noise_router.vegetation.clone(),
+            overworld.noise_router.continents.clone(),
+            overworld.noise_router.erosion.clone(),
+            overworld.noise_router.depth.clone(),
+            overworld.noise_router.ridges.clone(),
+            overworld.noise_router.preliminary_surface_level.clone(),
+            overworld.noise_router.final_density.clone(),
+            overworld.noise_router.vein_toggle.clone(),
+            overworld.noise_router.vein_ridged.clone(),
+            overworld.noise_router.vein_gap.clone(),
+        ];
+
+        while let Some(node) = df_queue.pop() {
+            collect_refs_and_load(
+                &node,
+                archive,
+                &mut noises,
+                &mut density_functions,
+                &mut df_queue,
+            )?;
+        }
+
+        // SurfaceRule 与表面层额外用到的原版噪声
+        for extra_noise in [
+            "minecraft:surface",
+            "minecraft:surface_secondary",
+            "minecraft:clay_bands_offset",
+            "minecraft:badlands_surface",
+            "minecraft:iceberg_surface",
+            "minecraft:iceberg_pillar",
+            "minecraft:iceberg_pillar_roof",
+            "minecraft:calcite",
+            "minecraft:gravel",
+            "minecraft:packed_ice",
+            "minecraft:ice",
+            "minecraft:soul_sand_layer",
+            "minecraft:gravel_layer",
+            "minecraft:patch",
+            "minecraft:netherrack",
+            "minecraft:nether_wart",
+            "minecraft:nether_state_selector",
+        ] {
+            ensure_noise(extra_noise, archive, &mut noises)?;
+        }
+
+        Ok(Self {
+            overworld,
+            noises,
+            density_functions,
+        })
+    }
+}
+
+fn resource_to_path(kind: &str, id: &str) -> Option<String> {
+    let (ns, path) = id.split_once(':').unwrap_or(("minecraft", id));
+    Some(format!("data/{ns}/worldgen/{kind}/{path}.json"))
+}
+
+fn ensure_noise(
+    id: &str,
+    archive: &BaseArchive,
+    noises: &mut HashMap<String, NoiseParamsJson>,
+) -> Result<(), String> {
+    if noises.contains_key(id) {
+        return Ok(());
+    }
+    let Some(path) = resource_to_path("noise", id) else {
+        return Ok(());
+    };
+    if let Ok(bytes) = archive.read(&path) {
+        let parsed: NoiseParamsJson = serde_json::from_slice(&bytes)
+            .map_err(|e| format!("解析噪声 {id} 失败: {e}"))?;
+        noises.insert(id.to_string(), parsed);
+    }
+    Ok(())
+}
+
+fn ensure_df(
+    id: &str,
+    archive: &BaseArchive,
+    dfs: &mut HashMap<String, DfJson>,
+    queue: &mut Vec<DfJson>,
+) -> Result<(), String> {
+    if dfs.contains_key(id) {
+        return Ok(());
+    }
+    let path = resource_to_path("density_function", id)
+        .ok_or_else(|| format!("无效的 density_function ID: {id}"))?;
+    let bytes = archive
+        .read(&path)
+        .map_err(|e| format!("读取 density_function {id} ({path}) 失败: {e:?}"))?;
+    let parsed: DfJson = serde_json::from_slice(&bytes)
+        .map_err(|e| format!("解析 density_function {id} 失败: {e}"))?;
+    dfs.insert(id.to_string(), parsed.clone());
+    queue.push(parsed);
+    Ok(())
+}
+
+fn collect_refs_and_load(
+    node: &DfJson,
+    archive: &BaseArchive,
+    noises: &mut HashMap<String, NoiseParamsJson>,
+    dfs: &mut HashMap<String, DfJson>,
+    queue: &mut Vec<DfJson>,
+) -> Result<(), String> {
+    match node {
+        DfJson::Constant(_) => {}
+        DfJson::Reference(id) => {
+            ensure_df(id, archive, dfs, queue)?;
+        }
+        DfJson::Object(obj) => match obj.as_ref() {
+            DfObjectJson::Abs { argument }
+            | DfObjectJson::Square { argument }
+            | DfObjectJson::Cube { argument }
+            | DfObjectJson::HalfNegative { argument }
+            | DfObjectJson::QuarterNegative { argument }
+            | DfObjectJson::Squeeze { argument }
+            | DfObjectJson::Invert { argument }
+            | DfObjectJson::BlendDensity { argument }
+            | DfObjectJson::FlatCache { argument }
+            | DfObjectJson::Cache2d { argument }
+            | DfObjectJson::CacheOnce { argument }
+            | DfObjectJson::Interpolated { argument } => {
+                collect_refs_and_load(argument, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::Add { argument1, argument2 }
+            | DfObjectJson::Mul { argument1, argument2 }
+            | DfObjectJson::Min { argument1, argument2 }
+            | DfObjectJson::Max { argument1, argument2 } => {
+                collect_refs_and_load(argument1, archive, noises, dfs, queue)?;
+                collect_refs_and_load(argument2, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::Clamp { input, .. } => {
+                collect_refs_and_load(input, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::RangeChoice {
+                input,
+                when_in_range,
+                when_out_of_range,
+                ..
+            } => {
+                collect_refs_and_load(input, archive, noises, dfs, queue)?;
+                collect_refs_and_load(when_in_range, archive, noises, dfs, queue)?;
+                collect_refs_and_load(when_out_of_range, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::Noise { noise, .. } => {
+                ensure_noise(noise, archive, noises)?;
+            }
+            DfObjectJson::ShiftA { argument } | DfObjectJson::ShiftB { argument } => {
+                ensure_noise(argument, archive, noises)?;
+            }
+            DfObjectJson::ShiftedNoise {
+                noise,
+                shift_x,
+                shift_y,
+                shift_z,
+                ..
+            } => {
+                ensure_noise(noise, archive, noises)?;
+                collect_refs_and_load(shift_x, archive, noises, dfs, queue)?;
+                collect_refs_and_load(shift_y, archive, noises, dfs, queue)?;
+                collect_refs_and_load(shift_z, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::WeirdScaledSampler { input, noise, .. } => {
+                ensure_noise(noise, archive, noises)?;
+                collect_refs_and_load(input, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::Spline { spline } => {
+                collect_spline_refs(spline, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::FindTopSurface {
+                density,
+                upper_bound,
+                ..
+            } => {
+                collect_refs_and_load(density, archive, noises, dfs, queue)?;
+                collect_refs_and_load(upper_bound, archive, noises, dfs, queue)?;
+            }
+            DfObjectJson::OldBlendedNoise { .. }
+            | DfObjectJson::YClampedGradient { .. }
+            | DfObjectJson::BlendAlpha {}
+            | DfObjectJson::BlendOffset {}
+            | DfObjectJson::EndIslands {} => {}
+        },
+    }
+    Ok(())
+}
+
+fn collect_spline_refs(
+    spline: &SplineJson,
+    archive: &BaseArchive,
+    noises: &mut HashMap<String, NoiseParamsJson>,
+    dfs: &mut HashMap<String, DfJson>,
+    queue: &mut Vec<DfJson>,
+) -> Result<(), String> {
+    collect_refs_and_load(&spline.coordinate, archive, noises, dfs, queue)?;
+    for pt in &spline.points {
+        if let SplineValueJson::Spline(nested) = &pt.value {
+            collect_spline_refs(nested, archive, noises, dfs, queue)?;
+        }
+    }
+    Ok(())
+}
+
+/// 噪声 JSON 参数
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseParamsJson {
+    /// 起始倍频
+    #[serde(rename = "firstOctave")]
+    pub first_octave: i32,
+    /// 各倍频振幅
+    pub amplitudes: Vec<f64>,
+}
+
+/// 维度形状参数
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseShapeJson {
+    /// 最低 Y 坐标（主世界为 -64）
+    pub min_y: i32,
+    /// 总高度（主世界为 384）
+    pub height: i32,
+    /// 水平噪声单元大小（1 代表 4 格）
+    pub size_horizontal: i32,
+    /// 垂直噪声单元大小（2 代表 8 格）
+    pub size_vertical: i32,
+}
+
+/// 方块状态 JSON
+#[derive(Debug, Clone, Deserialize)]
+pub struct BlockStateJson {
+    /// 方块 ID，如 `minecraft:stone`
+    #[serde(rename = "Name")]
+    pub name: String,
+}
+
+/// `noise_settings/*.json` 顶层结构
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseSettingsJson {
+    pub noise: NoiseShapeJson,
+    pub sea_level: i32,
+    pub default_block: BlockStateJson,
+    pub default_fluid: BlockStateJson,
+    pub aquifers_enabled: bool,
+    pub ore_veins_enabled: bool,
+    pub noise_router: NoiseRouterJson,
+    pub surface_rule: serde_json::Value,
+}
+
+/// `noise_router` 全部 15 条通道
+#[derive(Debug, Clone, Deserialize)]
+pub struct NoiseRouterJson {
+    pub barrier: DfJson,
+    pub fluid_level_floodedness: DfJson,
+    pub fluid_level_spread: DfJson,
+    pub lava: DfJson,
+    pub temperature: DfJson,
+    pub vegetation: DfJson,
+    pub continents: DfJson,
+    pub erosion: DfJson,
+    pub depth: DfJson,
+    pub ridges: DfJson,
+    pub preliminary_surface_level: DfJson,
+    pub final_density: DfJson,
+    pub vein_toggle: DfJson,
+    pub vein_ridged: DfJson,
+    pub vein_gap: DfJson,
+}
+
+/// 密度函数 JSON 表达
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum DfJson {
+    Constant(f64),
+    Reference(String),
+    Object(Box<DfObjectJson>),
+}
+
+/// 密度函数对象变体
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
+pub enum DfObjectJson {
+    #[serde(rename = "minecraft:abs")]
+    Abs { argument: DfJson },
+    #[serde(rename = "minecraft:square")]
+    Square { argument: DfJson },
+    #[serde(rename = "minecraft:cube")]
+    Cube { argument: DfJson },
+    #[serde(rename = "minecraft:half_negative")]
+    HalfNegative { argument: DfJson },
+    #[serde(rename = "minecraft:quarter_negative")]
+    QuarterNegative { argument: DfJson },
+    #[serde(rename = "minecraft:squeeze")]
+    Squeeze { argument: DfJson },
+    #[serde(rename = "minecraft:invert")]
+    Invert { argument: DfJson },
+    #[serde(rename = "minecraft:add")]
+    Add {
+        argument1: DfJson,
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:mul")]
+    Mul {
+        argument1: DfJson,
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:min")]
+    Min {
+        argument1: DfJson,
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:max")]
+    Max {
+        argument1: DfJson,
+        argument2: DfJson,
+    },
+    #[serde(rename = "minecraft:clamp")]
+    Clamp {
+        input: DfJson,
+        min: f64,
+        max: f64,
+    },
+    #[serde(rename = "minecraft:y_clamped_gradient")]
+    YClampedGradient {
+        from_y: i32,
+        to_y: i32,
+        from_value: f64,
+        to_value: f64,
+    },
+    #[serde(rename = "minecraft:range_choice")]
+    RangeChoice {
+        input: DfJson,
+        min_inclusive: f64,
+        max_exclusive: f64,
+        when_in_range: DfJson,
+        when_out_of_range: DfJson,
+    },
+    #[serde(rename = "minecraft:noise")]
+    Noise {
+        noise: String,
+        xz_scale: f64,
+        y_scale: f64,
+    },
+    #[serde(rename = "minecraft:shift_a")]
+    ShiftA { argument: String },
+    #[serde(rename = "minecraft:shift_b")]
+    ShiftB { argument: String },
+    #[serde(rename = "minecraft:shifted_noise")]
+    ShiftedNoise {
+        noise: String,
+        xz_scale: f64,
+        y_scale: f64,
+        shift_x: DfJson,
+        shift_y: DfJson,
+        shift_z: DfJson,
+    },
+    #[serde(rename = "minecraft:weird_scaled_sampler")]
+    WeirdScaledSampler {
+        input: DfJson,
+        noise: String,
+        rarity_value_mapper: String,
+    },
+    #[serde(rename = "minecraft:old_blended_noise")]
+    OldBlendedNoise {
+        xz_scale: f64,
+        y_scale: f64,
+        xz_factor: f64,
+        y_factor: f64,
+        smear_scale_multiplier: f64,
+    },
+    #[serde(rename = "minecraft:spline")]
+    Spline { spline: SplineJson },
+    #[serde(rename = "minecraft:find_top_surface")]
+    FindTopSurface {
+        density: DfJson,
+        upper_bound: DfJson,
+        lower_bound: i32,
+        cell_height: i32,
+    },
+    #[serde(rename = "minecraft:blend_alpha")]
+    BlendAlpha {},
+    #[serde(rename = "minecraft:blend_offset")]
+    BlendOffset {},
+    #[serde(rename = "minecraft:blend_density")]
+    BlendDensity { argument: DfJson },
+    #[serde(rename = "minecraft:flat_cache")]
+    FlatCache { argument: DfJson },
+    #[serde(rename = "minecraft:cache_2d")]
+    Cache2d { argument: DfJson },
+    #[serde(rename = "minecraft:cache_once")]
+    CacheOnce { argument: DfJson },
+    #[serde(rename = "minecraft:interpolated")]
+    Interpolated { argument: DfJson },
+    #[serde(rename = "minecraft:end_islands")]
+    EndIslands {},
+}
+
+/// 三次样条节点
+#[derive(Debug, Clone, Deserialize)]
+pub struct SplineJson {
+    pub coordinate: DfJson,
+    pub points: Vec<SplinePointJson>,
+}
+
+/// 样条控制点
+#[derive(Debug, Clone, Deserialize)]
+pub struct SplinePointJson {
+    pub location: f64,
+    pub value: SplineValueJson,
+    pub derivative: f64,
+}
+
+/// 样条点值：标量或嵌套子样条
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum SplineValueJson {
+    Const(f64),
+    Spline(Box<SplineJson>),
+}
+
+/// 编译后的 Hermite 样条
+#[derive(Debug, Clone)]
+pub struct CompiledSpline {
+    pub coordinate: DfId,
+    pub locations: Vec<f64>,
+    pub values: Vec<CompiledSplineVal>,
+    pub derivatives: Vec<f64>,
+}
+
+/// 编译后的样条点值
+#[derive(Debug, Clone)]
+pub enum CompiledSplineVal {
+    Const(f64),
+    Nested(Box<CompiledSpline>),
+}
+
+/// 编译后的密度函数节点
+#[derive(Debug, Clone)]
+pub enum DfNode {
+    Constant(f64),
+    Abs(DfId),
+    Square(DfId),
+    Cube(DfId),
+    HalfNegative(DfId),
+    QuarterNegative(DfId),
+    Squeeze(DfId),
+    Invert(DfId),
+    Add(DfId, DfId),
+    Mul(DfId, DfId),
+    Min(DfId, DfId),
+    Max(DfId, DfId),
+    Clamp(DfId, f64, f64),
+    YClampedGradient {
+        from_y: i32,
+        to_y: i32,
+        from_value: f64,
+        to_value: f64,
+    },
+    RangeChoice {
+        input: DfId,
+        min_inclusive: f64,
+        max_exclusive: f64,
+        when_in_range: DfId,
+        when_out_of_range: DfId,
+    },
+    Noise {
+        noise: Arc<NormalNoise>,
+        xz_scale: f64,
+        y_scale: f64,
+    },
+    ShiftA {
+        noise: Arc<NormalNoise>,
+    },
+    ShiftB {
+        noise: Arc<NormalNoise>,
+    },
+    ShiftedNoise {
+        noise: Arc<NormalNoise>,
+        xz_scale: f64,
+        y_scale: f64,
+        shift_x: DfId,
+        shift_y: DfId,
+        shift_z: DfId,
+    },
+    WeirdScaledSampler {
+        input: DfId,
+        noise: Arc<NormalNoise>,
+        is_type_2: bool,
+    },
+    OldBlendedNoise(Arc<BlendedNoise>),
+    Spline(CompiledSpline),
+    FindTopSurface {
+        density: DfId,
+        upper_bound: DfId,
+        lower_bound: i32,
+        cell_height: i32,
+    },
+    FlatCache(DfId),
+    Cache2d(DfId),
+    Interpolated(DfId),
+}
+
+/// 已绑定世界种子的编译后原版 `NoiseRouter`
+pub struct CompiledNoiseRouter {
+    /// 全部密度函数节点池
+    pub nodes: Vec<DfNode>,
+    /// 按名称缓存的噪声实例
+    pub noises: HashMap<String, Arc<NormalNoise>>,
+    /// 根工厂（由世界种子派生），供 SurfaceRule / 矿脉 / 含水层复用
+    pub positional_factory: XoroshiroPositionalRandomFactory,
+    pub aquifer_random: XoroshiroPositionalRandomFactory,
+    pub ore_random: XoroshiroPositionalRandomFactory,
+
+    pub barrier: DfId,
+    pub fluid_level_floodedness: DfId,
+    pub fluid_level_spread: DfId,
+    pub lava: DfId,
+    pub temperature: DfId,
+    pub vegetation: DfId,
+    pub continents: DfId,
+    pub erosion: DfId,
+    pub depth: DfId,
+    pub ridges: DfId,
+    pub preliminary_surface_level: DfId,
+    pub final_density: DfId,
+    pub vein_toggle: DfId,
+    pub vein_ridged: DfId,
+    pub vein_gap: DfId,
+}
+
+/// 按列复用的 2D 缓存，避免同一 `(x, z)` 列重复计算 `flat_cache` / `cache_2d`
+pub struct ColumnCache {
+    pub x: i32,
+    pub z: i32,
+    /// `flat_cache` 对应的四分之一块坐标 `(x >> 2, z >> 2)`
+    pub quart_x: i32,
+    pub quart_z: i32,
+    values: Vec<f64>,
+    valid: Vec<bool>,
+}
+
+impl ColumnCache {
+    /// 创建列缓存
+    pub fn new(node_count: usize) -> Self {
+        Self {
+            x: i32::MIN,
+            z: i32::MIN,
+            quart_x: i32::MIN,
+            quart_z: i32::MIN,
+            values: vec![0.0; node_count],
+            valid: vec![false; node_count],
+        }
+    }
+
+    /// 切换到新的 `(x, z)` 列时重置 2D 缓存标志
+    #[inline]
+    pub fn prepare_column(&mut self, x: i32, z: i32) {
+        if self.x != x || self.z != z {
+            self.x = x;
+            self.z = z;
+            self.quart_x = (x >> 2) * 4;
+            self.quart_z = (z >> 2) * 4;
+            self.valid.fill(false);
+        }
+    }
+}
+
+struct Compiler<'a> {
+    pack: &'a WorldgenDataPack,
+    positional_factory: XoroshiroPositionalRandomFactory,
+    nodes: Vec<DfNode>,
+    noises: HashMap<String, Arc<NormalNoise>>,
+    ref_cache: HashMap<String, DfId>,
+}
+
+impl<'a> Compiler<'a> {
+    fn get_noise(&mut self, id: &str) -> Result<Arc<NormalNoise>, String> {
+        if let Some(n) = self.noises.get(id) {
+            return Ok(n.clone());
+        }
+        let params = self
+            .pack
+            .noises
+            .get(id)
+            .ok_or_else(|| format!("缺少噪声参数: {id}"))?;
+        let mut rng = self.positional_factory.from_hash_of(id);
+        let noise = Arc::new(NormalNoise::create(
+            &mut rng,
+            params.first_octave,
+            &params.amplitudes,
+        ));
+        self.noises.insert(id.to_string(), noise.clone());
+        Ok(noise)
+    }
+
+    fn push(&mut self, node: DfNode) -> DfId {
+        let id = DfId(self.nodes.len());
+        self.nodes.push(node);
+        id
+    }
+
+    fn compile_df(&mut self, df: &DfJson) -> Result<DfId, String> {
+        match df {
+            DfJson::Constant(v) => Ok(self.push(DfNode::Constant(*v))),
+            DfJson::Reference(id) => {
+                if let Some(&cached) = self.ref_cache.get(id) {
+                    return Ok(cached);
+                }
+                let target = self
+                    .pack
+                    .density_functions
+                    .get(id)
+                    .ok_or_else(|| format!("缺少 density_function: {id}"))?;
+                let compiled = self.compile_df(target)?;
+                self.ref_cache.insert(id.clone(), compiled);
+                Ok(compiled)
+            }
+            DfJson::Object(obj) => match obj.as_ref() {
+                DfObjectJson::Abs { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Abs(a)))
+                }
+                DfObjectJson::Square { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Square(a)))
+                }
+                DfObjectJson::Cube { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Cube(a)))
+                }
+                DfObjectJson::HalfNegative { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::HalfNegative(a)))
+                }
+                DfObjectJson::QuarterNegative { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::QuarterNegative(a)))
+                }
+                DfObjectJson::Squeeze { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Squeeze(a)))
+                }
+                DfObjectJson::Invert { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Invert(a)))
+                }
+                DfObjectJson::Add { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Add(a, b)))
+                }
+                DfObjectJson::Mul { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Mul(a, b)))
+                }
+                DfObjectJson::Min { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Min(a, b)))
+                }
+                DfObjectJson::Max { argument1, argument2 } => {
+                    let a = self.compile_df(argument1)?;
+                    let b = self.compile_df(argument2)?;
+                    Ok(self.push(DfNode::Max(a, b)))
+                }
+                DfObjectJson::Clamp { input, min, max } => {
+                    let a = self.compile_df(input)?;
+                    Ok(self.push(DfNode::Clamp(a, *min, *max)))
+                }
+                DfObjectJson::YClampedGradient {
+                    from_y,
+                    to_y,
+                    from_value,
+                    to_value,
+                } => Ok(self.push(DfNode::YClampedGradient {
+                    from_y: *from_y,
+                    to_y: *to_y,
+                    from_value: *from_value,
+                    to_value: *to_value,
+                })),
+                DfObjectJson::RangeChoice {
+                    input,
+                    min_inclusive,
+                    max_exclusive,
+                    when_in_range,
+                    when_out_of_range,
+                } => {
+                    let inp = self.compile_df(input)?;
+                    let in_r = self.compile_df(when_in_range)?;
+                    let out_r = self.compile_df(when_out_of_range)?;
+                    Ok(self.push(DfNode::RangeChoice {
+                        input: inp,
+                        min_inclusive: *min_inclusive,
+                        max_exclusive: *max_exclusive,
+                        when_in_range: in_r,
+                        when_out_of_range: out_r,
+                    }))
+                }
+                DfObjectJson::Noise {
+                    noise,
+                    xz_scale,
+                    y_scale,
+                } => {
+                    let n = self.get_noise(noise)?;
+                    Ok(self.push(DfNode::Noise {
+                        noise: n,
+                        xz_scale: *xz_scale,
+                        y_scale: *y_scale,
+                    }))
+                }
+                DfObjectJson::ShiftA { argument } => {
+                    let n = self.get_noise(argument)?;
+                    Ok(self.push(DfNode::ShiftA { noise: n }))
+                }
+                DfObjectJson::ShiftB { argument } => {
+                    let n = self.get_noise(argument)?;
+                    Ok(self.push(DfNode::ShiftB { noise: n }))
+                }
+                DfObjectJson::ShiftedNoise {
+                    noise,
+                    xz_scale,
+                    y_scale,
+                    shift_x,
+                    shift_y,
+                    shift_z,
+                } => {
+                    let n = self.get_noise(noise)?;
+                    let sx = self.compile_df(shift_x)?;
+                    let sy = self.compile_df(shift_y)?;
+                    let sz = self.compile_df(shift_z)?;
+                    Ok(self.push(DfNode::ShiftedNoise {
+                        noise: n,
+                        xz_scale: *xz_scale,
+                        y_scale: *y_scale,
+                        shift_x: sx,
+                        shift_y: sy,
+                        shift_z: sz,
+                    }))
+                }
+                DfObjectJson::WeirdScaledSampler {
+                    input,
+                    noise,
+                    rarity_value_mapper,
+                } => {
+                    let inp = self.compile_df(input)?;
+                    let n = self.get_noise(noise)?;
+                    Ok(self.push(DfNode::WeirdScaledSampler {
+                        input: inp,
+                        noise: n,
+                        is_type_2: rarity_value_mapper == "type_2",
+                    }))
+                }
+                DfObjectJson::OldBlendedNoise {
+                    xz_scale,
+                    y_scale,
+                    xz_factor,
+                    y_factor,
+                    smear_scale_multiplier,
+                } => {
+                    let mut rng = self.positional_factory.from_hash_of("minecraft:terrain");
+                    let bn = Arc::new(BlendedNoise::new(
+                        &mut rng,
+                        *xz_scale,
+                        *y_scale,
+                        *xz_factor,
+                        *y_factor,
+                        *smear_scale_multiplier,
+                    ));
+                    Ok(self.push(DfNode::OldBlendedNoise(bn)))
+                }
+                DfObjectJson::Spline { spline } => {
+                    let compiled = self.compile_spline(spline)?;
+                    Ok(self.push(DfNode::Spline(compiled)))
+                }
+                DfObjectJson::FindTopSurface {
+                    density,
+                    upper_bound,
+                    lower_bound,
+                    cell_height,
+                } => {
+                    let d = self.compile_df(density)?;
+                    let u = self.compile_df(upper_bound)?;
+                    Ok(self.push(DfNode::FindTopSurface {
+                        density: d,
+                        upper_bound: u,
+                        lower_bound: *lower_bound,
+                        cell_height: *cell_height,
+                    }))
+                }
+                DfObjectJson::BlendAlpha {} => Ok(self.push(DfNode::Constant(1.0))),
+                DfObjectJson::BlendOffset {} | DfObjectJson::EndIslands {} => {
+                    Ok(self.push(DfNode::Constant(0.0)))
+                }
+                DfObjectJson::BlendDensity { argument }
+                | DfObjectJson::CacheOnce { argument } => self.compile_df(argument),
+                DfObjectJson::FlatCache { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::FlatCache(a)))
+                }
+                DfObjectJson::Cache2d { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Cache2d(a)))
+                }
+                DfObjectJson::Interpolated { argument } => {
+                    let a = self.compile_df(argument)?;
+                    Ok(self.push(DfNode::Interpolated(a)))
+                }
+            },
+        }
+    }
+
+    fn compile_spline(&mut self, spline: &SplineJson) -> Result<CompiledSpline, String> {
+        let coord = self.compile_df(&spline.coordinate)?;
+        let mut locations = Vec::with_capacity(spline.points.len());
+        let mut values = Vec::with_capacity(spline.points.len());
+        let mut derivatives = Vec::with_capacity(spline.points.len());
+
+        for pt in &spline.points {
+            locations.push(pt.location);
+            derivatives.push(pt.derivative);
+            match &pt.value {
+                SplineValueJson::Const(v) => values.push(CompiledSplineVal::Const(*v)),
+                SplineValueJson::Spline(sub) => {
+                    values.push(CompiledSplineVal::Nested(Box::new(self.compile_spline(sub)?)));
+                }
+            }
+        }
+        Ok(CompiledSpline {
+            coordinate: coord,
+            locations,
+            values,
+            derivatives,
+        })
+    }
+}
+
+impl CompiledNoiseRouter {
+    /// 按世界种子编译整套原版 `NoiseRouter`
+    pub fn compile(pack: &WorldgenDataPack, world_seed: i64) -> Result<Self, String> {
+        let mut root_rng = XoroshiroRandomSource::new(world_seed);
+        let positional_factory = root_rng.fork_positional();
+
+        let mut aquifer_rng = positional_factory.from_hash_of("minecraft:aquifer");
+        let aquifer_random = aquifer_rng.fork_positional();
+
+        let mut ore_rng = positional_factory.from_hash_of("minecraft:ore");
+        let ore_random = ore_rng.fork_positional();
+
+        let mut compiler = Compiler {
+            pack,
+            positional_factory,
+            nodes: Vec::with_capacity(512),
+            noises: HashMap::new(),
+            ref_cache: HashMap::new(),
+        };
+
+        // 预先实例化 SurfaceRule 等需要按名查表的噪声
+        for id in pack.noises.keys() {
+            let _ = compiler.get_noise(id);
+        }
+
+        let nr = &pack.overworld.noise_router;
+        let barrier = compiler.compile_df(&nr.barrier)?;
+        let fluid_level_floodedness = compiler.compile_df(&nr.fluid_level_floodedness)?;
+        let fluid_level_spread = compiler.compile_df(&nr.fluid_level_spread)?;
+        let lava = compiler.compile_df(&nr.lava)?;
+        let temperature = compiler.compile_df(&nr.temperature)?;
+        let vegetation = compiler.compile_df(&nr.vegetation)?;
+        let continents = compiler.compile_df(&nr.continents)?;
+        let erosion = compiler.compile_df(&nr.erosion)?;
+        let depth = compiler.compile_df(&nr.depth)?;
+        let ridges = compiler.compile_df(&nr.ridges)?;
+        let preliminary_surface_level = compiler.compile_df(&nr.preliminary_surface_level)?;
+        let final_density = compiler.compile_df(&nr.final_density)?;
+        let vein_toggle = compiler.compile_df(&nr.vein_toggle)?;
+        let vein_ridged = compiler.compile_df(&nr.vein_ridged)?;
+        let vein_gap = compiler.compile_df(&nr.vein_gap)?;
+
+        Ok(Self {
+            nodes: compiler.nodes,
+            noises: compiler.noises,
+            positional_factory,
+            aquifer_random,
+            ore_random,
+            barrier,
+            fluid_level_floodedness,
+            fluid_level_spread,
+            lava,
+            temperature,
+            vegetation,
+            continents,
+            erosion,
+            depth,
+            ridges,
+            preliminary_surface_level,
+            final_density,
+            vein_toggle,
+            vein_ridged,
+            vein_gap,
+        })
+    }
+
+    /// 求值指定密度函数节点，带同列 2D 缓存
+    pub fn eval(&self, id: DfId, x: i32, y: i32, z: i32, cache: &mut ColumnCache) -> f64 {
+        match &self.nodes[id.0] {
+            DfNode::Constant(v) => *v,
+            DfNode::Abs(a) => self.eval(*a, x, y, z, cache).abs(),
+            DfNode::Square(a) => {
+                let v = self.eval(*a, x, y, z, cache);
+                v * v
+            }
+            DfNode::Cube(a) => {
+                let v = self.eval(*a, x, y, z, cache);
+                v * v * v
+            }
+            DfNode::HalfNegative(a) => {
+                let v = self.eval(*a, x, y, z, cache);
+                if v > 0.0 { v } else { v * 0.5 }
+            }
+            DfNode::QuarterNegative(a) => {
+                let v = self.eval(*a, x, y, z, cache);
+                if v > 0.0 { v } else { v * 0.25 }
+            }
+            DfNode::Squeeze(a) => {
+                let v = self.eval(*a, x, y, z, cache).clamp(-1.0, 1.0);
+                v / 2.0 - (v * v * v) / 24.0
+            }
+            DfNode::Invert(a) => 1.0 / self.eval(*a, x, y, z, cache),
+            DfNode::Add(a, b) => self.eval(*a, x, y, z, cache) + self.eval(*b, x, y, z, cache),
+            DfNode::Mul(a, b) => {
+                let va = self.eval(*a, x, y, z, cache);
+                if va == 0.0 {
+                    0.0
+                } else {
+                    va * self.eval(*b, x, y, z, cache)
+                }
+            }
+            DfNode::Min(a, b) => {
+                let va = self.eval(*a, x, y, z, cache);
+                let vb = self.eval(*b, x, y, z, cache);
+                va.min(vb)
+            }
+            DfNode::Max(a, b) => {
+                let va = self.eval(*a, x, y, z, cache);
+                let vb = self.eval(*b, x, y, z, cache);
+                va.max(vb)
+            }
+            DfNode::Clamp(a, lo, hi) => self.eval(*a, x, y, z, cache).clamp(*lo, *hi),
+            DfNode::YClampedGradient {
+                from_y,
+                to_y,
+                from_value,
+                to_value,
+            } => {
+                if y <= *from_y {
+                    *from_value
+                } else if y >= *to_y {
+                    *to_value
+                } else {
+                    let t = (y - *from_y) as f64 / (*to_y - *from_y) as f64;
+                    from_value + t * (to_value - from_value)
+                }
+            }
+            DfNode::RangeChoice {
+                input,
+                min_inclusive,
+                max_exclusive,
+                when_in_range,
+                when_out_of_range,
+            } => {
+                let v = self.eval(*input, x, y, z, cache);
+                if v >= *min_inclusive && v < *max_exclusive {
+                    self.eval(*when_in_range, x, y, z, cache)
+                } else {
+                    self.eval(*when_out_of_range, x, y, z, cache)
+                }
+            }
+            DfNode::Noise {
+                noise,
+                xz_scale,
+                y_scale,
+            } => noise.get_value(
+                (x as f64) * *xz_scale,
+                (y as f64) * *y_scale,
+                (z as f64) * *xz_scale,
+            ),
+            DfNode::ShiftA { noise } => {
+                noise.get_value((x as f64) * 0.25, 0.0, (z as f64) * 0.25) * 4.0
+            }
+            DfNode::ShiftB { noise } => {
+                noise.get_value((z as f64) * 0.25, (x as f64) * 0.25, 0.0) * 4.0
+            }
+            DfNode::ShiftedNoise {
+                noise,
+                xz_scale,
+                y_scale,
+                shift_x,
+                shift_y,
+                shift_z,
+            } => {
+                let sx = (x as f64) + self.eval(*shift_x, x, y, z, cache);
+                let sy = (y as f64) + self.eval(*shift_y, x, y, z, cache);
+                let sz = (z as f64) + self.eval(*shift_z, x, y, z, cache);
+                noise.get_value(sx * *xz_scale, sy * *y_scale, sz * *xz_scale)
+            }
+            DfNode::WeirdScaledSampler {
+                input,
+                noise,
+                is_type_2,
+            } => {
+                let v = self.eval(*input, x, y, z, cache);
+                let rarity = if *is_type_2 {
+                    if v < -0.75 {
+                        0.5
+                    } else if v < -0.5 {
+                        0.75
+                    } else if v < 0.5 {
+                        1.0
+                    } else if v < 0.75 {
+                        2.0
+                    } else {
+                        3.0
+                    }
+                } else if v < -0.5 {
+                    0.75
+                } else if v < 0.0 {
+                    1.0
+                } else if v < 0.5 {
+                    1.5
+                } else {
+                    2.0
+                };
+                rarity
+                    * noise
+                        .get_value((x as f64) / rarity, (y as f64) / rarity, (z as f64) / rarity)
+                        .abs()
+            }
+            DfNode::OldBlendedNoise(bn) => bn.compute(x, y, z),
+            DfNode::Spline(sp) => self.eval_spline(sp, x, y, z, cache),
+            DfNode::FindTopSurface {
+                density,
+                upper_bound,
+                lower_bound,
+                cell_height,
+            } => {
+                let hi = self.eval(*upper_bound, x, y, z, cache).floor() as i32;
+                let lo = *lower_bound;
+                let step = (*cell_height).max(1);
+                let aligned_hi = (hi / step) * step;
+                let mut cy = aligned_hi;
+                while cy >= lo {
+                    if self.eval(*density, x, cy, z, cache) > 0.0 {
+                        return cy as f64;
+                    }
+                    cy -= step;
+                }
+                lo as f64
+            }
+            DfNode::FlatCache(inner) => {
+                if cache.x == x && cache.z == z && cache.valid[id.0] {
+                    return cache.values[id.0];
+                }
+                let qx = (x >> 2) * 4;
+                let qz = (z >> 2) * 4;
+                let v = self.eval(*inner, qx, 0, qz, cache);
+                if cache.x == x && cache.z == z {
+                    cache.values[id.0] = v;
+                    cache.valid[id.0] = true;
+                }
+                v
+            }
+            DfNode::Cache2d(inner) => {
+                if cache.x == x && cache.z == z && cache.valid[id.0] {
+                    return cache.values[id.0];
+                }
+                let v = self.eval(*inner, x, y, z, cache);
+                if cache.x == x && cache.z == z {
+                    cache.values[id.0] = v;
+                    cache.valid[id.0] = true;
+                }
+                v
+            }
+            DfNode::Interpolated(inner) => self.eval(*inner, x, y, z, cache),
+        }
+    }
+
+    fn eval_spline(
+        &self,
+        sp: &CompiledSpline,
+        x: i32,
+        y: i32,
+        z: i32,
+        cache: &mut ColumnCache,
+    ) -> f64 {
+        let c = self.eval(sp.coordinate, x, y, z, cache);
+        let locs = &sp.locations;
+        let len = locs.len();
+        if len == 0 {
+            return 0.0;
+        }
+        let eval_val = |idx: usize, cache: &mut ColumnCache| -> f64 {
+            match &sp.values[idx] {
+                CompiledSplineVal::Const(v) => *v,
+                CompiledSplineVal::Nested(sub) => self.eval_spline(sub, x, y, z, cache),
+            }
+        };
+
+        if c < locs[0] {
+            let v0 = eval_val(0, cache);
+            return v0 + sp.derivatives[0] * (c - locs[0]);
+        }
+        if c >= locs[len - 1] {
+            let v_last = eval_val(len - 1, cache);
+            return v_last + sp.derivatives[len - 1] * (c - locs[len - 1]);
+        }
+
+        // 二分查找区间 [i, i+1]
+        let idx = locs.partition_point(|&loc| loc <= c).saturating_sub(1);
+        let x0 = locs[idx];
+        let x1 = locs[idx + 1];
+        let dx = x1 - x0;
+        if dx <= 0.0 {
+            return eval_val(idx, cache);
+        }
+        let t = (c - x0) / dx;
+        let y0 = eval_val(idx, cache);
+        let y1 = eval_val(idx + 1, cache);
+        let d0 = sp.derivatives[idx] * dx - (y1 - y0);
+        let d1 = -sp.derivatives[idx + 1] * dx + (y1 - y0);
+        // Hermite 三次插值，等价原版 CubicSpline.Multipoint
+        let inv = 1.0 - t;
+        inv * y0 + t * y1 + t * inv * (inv * d0 + t * d1)
+    }
+}

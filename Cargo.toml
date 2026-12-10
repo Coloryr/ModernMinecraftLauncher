@@ -15,6 +15,7 @@ members = [
     "mml-core/mml-auth",
     "mml-core/mml-base",
     "mml-core/mml-tex-draw",
+    "mml-core/mml-terrain-draw",
     "mml-core/mml-config",
     "mml-core/mml-downloader",
     "mml-core/mml-game",
@@ -231,6 +232,9 @@ opt-level = "z"
 opt-level = "z"
 
 [profile.release.package.mml-tex-draw]
+opt-level = "z"
+
+[profile.release.package.mml-terrain-draw]
 opt-level = "z"
 
 [profile.release.package.mml-tools]

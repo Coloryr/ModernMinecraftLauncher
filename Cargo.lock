@@ -3744,6 +3744,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "mml-terrain-draw"
+version = "0.1.0"
+dependencies = [
+ "md-5",
+ "mml-base",
+ "mml-names",
+ "mml-sys",
+ "mml-testutil",
+ "mml-tex-draw",
+ "png",
+ "rayon",
+ "serde",
+ "serde_json",
+ "tiny-skia",
+]
+
+[[package]]
 name = "mml-testutil"
 version = "0.1.0"
 
