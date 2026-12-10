@@ -67,6 +67,31 @@ const off = mml?.on(LaunchState, (e: StateEvent) => console.log(e.uuid, e.state)
 自定义主页面要记住一点东西时，用 `mml.read_custom_config()` / `mml.write_custom_config(text)`
 读写运行目录的 `.custom_config`；读写都是字符串，启动器不解析内容。
 
+自定义账户由页面自己验证后写入，启动器按 `custom` 类型存进账户列表：
+
+```ts
+await window.mml.account.addCustom({
+  name: "Steve",
+  uuid: "00000000-0000-0000-0000-000000000000",
+  accessToken: "…",
+  server: "https://auth.example.com/api/yggdrasil",
+  customType: "XX 服登录",
+});
+const view = await window.mml.account.list();
+await window.mml.account.setCurrent(view.accounts[0].uuid);
+await window.mml.account.remove(view.accounts[0].uuid);
+```
+
+实例与版本也走同一份 `window.mml`：
+
+```ts
+const instances = await window.mml.instances.list();
+await window.mml.instances.launch(instances[0].uuid);
+const running = await window.mml.instances.running();
+await window.mml.instances.stop(running[0]);
+const build = await window.mml.version();
+```
+
 事件除了名字，还生成了带 payload 类型的订阅函数，接上自己的 `on` 即可：
 
 ```ts

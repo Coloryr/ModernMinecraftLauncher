@@ -156,6 +156,68 @@ await window.mml.write_custom_config(JSON.stringify(state));
 - 文件不存在时读取返回空串，写一次就会创建；所有自定义主页面共用这一份，需要区分页面就在内容里加字段。
 - 组件路线（`custom.js`）与 iframe 路线（`index.html`）都能用。
 
+### 账户接口
+
+自定义主页面可以自己跟服务器完成验证，再把结果通过 `window.mml.account.addCustom` 交给启动器。
+启动器按 `custom` 类型存进账户列表，玩家可以在内置账户窗口里看到、切换、删除，启动时按
+Authlib-Injector 注入。
+
+```js
+// 页面自己的登录流程：向你的服务器验证，拿到玩家名、UUID 与访问令牌
+const res = await fetch("https://auth.example.com/login", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ username, password }),
+});
+const { name, uuid, accessToken } = await res.json();
+
+const account = await window.mml.account.addCustom({
+  name,
+  uuid,
+  accessToken,
+  server: "https://auth.example.com/api/yggdrasil", // 该服的 Yggdrasil 根地址
+  customType: "XX 服登录", // 可选，账户列表里显示的类型名
+});
+await window.mml.account.setCurrent(account.uuid); // 想立刻切过去时
+```
+
+- `server` 必须是 Authlib-Injector 兼容的 Yggdrasil 根地址，启动器用它给游戏注入登录参数。
+- `clientToken` 可省，启动器会生成一个；`customType` 可省，账户列表回落到「自定义」。
+- 自定义账户的令牌刷新与重新登录由页面自己负责，所以内置账户窗口不对它显示这两个按钮；
+  页面重新验证后再调一次 `addCustom` 即可覆盖同一 UUID 的账户。
+- 其余接口：`window.mml.account.list()`、`setCurrent(uuid)`、`remove(uuid)`。
+- 账户增删 / 切换会发 `account-change`，页面可以 `window.mml.on("account-change", ...)` 后重拉列表。
+- 页面在自己的 JS 里请求验证接口时，服务端要允许跨域：iframe 是 opaque origin（`Origin: null`），
+  组件路线也跑在启动器页面里，都不是你服务器的同源页面。
+- iframe 与组件路线都可用；组件路线直接调宿主装好的 `window.mml`。
+
+### 实例与版本接口
+
+```js
+const instances = await window.mml.instances.list(); // 含 running / launching 标记
+const running = await window.mml.instances.running(); // UUID 数组
+
+const first = instances[0];
+if (first) {
+  const precheck = await window.mml.instances.check(first.uuid); // 没有可检查项时为 null
+  if (precheck) {
+    // 例：precheck.memoryLow / precheck.loaderNormal，按需提示用户
+    console.log(precheck);
+  }
+  await window.mml.instances.launch(first.uuid);
+}
+
+await window.mml.instances.stop(first.uuid);
+
+const build = await window.mml.version(); // 启动器版本、构建通道等
+```
+
+- `launch` 用实例自己的设置（账户、世界、服务器包、启动前 / 后命令），不额外拼参数；
+  启动阶段用 `window.mml.on("launch-state", ...)` 订阅。
+- `check` 返回启动前检查结果，字段见 `mml-ipc` 的 `LaunchPrecheckDto`；没有检查项时是 `null`。
+- 打开内置窗口用 `window.mml.openWindow(kind, instance)`（iframe 与组件路线都有）；
+  更细的命令仍可直接 `window.mml.invoke(命令名, 参数)`。
+
 ### 用 Tailwind 写主题
 
 组件型主题（`custom.js`）跑在启动器页面里，可以直接用 Tailwind：颜色与档位取自启动器

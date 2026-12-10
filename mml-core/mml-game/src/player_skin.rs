@@ -102,7 +102,7 @@ pub async fn download_skin(obj: &LoginObj) -> DownloadSkinRes {
             obj.text1.clone().unwrap_or_default(),
             obj.uuid
         )),
-        AuthType::AuthlibInjector => Some(format!(
+        AuthType::AuthlibInjector | AuthType::Custom => Some(format!(
             "{}/sessionserver/session/minecraft/profile/{}",
             obj.text1.clone().unwrap_or_default(),
             obj.uuid

@@ -3578,6 +3578,7 @@ dependencies = [
  "mml-skin",
  "mml-skin-draw",
  "mml-sys",
+ "mml-terrain-draw",
  "mml-testutil",
  "mml-tex-draw",
  "mml-tools",

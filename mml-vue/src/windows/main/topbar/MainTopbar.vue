@@ -20,6 +20,7 @@ import { commands, type AccountStoreDto, type LobbyBackgroundDto } from "../../.
 import { isTauri } from "../../../lib/util";
 import { openWindow } from "../../windowManager";
 import type { FeatureId } from "../types";
+import type { TopbarVisibility } from "../../../lib/topbar";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 
 defineProps<{
@@ -33,6 +34,8 @@ defineProps<{
   accounts: AccountStoreDto[];
   /** 没有实例时启动器主页是唯一内容，主页键固定按下且不可再切换 */
   homeLocked?: boolean;
+  /** 各入口的显示状态；隐藏的入口整块不渲染 */
+  visible: TopbarVisibility;
 }>();
 
 // 下载 / 整合包两个进度指示器默认挂在下载整合包窗口，那个窗口关着时才回到这里。
@@ -140,13 +143,13 @@ const emit = defineEmits<{
            主页面在两种窗口模式下都是这个顶栏，所以两种模式都挂；
            功能页用的是 WindowFrame 那套标题栏，那边也有同名组件，跟着当时的标题栏走。
            没有任务时各自整块不存在，不留空位 -->
-      <ModpackTitleIndicator v-if="!modpackWindowOpen" />
-      <DownloadTitleIndicator v-if="!modpackWindowOpen" />
-      <ResourceTitleIndicator />
-      <JavaTitleIndicator />
+      <ModpackTitleIndicator v-if="visible.modpack && !modpackWindowOpen" />
+      <DownloadTitleIndicator v-if="visible.download && !modpackWindowOpen" />
+      <ResourceTitleIndicator v-if="visible.resource" />
+      <JavaTitleIndicator v-if="visible.java" />
 
       <!-- 后台联机：大厅窗口关了但房间还在，点一下接回大厅 -->
-      <button v-if="lobbyInfo" class="topbar-icon-btn lobby-status" v-tip="lobbyTip"
+      <button v-if="visible.lobby && lobbyInfo" class="topbar-icon-btn lobby-status" v-tip="lobbyTip"
         :aria-label="lobbyTip" @click="openLobby">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
           stroke-linecap="round" stroke-linejoin="round">
@@ -158,7 +161,7 @@ const emit = defineEmits<{
       </button>
 
       <!-- 启动器主页（切换按钮） -->
-      <button class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
+      <button v-if="visible.home" class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
         v-tip="homeLocked ? t('home.locked') : t('home.entry')"
         :aria-label="homeLocked ? t('home.locked') : t('home.entry')" @click="emit('toggle-news')">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
@@ -188,7 +191,7 @@ const emit = defineEmits<{
       </button>
 
       <!-- 手柄：检测到手柄才出现，点开选哪台手柄、用哪份配置、游戏内开关 -->
-      <button v-if="hasGamepad" class="topbar-icon-btn" v-tip="t('gamepadPopup.title')"
+      <button v-if="visible.gamepad && hasGamepad" class="topbar-icon-btn" v-tip="t('gamepadPopup.title')"
         :aria-label="t('gamepadPopup.title')" @click="gamepadOpen = true">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"
           stroke-linecap="round" stroke-linejoin="round">
@@ -198,7 +201,7 @@ const emit = defineEmits<{
         </svg>
       </button>
 
-      <AccountSelector :account="currentAccount" :accounts="accounts"
+      <AccountSelector v-if="visible.account" :account="currentAccount" :accounts="accounts"
         @update:account="emit('update:account', $event)" />
     </div>
 

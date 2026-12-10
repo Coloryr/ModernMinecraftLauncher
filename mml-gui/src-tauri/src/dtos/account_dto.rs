@@ -27,8 +27,10 @@ pub struct AccountStoreDto {
     pub user_name: String,
     /// 账户 UUID
     pub uuid: String,
-    /// 账户类型：offline / microsoft / littleskin / authlib / nide8
+    /// 账户类型：offline / microsoft / littleskin / authlib / nide8 / custom
     pub auth_type: String,
+    /// 自定义账户类型的显示名；只有 auth_type 为 custom 时有值
+    pub custom_type: Option<String>,
     /// 最后登录时间，仅用于展示
     pub login_time: String,
     /// 头像渐变起点色，CSS 颜色，无皮肤时前端回退占位图
@@ -89,6 +91,9 @@ impl AccountStoreDto {
             user_name: login.user_name.clone(),
             uuid: login.uuid.clone(),
             auth_type: auth_type_str(&login.auth_type).to_string(),
+            custom_type: (login.auth_type == AuthType::Custom)
+                .then(|| login.text2.clone())
+                .flatten(),
             login_time: login.last_login.format("%Y-%m-%d %H:%M").to_string(),
             avatar_color: format!("linear-gradient(135deg, {start}, {end})"),
             skin: start,
@@ -125,6 +130,7 @@ pub fn auth_type_from_str(s: &str) -> AuthType {
         "selflittleskin" => AuthType::SelfLittleSkin,
         "authlib" => AuthType::AuthlibInjector,
         "nide8" => AuthType::Nide8,
+        "custom" => AuthType::Custom,
         _ => AuthType::Offline,
     }
 }
@@ -144,6 +150,7 @@ fn auth_type_str(t: &AuthType) -> &'static str {
         AuthType::SelfLittleSkin => "selflittleskin",
         AuthType::AuthlibInjector => "authlib",
         AuthType::Nide8 => "nide8",
+        AuthType::Custom => "custom",
     }
 }
 
@@ -180,3 +187,7 @@ fn palette(uuid: &str) -> AvatarPalette {
         end: c2.to_string(),
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/account_dto_tests.rs"]
+mod tests;

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // 账户类型徽章：平铺 / 列表 / 详情三个视图共用一套配色
 import { computed } from "vue";
-import { t } from "../lib/i18n";
-import { typeLabelKey } from "../lib/accountStore";
+import { accountTypeLabel } from "../lib/accountStore";
 
 const props = defineProps<{
-  /** 账户认证类型，取值如 microsoft / littleskin / authlib / nide8，决定配色 */
+  /** 账户认证类型，取值如 microsoft / littleskin / authlib / nide8 / custom，决定配色 */
   authType: string;
+  /** 自定义类型的显示名，仅 authType 为 custom 时有值 */
+  customType?: string | null;
 }>();
 
-const label = computed(() => t(typeLabelKey(props.authType)));
+const label = computed(() =>
+  accountTypeLabel({ authType: props.authType, customType: props.customType ?? null }),
+);
 </script>
 
 <template>
@@ -45,6 +48,11 @@ const label = computed(() => t(typeLabelKey(props.authType)));
 .acc-type.nide8 {
   background: var(--auth-nide8-bg);
   color: var(--auth-nide8);
+}
+
+.acc-type.custom {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 </style>

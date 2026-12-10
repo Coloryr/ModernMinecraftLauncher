@@ -26,6 +26,7 @@ import {
 } from "../../lib/api";
 import { commands } from "../../lib/bindings";
 import { autoCheckCustomHomeUpdate } from "../../lib/customHomeUpdate";
+import { resolveTopbar } from "../../lib/topbar";
 import { loadGuiConfig, saveGuiConfig, startupIsFresh, type ClientConfig } from "../../lib/guiConfig";
 import { locale, t, tErr } from "../../lib/i18n";
 import { ISSUES_URL } from "../../lib/links";
@@ -100,7 +101,7 @@ import {
   loadAccounts,
   setCurrentAccount,
   setCurrentAccountByUuid,
-  typeLabelKey,
+  accountTypeLabel,
   clearCurrentAccount,
 } from "../../lib/accountStore";
 import { listen } from "@tauri-apps/api/event";
@@ -1584,6 +1585,20 @@ const clientConfig = ref<ClientConfig>({
   customHome: false,
   customHomeUrl: "",
   customHomeAutoUpdate: true,
+  topbar: {
+    home: null,
+    settings: null,
+    stats: null,
+    collect: null,
+    help: null,
+    account: null,
+    gamepad: null,
+    download: null,
+    modpack: null,
+    resource: null,
+    java: null,
+    lobby: null,
+  },
   customCssOn: false,
   customCss: [],
   customPageOn: false,
@@ -1596,6 +1611,12 @@ const clientConfig = ref<ClientConfig>({
   windowOpacity: 85,
   programIcon: "",
 });
+
+/** 顶部栏各入口的显示状态：自定义主页面生效时默认只留主页 / 设置 / 账户 / 手柄 / 下载 */
+const topbarVisible = computed(() => resolveTopbar(clientConfig.value, useCustomHome.value));
+
+/** 顶部栏功能入口：按显示状态过滤，隐藏的入口不占位 */
+const topbarFeatures = computed(() => features.filter((f) => topbarVisible.value[f.id]));
 
 // ---- 实例锁定：只允许使用锁定的那个实例，入口在设置窗口「客户端设置 → 实例锁定」 ----
 /** 锁定的实例 uuid（空 = 未锁定） */
@@ -2027,13 +2048,15 @@ async function doInit() {
       refreshStats(),
     ]);
     restoreSelection();
-    // 首启向导在主页面**之前**：先语言、再旧数据，都答完才关启动页
+    // 首启向导在主页面**之前**：先语言、再旧数据，都答完才关启动页。
+    // 配置也在这里等一次：顶栏的显示开关要用它，别先画一版全显示的顶栏再跳
+    const cfg = await configReady.catch(() => null);
+    if (cfg?.client) onClientConfig(cfg.client);
     await langReady;
     await oldDataReady;
     closeSplash();
     // 自定义主页面网络升级：配置、主页状态与 HTTP 客户端都就绪后再检查，
     // 有更新会弹升级窗口；失败只当没检查过，不挡启动
-    const cfg = await configReady.catch(() => null);
     void autoCheckCustomHomeUpdate(cfg?.client ?? null);
     // 启动后异步探测云同步服务器，离线只提示，不挡启动
     void testCloudServers();
@@ -2801,7 +2824,7 @@ onMounted(async () => {
     </header>
 
     <!-- 主界面顶栏：加载完成后才出现；加载期间上面那条只给关闭按钮 -->
-    <MainTopbar v-else :features="features" :news-active="newsActive" :current-account="currentAccount"
+    <MainTopbar v-else :features="topbarFeatures" :visible="topbarVisible" :news-active="newsActive" :current-account="currentAccount"
       :accounts="visibleAccounts" :home-locked="homeLocked" @toggle-news="toggleNews" @feature="openWindow"
       @update:account="onAccountChange" />
 
@@ -3296,7 +3319,7 @@ onMounted(async () => {
           :class="{ 'is-on': pickAccountUuid === acc.uuid }">
           <input v-model="pickAccountUuid" type="radio" :value="acc.uuid" class="pick-account-radio" />
           <span class="pick-account-name">{{ acc.userName }}</span>
-          <span class="pick-account-type">{{ t(typeLabelKey(acc.authType)) }}</span>
+          <span class="pick-account-type">{{ accountTypeLabel(acc) }}</span>
         </label>
       </div>
       <div class="modal-actions">

@@ -4,7 +4,22 @@
 // 命令、事件名与事件 payload 都复用包内生成物。本文件手写，不在 Rust 源码扫描范围内。
 
 import { createCommands } from "./bindings";
-import { GameExit, GameLog, InstanceChange, LaunchError, LaunchState, type EventPayloads } from "./listens";
+import type {
+  AccountStoreDto,
+  AccountStoreViewDto,
+  BuildInfoDto,
+  InstanceInfoDto,
+  LaunchPrecheckDto,
+} from "./bindings";
+import {
+  AccountChange,
+  GameExit,
+  GameLog,
+  InstanceChange,
+  LaunchError,
+  LaunchState,
+  type EventPayloads,
+} from "./listens";
 
 /** 主题：启动器把「跟随系统」解析成这两档后下发 */
 export type MmlTheme = "Dark" | "Light";
@@ -41,11 +56,63 @@ export interface MmlThemeTokensRequest {
 /** 白名单事件与 payload：从生成的 EventPayloads 里挑，与 mml-vue 的 customHomeBridge.ts 一致 */
 export type MmlHomeEvents = Pick<
   EventPayloads,
-  typeof LaunchState | typeof LaunchError | typeof GameExit | typeof GameLog | typeof InstanceChange
+  | typeof LaunchState
+  | typeof LaunchError
+  | typeof GameExit
+  | typeof GameLog
+  | typeof InstanceChange
+  | typeof AccountChange
 >;
 
 /** 自定义主页可订阅的事件名 */
 export type MmlHomeEventName = keyof MmlHomeEvents;
+
+/**
+ * 自定义账户：主页先跟自己的服务器完成验证，再把结果交给启动器
+ *
+ * 启动器按 `AuthType::Custom` 存下来，启动时按 Authlib-Injector 注入，
+ * 所以 `server` 必须是该服的 Yggdrasil 兼容根地址。
+ */
+export interface MmlCustomAccountOptions {
+  /** 玩家名 */
+  name: string;
+  /** 玩家 UUID，带不带连字符都认 */
+  uuid: string;
+  /** 主页验证拿到的访问令牌 */
+  accessToken: string;
+  /** 客户端令牌；可省，省略时启动器生成一个 */
+  clientToken?: string;
+  /** 认证服务器根地址，必须是 http / https */
+  server: string;
+  /** 自定义类型的显示名，可省；账户窗口会显示它 */
+  customType?: string;
+}
+
+/** 自定义主页面的账户接口 */
+export interface MmlAccountApi {
+  /** 全部账户与当前选中账户 */
+  list(): Promise<AccountStoreViewDto>;
+  /** 把主页验证好的自定义账户写进启动器 */
+  addCustom(options: MmlCustomAccountOptions): Promise<AccountStoreDto>;
+  /** 切换当前账户；被联机大厅锁定时返回 false */
+  setCurrent(uuid: string): Promise<boolean>;
+  /** 删除账户；账户不存在或锁定返回 false */
+  remove(uuid: string): Promise<boolean>;
+}
+
+/** 自定义主页面的实例接口 */
+export interface MmlInstanceApi {
+  /** 全部实例（含运行中标记） */
+  list(): Promise<InstanceInfoDto[]>;
+  /** 正在运行的实例 UUID */
+  running(): Promise<string[]>;
+  /** 按实例 UUID 启动；世界、服务器包等附加参数都用实例自己的设置 */
+  launch(uuid: string): Promise<void>;
+  /** 停止正在运行的实例 */
+  stop(uuid: string): Promise<void>;
+  /** 启动前检查；没有可检查的内容时返回 null */
+  check(uuid: string): Promise<LaunchPrecheckDto | null>;
+}
 
 /** 启动器注入的桥接对象 window.mml */
 export interface MmlApi {
@@ -86,7 +153,7 @@ export interface MmlApi {
   /**
    * 通过宿主导航打开工具页面，自动遵循单窗口 / 多窗口设置。
    * instance 为资源、日志、配置文件等实例窗口的目标 uuid。
-   * 仅直接运行在宿主内的组件可用；iframe 与旧版宿主不提供此方法。
+   * iframe 与组件路线都提供；旧版宿主可能没有，调用前判空。
    */
   openWindow?(kind: string, instance?: string | null): Promise<void>;
 
@@ -106,6 +173,25 @@ export interface MmlApi {
    * - `data`: 要保存的字符串，原样覆盖 `.custom_config`，启动器不校验内容格式
    */
   write_custom_config(data: string): Promise<void>;
+
+  /**
+   * 账户接口
+   *
+   * 服主可以让自定义主页面自己完成服务器验证，再用 addCustom 把账户交给启动器；
+   * 账户与内置账户走同一份 accounts.json，可在账户窗口里查看 / 删除 / 切换。
+   */
+  account: MmlAccountApi;
+
+  /**
+   * 实例接口
+   *
+   * 自定义主页面可以直接列实例、按 UUID 启动 / 停止，不用自己拼命令参数；
+   * 启动阶段仍用 `on(LaunchState, ...)` 订阅。
+   */
+  instances: MmlInstanceApi;
+
+  /** 启动器版本信息，来自 `app_build_info` */
+  version(): Promise<BuildInfoDto>;
 
   /** 当前主题（启动器下发，实时更新） */
   theme: MmlTheme;

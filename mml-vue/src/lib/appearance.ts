@@ -8,7 +8,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "./util";
 import { commands } from "./bindings";
 import type { ClientConfigDto } from "./bindings";
-import { saveGuiConfig } from "./guiConfig";
+import { loadGuiConfig, saveGuiConfig } from "./guiConfig";
 import { KEYS, readFlag, readNumber, readString, writeFlag, writeString } from "./storage";
 import { BgChange, ClientConfigChange } from "./listens";
 import { t } from "./i18n";
@@ -371,15 +371,43 @@ export function setBgFrosted(v: boolean) {
   void saveGuiConfig({ bgFrosted: v });
 }
 
+/** 实验性：本窗口现算的地形背景图（dataURL）；空串表示没开、还没生成或生成失败 */
+export const terrainBg = ref("");
+
+/** 真正铺的那张：地形背景图优先，没有才用用户设的背景图 */
+export const activeBgImage = computed(() => terrainBg.value || bgImage.value);
+
+/**
+ * 按窗口 kind 取一张地形背景图（实验性功能）
+ *
+ * 后端按 kind 现算一次并缓存，同一窗口再打开直接拿缓存；开关关着或没有客户端 jar 时
+ * 静默退回用户设的背景图，不弹错误。
+ *
+ * - `kind`: 窗口 kind，与窗口注册表一致
+ */
+export async function loadTerrainBg(kind: string) {
+  if (!isTauri()) return;
+  const cfg = await loadGuiConfig();
+  if (!cfg?.experimental.terrainBg) {
+    terrainBg.value = "";
+    return;
+  }
+  try {
+    terrainBg.value = await commands.settings.terrainBg(kind);
+  } catch {
+    terrainBg.value = "";
+  }
+}
+
 /**
  * 背景图层的内联样式，App.vue 的 .app-bg 绑定用
  *
  * 始终铺满窗口并居中；标题栏与各表面一样半透明透出这层，见 themes.css 的 has-bg。
  */
 export const bgLayerStyle = computed(() => {
-  if (!bgImage.value) return undefined;
+  if (!activeBgImage.value) return undefined;
   return {
-    backgroundImage: `url("${bgImage.value}")`,
+    backgroundImage: `url("${activeBgImage.value}")`,
     opacity: String(bgOpacity.value / 100),
     filter: `blur(${bgBlur.value}px)`,
   };
@@ -389,12 +417,12 @@ export const bgLayerStyle = computed(() => {
 // 透明高斯模糊按开关挂 bg-frosted，**不要求有背景图**：粘滞分组头这类
 // "背后是页面内容"的表面没有图也能糊，有图时再叠加 has-bg 的半透明表
 function applyBgClasses() {
-  const has = !!bgImage.value;
+  const has = !!activeBgImage.value;
   document.documentElement.classList.toggle("has-bg", has);
   document.documentElement.classList.toggle("bg-frosted", bgFrosted.value);
 }
 
-watch([bgImage, bgFrosted], applyBgClasses, { immediate: true });
+watch([bgImage, terrainBg, bgFrosted], applyBgClasses, { immediate: true });
 
 // 底色不透明度与颜色先按本地缓存落一次：后端返回前首帧就按上次的值画，不闪一帧全不透明
 applyBgBaseOpacity(bgBaseOpacity.value);

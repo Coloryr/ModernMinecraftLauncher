@@ -76,6 +76,8 @@ mml-nbt = { path = "../../mml-core/mml-nbt" }
 mml-skin = { path = "../../mml-core/mml-skin" }
 mml-skin-draw = { path = "../../mml-core/mml-skin-draw" }
 mml-tex-draw = { path = "../../mml-core/mml-tex-draw" }
+# 2D 地形切片：窗口背景与年度报告底图都由它现算，见 windows/common/terrain.rs
+mml-terrain-draw = { path = "../../mml-core/mml-terrain-draw" }
 mml-analysis = { path = "../../mml-core/mml-analysis" }
 # 自带的 RenderDoc：抓帧结束后用 Qt 版界面打开捕获，见 windows/main/launch.rs
 mml-tools = { path = "../../mml-core/mml-tools" }

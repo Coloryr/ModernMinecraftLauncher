@@ -9,7 +9,7 @@ pub mod render;
 pub mod texture;
 pub mod worldgen;
 
-pub use self::render::{RenderConfig, RenderedSliceImage, render_slice};
+pub use self::render::{BackSlice, RenderConfig, RenderedSliceImage, render_slice, render_slice_stack};
 pub use self::texture::TextureSource;
 pub use self::worldgen::random::{parse_world_seed, random_world_seed};
 pub use self::worldgen::{SliceConfig, TerrainSlice, WorldGenEngine};

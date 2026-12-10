@@ -163,5 +163,9 @@ small { font-size: 10.5px; }
 .modal { width: 520px; max-height: 90vh; padding: 24px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-modal); box-shadow: var(--shadow-lg); }
 .modal > p { margin-top: 12px; }
 .modal-actions { display: flex; justify-content: end; gap: 8px; margin-top: 24px; }
+/* 顶栏开关：一行一个入口，右侧三态下拉 */
+.topbar-rows { display: grid; gap: 8px; margin-top: 16px; }
+.topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar-row .field-select { width: 132px; }
 .path-line { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .path-line output { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-dim); font-size: 11.5px; }

@@ -61,7 +61,7 @@ pub fn normalize_uuid(uuid: &str) -> String {
 
 /// 账户认证类型
 ///
-/// 定义了启动器支持的六种账户认证方式。
+/// 定义了启动器支持的七种账户认证方式。
 /// 使用 `#[repr(u8)]` 标记，可高效序列化为单字节存储。
 #[derive(Serialize_repr, Deserialize_repr, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
@@ -78,6 +78,9 @@ pub enum AuthType {
     LittleSkin,
     /// 自建 LittleSkin 皮肤站认证
     SelfLittleSkin,
+    /// 自定义认证：由自定义主页面完成自己服务器的验证后写入，
+    /// 启动时按 Authlib-Injector 注入，刷新与皮肤查询沿用外置登录那一套
+    Custom,
 }
 
 /// 默认认证类型为离线账户
@@ -88,22 +91,25 @@ impl Default for AuthType {
 }
 
 impl AuthType {
-    /// 是否有可刷新的令牌；离线账户没有凭据，无令牌可刷新
+    /// 是否有可刷新的令牌；离线账户没有凭据，自定义账户由页面负责刷新
     ///
     /// # 返回值
     ///
-    /// 不是离线账户时返回 `true`
+    /// 不是离线、也不是自定义账户时返回 `true`
     pub fn can_refresh(&self) -> bool {
-        !matches!(self, AuthType::Offline)
+        // 自定义账户的验证由主页负责，启动器不替它刷新令牌
+        !matches!(self, AuthType::Offline | AuthType::Custom)
     }
 
-    /// 是否支持重新登录，即重输密码重新认证；离线无令牌，OAuth 走静默刷新没有这一步
+    /// 是否支持重新登录，即重输密码重新认证；离线无令牌，OAuth 走静默刷新没有这一步，
+    /// 自定义账户的登录表单在主页里
     ///
     /// # 返回值
     ///
-    /// 不是离线、也不是 OAuth 账户时返回 `true`
+    /// 不是离线、OAuth 或自定义账户时返回 `true`
     pub fn can_relogin(&self) -> bool {
-        !matches!(self, AuthType::Offline | AuthType::OAuth)
+        // 自定义账户的登录流程在主页里，内置账户窗口没有对应的重登表单
+        !matches!(self, AuthType::Offline | AuthType::OAuth | AuthType::Custom)
     }
 
     /// 是否可编辑；离线账户没有服务器凭据，改名 / 改 UUID 即改账户本身
@@ -144,6 +150,8 @@ impl AuthType {
             AuthType::LittleSkin
         } else if str == "SelfLittleSkin" {
             AuthType::SelfLittleSkin
+        } else if str == "Custom" {
+            AuthType::Custom
         } else {
             AuthType::Offline
         }
@@ -179,7 +187,7 @@ pub struct LoginObj {
     /// - `AuthlibInjector` / `LittleSkin`: 服务器地址
     #[serde(rename = "Text1")]
     pub text1: Option<String>,
-    /// 扩展字段 2，预留，当前未使用
+    /// 扩展字段 2；自定义账户存主页给的类型显示名，其余类型暂未使用
     #[serde(rename = "Text2")]
     pub text2: Option<String>,
     /// 最后登录时间，带时区
@@ -309,7 +317,7 @@ impl LoginObj {
     /// - `Nide8` → 统一通行证刷新
     /// - `AuthlibInjector` → 外置登录刷新
     /// - `LittleSkin` / `SelfLittleSkin` → 皮肤站刷新
-    /// - 离线账户 → 直接返回成功，无需刷新
+    /// - 离线账户 / 自定义账户 → 直接返回成功，自定义账户的验证由主页负责
     ///
     /// - `cancel`: 取消令牌，用于中断异步操作
     ///

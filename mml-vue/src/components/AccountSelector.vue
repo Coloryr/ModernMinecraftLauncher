@@ -5,7 +5,7 @@ import { t } from "../lib/i18n";
 import { openWindow } from "../windows/windowManager";
 import type { AccountStoreDto } from "../lib/bindings";
 import { accountAvatarUrl, imageFailed, imageLoading, markImageFailed, markImageLoaded } from "../lib/accountImages";
-import { accountLocked, typeLabelKey } from "../lib/accountStore";
+import { accountLocked, accountTypeLabel } from "../lib/accountStore";
 
 const props = defineProps<{
   /** 当前账户；`null` 表示还没选账户 */
@@ -21,9 +21,7 @@ const emit = defineEmits<{
 
 const open = ref(false);
 
-const typeText = computed(() =>
-  props.account ? t(typeLabelKey(props.account.authType)) : "",
-);
+const typeText = computed(() => (props.account ? accountTypeLabel(props.account) : ""));
 
 const typeClass = computed(() =>
   props.account?.authType === "microsoft"
@@ -108,7 +106,7 @@ function pick(account: AccountStoreDto) {
           </span>
           <span class="menu-meta">
             <span class="menu-name" v-tip="acc.userName">{{ acc.userName }}</span>
-            <span class="menu-type">{{ t(typeLabelKey(acc.authType)) }}</span>
+            <span class="menu-type">{{ accountTypeLabel(acc) }}</span>
           </span>
         </button>
         <div class="menu-footer" @click="open = false; openWindow('account')">{{ t("account.manage") }}</div>

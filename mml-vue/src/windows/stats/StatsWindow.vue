@@ -9,10 +9,17 @@ import BaseModal from "../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import InstanceIcon from "../../components/InstanceIcon.vue";
 import DaySharePie from "./parts/DaySharePie.vue";
-import { loadBlockTextures, loadWorldTextures, PLACEHOLDER_BLOCK_ID } from "../../lib/blockRender";
+import {
+  loadBlockFace,
+  loadBlockTextures,
+  loadWorldTextures,
+  PLACEHOLDER_BLOCK_ID,
+  type BlockTextures,
+} from "../../lib/blockRender";
 import { loadCanvasImage } from "../../lib/canvasImage";
 import { drawReport, type ReportImages, type ReportBar, type ReportModel, type ReportRow } from "./report";
 import { instanceColor } from "../../lib/instanceColor";
+import { theme } from "../../lib/theme";
 import BaseDatePicker from "../../components/ui/BaseDatePicker.vue";
 import BaseSwitch from "../../components/ui/BaseSwitch.vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
@@ -1090,6 +1097,7 @@ const reportModel = computed<ReportModel>(() => {
       launches: t("winStats.colCount"),
       total: t("winStats.reportTotal"),
       rank: t("winStats.reportRankHint"),
+      highlights: t("winStats.reportHighlights"),
     },
     period: reportPeriod(),
     generated: t("winStats.reportGenerated", { date: stamp(new Date()) }),
@@ -1128,11 +1136,64 @@ function paintReport() {
   if (reportCanvas.value) drawReport(reportCanvas.value, reportModel.value, reportImages.value);
 }
 
+/** 颁奖台的十档方块：按名次由高到低，冠军钻石、亚军金、季军铁…… */
+const PODIUM_BLOCK_IDS = [
+  "minecraft:diamond_block",
+  "minecraft:gold_block",
+  "minecraft:iron_block",
+  "minecraft:emerald_block",
+  "minecraft:copper_block",
+  "minecraft:lapis_block",
+  "minecraft:redstone_block",
+  "minecraft:netherite_block",
+  "minecraft:quartz_block",
+  "minecraft:coal_block",
+];
+
+/** 卡片装饰用的方块：草方块、两种原木、三种矿石与深板岩，够随机了 */
+const DECOR_BLOCK_IDS = [
+  "minecraft:grass_block",
+  "minecraft:oak_log",
+  "minecraft:birch_log",
+  "minecraft:diamond_ore",
+  "minecraft:gold_ore",
+  "minecraft:redstone_ore",
+  "minecraft:deepslate",
+];
+
+/**
+ * 拉一个方块的立体贴图
+ *
+ * 矿石这类只有顶面、没有侧面：缺侧面时拿顶面顶替，方块照样能画出来。
+ *
+ * - `id` / `base` / `version`: 见 `loadBlockFace`
+ *
+ * # 返回值
+ *
+ * 两面齐全的方块贴图；顶面都没有时返回 null
+ */
+async function loadIsoBlockTextures(
+  id: string,
+  base: string,
+  version: string,
+): Promise<BlockTextures | null> {
+  const [top, side] = await Promise.all([
+    loadBlockFace(id, "top", base, version),
+    loadBlockFace(id, "side", base, version),
+  ]);
+  return top ? { top, side: side ?? top } : null;
+}
+
 /** 拉启动器图标、账户头像与榜单实例的图标，到了再补画一次 */
 async function loadReportImages() {
   const base = cachedImageBase() ?? "";
   const version = blockStatus.value?.version ?? "";
   const instances: Record<string, HTMLImageElement | null> = {};
+  // 底图走 Rust 的地形切片；没有客户端 jar 之类的失败就退回程序化那张
+  const backdrop = await commands.settings
+    .terrainBg("report")
+    .then((url) => loadCanvasImage(url))
+    .catch(() => null);
   const [launcher, avatar, block, world] = await Promise.all([
     commands.stats.launcherIcon().then(loadCanvasImage).catch(() => null),
     loadCanvasImage(reportAvatarUrl.value),
@@ -1144,7 +1205,13 @@ async function loadReportImages() {
       );
     }),
   ]);
-  reportImages.value = { launcher, avatar, instances, block, world };
+  const decor = (
+    await Promise.all(DECOR_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)))
+  ).filter((faces): faces is BlockTextures => faces !== null);
+  const podium = (
+    await Promise.all(PODIUM_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)))
+  ).filter((faces): faces is BlockTextures => faces !== null);
+  reportImages.value = { launcher, avatar, instances, block, world, backdrop, decor, podium };
   paintReport();
 }
 
@@ -1186,6 +1253,10 @@ watch(reportOpen, async (open) => {
   void loadReportImages();
 });
 watch([reportModel, reportImages], () => {
+  if (reportOpen.value) paintReport();
+});
+// 海报有亮 / 暗两套：主题一换就重画，不必等下次打开报告
+watch(theme, () => {
   if (reportOpen.value) paintReport();
 });
 

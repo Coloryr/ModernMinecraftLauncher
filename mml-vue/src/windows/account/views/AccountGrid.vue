@@ -180,7 +180,7 @@ function hidePreview() {
         <span class="acc-name min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-title font-bold">
           <HighlightText :text="acc.userName" :query="query" />
         </span>
-        <AccountTypeBadge :auth-type="acc.authType" />
+        <AccountTypeBadge :auth-type="acc.authType" :custom-type="acc.customType" />
         <AccountActions :locked="accountLocked && acc.uuid === currentUuid" :can-refresh="acc.canRefresh"
           :can-relogin="acc.canRelogin" :can-edit="acc.canEdit" :has-skin="!hasNoSkin(acc)"
           @refresh="emit('refresh', acc)" @view-skin="emit('viewSkin', acc)" @refresh-skin="emit('refreshSkin', acc)"

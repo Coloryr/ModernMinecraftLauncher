@@ -15,6 +15,7 @@ pub(crate) mod modpack_task;
 pub(crate) mod nbt_session;
 pub(crate) mod registry;
 pub(crate) mod shell;
+pub(crate) mod terrain;
 pub(crate) mod theme;
 pub(crate) mod web_assets;
 #[cfg(windows)]

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 // 根组件：按当前窗口标识（currentKind）挂载对应窗口，附全局 Toast
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, type Component } from "vue";
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch, type Component } from "vue";
 import { t } from "./lib/i18n";
-import { bgImage, bgLayerStyle } from "./lib/appearance";
+import { activeBgImage, bgLayerStyle, loadTerrainBg } from "./lib/appearance";
 import { customPageOn, customUiPageUrl, resolveWindowPage, windowPageVersion } from "./lib/customUi";
 import { api, onCloseBlocked } from "./lib/api";
 import { commands } from "./lib/bindings";
 import { showError } from "./lib/errorDialog";
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
+import { isTauri } from "./lib/util";
+import { LoadDone } from "./lib/listens";
 import {
   closeWindow,
   closeDownloadPopup,
@@ -166,6 +169,15 @@ let unsubModpackStatus: (() => void) | null = null;
 let unsubResourceStatus: (() => void) | null = null;
 let unsubJavaStatus: (() => void) | null = null;
 
+// 实验性地形背景图：各窗口按自己的 kind 出一张，单窗口模式下切页也跟着换
+void watch(currentKind, (kind) => void loadTerrainBg(kind), { immediate: true });
+
+// 启动瞬间内核还没加载完、库目录可能还没初始化，地形图会拿不到；
+// load-done 之后补一次，主窗口不用等下次开窗
+if (isTauri()) {
+  void listen(LoadDone, () => void loadTerrainBg(currentKind.value));
+}
+
 onMounted(async () => {
   /**
    * 关闭被拦截：还有下载任务在跑
@@ -252,8 +264,8 @@ const closeAskButton = computed(() =>
   <CustomUiPage v-else-if="customPage" :url="customUiPageUrl" />
 
   <template v-else>
-    <!-- 背景图层：设置里选的本地图片，所有窗口共用 -->
-    <div v-if="bgImage" class="app-bg" :style="bgLayerStyle" />
+    <!-- 背景图层：实验性地形背景图优先，否则用设置里选的本地图片 -->
+    <div v-if="activeBgImage" class="app-bg" :style="bgLayerStyle" />
     <!-- 单窗口模式的页面切换动画：多窗口模式下每个窗口是独立 webview、组件不会变，
        这里平时不动。动画只作用在内容区（base.css 的 .win-page-*），标题栏与窗口按钮
        不参与；根元素自身不产生过渡、Vue 推断不出时长，所以显式给 180ms（与 base.css 同档）。 -->

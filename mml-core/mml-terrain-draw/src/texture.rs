@@ -11,6 +11,9 @@ use mml_tex_draw::block::decode_png;
 use mml_tex_draw::model::bake_model;
 use tiny_skia::Pixmap;
 
+/// 原版默认水体颜色，用于给灰度水体贴图着色
+const WATER_TINT: [u8; 3] = [63, 118, 228];
+
 /// 方块贴图来源配置
 #[derive(Debug, Clone)]
 pub enum TextureSource {
@@ -71,6 +74,16 @@ impl TileCache {
     }
 
     fn load_or_fallback(&mut self, block_id: &str) -> Vec<u8> {
+        let mut rgba = self.load_raw(block_id);
+        // 水体贴图是灰度且半透明，这里统一按原版水色着色并转为不透明，
+        // 否则天空会从水面像素透上来，整片海发灰
+        if block_id == "minecraft:water" {
+            tint_water(&mut rgba, WATER_TINT);
+        }
+        rgba
+    }
+
+    fn load_raw(&mut self, block_id: &str) -> Vec<u8> {
         // 1. 优先尝试 mml-tex-draw 的 block2d
         if matches!(
             self.source,
@@ -139,12 +152,7 @@ impl TileCache {
         // 特殊方块贴图与群系染色处理
         match bare {
             "water" => {
-                let mut rgba = load_jar_block_png(archive, "water_still", self.tile_size)?;
-                tint_rgba(&mut rgba, [63, 118, 228]);
-                for px in rgba.chunks_exact_mut(4) {
-                    px[3] = ((px[3] as u32 * 190) / 255) as u8;
-                }
-                return Some(rgba);
+                return load_jar_block_png(archive, "water_still", self.tile_size);
             }
             "lava" => {
                 return load_jar_block_png(archive, "lava_still", self.tile_size);
@@ -301,6 +309,35 @@ fn scale_nearest(src: &[u8], src_w: u32, src_h: u32, dst_size: u32) -> Vec<u8> {
         }
     }
     dst
+}
+
+/// 把灰度水体贴图归一到原版水色的平均亮度并转为不透明
+///
+/// 水体贴图本身是灰阶，直接乘色会偏暗；这里先求平均亮度，
+/// 再按每像素亮度相对均值缩放，让整片水既保留纹理细节又贴到目标蓝。
+fn tint_water(rgba: &mut [u8], tint: [u8; 3]) {
+    let mut sum = 0u64;
+    let mut count = 0u64;
+    for px in rgba.chunks_exact(4) {
+        if px[3] == 0 {
+            continue;
+        }
+        sum += (u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2])) / 3;
+        count += 1;
+    }
+    let mean = if count == 0 {
+        128.0
+    } else {
+        sum as f32 / count as f32
+    };
+    for px in rgba.chunks_exact_mut(4) {
+        let lum = (f32::from(px[0]) + f32::from(px[1]) + f32::from(px[2])) / 3.0;
+        let k = if mean > 1.0 { lum / mean } else { 1.0 };
+        px[0] = (f32::from(tint[0]) * k).round().clamp(0.0, 255.0) as u8;
+        px[1] = (f32::from(tint[1]) * k).round().clamp(0.0, 255.0) as u8;
+        px[2] = (f32::from(tint[2]) * k).round().clamp(0.0, 255.0) as u8;
+        px[3] = 255;
+    }
 }
 
 fn tint_rgba(rgba: &mut [u8], tint: [u8; 3]) {

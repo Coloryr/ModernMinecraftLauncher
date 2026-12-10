@@ -112,6 +112,8 @@ export interface ReportModel {
     total: string;
     /** 排名说明，如 按占全年时长排名 */
     rank: string;
+    /** 年度亮点 */
+    highlights: string;
   };
   /** 统计期间（到小时），如 2024-03-02 14:00 – 2026-12-08 21:30；没有记录时为空串 */
   period: string;
@@ -128,10 +130,10 @@ export const REPORT_W = 1080;
 /** 画布逻辑高度，单位 px */
 export const REPORT_H = 2060;
 
-/** 次要文字色 */
-const MUTED = "#8b94a3";
-/** 卡片上的正文色 */
-const TEXT = "#f4f6fa";
+/** 次要文字色：drawReport 开头按亮 / 暗模式重写 */
+let MUTED = "#8b94a3";
+/** 卡片上的正文色：同上 */
+let TEXT = "#f4f6fa";
 /** 取样倍数：导出的图是逻辑尺寸的 2 倍，缩略看与放大看都清楚 */
 const SCALE = 2;
 
@@ -259,6 +261,10 @@ interface TextStyle {
   align?: CanvasTextAlign;
   /** 不透明度，默认 1 */
   alpha?: number;
+  /** 描边颜色，缺省不描边 */
+  outline?: string;
+  /** 描边粗细，默认 4 */
+  outlineWidth?: number;
 }
 
 /** 当前字体：drawReport 开头写进缓存，省得每行文字都去读一遍变量 */
@@ -287,16 +293,84 @@ function drawText(
   ctx.save();
   ctx.globalAlpha = style.alpha ?? 1;
   ctx.font = (style.weight ?? 400) + " " + style.size + "px " + fontCache;
-  ctx.fillStyle = style.color;
   ctx.textAlign = style.align ?? "left";
   ctx.textBaseline = "alphabetic";
+  if (style.outline) {
+    ctx.lineJoin = "round";
+    ctx.lineWidth = style.outlineWidth ?? 4;
+    ctx.strokeStyle = style.outline;
+    ctx.strokeText(value, x, y);
+  }
+  ctx.fillStyle = style.color;
   ctx.fillText(value, x, y);
   const width = ctx.measureText(value).width;
   ctx.restore();
   return width;
 }
 
-/** 画一块填色卡片（可选描边） */
+/** 装饰方块的边长候选：16 的整数倍，等距投影下贴图仍是整数倍放大 */
+const BLOCK_SIZES = [48, 64, 80];
+
+/** 取 [0, 1) 的随机数，装饰位置与大小用 */
+function random01() {
+  return Math.random();
+}
+
+/**
+ * 在卡片里点立体方块当装饰
+ *
+ * `maxBlocks > 0` 时随机：每张卡随机 1..maxBlocks 块、随机挑方块、随机大小与位置；
+ * `maxBlocks = 0` 时固定一块，大小与位置写死（小卡片用，每次生成都一样）。
+ * 方块都画在卡片底色之上、正文之前，文字与图表始终压在上面。
+ *
+ * - picks: 可用的立体方块；固定模式下只用第一块
+ * - maxBlocks: 随机模式下的上限，0 表示固定位置
+ */
+function drawCardBlocks(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  picks: BlockTextures[],
+  maxBlocks: number,
+) {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.clip();
+  if (maxBlocks === 0) {
+    // 位置固定：压在右下角、只露一部分（与 2D 装饰同一处）；方块本身每次随机
+    const size = 96;
+    const faces = picks[Math.floor(random01() * picks.length)];
+    if (faces) {
+      drawIsoBlock(ctx, x + w - size * 0.62, y + h - size * 0.72, size, faces, 0.9);
+    }
+    ctx.restore();
+    return;
+  }
+  const count = 1 + Math.floor(random01() * maxBlocks);
+  const minX = x + w * 0.52;
+  const maxX = x + w - 12;
+  for (let i = 0; i < count; i += 1) {
+    const faces = picks[Math.floor(random01() * picks.length)];
+    if (!faces) continue;
+    // 边长取 16 的整数倍（4~6 格像素），等距方块才是 1:1 的贴图比例
+    const size = BLOCK_SIZES[Math.floor(random01() * BLOCK_SIZES.length)];
+    const px = minX + random01() * Math.max(0, maxX - minX - size);
+    // 让开卡片顶部那一条（标题与统计期间压在那儿）
+    const top = y + Math.min(48, h * 0.28);
+    const py = top + random01() * Math.max(0, y + h - size - 12 - top);
+    drawIsoBlock(ctx, px, py, size, faces, 0.85);
+  }
+  ctx.restore();
+}
+
+/**
+ * 画一块填色卡片（可选描边与方块装饰）
+ *
+ * - picks / maxBlocks: 装饰用的立体方块与每张卡最多几块；只点一块的用默认值
+ */
 function drawCard(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -305,10 +379,27 @@ function drawCard(
   h: number,
   fill: string,
   radius = 28,
+  picks?: BlockTextures[],
+  maxBlocks = 1,
 ) {
+  // 底色带一层柔和投影：卡片看着是浮在底图上的
+  ctx.save();
+  ctx.shadowColor = CARD_SHADOW;
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 12;
   roundRect(ctx, x, y, w, h, radius);
   ctx.fillStyle = fill;
   ctx.fill();
+  ctx.restore();
+  if (CARD_STROKE) {
+    ctx.strokeStyle = CARD_STROKE;
+    ctx.lineWidth = 1;
+    roundRect(ctx, x, y, w, h, radius);
+    ctx.stroke();
+  }
+  if (picks && picks.length > 0) {
+    drawCardBlocks(ctx, x, y, w, h, radius, picks, maxBlocks);
+  }
 }
 
 /**
@@ -368,6 +459,8 @@ function drawRoundedImage(
 
 /**
  * 画头像：方角，跟游戏里的头像一样不带圆；没有图时用色块 + 首字兜底
+ *
+ * 头像本身是像素画，放大按最近邻取样，不插值也不描边。
  */
 function drawSquareImage(
   ctx: CanvasRenderingContext2D,
@@ -379,25 +472,21 @@ function drawSquareImage(
   label: string,
 ) {
   if (img) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, x, y, size, size);
-  } else {
-    ctx.fillStyle = fallback;
-    ctx.fillRect(x, y, size, size);
-    const letter = (label || "?").slice(0, 1).toUpperCase();
-    drawText(ctx, letter, x + size / 2, y + size / 2 + size * 0.18, {
-      size: size * 0.45,
-      weight: 700,
-      color: TEXT,
-      align: "center",
-    });
+    ctx.restore();
+    return;
   }
-  // 描一圈浅边，压在深底上不至于糊在一起
-  ctx.save();
-  ctx.globalAlpha = 0.3;
-  ctx.strokeStyle = TEXT;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
-  ctx.restore();
+  ctx.fillStyle = fallback;
+  ctx.fillRect(x, y, size, size);
+  const letter = (label || "?").slice(0, 1).toUpperCase();
+  drawText(ctx, letter, x + size / 2, y + size / 2 + size * 0.18, {
+    size: size * 0.45,
+    weight: 700,
+    color: TEXT,
+    align: "center",
+  });
 }
 
 /**
@@ -429,6 +518,105 @@ function fitText(
   drawText(ctx, text, x, y, style);
 }
 
+
+/**
+ * 居中的省略文字：超宽时截断并补省略号
+ *
+ * - `cx`: 中线横坐标
+ * - `maxW`: 允许的最大宽度
+ */
+function fitTextCenter(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  cx: number,
+  y: number,
+  maxW: number,
+  style: TextStyle,
+) {
+  ctx.save();
+  ctx.font = (style.weight ?? 400) + " " + style.size + "px " + fontCache;
+  let text = value;
+  if (ctx.measureText(text).width > maxW) {
+    while (text.length > 1 && ctx.measureText(text + "…").width > maxW) {
+      text = text.slice(0, -1);
+    }
+    text += "…";
+  }
+  ctx.restore();
+  drawText(ctx, text, cx, y, { ...style, align: "center" });
+}
+
+/**
+ * 画一圈向外辐射的光爆
+ *
+ * 在离屏画布上铺一圈扇形再原样贴回来：射线是实心的，不做渐变也不做模糊。
+ *
+ * - `cx` / `cy`: 圆心
+ * - `inner` / `outer`: 扇形起点与半径，单位 px
+ * - `tint`: 光的颜色
+ */
+function drawLightBurst(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  inner: number,
+  outer: number,
+  tint: string,
+) {
+  const size = Math.ceil(outer * 2) + 8;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const layer = canvas.getContext("2d");
+  if (!layer) return;
+  layer.translate(size / 2, size / 2);
+  // 条数、角度、长度、张角都随机：每次画出来都不一样，不会是一圈均匀的齿轮
+  const rays = 16 + Math.floor(Math.random() * 12);
+  const step = (Math.PI * 2) / rays;
+  layer.fillStyle = tint;
+  for (let i = 0; i < rays; i += 1) {
+    // 少数位置直接空过去，缺口也是随机的
+    if (Math.random() < 0.12) continue;
+    const angle = i * step + (Math.random() - 0.5) * step * 0.8;
+    const len = outer * (0.42 + Math.random() * 0.58);
+    const half = step * (0.16 + Math.random() * 0.26);
+    layer.beginPath();
+    layer.moveTo(Math.cos(angle - half) * inner, Math.sin(angle - half) * inner);
+    layer.lineTo(Math.cos(angle) * len, Math.sin(angle) * len);
+    layer.lineTo(Math.cos(angle + half) * inner, Math.sin(angle + half) * inner);
+    layer.closePath();
+    layer.fill();
+  }
+  // 不叠径向遮罩、也不虚化：射线整根实心，边缘只吃 canvas 自身的抗锯齿
+  ctx.save();
+  ctx.drawImage(canvas, cx - size / 2, cy - size / 2);
+  ctx.restore();
+}
+
+/**
+ * 画一块领奖台方块：一张方块贴图撑满整个正方形
+ *
+ * 贴图按最近邻放大，保留像素块；四边描一圈深色边，压在底图上不糊。
+ *
+ * - `x` / `y`: 方块左上角
+ * - `size`: 边长，单位 px
+ * - `faces`: 方块贴图，用顶面那张
+ */
+function drawPodiumBlock(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  faces: BlockTextures,
+) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(faces.top, x, y, size, size);
+  ctx.strokeStyle = "rgba(8, 12, 20, 0.5)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+  ctx.restore();
+}
 /** 占位图取实例列表那枚像素画的草方块，色块只合并一次 */
 const PLACEHOLDER = INSTANCE_ART.normal;
 const PLACEHOLDER_BLOCKS = pixelArtBlocks(PLACEHOLDER);
@@ -464,40 +652,6 @@ function drawPlaceholder(
   ctx.restore();
 }
 
-/**
- * 画一颗钻石：菱形切面、上亮下暗，前三名用它计数
- *
- * - `cx` / `cy`: 中心
- * - `size`: 高度，单位 px
- */
-function drawDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
-  const h = size / 2;
-  const w = h * 0.72;
-  // 左上与右上两个切面
-  ctx.fillStyle = "#9ceee5";
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h);
-  ctx.lineTo(cx - w, cy);
-  ctx.lineTo(cx, cy);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#4fd8cd";
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - h);
-  ctx.lineTo(cx + w, cy);
-  ctx.lineTo(cx, cy);
-  ctx.closePath();
-  ctx.fill();
-  // 下半面
-  ctx.fillStyle = "#1f9c95";
-  ctx.beginPath();
-  ctx.moveTo(cx - w, cy);
-  ctx.lineTo(cx, cy + h);
-  ctx.lineTo(cx + w, cy);
-  ctx.closePath();
-  ctx.fill();
-}
-
 /** 报告要贴的图，没加载出来时用色块 / 像素画兜底 */
 export interface ReportImages {
   /** 启动器图标 */
@@ -510,6 +664,12 @@ export interface ReportImages {
   block?: BlockTextures | null;
   /** 底图世界的方块贴图；缺图就是纯色底 */
   world?: WorldTextures;
+  /** 预算好的地形底图（Rust 的切片）；有它就贴图，没有才画程序化那张 */
+  backdrop?: HTMLImageElement | null;
+  /** 卡片装饰用的立体方块，每张卡随机挑几块点到右上到下右的位置 */
+  decor?: BlockTextures[];
+  /** 颁奖台的方块，按冠军 / 亚军 / 季军排 */
+  podium?: BlockTextures[];
 }
 
 /** 天空一格的边长，单位 px；宽 1080 正好 36 格 */
@@ -552,8 +712,20 @@ const WATER_SHALLOW = "#7aa8ef";
 const WATER_DEEP = "#3f76e4";
 /** 洞穴里的暗色：洞壁没有光照，比深板岩还暗一档 */
 const CAVE_FILL = "#141821";
-/** 底图上的暗罩浓度：报告内容都压在世界上面，白字要透得出来 */
-const SCRIM_ALPHA = 0.55;
+/** 底图上的罩浓度：暗色压暗、亮色提亮 */
+let SCRIM_ALPHA = 0.55;
+/** 罩的颜色 */
+let SCRIM_COLOR = "hsl(220, 50%, 10%)";
+/** 底图缺图时铺的底色 */
+let BACKDROP_BASE = "hsl(220, 42%, 16%)";
+/** 卡片描边：只有亮色模式需要，暗色卡片本身就比底图亮 */
+let CARD_STROKE: string | null = null;
+/** 卡片底下的投影：让卡片看起来浮在底图上 */
+let CARD_SHADOW = "rgba(0, 0, 0, 0.45)";
+/** 进度条轨道色 */
+let TRACK_BG = "rgba(255, 255, 255, 0.12)";
+/** 榜单行之间的分隔线 */
+let DIVIDER = "rgba(255, 255, 255, 0.06)";
 /** 太阳本体 */
 const SUN = "#fff3b8";
 /** 太阳中间那格 */
@@ -891,29 +1063,34 @@ function drawTrees(ctx: CanvasRenderingContext2D, world: WorldTextures) {
  * 铺底图：天空、远山、地表、地下分层与树，从远到近一层层叠上去
  *
  * - `world`: 方块贴图，缺图就只铺底色
- * - `hue`: 主题强调色的色相，底图缺图时的兜底色按它压暗
- * - `scrim`: 是否压暗罩；只画底图的预览不压
+ * - `scrim`: 是否压罩；只画底图的预览不压
  */
 function paintBackdrop(
   ctx: CanvasRenderingContext2D,
   world: WorldTextures | undefined,
-  hue: number,
   scrim = true,
+  backdrop?: HTMLImageElement | null,
 ) {
-  const bg = hsl(hue, 0.42, 0.16);
-  ctx.fillStyle = bg;
+  ctx.fillStyle = BACKDROP_BASE;
   ctx.fillRect(0, 0, REPORT_W, REPORT_H);
-  if (!world || Object.keys(world).length === 0) return;
-  drawSky(ctx);
-  drawFarHills(ctx);
-  drawGround(ctx, world);
-  drawStrata(ctx, world);
-  drawTrees(ctx, world);
+  if (backdrop) {
+    // 预算好的底图按铺满画，比例不一致时裁掉多出来的边
+    const scale = Math.max(REPORT_W / backdrop.width, REPORT_H / backdrop.height);
+    const w = backdrop.width * scale;
+    const h = backdrop.height * scale;
+    ctx.drawImage(backdrop, (REPORT_W - w) / 2, (REPORT_H - h) / 2, w, h);
+  } else if (world && Object.keys(world).length > 0) {
+    drawSky(ctx);
+    drawFarHills(ctx);
+    drawGround(ctx, world);
+    drawStrata(ctx, world);
+    drawTrees(ctx, world);
+  }
   if (!scrim) return;
-  // 同色相的暗罩：方块世界仍透得出来，白字与暗卡压在它上面才立得住
+  // 同色相的罩：暗色压暗、亮色提亮，方块世界仍透得出来，字与卡片压在上面才立得住
   ctx.save();
   ctx.globalAlpha = SCRIM_ALPHA;
-  ctx.fillStyle = hsl(hue, 0.5, 0.1);
+  ctx.fillStyle = SCRIM_COLOR;
   ctx.fillRect(0, 0, REPORT_W, REPORT_H);
   ctx.restore();
 }
@@ -931,9 +1108,7 @@ export function drawBackdropPreview(canvas: HTMLCanvasElement, world: WorldTextu
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  const theme = readTheme();
-  const rgb = parseColor(theme.accent) ?? [47, 111, 228];
-  paintBackdrop(ctx, world, toHsl(rgb)[0], false);
+  paintBackdrop(ctx, world, false);
 }
 
 
@@ -964,10 +1139,33 @@ export function drawReport(
     const rgb = parseColor(theme.accent) ?? [47, 111, 228];
     return toHsl(rgb)[0];
   })();
-  // 底图：2D 方块世界 + 底色暗罩，分享图不跟着窗口明暗走
-  paintBackdrop(ctx, images?.world, hue);
+  // 亮色 / 暗色两套海报，跟随窗口主题：底色、罩、字与卡片一起换
+  const lightMode = document.documentElement.dataset.theme === "Light";
+  if (lightMode) {
+    BACKDROP_BASE = hsl(hue, 0.45, 0.93);
+    SCRIM_COLOR = hsl(hue, 0.55, 0.97);
+    SCRIM_ALPHA = 0.56;
+    TEXT = "#1b2330";
+    MUTED = "#5a6577";
+    CARD_STROKE = hsl(hue, 0.3, 0.87);
+    CARD_SHADOW = "rgba(38, 62, 110, 0.18)";
+    TRACK_BG = "rgba(20, 26, 40, 0.1)";
+    DIVIDER = "rgba(20, 26, 40, 0.08)";
+  } else {
+    BACKDROP_BASE = hsl(hue, 0.42, 0.16);
+    SCRIM_COLOR = hsl(hue, 0.5, 0.1);
+    SCRIM_ALPHA = 0.55;
+    TEXT = "#f4f6fa";
+    MUTED = "#8b94a3";
+    CARD_STROKE = null;
+    CARD_SHADOW = "rgba(0, 0, 0, 0.45)";
+    TRACK_BG = "rgba(255, 255, 255, 0.12)";
+    DIVIDER = "rgba(255, 255, 255, 0.06)";
+  }
+  // 底图：2D 方块世界 + 底色罩
+  paintBackdrop(ctx, images?.world, true, images?.backdrop);
   // 所有卡片同一档底色，只有强调色相在换，不各配一套
-  const cardFill = hsl(hue, 0.32, 0.24);
+  const cardFill = lightMode ? hsl(hue, 0.4, 0.96) : hsl(hue, 0.32, 0.24);
 
   const pad = 56;
   const left = pad;
@@ -975,10 +1173,11 @@ export function drawReport(
   const innerW = right - left;
 
   // ---------- 页头：启动器 + 用户 ----------
+  // 图标与右侧两行文字按中线对齐：图标 48..92，两行文字 52..92
   const markSize = 44;
-  drawRoundedImage(ctx, images?.launcher ?? null, left, 40, markSize, palette[2], "M");
-  drawText(ctx, model.appName, left + markSize + 14, 70, { size: 22, weight: 700, color: TEXT });
-  drawText(ctx, model.kicker, left + markSize + 14, 96, { size: 14, color: MUTED });
+  drawRoundedImage(ctx, images?.launcher ?? null, left, 48, markSize, palette[2], "M");
+  drawText(ctx, model.appName, left + markSize + 14, 68, { size: 22, weight: 700, color: TEXT });
+  drawText(ctx, model.kicker, left + markSize + 14, 92, { size: 14, color: MUTED });
 
   // ---------- 封面：仿 Steam 回顾的居中标题块 ----------
   // 第一行：头像 +「某某 的」，头像压在文字左边
@@ -992,11 +1191,20 @@ export function drawReport(
   drawText(ctx, model.coverOwner, ownerX + avatarSize + 12, 204, {
     size: 26,
     weight: 700,
-    color: palette[2],
+    color: TEXT,
   });
-  // 第二行：大标题（年份 + 回顾）
+  // 第二行：大标题（年份 + 回顾）；字太长就整体缩一档，别顶到画布边
+  const coverMaxW = innerW;
+  let coverSize = 64;
+  ctx.save();
+  ctx.font = "800 " + coverSize + "px " + fontCache;
+  while (coverSize > 44 && ctx.measureText(model.coverTitle).width > coverMaxW) {
+    coverSize -= 2;
+    ctx.font = "800 " + coverSize + "px " + fontCache;
+  }
+  ctx.restore();
   drawText(ctx, model.coverTitle, REPORT_W / 2, 300, {
-    size: 64,
+    size: coverSize,
     weight: 800,
     color: TEXT,
     align: "center",
@@ -1037,12 +1245,23 @@ export function drawReport(
       sub: model.stats[3] ? model.stats[3].value + " " + model.stats[3].label : "",
     },
   ];
+  const decor = images?.decor ?? [];
+  // 三张卡的数字用强调色系三档：亮色模式压暗一档，近白卡上才看得清
+  const statColors = [0, 34, -36].map((offset) =>
+    hsl(hue + offset, 0.76, lightMode ? 0.42 : 0.62),
+  );
   cards.forEach((card, index) => {
     const x = left + index * (smallW + smallGap);
-    drawCard(ctx, x, smallTop, smallW, smallH, cardFill, 24);
-    drawText(ctx, card.value, x + 24, smallTop + 78, { size: 34, weight: 800, color: TEXT });
-    drawText(ctx, card.label, x + 24, smallTop + 112, { size: 14, color: TEXT, alpha: 0.8 });
-    drawText(ctx, card.sub, x + 24, smallTop + 144, { size: 13, color: MUTED });
+    // 小卡位置固定、方块随机
+    drawCard(ctx, x, smallTop, smallW, smallH, cardFill, 24, decor, 0);
+    // 三行整体在卡片里居中：上下各留约 30 px，相邻两行间距也和卡高成比例
+    drawText(ctx, card.value, x + 24, smallTop + 60, {
+      size: 34,
+      weight: 800,
+      color: statColors[index],
+    });
+    drawText(ctx, card.label, x + 24, smallTop + 94, { size: 14, color: TEXT, alpha: 0.8 });
+    drawText(ctx, card.sub, x + 24, smallTop + 126, { size: 13, color: MUTED });
   });
 
   // ---------- 排名前十的实例：直接排在底色上，不套卡片 ----------
@@ -1050,82 +1269,205 @@ export function drawReport(
   drawText(ctx, model.labels.topInstance, left, rankTitleY, { size: 18, weight: 700, color: TEXT });
   drawText(ctx, model.labels.rank, right, rankTitleY, { size: 13, color: MUTED, align: "right" });
 
-  const rowH = 58;
-  const rowsTop = rankTitleY + 22;
-  const rankX = left + 8;
-  const iconX = left + 92;
-  const nameX = left + 144;
-  const rows = model.topInstances.slice(0, 10);
-  // 第一名的行更高一档：名次、图标、名字、百分比都再大一号
-  let rowY = rowsTop;
-  rows.forEach((row, index) => {
-    const first = index === 0;
-    const top = index < 3;
-    const h = first ? 68 : rowH;
-    const mid = rowY + h / 2;
-    // 名次：前三名放大，数字后面跟 3 / 2 / 1 颗钻石，头部一眼能认出来
-    const rankSize = first ? 30 : top ? 22 : 14;
-    const rankW = drawText(ctx, String(index + 1), rankX, mid + rankSize * 0.36, {
-      size: rankSize,
-      weight: 800,
-      color: top ? TEXT : MUTED,
-    });
-    if (top) {
-      for (let i = 0; i < 3 - index; i += 1) {
-        drawDiamond(ctx, rankX + rankW + 10 + i * (first ? 22 : 20), mid, first ? 20 : 18);
-      }
+  // 冠亚季军：三块方块叠成台阶 —— 亚军在左、季军再往右下，冠军压在亚军上面
+  const top3 = model.topInstances.slice(0, 3);
+  const podium = images?.podium ?? [];
+  const mainSize = 200;
+  const blockBottom = rankTitleY + 230 + mainSize;
+  const centerX = REPORT_W / 2;
+
+  /** 名次 → 光晕与光爆的颜色（冠军金、亚军银、季军铜） */
+  const lightOf = (rank: number): { glow: [string, string, string]; burst: string } => {
+    if (rank === 2) {
+      return {
+        glow: [
+          "rgba(238, 248, 255, 0.9)",
+          "rgba(196, 220, 244, 0.5)",
+          "rgba(176, 204, 236, 0.2)",
+        ],
+        burst: "rgba(214, 234, 255, 1)",
+      };
     }
-    const iconSize = first ? 48 : 40;
+    if (rank === 3) {
+      return {
+        glow: [
+          "rgba(255, 226, 196, 0.9)",
+          "rgba(238, 176, 124, 0.5)",
+          "rgba(226, 158, 104, 0.2)",
+        ],
+        burst: "rgba(240, 176, 118, 1)",
+      };
+    }
+    return {
+      glow: ["rgba(255, 240, 170, 0.9)", "rgba(255, 208, 96, 0.5)", "rgba(255, 196, 70, 0.2)"],
+      burst: "rgba(255, 208, 78, 1)",
+    };
+  };
+
+  /**
+   * 画一位获奖实例的标签：图标、图标上面的名字、图标下面的时长与占比
+   *
+   * 抽出来是为了能在所有人画完之后再补一遍，免得被压住的方块挡掉。
+   */
+  const drawLabels = (
+    row: ReportInstanceRow,
+    rank: number,
+    wx: number,
+    iconSize: number,
+    iconTop: number,
+    statsY: number,
+    size: number,
+    main: boolean,
+  ) => {
     drawIcon(
       ctx,
       images?.instances?.[row.uuid] ?? null,
-      iconX,
-      mid - iconSize / 2,
+      wx - iconSize / 2,
+      iconTop,
       iconSize,
       images?.block,
     );
-    fitText(ctx, row.name, nameX, first ? rowY + 33 : rowY + 27, innerW - (nameX - left) - 300, {
-      size: first ? 20 : top ? 16 : 15,
-      weight: top ? 700 : 600,
-      color: TEXT,
+    fitTextCenter(ctx, row.name, wx, iconTop - 12, size + 70, {
+      size: main ? 15 : 12,
+      weight: 700,
+      color: "#ffffff",
+      outline: "rgba(18, 28, 44, 0.8)",
+      outlineWidth: 4,
     });
-    drawText(ctx, row.value, nameX, first ? rowY + 54 : rowY + 45, { size: 12, color: MUTED });
-    drawText(ctx, String(row.launches) + " 次", right - 96, mid + 5, {
-      size: 13,
-      color: MUTED,
-      align: "right",
+    // 时长与占比压在图标下面、方块上面；两侧方块有一截会被冠军压住，往外挪一点
+    const statsX = wx + (rank === 2 ? -14 : rank === 3 ? 14 : 0);
+    drawText(ctx, row.value + " · " + row.percent + "%", statsX, statsY, {
+      size: main ? 14 : 12,
+      weight: 700,
+      color: "#ffffff",
+      align: "center",
+      outline: "rgba(18, 28, 44, 0.85)",
+      outlineWidth: 4,
     });
-    drawText(ctx, row.percent + "%", right, mid + 5, {
-      size: first ? 26 : top ? 19 : 17,
+  };
+
+  /**
+   * 画一位获奖实例：名字 → 图标 → 时长数据 → 方块（名次写在方块里）
+   *
+   * - `index`: 在 top3 里的下标
+   * - `rank`: 名次，从 1 起，决定方块材质、光色与字号
+   * - `blockX` / `size`: 方块左边缘与边长
+   * - `iconSize`: 图标边长
+   * - `bottom`: 方块底边
+   */
+  const placeWinner = (
+    index: number,
+    rank: number,
+    blockX: number,
+    size: number,
+    iconSize: number,
+    bottom: number,
+    labelsOnly = false,
+  ) => {
+    const row = top3[index];
+    if (!row) return;
+    const wx = blockX + size / 2;
+    const top = bottom - size;
+    const faces = podium[rank - 1] ?? podium[0] ?? null;
+    const main = rank === 1;
+    const light = lightOf(rank);
+    const statsY = top - 12;
+    const iconTop = statsY - 24 - iconSize;
+    const iconCenterY = iconTop + iconSize / 2;
+    if (labelsOnly) {
+      drawLabels(row, rank, wx, iconSize, iconTop, statsY, size, main);
+      return;
+    }
+    // 光先铺：光晕与光爆都在方块下面，方块会把下半圈挡住
+    const glowR = iconSize * (main ? 1 : 0.9);
+    const glow = ctx.createRadialGradient(
+      wx,
+      iconCenterY,
+      iconSize * 0.3,
+      wx,
+      iconCenterY,
+      glowR,
+    );
+    glow.addColorStop(0, light.glow[0]);
+    glow.addColorStop(0.3, light.glow[1]);
+    glow.addColorStop(0.65, light.glow[2]);
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.save();
+    ctx.fillStyle = glow;
+    ctx.fillRect(wx - glowR, iconCenterY - glowR, glowR * 2, glowR * 2);
+    ctx.restore();
+    drawLightBurst(
+      ctx,
+      wx,
+      iconCenterY,
+      iconSize * 0.42,
+      glowR * (main ? 1.62 : 1.35),
+      light.burst,
+    );
+    // 方块压住射线：射线只出现在方块上方
+    if (faces) {
+      drawPodiumBlock(ctx, blockX, top, size, faces);
+    }
+    ctx.save();
+    ctx.shadowColor = "rgba(6, 10, 18, 0.6)";
+    ctx.shadowBlur = 10;
+    drawText(ctx, String(rank), wx, top + size * 0.62, {
+      size: Math.round(size * 0.46),
+      weight: 800,
+      color: "#ffffff",
+      align: "center",
+      outline: "rgba(18, 28, 44, 0.85)",
+      outlineWidth: main ? 6 : 5,
+    });
+    ctx.restore();
+    drawLabels(row, rank, wx, iconSize, iconTop, statsY, size, main);
+  };
+
+  // 亚军打底，季军压在中段右下，冠军最后压在最上面
+  const sideSize = 160;
+  const thirdSize = 140;
+  const sideBottom = blockBottom + 50;
+  const thirdBottom = sideBottom + 50;
+  const overlap = 32;
+  placeWinner(1, 2, centerX - mainSize / 2 - sideSize + overlap, sideSize, 64, sideBottom);
+  placeWinner(2, 3, centerX + mainSize / 2 - overlap, thirdSize, 56, thirdBottom);
+  placeWinner(0, 1, centerX - mainSize / 2, mainSize, 88, blockBottom);
+  // 再把两侧的标签补一遍：冠军方块会盖掉它们一截
+  placeWinner(1, 2, centerX - mainSize / 2 - sideSize + overlap, sideSize, 64, sideBottom, true);
+  placeWinner(2, 3, centerX + mainSize / 2 - overlap, thirdSize, 56, thirdBottom, true);
+
+  // 第 4 名往后：填进领奖台两侧的空白，左边 4~7、右边 8~10
+  const rest = model.topInstances.slice(3);
+  const sideW = 250;
+  const restRowH = 42;
+  const restTop = rankTitleY + 150;
+  rest.forEach((row, index) => {
+    const onLeft = index < 4;
+    const line = onLeft ? index : index - 4;
+    const x0 = onLeft ? left : right - sideW;
+    const y0 = restTop + line * restRowH;
+    const mid = y0 + restRowH / 2;
+    drawText(ctx, String(index + 4), x0 + 2, mid + 5, { size: 13, weight: 700, color: MUTED });
+    drawIcon(ctx, images?.instances?.[row.uuid] ?? null, x0 + 28, mid - 14, 28, images?.block);
+    fitText(ctx, row.name, x0 + 64, mid + 5, sideW - 150, { size: 14, weight: 600, color: TEXT });
+    drawText(ctx, row.percent + "%", x0 + sideW, mid + 5, {
+      size: 15,
       weight: 800,
       color: TEXT,
       align: "right",
     });
-    drawTrack(
-      ctx,
-      "rgba(255, 255, 255, 0.12)",
-      top ? palette[index] : "rgba(255, 255, 255, 0.4)",
-      nameX,
-      rowY + h - 8,
-      innerW - (nameX - left),
-      row.ratio,
-      3,
-    );
-    // 行间的分隔线：最后一行不画
-    if (index < rows.length - 1) {
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
-      ctx.beginPath();
-      ctx.moveTo(left, rowY + h - 1);
-      ctx.lineTo(right, rowY + h - 1);
-      ctx.stroke();
-    }
-    rowY += h;
+    ctx.strokeStyle = DIVIDER;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 + restRowH - 1);
+    ctx.lineTo(x0 + sideW, y0 + restRowH - 1);
+    ctx.stroke();
   });
+  const rowY = thirdBottom + 40;
 
   // ---------- 每月游玩 ----------
-  const monthTop = rowY + 26;
-  const monthH = 340;
-  drawCard(ctx, left, monthTop, innerW, monthH, cardFill, 28);
+  const monthTop = rowY + 22;
+  const monthH = 262;
+  drawCard(ctx, left, monthTop, innerW, monthH, cardFill, 28, decor, 1);
   drawText(ctx, model.labels.months, left + 32, monthTop + 48, {
     size: 18,
     weight: 700,
@@ -1145,8 +1487,8 @@ export function drawReport(
   }
   const barsLeft = left + 32;
   const barsW = innerW - 64;
-  const barsTop = monthTop + 100;
-  const barsH = 190;
+  const barsTop = monthTop + 96;
+  const barsH = 150;
   const slot = (barsW - 11 * 6) / 12;
   if (model.months.some((bar) => bar.ratio > 0)) {
     model.months.forEach((bar, index) => {
@@ -1156,13 +1498,26 @@ export function drawReport(
       ctx.fillStyle = palette[Math.floor(index / 3) % palette.length];
       roundRect(ctx, bx, barsTop + barsH - h, slot, h, 6);
       ctx.fill();
-      // 柱顶标这一根的时长，一眼能读出具体数字
-      drawText(ctx, bar.value, bx + slot / 2, barsTop + barsH - h - 8, {
-        size: 11,
-        color: TEXT,
-        alpha: 0.72,
-        align: "center",
-      });
+      // 柱顶压一块方块当装饰，方块上面再标这一根的时长
+      const barTop = barsTop + barsH - h;
+      const barBlock = decor.length > 0 ? decor[index % decor.length] : null;
+      const blockSize = 26;
+      if (barBlock) {
+        drawIsoBlock(ctx, bx + slot / 2 - blockSize / 2, barTop - blockSize, blockSize, barBlock);
+        drawText(ctx, bar.value, bx + slot / 2, barTop - blockSize - 6, {
+          size: 11,
+          color: TEXT,
+          alpha: 0.72,
+          align: "center",
+        });
+      } else {
+        drawText(ctx, bar.value, bx + slot / 2, barTop - 8, {
+          size: 11,
+          color: TEXT,
+          alpha: 0.72,
+          align: "center",
+        });
+      }
       drawText(ctx, bar.label, bx + slot / 2, barsTop + barsH + 26, {
         size: 12,
         color: MUTED,
@@ -1178,9 +1533,15 @@ export function drawReport(
   }
 
   // ---------- 版本 / 加载器 / 加载器版本 ----------
-  const listTop = monthTop + monthH + 24;
-  const listH = 360;
+  const listTop = monthTop + monthH + 22;
+  const listH = 282;
+  // 这张卡不铺背景方块：沿上边框摆一排小方块当装饰
   drawCard(ctx, left, listTop, innerW, listH, cardFill, 28);
+  const edgeSize = 22;
+  for (let i = 0, ex = left + 34; ex + edgeSize < right - 34; i += 1, ex += 52) {
+    const faces = decor.length > 0 ? decor[i % decor.length] : null;
+    if (faces) drawIsoBlock(ctx, ex, listTop - edgeSize * 0.55, edgeSize, faces, 0.95);
+  }
   const colGap = 24;
   const colW = (innerW - 64 - colGap * 2) / 3;
   const lists = [
@@ -1204,7 +1565,7 @@ export function drawReport(
         color: MUTED,
         align: "right",
       });
-      drawTrack(ctx, "rgba(255, 255, 255, 0.14)", list.color, lx, rowTop + 22, colW, row.ratio, 4);
+      drawTrack(ctx, TRACK_BG, list.color, lx, rowTop + 22, colW, row.ratio, 4);
     });
   });
   // 这块也标一次统计期间，方便只看这一块的人
@@ -1215,6 +1576,34 @@ export function drawReport(
       align: "right",
     });
   }
+
+  // ---------- 年度亮点：日均、最忙的月份、最活跃的一天 ----------
+  const hiTop = listTop + listH + 22;
+  const hiH = 122;
+  drawCard(ctx, left, hiTop, innerW, hiH, cardFill, 28);
+  drawText(ctx, model.labels.highlights, left + 32, hiTop + 38, {
+    size: 15,
+    weight: 700,
+    color: TEXT,
+  });
+  const highlights = [
+    model.stats[4] ? { value: model.stats[4].value, label: model.stats[4].label } : null,
+    model.stats[5] ? { value: model.stats[5].value, label: model.stats[5].label } : null,
+    model.bestDay ? { value: model.bestDay.value.split("  ")[1] ?? model.bestDay.value, label: model.bestDay.label } : null,
+  ].filter((item): item is { value: string; label: string } => item !== null);
+  const hiW = (innerW - 64 - 24 * (highlights.length - 1)) / Math.max(1, highlights.length);
+  highlights.forEach((item, index) => {
+    const hx = left + 32 + index * (hiW + 24);
+    drawText(ctx, item.value, hx, hiTop + 78, { size: 24, weight: 800, color: palette[index] });
+    drawText(ctx, item.label, hx, hiTop + 102, { size: 12, color: MUTED });
+    if (index < highlights.length - 1) {
+      ctx.strokeStyle = DIVIDER;
+      ctx.beginPath();
+      ctx.moveTo(hx + hiW + 12, hiTop + 46);
+      ctx.lineTo(hx + hiW + 12, hiTop + 112);
+      ctx.stroke();
+    }
+  });
 
   // ---------- 页脚：左边生成时间，右边统计期间 ----------
   drawText(ctx, model.generated, left, REPORT_H - 34, { size: 13, color: MUTED });

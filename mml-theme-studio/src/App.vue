@@ -68,6 +68,28 @@ let confirmResult: ((answer: boolean) => void) | undefined;
 const previewUrl = ref('');
 const previewKind = ref('main');
 const previewTheme = ref<Theme>('Dark');
+// 预览里的启动器顶栏：只对组件预览生效，改一项就把三态表发给预览页
+const topbarOpen = ref(false);
+/** 顶栏入口，顺序与 mml-vue/src/lib/topbar.ts 的 TOPBAR_ITEMS 一致，改一处要同步另一处 */
+const TOPBAR_ITEMS = [
+  { id: 'home', label: 'topbarHome' },
+  { id: 'settings', label: 'topbarSettings' },
+  { id: 'stats', label: 'topbarStats' },
+  { id: 'collect', label: 'topbarCollect' },
+  { id: 'help', label: 'topbarHelp' },
+  { id: 'account', label: 'topbarAccount' },
+  { id: 'gamepad', label: 'topbarGamepad' },
+  { id: 'download', label: 'topbarDownload' },
+  { id: 'modpack', label: 'topbarModpack' },
+  { id: 'resource', label: 'topbarResource' },
+  { id: 'java', label: 'topbarJava' },
+  { id: 'lobby', label: 'topbarLobby' },
+] as const;
+/** 每个入口的三态：auto 按自定义主页面是否生效，其余两项强制显隐 */
+type TopbarChoice = 'auto' | 'show' | 'hide';
+const topbarState = ref<Record<string, TopbarChoice>>(
+  Object.fromEntries(TOPBAR_ITEMS.map((item) => [item.id, 'auto'])) as Record<string, TopbarChoice>,
+);
 const previewSurface = ref<HTMLDivElement>();
 const previewFrame = ref<HTMLIFrameElement>();
 const previewSize = ref({ width: 900, height: 600 });
@@ -383,6 +405,32 @@ function pushThemeTokens() {
   );
 }
 
+/** 顶栏三态表转成发给预览页的覆盖值：自动发 null，显示 / 隐藏发布尔 */
+function topbarOverrides(): Record<string, boolean | null> {
+  const result: Record<string, boolean | null> = {};
+  for (const item of TOPBAR_ITEMS) {
+    const choice = topbarState.value[item.id];
+    result[item.id] = choice === 'show' ? true : choice === 'hide' ? false : null;
+  }
+  return result;
+}
+
+/**
+ * 把顶栏覆盖值发给组件预览
+ *
+ * 静态 HTML 预览没有启动器顶栏，不发；预览页收到后写进 mock 的 Client.Topbar，
+ * 再广播一条 client-config-change，宿主按新配置重算各入口。
+ */
+function pushTopbar() {
+  if (!previewUrl.value || isStaticPreview.value) return;
+  previewFrame.value?.contentWindow?.postMessage({ __mmlTopbar: 1, topbar: topbarOverrides() }, '*');
+}
+
+/** 顶栏全部回到「自动」，也就是启动器按自定义主页面推出来的默认值 */
+function resetTopbar() {
+  for (const item of TOPBAR_ITEMS) topbarState.value[item.id] = 'auto';
+}
+
 /** 打开或收起检查模式；检查面板在预览面板里，预览必须开着 */
 function setInspecting(value: boolean) {
   inspecting.value = value;
@@ -486,6 +534,8 @@ function onPreviewLoad() {
   previewEpoch.value += 1;
   if (inspecting.value) postInspect({ type: 'enable' });
   pushThemeTokens();
+  // 重载后预览页里的 mock 是新的：顶栏覆盖值要再发一份
+  pushTopbar();
 }
 async function updateStudioTheme(event: Event) {
   const select = event.target as HTMLSelectElement;
@@ -534,6 +584,8 @@ watch(dirty, (value) => { void call('dirty', value).catch(showError); });
 watch(studioTheme, (value) => { document.documentElement.dataset.theme = value; }, { immediate: true });
 // 静态预览页不重载，配色一变就把变量重发一份
 watch(previewTheme, () => { pushThemeTokens(); });
+// 顶栏开关改一项就发一次，预览页立即重算入口
+watch(topbarState, () => { pushTopbar(); }, { deep: true });
 watch(previewUrl, async (value) => {
   // 预览停了就收起检查面板；新地址由 iframe 的 load 事件重新打开检查
   if (!value) stopInspector();
@@ -689,6 +741,7 @@ onBeforeUnmount(() => { unregisterSnap?.(); unlistenResize?.(); window.clearInte
         <div class="preview-tools">
           <select v-model="previewKind" class="field-select" :aria-label="t('window')" :disabled="!previewUrl || isStaticPreview"><option v-for="kind in kinds" :key="kind">{{ kind }}</option></select>
           <select v-model="previewTheme" class="field-select" :aria-label="t('theme')" :disabled="!previewUrl"><option value="Dark">{{ t('dark') }}</option><option value="Light">{{ t('light') }}</option></select>
+          <button class="ui-btn v-ghost s-sm" :disabled="!previewUrl || isStaticPreview" :title="t('topbarHint')" @click="topbarOpen = true">{{ t('topbarTitle') }}</button>
         </div>
         <div v-if="previewUrl" class="preview-size">
           <span>{{ t('windowSize') }}</span>
@@ -738,6 +791,26 @@ onBeforeUnmount(() => { unregisterSnap?.(); unlistenResize?.(); window.clearInte
       <button v-if="busy" class="status-link" @click="call('cancel').catch(showError)">{{ t('cancel') }}</button>
     </footer>
     <ProjectDialog v-if="newProject" :busy="working" :error="error" @close="newProject = false" @cancel="call('cancel').catch(showError)" @create="run(() => create($event))" @error="showError" />
+    <div v-if="topbarOpen" class="modal-shade" @pointerdown.self="topbarOpen = false">
+      <div class="modal" role="dialog" aria-modal="true" :aria-label="t('topbarTitle')">
+        <h2>{{ t('topbarTitle') }}</h2>
+        <p class="muted">{{ t('topbarHint') }}</p>
+        <div class="topbar-rows">
+          <label v-for="item in TOPBAR_ITEMS" :key="item.id" class="topbar-row">
+            <span>{{ t(item.label) }}</span>
+            <select v-model="topbarState[item.id]" class="field-select">
+              <option value="auto">{{ t('topbarAuto') }}</option>
+              <option value="show">{{ t('topbarShow') }}</option>
+              <option value="hide">{{ t('topbarHide') }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="ui-btn v-plain s-sm" @click="resetTopbar">{{ t('topbarReset') }}</button>
+          <button class="ui-btn v-primary s-sm" @click="topbarOpen = false">{{ t('close') }}</button>
+        </div>
+      </div>
+    </div>
     <div v-if="newFile" class="modal-shade"><form class="modal" role="dialog" aria-modal="true" :aria-label="t('newFile')" @submit.prevent="run(createFile)"><h2>{{ t('newFile') }}</h2><label class="field-label" for="file-path">{{ t('path') }}</label><input id="file-path" v-model="fileName" class="field-input" required autofocus :disabled="working" /><p v-if="error" class="form-error" role="alert">{{ error }}</p><div class="modal-actions"><button type="button" class="ui-btn v-plain s-sm" :disabled="working" @click="newFile = false">{{ t('cancel') }}</button><button class="ui-btn v-primary s-sm" :disabled="working || !fileName">{{ t('newFile') }}</button></div></form></div>
     <div v-if="confirming" class="modal-shade"><div class="modal" role="alertdialog" aria-modal="true" :aria-label="t('unsaved')"><h2>{{ t('unsaved') }}</h2><p>{{ t('confirmDiscard') }}</p><div class="modal-actions"><button class="ui-btn v-plain s-sm" autofocus @click="answer(false)">{{ t('cancel') }}</button><button class="ui-btn v-danger s-sm" @click="answer(true)">{{ t('discard') }}</button></div></div></div>
   </div>

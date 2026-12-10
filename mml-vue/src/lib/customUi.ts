@@ -26,7 +26,15 @@ import type {
   WindowPageRegistry,
 } from "mml-ipc";
 import { onClientConfigChange, onCustomUiChange } from "./api";
-import { commands, type CustomUiInfoDto } from "./bindings";
+import {
+  commands,
+  type AccountStoreDto,
+  type AccountStoreViewDto,
+  type BuildInfoDto,
+  type CustomUiInfoDto,
+  type InstanceInfoDto,
+  type LaunchPrecheckDto,
+} from "./bindings";
 import { saveGuiConfig } from "./guiConfig";
 import { t } from "./i18n";
 import { resolvedTheme, theme } from "./theme";
@@ -308,6 +316,9 @@ interface HostMml {
   read_custom_config(): Promise<string>;
   read_cutsom_config(): Promise<string>;
   write_custom_config(data: string): Promise<void>;
+  account: MmlApi["account"];
+  instances: MmlApi["instances"];
+  version: MmlApi["version"];
   readonly theme: "Dark" | "Light";
   ready: Promise<void>;
 }
@@ -344,6 +355,40 @@ export function ensureHostMml(): void {
       }
       return invoke("write_custom_config", { data });
     },
+    account: {
+      list: () => invoke<AccountStoreViewDto>("account_get_accounts"),
+      addCustom: (options) =>
+        invoke<AccountStoreDto>("account_add_custom_account", {
+          name: options.name,
+          uuid: options.uuid,
+          accessToken: options.accessToken,
+          clientToken: options.clientToken ?? null,
+          server: options.server,
+          customType: options.customType ?? null,
+        }),
+      setCurrent: (uuid) => invoke<boolean>("account_set_current_account", { uuid }),
+      remove: (uuid) => invoke<boolean>("account_remove_account", { uuid }),
+    },
+    instances: {
+      list: () => invoke<InstanceInfoDto[]>("main_get_instances"),
+      running: () => invoke<string[]>("main_get_running"),
+      launch: (uuid) =>
+        invoke<void>("main_launch_game", {
+          uuid,
+          world: null,
+          force: null,
+          autoSave: null,
+          serverPack: null,
+          serverPackSkip: null,
+          runCommands: null,
+          renderdoc: null,
+          nsight: null,
+          jvmDebug: null,
+        }),
+      stop: (uuid) => invoke<void>("main_stop_game", { uuid }),
+      check: (uuid) => invoke<LaunchPrecheckDto | null>("main_check_launch", { uuid }),
+    },
+    version: () => invoke<BuildInfoDto>("app_build_info"),
     get theme() {
       return resolvedTheme() === "Light" ? "Light" : "Dark";
     },

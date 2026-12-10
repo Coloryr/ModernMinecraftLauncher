@@ -52,6 +52,21 @@ export type CustomPageItemDto = {
   name: string,
 };
 
+export type TopbarConfigDto = {
+  home: boolean | null,
+  settings: boolean | null,
+  stats: boolean | null,
+  collect: boolean | null,
+  help: boolean | null,
+  account: boolean | null,
+  gamepad: boolean | null,
+  download: boolean | null,
+  modpack: boolean | null,
+  resource: boolean | null,
+  java: boolean | null,
+  lobby: boolean | null,
+};
+
 export type ClientConfigDto = {
   motdCard: boolean,
   motdInterval: number,
@@ -74,6 +89,7 @@ export type ClientConfigDto = {
   customPageOn: boolean,
   customPageId: string,
   customPages: CustomPageItemDto[],
+  topbar: TopbarConfigDto,
   musicOn: boolean,
   musicSource: string,
   animations: boolean,
@@ -88,6 +104,7 @@ export type ExperimentalConfigDto = {
   resourceLink: boolean,
   uriLaunch: boolean,
   sandboxLaunch: boolean,
+  terrainBg: boolean,
 };
 
 export type LaunchCheckConfigDto = {

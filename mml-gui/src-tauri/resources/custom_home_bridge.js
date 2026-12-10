@@ -10,6 +10,14 @@
 //     read_custom_config() -> Promise<string>,  // 读运行目录的 .custom_config
 //     read_cutsom_config() -> Promise<string>,  // 兼容最初接口名里的拼写
 //     write_custom_config(text) -> Promise<void>, // 原样覆盖 .custom_config
+//     account: {                           // 账户接口：主页自己验证完后把账户交给启动器
+//       list(), addCustom(options), setCurrent(uuid), remove(uuid)
+//     },
+//     instances: {                         // 实例接口
+//       list(), running(), launch(uuid), stop(uuid), check(uuid)
+//     },
+//     openWindow(kind, instance) -> Promise<void>, // 打开内置窗口
+//     version() -> Promise<object>,        // 启动器版本信息
 //     theme: "Dark" | "Light",             // 当前主题（启动器下发的，实时更新）
 //     ready: Promise,                      // 父窗口握手完成
 //   }
@@ -339,6 +347,148 @@
     return invoke("write_custom_config", { data: data });
   }
 
+  /**
+   * 账户列表
+   *
+   * @returns {Promise<any>} 账户列表视图（accounts / currentUuid / locked）
+   */
+  function accountList() {
+    return invoke("account_get_accounts");
+  }
+
+  /**
+   * 添加自定义账户
+   *
+   * 主页先跟自己的服务器完成验证，再把玩家名、UUID、访问令牌与认证服务器地址交过来。
+   * 启动器按自定义类型存进账户列表，启动时按 Authlib-Injector 注入。
+   *
+   * @param {object} options { name, uuid, accessToken, server, clientToken?, customType? }
+   * @returns {Promise<any>} 保存后的账户
+   */
+  function accountAddCustom(options) {
+    if (!options || typeof options !== "object") {
+      return Promise.reject(new TypeError("mml.account.addCustom(options): options 必须是对象"));
+    }
+    function text(value) {
+      return value === undefined || value === null ? "" : String(value);
+    }
+    return invoke("account_add_custom_account", {
+      name: text(options.name),
+      uuid: text(options.uuid),
+      accessToken: text(options.accessToken),
+      clientToken: options.clientToken === undefined || options.clientToken === null
+        ? null
+        : String(options.clientToken),
+      server: text(options.server),
+      customType: options.customType === undefined || options.customType === null
+        ? null
+        : String(options.customType),
+    });
+  }
+
+  /**
+   * 切换当前账户
+   *
+   * @param {string} uuid 账户 UUID
+   * @returns {Promise<boolean>}
+   */
+  function accountSetCurrent(uuid) {
+    return invoke("account_set_current_account", { uuid: String(uuid) });
+  }
+
+  /**
+   * 删除账户
+   *
+   * @param {string} uuid 账户 UUID
+   * @returns {Promise<boolean>}
+   */
+  function accountRemove(uuid) {
+    return invoke("account_remove_account", { uuid: String(uuid) });
+  }
+
+  /**
+   * 实例列表
+   *
+   * @returns {Promise<any>}
+   */
+  function instanceList() {
+    return invoke("main_get_instances");
+  }
+
+  /**
+   * 正在运行的实例 UUID
+   *
+   * @returns {Promise<string[]>}
+   */
+  function instanceRunning() {
+    return invoke("main_get_running");
+  }
+
+  /**
+   * 按 UUID 启动实例；附加参数全交给实例自己的设置
+   *
+   * @param {string} uuid 实例 UUID
+   * @returns {Promise<void>}
+   */
+  function instanceLaunch(uuid) {
+    return invoke("main_launch_game", {
+      uuid: String(uuid),
+      world: null,
+      force: null,
+      autoSave: null,
+      serverPack: null,
+      serverPackSkip: null,
+      runCommands: null,
+      renderdoc: null,
+      nsight: null,
+      jvmDebug: null,
+    });
+  }
+
+  /**
+   * 停止正在运行的实例
+   *
+   * @param {string} uuid 实例 UUID
+   * @returns {Promise<void>}
+   */
+  function instanceStop(uuid) {
+    return invoke("main_stop_game", { uuid: String(uuid) });
+  }
+
+  /**
+   * 启动前检查
+   *
+   * @param {string} uuid 实例 UUID
+   * @returns {Promise<any|null>}
+   */
+  function instanceCheck(uuid) {
+    return invoke("main_check_launch", { uuid: String(uuid) });
+  }
+
+  /**
+   * 打开内置窗口
+   *
+   * @param {string} kind 窗口 kind，如 settings / account / resource
+   * @param {string} [instance] 实例窗口的目标 UUID
+   * @returns {Promise<void>}
+   */
+  function openWindow(kind, instance) {
+    return invoke("window_open_window", {
+      kind: String(kind),
+      instance: instance === undefined || instance === null ? null : String(instance),
+      query: null,
+    });
+  }
+
+  /**
+   * 启动器版本信息
+   *
+   * @returns {Promise<object>}
+   */
+  function appVersion() {
+    return invoke("app_build_info");
+  }
+
   window.mml = {
     invoke: invoke,
     on: on,
@@ -346,6 +496,21 @@
     read_custom_config: readCustomConfig,
     read_cutsom_config: readCutsomConfig,
     write_custom_config: writeCustomConfig,
+    account: {
+      list: accountList,
+      addCustom: accountAddCustom,
+      setCurrent: accountSetCurrent,
+      remove: accountRemove,
+    },
+    instances: {
+      list: instanceList,
+      running: instanceRunning,
+      launch: instanceLaunch,
+      stop: instanceStop,
+      check: instanceCheck,
+    },
+    openWindow: openWindow,
+    version: appVersion,
     theme: themeValue,
     ready: ready,
   };

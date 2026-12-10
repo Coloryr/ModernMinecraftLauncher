@@ -46,3 +46,23 @@ fn system_locale_maps_to_supported_languages() {
         assert_eq!(lang_of_locale(raw), want, "raw={raw}");
     }
 }
+
+/// 顶部栏三态开关：没写的字段落成 null（自动），显式值才落盘
+#[test]
+fn topbar_config_keeps_explicit_values_only() {
+    let config = TopbarConfig {
+        account: Some(false),
+        stats: Some(true),
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&config).expect("序列化顶部栏开关");
+    assert!(json.contains("\"Account\":false"), "{json}");
+    assert!(json.contains("\"Stats\":true"), "{json}");
+    assert!(!json.contains("\"Home\""), "没配的字段不落盘：{json}");
+
+    let back: TopbarConfig =
+        serde_json::from_str(r#"{"Collect":false,"Help":true}"#).expect("读配置");
+    assert_eq!(back.collect, Some(false));
+    assert_eq!(back.help, Some(true));
+    assert_eq!(back.home, None, "没写的字段保持自动");
+}

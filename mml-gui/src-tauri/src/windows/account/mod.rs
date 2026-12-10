@@ -112,6 +112,10 @@ pub async fn account_add_account(
     }
 
     let auth_type = auth_type_from_str(&account_type);
+    if auth_type == AuthType::Custom {
+        // 自定义账户要先由主页跟自己的服务器验证，内置表单没有这一步
+        return Err(err_keys::ACCOUNT_CUSTOM_PAGE_ONLY.to_string());
+    }
     if auth_type == AuthType::OAuth {
         return microsoft_login(&app).await;
     }
@@ -159,6 +163,76 @@ pub async fn account_add_account(
     }
     .map_err(|e| e.to_string())?;
 
+    if auths::get_current().is_none() {
+        auths::set_current(Some(login.get_key()));
+    }
+    login.save();
+    emit_account_change(&app);
+    Ok(AccountStoreDto::from_login(&login))
+}
+
+/// 把自定义主页面已验证好的账户写进启动器
+///
+/// 主页负责跟自己的服务器完成验证；这里只校验字段、落盘并广播。
+/// 账户按 `AuthType::Custom` 存，启动时按 Authlib-Injector 注入，
+/// 所以 `server` 必须是该服的 Yggdrasil 兼容根地址。
+///
+/// - `app`: 应用句柄，保存成功后广播变更
+/// - `name`: 玩家名
+/// - `uuid`: 玩家 UUID，带不带连字符都认
+/// - `access_token`: 主页验证拿到的访问令牌
+/// - `client_token`: 客户端令牌；不传或为空时生成一个
+/// - `server`: 认证服务器根地址，必须是 http / https
+/// - `custom_type`: 自定义类型显示名，可空
+///
+/// # 返回值
+///
+/// 保存后的账户 DTO；字段不合法时返回对应错误键
+#[gui_macros::command]
+pub fn account_add_custom_account(
+    app: AppHandle,
+    name: String,
+    uuid: String,
+    access_token: String,
+    client_token: Option<String>,
+    server: String,
+    custom_type: Option<String>,
+) -> Result<AccountStoreDto, String> {
+    let user = name.trim().to_string();
+    if user.is_empty() {
+        return Err(err_keys::NAME_EMPTY.to_string());
+    }
+    let token = access_token.trim().to_string();
+    if token.is_empty() {
+        return Err(err_keys::ACCOUNT_TOKEN_EMPTY.to_string());
+    }
+    let uuid = Uuid::parse_str(uuid.trim())
+        .map_err(|_| err_keys::UUID.to_string())?
+        .simple()
+        .to_string();
+    let server = server.trim().trim_end_matches('/').to_string();
+    let parsed =
+        reqwest::Url::parse(&server).map_err(|_| err_keys::ACCOUNT_SERVER_INVALID.to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(err_keys::ACCOUNT_SERVER_INVALID.to_string());
+    }
+    let custom_type = custom_type
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
+    if let Some(label) = &custom_type
+        && (label.chars().count() > 40 || label.chars().any(char::is_control))
+    {
+        return Err(err_keys::ACCOUNT_CUSTOM_TYPE_INVALID.to_string());
+    }
+    let client_token = client_token
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+
+    let mut login = LoginObj::new(user, uuid, token, client_token);
+    login.auth_type = AuthType::Custom;
+    login.text1 = Some(server);
+    login.text2 = custom_type;
     if auths::get_current().is_none() {
         auths::set_current(Some(login.get_key()));
     }

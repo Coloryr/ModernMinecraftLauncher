@@ -95,7 +95,7 @@ function isCurrent(acc: AccountStoreDto): boolean {
                 <HighlightText :text="acc.uuid" :query="query" />
               </td>
               <td>
-                <AccountTypeBadge :auth-type="acc.authType" />
+                <AccountTypeBadge :auth-type="acc.authType" :custom-type="acc.customType" />
               </td>
               <td>{{ acc.loginTime }}</td>
               <td>

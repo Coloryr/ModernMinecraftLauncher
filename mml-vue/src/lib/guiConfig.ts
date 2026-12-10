@@ -187,6 +187,8 @@ export interface ExperimentalConfig {
   uriLaunch: boolean;
   /** 在沙盒里启动实例 */
   sandboxLaunch: boolean;
+  /** 每个窗口用自己的地形切片图当背景 */
+  terrainBg: boolean;
 }
 
 /** 一条已安装的自定义 CSS */
@@ -208,6 +210,22 @@ export interface CustomPageItem {
 }
 
 /** 客户端设置，对应 Rust ClientConfig，wire 为 client */
+/** 顶部栏各入口的显示开关：true 显示 / false 隐藏 / null 按自定义主页面自动决定 */
+export interface TopbarConfig {
+  home: boolean | null;
+  settings: boolean | null;
+  stats: boolean | null;
+  collect: boolean | null;
+  help: boolean | null;
+  account: boolean | null;
+  gamepad: boolean | null;
+  download: boolean | null;
+  modpack: boolean | null;
+  resource: boolean | null;
+  java: boolean | null;
+  lobby: boolean | null;
+}
+
 export interface ClientConfig {
   /** 主窗口实例设置里显示 MOTD 卡片 */
   motdCard: boolean;
@@ -257,6 +275,8 @@ export interface ClientConfig {
   customPageId: string;
   /** 已导入的主题包；同一时间只有一个被选中 */
   customPages: CustomPageItem[];
+  /** 顶部栏各入口的显示开关；null / 缺省表示按是否启用自定义主页面自动决定 */
+  topbar: TopbarConfig;
   /** 自定义音乐：启用后主窗口播放 `musicSource` */
   musicOn: boolean;
   /** 自定义音乐来源：本地音频文件路径或 http(s) 直链，空串表示没配 */
@@ -528,6 +548,21 @@ export function defaultConfig(): GuiConfig {
       customPageOn: false,
       customPageId: "",
       customPages: [],
+      // 标题栏开关全部交给配置文件的显式值；null 时按是否启用自定义主页面推默认
+      topbar: {
+        home: null,
+        settings: null,
+        stats: null,
+        collect: null,
+        help: null,
+        account: null,
+        gamepad: null,
+        download: null,
+        modpack: null,
+        resource: null,
+        java: null,
+        lobby: null,
+      },
       // 自定义音乐：不给 localStorage 兜底，缺省就是没配
       musicOn: false,
       musicSource: "",
@@ -540,6 +575,7 @@ export function defaultConfig(): GuiConfig {
       resourceLink: false,
       uriLaunch: false,
       sandboxLaunch: false,
+      terrainBg: false,
     },
     launchCheck: {
       checkLoader: true,

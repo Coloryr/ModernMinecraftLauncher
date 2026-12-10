@@ -144,7 +144,7 @@ impl InstanceSettingObj {
                 ));
                 None
             }
-            AuthType::AuthlibInjector => {
+            AuthType::AuthlibInjector | AuthType::Custom => {
                 let key = auth.get_authlib_key().await?;
                 let file = libraries_path::get_authlib_file()
                     .ok_or(ErrorType::AuthlibInjectorMissing)?;

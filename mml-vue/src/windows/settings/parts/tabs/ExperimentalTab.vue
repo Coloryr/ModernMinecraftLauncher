@@ -95,6 +95,13 @@ const mapState = computed(() =>
       </div>
       <BaseSwitch v-model="experimental.resourceLink" @update:model-value="applyExperimental" />
     </div>
+    <div class="switch-row">
+      <div class="switch-text">
+        <span class="switch-label">{{ t("winSettings.terrainBg") }}</span>
+        <span class="switch-state">{{ t("winSettings.terrainBgDesc") }}</span>
+      </div>
+      <BaseSwitch v-model="experimental.terrainBg" @update:model-value="applyExperimental" />
+    </div>
     <template v-if="experimental.resourceLink">
       <div class="map-actions flex items-center flex-wrap gap-2">
         <BaseButton size="sm" variant="accent" :disabled="mappingResources" @click="startMapping">

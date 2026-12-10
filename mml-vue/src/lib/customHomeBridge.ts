@@ -17,7 +17,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { nextTick, watch } from "vue";
-import { GameExit, GameLog, InstanceChange, LaunchError, LaunchState } from "./listens";
+import { AccountChange, GameExit, GameLog, InstanceChange, LaunchError, LaunchState } from "./listens";
 import { accent, customAccent, gradientMode, resolvedTheme } from "./theme";
 import { readThemeTokens } from "./themeTokens";
 
@@ -35,6 +35,7 @@ const ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([
   GameExit,
   GameLog,
   InstanceChange,
+  AccountChange,
 ]);
 
 /**

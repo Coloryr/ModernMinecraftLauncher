@@ -289,6 +289,51 @@ pub struct CustomPageItemObj {
     pub name: String,
 }
 
+/// 顶部栏各入口的显示开关
+///
+/// 每个字段三态：`None` 表示按「是否启用自定义主页面」自动决定，
+/// `Some(true)` / `Some(false)` 表示在配置文件里显式显示 / 隐藏。
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct TopbarConfig {
+    /// 启动器主页切换按钮
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home: Option<bool>,
+    /// 设置入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<bool>,
+    /// 统计入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats: Option<bool>,
+    /// 资源收藏入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collect: Option<bool>,
+    /// 帮助入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub help: Option<bool>,
+    /// 账户选择器
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account: Option<bool>,
+    /// 手柄入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gamepad: Option<bool>,
+    /// 下载进度指示器
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub download: Option<bool>,
+    /// 整合包安装进度指示器
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modpack: Option<bool>,
+    /// 资源下载进度指示器
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resource: Option<bool>,
+    /// Java 安装进度指示器
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub java: Option<bool>,
+    /// 后台联机大厅入口
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lobby: Option<bool>,
+}
+
 /// 客户端设置：MOTD 卡片、登录方式锁定、自定义界面、自定义音乐与窗口外观
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
@@ -333,6 +378,8 @@ pub struct ClientConfig {
     pub custom_page_id: String,
     /// 已导入的主题包；同一时间只有一个被选中
     pub custom_pages: Vec<CustomPageItemObj>,
+    /// 顶部栏各入口的显示开关；自定义主页面启用时按精简默认值显示
+    pub topbar: TopbarConfig,
     /// 自定义音乐：启用后主窗口播放 `music_source`，标题栏给播放 / 暂停 / 停止入口
     pub music_on: bool,
     /// 自定义音乐来源：本地音频文件路径或 http(s) 直链；空串表示没配
@@ -372,6 +419,7 @@ impl Default for ClientConfig {
             custom_page_on: false,
             custom_page_id: String::new(),
             custom_pages: Vec::new(),
+            topbar: TopbarConfig::default(),
             music_on: false,
             music_source: String::new(),
             animations: true,
@@ -384,8 +432,8 @@ impl Default for ClientConfig {
 
 /// 实验性功能开关
 ///
-/// `launcher_admin`、`instance_admin` 与 `resource_link` 已接线；`uri_launch` 与
-/// `sandbox_launch` 目前只保存用户的选择，生效要等各自的实现落地。
+/// `launcher_admin`、`instance_admin`、`resource_link` 与 `terrain_bg` 已接线；
+/// `uri_launch` 与 `sandbox_launch` 目前只保存用户的选择，生效要等各自的实现落地。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct ExperimentalConfig {
@@ -399,6 +447,8 @@ pub struct ExperimentalConfig {
     pub uri_launch: bool,
     /// 在沙盒里启动实例
     pub sandbox_launch: bool,
+    /// 每个窗口用自己的地形切片图当背景
+    pub terrain_bg: bool,
 }
 
 /// 启动前检查开关

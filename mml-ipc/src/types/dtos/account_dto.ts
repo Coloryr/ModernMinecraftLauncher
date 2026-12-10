@@ -10,6 +10,7 @@ export type AccountStoreDto = {
   userName: string,
   uuid: string,
   authType: string,
+  customType: string | null,
   loginTime: string,
   avatarColor: string,
   skin: string,

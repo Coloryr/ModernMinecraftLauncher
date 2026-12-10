@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { AccountStoreDto } from "./bindings";
 import { AccountChange } from "./listens";
 import { commands } from "./bindings";
-import { tErr } from "./i18n";
+import { t, tErr } from "./i18n";
 import { showError } from "./errorDialog";
 
 
@@ -39,7 +39,25 @@ export const ACCOUNT_TYPES: Array<{ value: string; labelKey: string }> = [
  * 文案键；未知类型回落离线账户那一档
  */
 export function typeLabelKey(type: string): string {
+  if (type === "custom") return "account.typeCustom";
   return ACCOUNT_TYPES.find((t) => t.value === type)?.labelKey ?? "account.typeOffline";
+}
+
+/**
+ * 账户类型的显示文本：自定义类型优先用主页给的类型名
+ *
+ * - `account`: 带 authType 与 customType 的账户
+ *
+ * # 返回值
+ *
+ * 已翻译的类型名；没有自定义名时回落到「自定义」
+ */
+export function accountTypeLabel(account: Pick<AccountStoreDto, "authType" | "customType">): string {
+  if (account.authType === "custom") {
+    const label = account.customType?.trim();
+    if (label) return label;
+  }
+  return t(typeLabelKey(account.authType));
 }
 
 /** 从 Rust 加载账户列表 */

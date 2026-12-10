@@ -13,9 +13,8 @@ use mml_names::Lang;
 use crate::gui_config::{
     CapeConfig, CapeDisplay, ClientConfig, CollectWindowConfig, CustomCssItemObj,
     CustomPageItemObj, ExperimentalConfig, GuiConfig, HeadConfig, HeadType, LaunchCheckConfig,
-    LoginLockObj,
-    MainWindowConfig, SidebarSide, SkinConfig, SkinDisplay, StartupPage, Theme, ViewMode,
-    WindowMode,
+    LoginLockObj, MainWindowConfig, SidebarSide, SkinConfig, SkinDisplay, StartupPage, Theme,
+    TopbarConfig, ViewMode, WindowMode,
 };
 
 /// 皮肤显示设置，前端 wire 为 camelCase，字段即 `skin`
@@ -218,6 +217,36 @@ impl From<CustomPageItemDto> for CustomPageItemObj {
     }
 }
 
+/// 顶部栏显示开关，wire 为 camelCase；null 表示按自定义主页面自动决定
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TopbarConfigDto {
+    /// 启动器主页切换按钮
+    pub home: Option<bool>,
+    /// 设置入口
+    pub settings: Option<bool>,
+    /// 统计入口
+    pub stats: Option<bool>,
+    /// 资源收藏入口
+    pub collect: Option<bool>,
+    /// 帮助入口
+    pub help: Option<bool>,
+    /// 账户选择器
+    pub account: Option<bool>,
+    /// 手柄入口
+    pub gamepad: Option<bool>,
+    /// 下载进度指示器
+    pub download: Option<bool>,
+    /// 整合包安装进度指示器
+    pub modpack: Option<bool>,
+    /// 资源下载进度指示器
+    pub resource: Option<bool>,
+    /// Java 安装进度指示器
+    pub java: Option<bool>,
+    /// 后台联机大厅入口
+    pub lobby: Option<bool>,
+}
+
 /// 客户端设置，前端 wire 为 camelCase，字段即 `client`
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -264,6 +293,8 @@ pub struct ClientConfigDto {
     pub custom_page_id: String,
     /// 已导入的主题包；同一时间只有一个被选中
     pub custom_pages: Vec<CustomPageItemDto>,
+    /// 顶部栏各入口的显示开关
+    pub topbar: TopbarConfigDto,
     /// 自定义音乐：启用后主窗口播放 `music_source`
     pub music_on: bool,
     /// 自定义音乐来源：本地音频文件路径或 http(s) 直链，空串表示没配
@@ -276,6 +307,46 @@ pub struct ClientConfigDto {
     pub window_opacity: u8,
     /// 自定义程序图标文件名，空串表示用内置图标
     pub program_icon: String,
+}
+
+impl From<TopbarConfig> for TopbarConfigDto {
+    /// 磁盘顶部栏开关 → 前端 wire 形态
+    fn from(c: TopbarConfig) -> Self {
+        Self {
+            home: c.home,
+            settings: c.settings,
+            stats: c.stats,
+            collect: c.collect,
+            help: c.help,
+            account: c.account,
+            gamepad: c.gamepad,
+            download: c.download,
+            modpack: c.modpack,
+            resource: c.resource,
+            java: c.java,
+            lobby: c.lobby,
+        }
+    }
+}
+
+impl From<TopbarConfigDto> for TopbarConfig {
+    /// 前端 wire 形态 → 磁盘顶部栏开关
+    fn from(d: TopbarConfigDto) -> Self {
+        Self {
+            home: d.home,
+            settings: d.settings,
+            stats: d.stats,
+            collect: d.collect,
+            help: d.help,
+            account: d.account,
+            gamepad: d.gamepad,
+            download: d.download,
+            modpack: d.modpack,
+            resource: d.resource,
+            java: d.java,
+            lobby: d.lobby,
+        }
+    }
 }
 
 impl From<ClientConfig> for ClientConfigDto {
@@ -309,6 +380,7 @@ impl From<ClientConfig> for ClientConfigDto {
             custom_page_on: c.custom_page_on,
             custom_page_id: c.custom_page_id,
             custom_pages: c.custom_pages.into_iter().map(Into::into).collect(),
+            topbar: c.topbar.into(),
             music_on: c.music_on,
             music_source: c.music_source,
             animations: c.animations,
@@ -349,6 +421,7 @@ impl From<ClientConfigDto> for ClientConfig {
             custom_page_on: c.custom_page_on,
             custom_page_id: c.custom_page_id,
             custom_pages: c.custom_pages.into_iter().map(Into::into).collect(),
+            topbar: c.topbar.into(),
             music_on: c.music_on,
             music_source: c.music_source,
             animations: c.animations,
@@ -373,6 +446,8 @@ pub struct ExperimentalConfigDto {
     pub uri_launch: bool,
     /// 在沙盒里启动实例
     pub sandbox_launch: bool,
+    /// 每个窗口用自己的地形切片图当背景
+    pub terrain_bg: bool,
 }
 
 /// 启动前检查开关，wire 为 camelCase
@@ -509,6 +584,7 @@ impl From<GuiConfig> for GuiConfigDto {
                 custom_page_on: c.client.custom_page_on,
                 custom_page_id: c.client.custom_page_id,
                 custom_pages: c.client.custom_pages.into_iter().map(Into::into).collect(),
+                topbar: c.client.topbar.into(),
                 music_on: c.client.music_on,
                 music_source: c.client.music_source,
                 animations: c.client.animations,
@@ -522,6 +598,7 @@ impl From<GuiConfig> for GuiConfigDto {
                 resource_link: c.experimental.resource_link,
                 uri_launch: c.experimental.uri_launch,
                 sandbox_launch: c.experimental.sandbox_launch,
+                terrain_bg: c.experimental.terrain_bg,
             },
             launch_check: LaunchCheckConfigDto {
                 check_loader: c.launch_check.check_loader,
@@ -606,6 +683,7 @@ impl From<GuiConfigDto> for GuiConfig {
                 custom_page_on: d.client.custom_page_on,
                 custom_page_id: d.client.custom_page_id,
                 custom_pages: d.client.custom_pages.into_iter().map(Into::into).collect(),
+                topbar: d.client.topbar.into(),
                 music_on: d.client.music_on,
                 music_source: d.client.music_source,
                 animations: d.client.animations,
@@ -619,6 +697,7 @@ impl From<GuiConfigDto> for GuiConfig {
                 resource_link: d.experimental.resource_link,
                 uri_launch: d.experimental.uri_launch,
                 sandbox_launch: d.experimental.sandbox_launch,
+                terrain_bg: d.experimental.terrain_bg,
             },
             launch_check: LaunchCheckConfig {
                 check_loader: d.launch_check.check_loader,

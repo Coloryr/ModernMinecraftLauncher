@@ -53,6 +53,14 @@ pub const ACCOUNT_MISSING: &str = "err.accountMissing";
 pub const OFFLINE_NEED_PREMIUM: &str = "err.offlineNeedPremium";
 /// 账户名为空
 pub const NAME_EMPTY: &str = "err.nameEmpty";
+/// 自定义账户的访问令牌为空
+pub const ACCOUNT_TOKEN_EMPTY: &str = "err.accountTokenEmpty";
+/// 自定义账户的认证服务器地址不是 http / https
+pub const ACCOUNT_SERVER_INVALID: &str = "err.accountServerInvalid";
+/// 自定义账户的类型名过长或含控制字符
+pub const ACCOUNT_CUSTOM_TYPE_INVALID: &str = "err.accountCustomTypeInvalid";
+/// 自定义账户只能由自定义主页面添加
+pub const ACCOUNT_CUSTOM_PAGE_ONLY: &str = "err.accountCustomPageOnly";
 /// 登录方式被锁定
 pub const LOGIN_LOCKED: &str = "err.loginLocked";
 /// 账户正被其它运行中的实例占用
@@ -325,6 +333,8 @@ pub const BG_UNSUPPORTED: &str = "err.bgUnsupported";
 pub const BG_CONFIG_DIR: &str = "err.bgConfigDir";
 /// 当前没有设置背景图
 pub const BG_NONE: &str = "err.bgNone";
+/// 没有可用于生成地形图的客户端 jar
+pub const TERRAIN_UNAVAILABLE: &str = "err.terrainUnavailable";
 
 // ---------- 联机大厅 ----------
 

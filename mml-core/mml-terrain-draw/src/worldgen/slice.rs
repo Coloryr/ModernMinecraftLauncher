@@ -938,7 +938,7 @@ fn place_biome_tree(
     }
 
     let (log, leaves, kind) = match biome {
-        "minecraft:birch_forest" => (ids.birch_log, ids.birch_leaves, "round"),
+        "minecraft:birch_forest" => (ids.birch_log, ids.birch_leaves, "birch"),
         "minecraft:taiga"
         | "minecraft:snowy_taiga"
         | "minecraft:old_growth_spruce_taiga"
@@ -1002,29 +1002,27 @@ fn place_biome_tree(
         return;
     }
 
-    let h = if kind == "tall" {
-        8 + rng.next_int_bound(5)
-    } else {
-        4 + rng.next_int_bound(3)
+    let h = match kind {
+        "tall" => 6 + rng.next_int_bound(4),
+        "birch" => 5 + rng.next_int_bound(3),
+        _ => 4 + rng.next_int_bound(3),
     };
     for dy in 1..=h {
         set_if_air(center_wx, base_y + dy, log, grid);
     }
-    let canopy_base = base_y + h - 1;
-    let canopy_r = if kind == "tall" { 3 } else { 2 };
-    for dy in 0..=3i32 {
-        let r: i32 = if dy == 3 {
-            1
-        } else if dy == 0 {
-            canopy_r - 1
-        } else {
-            canopy_r
-        };
+
+    // 树冠按原版轮廓：下三层满宽、顶端收一格，树干露出两格
+    let canopy_r: i32 = if kind == "tall" { 3 } else { 2 };
+    let rows: [i32; 4] = [canopy_r, canopy_r, canopy_r, 1];
+    let bottom = base_y + h - 2;
+    for (index, &r) in rows.iter().enumerate() {
+        let y = bottom + index as i32;
         for dx in -r..=r {
-            if dy == 2 && dx.abs() == r && rng.next_int_bound(3) == 0 {
+            // 最外层按概率缺一格，边缘不全是直线
+            if r == canopy_r && dx.abs() == r && rng.next_int_bound(6) == 0 {
                 continue;
             }
-            set_if_air(center_wx + dx, canopy_base + dy, leaves, grid);
+            set_if_air(center_wx + dx, y, leaves, grid);
         }
     }
 }

@@ -31,7 +31,7 @@ import {
   removeAccount,
   refreshAccountToken,
   setCurrentAccount,
-  typeLabelKey,
+  accountTypeLabel,
 } from "../../lib/accountStore";
 import { onClientConfigChange } from "../../lib/api";
 import type { AccountStoreDto, ClientConfigDto } from "../../lib/bindings";
@@ -762,7 +762,15 @@ const TYPE_OPTIONS = computed(() => {
   // 锁定生效时筛选下拉只保留锁定的登录方式
   const lock = lockedTypes.value;
   const types = lock.size ? ACCOUNT_TYPES.filter((x) => lock.has(x.value)) : ACCOUNT_TYPES;
-  return [{ value: "all", label: t("account.all") }, ...types.map((x) => ({ value: x.value, label: t(x.labelKey) }))];
+  // 自定义账户只能由主页写入，但已经存在的要在筛选里能选到
+  const extras = accounts.value.some((acc) => acc.authType === "custom")
+    ? [{ value: "custom", label: t("account.typeCustom") }]
+    : [];
+  return [
+    { value: "all", label: t("account.all") },
+    ...types.map((x) => ({ value: x.value, label: t(x.labelKey) })),
+    ...extras,
+  ];
 });
 
 // 锁定变化后当前筛选类型可能已不在下拉里，回退到「全部」
@@ -908,7 +916,7 @@ function tokenLabel(acc: AccountStoreDto): string {
     <BaseModal v-if="deleteTarget" :title="t('account.delete')" :closable="false" below-titlebar
       @close="deleteTarget = null">
       <div class="delete-tip mx-0 mb-4 mt-1 flex flex-col gap-1.5">
-        <span class="delete-name text-title font-bold break-all">{{ deleteTarget.userName }} - {{ t(typeLabelKey(deleteTarget.authType)) }}</span>
+        <span class="delete-name text-title font-bold break-all">{{ deleteTarget.userName }} - {{ accountTypeLabel(deleteTarget) }}</span>
         <span class="delete-uuid text-meta text-dim break-all [font-family:Cascadia_Code,Consolas,monospace]">{{ deleteTarget.uuid }}</span>
       </div>
       <div class="modal-actions">

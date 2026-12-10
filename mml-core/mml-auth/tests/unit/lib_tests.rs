@@ -16,6 +16,7 @@ fn test_auth_type_repr_values() {
         (AuthType::AuthlibInjector, 3),
         (AuthType::LittleSkin, 4),
         (AuthType::SelfLittleSkin, 5),
+        (AuthType::Custom, 6),
     ];
     for (ty, num) in cases {
         let json = serde_json::to_string(&ty).unwrap();
@@ -28,7 +29,7 @@ fn test_auth_type_repr_values() {
 /// AuthType 反序列化非法数字应失败，没有 `#[serde(other)]` 兜底
 #[test]
 fn test_auth_type_deserialize_invalid() {
-    assert!(serde_json::from_str::<AuthType>("6").is_err());
+    assert!(serde_json::from_str::<AuthType>("7").is_err());
     assert!(serde_json::from_str::<AuthType>("-1").is_err());
     assert!(serde_json::from_str::<AuthType>("\"Offline\"").is_err());
 }
@@ -48,6 +49,7 @@ fn test_auth_type_from_str() {
         AuthType::from_str("SelfLittleSkin"),
         AuthType::SelfLittleSkin
     );
+    assert_eq!(AuthType::from_str("Custom"), AuthType::Custom);
 }
 
 /// from_str 对未知名称回退为 Offline，固化现有行为

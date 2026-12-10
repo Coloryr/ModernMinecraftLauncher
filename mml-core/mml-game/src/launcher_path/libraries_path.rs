@@ -48,6 +48,15 @@ pub fn get_lib_dir() -> PathBuf {
     LIB_DIR.get().unwrap().clone()
 }
 
+/// 获取运行库根目录，未初始化时给 `None`
+///
+/// # 返回值
+///
+/// 已初始化的运行库根目录；内核还没起来时返回 `None`
+pub fn try_get_lib_dir() -> Option<PathBuf> {
+    LIB_DIR.get().cloned()
+}
+
 /// 获取外部登陆 jar
 ///
 /// # 返回值
@@ -596,9 +605,10 @@ pub async fn ready_nide8() -> CoreResult<Option<FileItemObj>> {
 pub async fn check_authlib(auth: &AuthType) -> CoreResult<Option<FileItemObj>> {
     match auth {
         AuthType::Nide8 => ready_nide8().await,
-        AuthType::AuthlibInjector | AuthType::LittleSkin | AuthType::SelfLittleSkin => {
-            read_authlib_injector().await
-        }
+        AuthType::AuthlibInjector
+        | AuthType::LittleSkin
+        | AuthType::SelfLittleSkin
+        | AuthType::Custom => read_authlib_injector().await,
         _ => Ok(None),
     }
 }

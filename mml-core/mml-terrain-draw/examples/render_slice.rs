@@ -8,12 +8,14 @@
 //! 先探一次最高地形，按整段高度反推每格像素，再按画布宽度反推横向格数。
 //! - `MML_SLICE_TILE`：手动指定每格像素，指定后不再自动适配
 //! - `MML_SLICE_WIDTH`：手动指定切片宽度，单位方块（配合 `MML_SLICE_TILE` 使用）
+//! - `MML_SLICE_ZS`：要渲染哪些 Z 层，逗号分隔，可写负数（默认 0..10）
+//! - `MML_SLICE_FILL`：向 ±Z 各取几层回填洞穴空洞（0 = 不回填）
 
 use std::path::PathBuf;
 
 use mml_terrain_draw::{
-    RenderConfig, SliceConfig, TerrainSlice, TextureSource, WorldGenEngine, parse_world_seed,
-    random_world_seed, render_slice,
+    BackSlice, RenderConfig, SliceConfig, TerrainSlice, TextureSource, WorldGenEngine,
+    parse_world_seed, random_world_seed, render_slice, render_slice_stack,
 };
 
 /// 从 `client-<版本>.jar` 里取版本号，用于挑最新的一份
@@ -77,6 +79,13 @@ fn main() {
         jar_path.display()
     );
 
+    // 目标画布：年度报告的 2 倍画布 2160×4120
+    const TARGET_W: u32 = 2160;
+    const TARGET_H: u32 = 4120;
+
+    println!("加载客户端 jar: {}", jar_path.display());
+    let engine = WorldGenEngine::from_jar(&jar_path).expect("加载 worldgen 失败");
+
     let seed_env = std::env::var("MML_SLICE_SEED")
         .ok()
         .map(|s| s.trim().to_string())
@@ -84,16 +93,17 @@ fn main() {
     let (seed, seed_raw) = match seed_env {
         Some(raw) => (parse_world_seed(&raw), raw),
         None => {
-            let s = random_world_seed();
-            (s, format!("{s} (随机)"))
+            // 没指定种子时随机抽一批候选，挑一块"陆地 + 池塘 + 林子"的横切面
+            let picked = pick_scenic_seed(&engine, 93);
+            match picked {
+                Some((s, score)) => (s, format!("{s} (随机挑选 {score:.1})")),
+                None => {
+                    let s = random_world_seed();
+                    (s, format!("{s} (随机)"))
+                }
+            }
         }
     };
-    // 目标画布：年度报告的 2 倍画布 2160×4120
-    const TARGET_W: u32 = 2160;
-    const TARGET_H: u32 = 4120;
-
-    println!("加载客户端 jar: {}", jar_path.display());
-    let engine = WorldGenEngine::from_jar(&jar_path).expect("加载 worldgen 失败");
 
     let base_cfg = SliceConfig {
         seed,
@@ -110,7 +120,11 @@ fn main() {
     let manual_tile = std::env::var("MML_SLICE_TILE")
         .ok()
         .and_then(|s| s.parse::<u32>().ok());
-    let margin = RenderConfig::default().sky_top_margin as i32;
+    let margin = std::env::var("MML_SLICE_SKY")
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+        .map(|v| v as i32)
+        .unwrap_or(RenderConfig::default().sky_top_margin as i32);
 
     let mut width: usize;
     let mut tile_size: u32;
@@ -178,14 +192,35 @@ fn main() {
         jar_path,
     };
 
+    // MML_SLICE_SKY：最高地形之上保留的天空格数，报告海报需要更宽的天
+    let sky_margin: u32 = std::env::var("MML_SLICE_SKY")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(RenderConfig::default().sky_top_margin);
     let render_cfg = RenderConfig {
         tile_size,
+        sky_top_margin: sky_margin,
         ..Default::default()
     };
 
-    // 第一层（Z=0）与往后 10 层（Z=1..=10）各出一张图
-    for depth in 0..=10 {
-        let slice_at_z = if depth == 0 {
+    // 默认从 Z=0 渲染到 Z=10 供挑选；MML_SLICE_ZS="0,3" 可只渲染指定层
+    let z_list: Vec<i32> = std::env::var("MML_SLICE_ZS")
+        .ok()
+        .map(|raw| {
+            raw.split(',')
+                .filter_map(|part| part.trim().parse::<i32>().ok())
+                .collect()
+        })
+        .filter(|list: &Vec<i32>| !list.is_empty())
+        .unwrap_or_else(|| (0..=10).collect());
+    // MML_SLICE_FILL：向 ±Z 各取几层回填主切面上的洞穴空洞（0 = 关闭）
+    let fill_depth: i32 = std::env::var("MML_SLICE_FILL")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let total = z_list.len();
+    for (index, &depth) in z_list.iter().enumerate() {
+        let front = if depth == 0 {
             slice.clone()
         } else {
             engine
@@ -194,10 +229,36 @@ fn main() {
                     z: depth,
                     ..base_cfg.clone()
                 })
-                .expect("生成后续切片失败")
+                .expect("生成主切面失败")
         };
-        let img =
-            render_slice(&slice_at_z, tex_source.clone(), &render_cfg).expect("渲染切片图失败");
+        // 邻层按距离由近到远交替取 +Z / -Z，谁近用谁
+        let mut back: Vec<BackSlice> = Vec::with_capacity(fill_depth as usize * 2);
+        for n in 1..=fill_depth {
+            for offset in [n, -n] {
+                let plane_z = depth + offset;
+                let plane = if plane_z == 0 {
+                    slice.clone()
+                } else {
+                    engine
+                        .generate_slice(&SliceConfig {
+                            width,
+                            z: plane_z,
+                            ..base_cfg.clone()
+                        })
+                        .expect("生成邻层切片失败")
+                };
+                back.push(BackSlice {
+                    z_offset: offset,
+                    slice: plane,
+                });
+            }
+        }
+        let img = if back.is_empty() {
+            render_slice(&front, tex_source.clone(), &render_cfg)
+        } else {
+            render_slice_stack(&front, &back, tex_source.clone(), &render_cfg)
+        }
+        .expect("渲染切片图失败");
         if depth == 0 {
             println!("出图宽度: {} px（{} 格 × {} px）", img.width, width, tile_size);
         }
@@ -207,8 +268,9 @@ fn main() {
             .join(format!("mml-terrain-draw-slice-z{depth}.png"));
         img.save_png(&out_path).expect("保存 PNG 失败");
         println!(
-            "第 {}/11 张（Z={depth}）: {} ({}x{} px, Y={}..{})",
-            depth + 1,
+            "第 {}/{} 张（Z={depth}）: {} ({}x{} px, Y={}..{})",
+            index + 1,
+            total,
             out_path.display(),
             img.width,
             img.height,
@@ -216,6 +278,57 @@ fn main() {
             img.max_y
         );
     }
+}
+
+/// 从 1..=200 号种子里挑一个构图适合当报告底图的横切面
+///
+/// 要求陆地为主、水面整段落在画面中间、起伏不超过 7 格；
+/// 评分偏向树多、水面宽，返回 (种子, 得分)。
+/// - engine: 已加载的生成引擎
+/// - cols: 切片横向格数，与自动适配后的列数保持一致
+fn pick_scenic_seed(engine: &WorldGenEngine, cols: usize) -> Option<(i64, f64)> {
+    let mut best: Option<(i64, f64)> = None;
+    for seed in 1..=200i64 {
+        let config = SliceConfig {
+            seed,
+            start_x: 0,
+            z: 0,
+            width: cols,
+            enable_ores: false,
+            enable_trees: true,
+            enable_aquifers: false,
+        };
+        let Ok(slice) = engine.generate_slice(&config) else {
+            continue;
+        };
+        let sea = slice.sea_level;
+        let wet: Vec<usize> = (0..cols).filter(|&c| slice.surface_y[c] < sea).collect();
+        if wet.is_empty() || wet.iter().any(|&c| c < 2 || c + 2 >= cols) {
+            continue;
+        }
+        let land_ys: Vec<i32> = slice
+            .surface_y
+            .iter()
+            .copied()
+            .filter(|&y| y >= sea)
+            .collect();
+        if land_ys.is_empty() {
+            continue;
+        }
+        let land_ratio = (cols - wet.len()) as f64 / cols as f64;
+        let relief = land_ys.iter().max()? - land_ys.iter().min()?;
+        if !(0.6..=0.92).contains(&land_ratio) || relief > 7 {
+            continue;
+        }
+        let trunks = (0..cols)
+            .filter(|&c| slice.block_at(c, slice.surface_y[c] + 1).ends_with("_log"))
+            .count();
+        let score = trunks as f64 * 1.5 + wet.len().min(30) as f64 * 0.4 - relief as f64;
+        if best.is_none_or(|(_, known)| score > known) {
+            best = Some((seed, score));
+        }
+    }
+    best
 }
 
 /// 找切片里最高的非空气方块所在 Y

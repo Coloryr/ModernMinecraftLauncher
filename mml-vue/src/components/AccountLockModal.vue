@@ -9,7 +9,7 @@ import BaseButton from "./ui/BaseButton.vue";
 import BaseSwitch from "./ui/BaseSwitch.vue";
 import { t } from "../lib/i18n";
 import { accountLockOpen, answerAccountLock } from "../lib/accountLock";
-import { accounts, currentAccount, loadAccounts, typeLabelKey } from "../lib/accountStore";
+import { accountTypeLabel, accounts, currentAccount, loadAccounts } from "../lib/accountStore";
 import type { AccountStoreDto } from "../lib/bindings";
 
 /** 选中的做法：继续用当前账户 / 换一个账户 */
@@ -49,7 +49,7 @@ watch(others, (list) => {
  * 名字加账户类型，如 `Steve · 微软`
  */
 function accountLabel(acc: AccountStoreDto): string {
-  return `${acc.userName} · ${t(typeLabelKey(acc.authType))}`;
+  return `${acc.userName} · ${accountTypeLabel(acc)}`;
 }
 
 /**

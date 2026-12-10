@@ -12,6 +12,9 @@ import { text } from '../lib/messages.mjs';
 
 const READY = '@@mml-studio@@';
 const [root, template, cache, locale = 'zh-CN'] = process.argv.slice(2);
+// window.mml 的假实现与组件预览共用一份；去掉行首 export 才能拼进 shim 与 classic script
+const MOCKS = await readFile(new URL('./mocks.mjs', import.meta.url), 'utf8');
+const MOCKS_BODY = MOCKS.replace(/^export\s+/gm, '');
 // 整页与主页的 HTML 路线都是独立页面，不需要 Vite 宿主
 const staticPreview = template === 'html' || template === 'home-html';
 let close = async () => {};
@@ -63,13 +66,21 @@ async function vuePreview() {
             return new Window('mml-' + (new URLSearchParams(location.search).get('window') || 'main'), {skip:true});
           }`;
         if (id !== shims.core) return;
-        return `export * from ${modulePath('core')};
-          export async function invoke(command) {
+        return `import { emit as previewEmit } from '@tauri-apps/api/event';
+          export * from ${modulePath('core')};
+          ${MOCKS_BODY}
+          const previewMock = createPreviewMocks({
+            template: ${JSON.stringify(template)},
+            notify: (event, payload) => { void previewEmit(event, payload); },
+            unsupported: (command) => ${JSON.stringify(text(locale, 'unsupported', { command: '{command}' }))}.replace('{command}', String(command)),
+          });
+          // 预览重载前已经改过标题栏开关：先按旧值建状态，发出去的 client-config-change 也不会白等
+          if (window.__mmlStudioTopbar) previewMock.setTopbar(window.__mmlStudioTopbar);
+          window.__mmlStudioMock = previewMock;
+          export async function invoke(command, args) {
             if(command==='custom_ui_status') return ${JSON.stringify(themeStatus(template))};
             if(command==='custom_home_status') return ${JSON.stringify(homeStatus(template))};
-            if(command==='main_load_state') return {ok:true,error:null};
-            if(command==='main_get_instances') return [];
-            throw new Error(${JSON.stringify(text(locale, 'unsupported', { command: '{command}' }))}.replace('{command}',command));
+            return previewMock.invoke(command, args);
           }`;
       },
       configureServer(instance) {
@@ -82,6 +93,12 @@ async function vuePreview() {
               if(color==='Dark'||color==='Light') writeString(KEYS.theme,color);
               ${template === 'home' ? "writeString(KEYS.startupPage,'Home');" : ''}
               ${template === 'home' ? "window.__mmlInspectRoot='.mml-home';" : ''}
+              window.addEventListener('message', function (event) {
+                var data = event.data;
+                if (!data || data.__mmlTopbar !== 1) return;
+                window.__mmlStudioTopbar = data.topbar;
+                if (window.__mmlStudioMock) window.__mmlStudioMock.setTopbar(data.topbar);
+              });
               ${INSPECTOR_SCRIPT}
               await import('/src/main.ts');` });
             return;
@@ -135,7 +152,7 @@ process.stdin.on('close', shutdown);
 process.on('SIGTERM', shutdown);
 
 try {
-  const preview = staticPreview ? await htmlPreview(root, template) : await vuePreview();
+  const preview = staticPreview ? await htmlPreview(root, template, locale) : await vuePreview();
   close = preview.close;
   process.stdout.write(READY + JSON.stringify({ type: 'ready', url: preview.url }) + '\n');
 } catch (error) {

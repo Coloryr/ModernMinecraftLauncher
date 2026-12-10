@@ -90,7 +90,7 @@ function hidePreview() {
           <HighlightText :text="acc.userName" :query="query" />
         </span>
         <span class="row-sub flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-meta text-dim [font-family:Cascadia_Code,Consolas,monospace]">
-          <AccountTypeBadge :auth-type="acc.authType" />
+          <AccountTypeBadge :auth-type="acc.authType" :custom-type="acc.customType" />
           <span class="row-uuid overflow-hidden text-ellipsis">
             <HighlightText :text="acc.uuid" :query="query" />
           </span>
