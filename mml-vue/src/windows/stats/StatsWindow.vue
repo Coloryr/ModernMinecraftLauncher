@@ -9,13 +9,7 @@ import BaseModal from "../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import InstanceIcon from "../../components/InstanceIcon.vue";
 import DaySharePie from "./parts/DaySharePie.vue";
-import {
-  loadBlockFace,
-  loadBlockTextures,
-  loadWorldTextures,
-  PLACEHOLDER_BLOCK_ID,
-  type BlockTextures,
-} from "../../lib/blockRender";
+import { loadBlockFace, loadWorldTextures, type BlockTextures } from "../../lib/blockRender";
 import { loadCanvasImage } from "../../lib/canvasImage";
 import { drawReport, type ReportImages, type ReportBar, type ReportModel, type ReportRow } from "./report";
 import { instanceColor } from "../../lib/instanceColor";
@@ -1194,10 +1188,9 @@ async function loadReportImages() {
     .terrainBg("report")
     .then((url) => loadCanvasImage(url))
     .catch(() => null);
-  const [launcher, avatar, block, world] = await Promise.all([
+  const [launcher, avatar, world] = await Promise.all([
     commands.stats.launcherIcon().then(loadCanvasImage).catch(() => null),
     loadCanvasImage(reportAvatarUrl.value),
-    loadBlockTextures(PLACEHOLDER_BLOCK_ID, base, version),
     loadWorldTextures(base, version),
     ...reportModel.value.topInstances.map(async (row) => {
       instances[row.uuid] = await loadCanvasImage(
@@ -1211,7 +1204,19 @@ async function loadReportImages() {
   const podium = (
     await Promise.all(PODIUM_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)))
   ).filter((faces): faces is BlockTextures => faces !== null);
-  reportImages.value = { launcher, avatar, instances, block, world, backdrop, decor, podium };
+  // 卡片装饰与月柱贴预渲染的 3D 图：现拼的等距立方体正面只有半个方框高，比它扁一截
+  const artOf = (id: string) => loadCanvasImage(base ? base + "/block/" + id : "");
+  const decorArt = await Promise.all(DECOR_BLOCK_IDS.map(artOf));
+  reportImages.value = {
+    launcher,
+    avatar,
+    instances,
+    world,
+    backdrop,
+    decor,
+    podium,
+    decorArt,
+  };
   paintReport();
 }
 
