@@ -14,7 +14,7 @@ use encoding_rs_io::DecodeReaderBytesBuilder;
 use flate2::read::MultiGzDecoder;
 use mml_names::names;
 use mml_sys::path_helper;
-use regex::Regex;
+use regex_lite::Regex;
 
 use crate::launcher::{LogEncoding, instance_setting_obj::InstanceSettingObj};
 
@@ -27,7 +27,7 @@ static REGEX_LOG_OLD: LazyLock<Regex> =
 ///
 /// - `captures`: 日志正则的捕获结果
 /// - `index`: 组号
-fn group<'a>(captures: &'a regex::Captures<'_>, index: usize) -> &'a str {
+fn group<'a>(captures: &'a regex_lite::Captures<'_>, index: usize) -> &'a str {
     captures.get(index).map_or("", |m| m.as_str())
 }
 

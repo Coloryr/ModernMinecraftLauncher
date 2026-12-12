@@ -10,6 +10,7 @@ import { computed, onUnmounted, ref, toRef, watch } from "vue";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import AsyncImage from "./ui/AsyncImage.vue";
+import BaseButton from "./ui/BaseButton.vue";
 import AuthorTag from "./ui/AuthorTag.vue";
 import ImagePreview from "./ui/ImagePreview.vue";
 import { api } from "../lib/api";

@@ -189,7 +189,7 @@ pub async fn add_import_archive(
     let res: Result<Uuid, String> = match tauri::async_runtime::spawn_blocking(move || {
         tauri::async_runtime::block_on(async {
             add_game::install_archive_from_file(
-                &file,
+                std::path::Path::new(&file),
                 name,
                 group,
                 unselect,

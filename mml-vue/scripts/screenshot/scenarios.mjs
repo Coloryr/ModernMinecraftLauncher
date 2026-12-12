@@ -12,6 +12,8 @@ import {
   colorMcInfo, minecraftInfo,
   datapacks, javaList, resourceView, saves, schematics, servers, shaders, svgImage, mods, baseConfig,
   serverInstanceCommands, serverInstanceMeta,
+  cloudCommands, cloudStatus, cloudConfig,
+  openlistCommands, openlistNodes, statsReportPlaytime,
 } from "./data.mjs";
 
 function base(extra = {}, view = {}) {
@@ -78,13 +80,12 @@ const emit = (name, payload) => "window.__SHOT__.emit(" + JSON.stringify(name) +
 
 export const scenarios = [
   /* ---------------- 主窗口 ---------------- */
-  { id: "main-group", kind: "main", label: "mml-main", size: [1280, 800], commands: base({}, { viewMode: "group", startupPage: "List" }) },
-  { id: "main-detail", kind: "main", label: "mml-main", size: [1280, 800], commands: base({}, { viewMode: "list", startupPage: "List" }) },
+  { id: "main-group", kind: "main", label: "mml-main", commands: base({}, { viewMode: "group", startupPage: "List" }) },
+  { id: "main-detail", kind: "main", label: "mml-main", commands: base({}, { viewMode: "list", startupPage: "List" }) },
   {
     id: "main-detail-scroll",
     kind: "main",
     label: "mml-main",
-    size: [1280, 900],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: clickText("实例设置"), after: 1000 },
@@ -95,7 +96,6 @@ export const scenarios = [
     id: "main-advanced",
     kind: "main",
     label: "mml-main",
-    size: [1280, 900],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: clickText("实例设置"), after: 1000 },
@@ -106,7 +106,6 @@ export const scenarios = [
     id: "main-advanced-scroll",
     kind: "main",
     label: "mml-main",
-    size: [1280, 900],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: clickText("实例设置"), after: 900 },
@@ -114,12 +113,11 @@ export const scenarios = [
       { eval: "(() => { const el = [...document.querySelectorAll('.meta-label')].find((x) => x.textContent.includes('GC 回收器')); if (!el) return false; el.scrollIntoView({ block: 'start' }); return true; })()", after: 500 },
     ],
   },
-  { id: "main-home", kind: "main", label: "mml-main", size: [1280, 800], commands: base({}, { viewMode: "group", startupPage: "Home" }) },
+  { id: "main-home", kind: "main", label: "mml-main", commands: base({}, { viewMode: "group", startupPage: "Home" }) },
   {
     id: "main-launching",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: emit("launch-state", { uuid: "inst-1", state: "download", progress: 42 }), after: 800 },
@@ -129,16 +127,14 @@ export const scenarios = [
     id: "main-running",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [{ eval: emit("launch-state", { uuid: "inst-1", state: "end", progress: null }), after: 800 }],
   },
-  { id: "main-empty", kind: "main", label: "mml-main", size: [1280, 800], commands: base({ main_get_instances: [], main_get_groups: [] }, { viewMode: "group" }) },
+  { id: "main-empty", kind: "main", label: "mml-main", commands: base({ main_get_instances: [], main_get_groups: [] }, { viewMode: "group" }) },
   {
     id: "main-ctx-menu",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [{ eval: "(() => { const row = [...document.querySelectorAll('.inst-row')].find((x) => x.textContent.includes('纯净 1.20.4')) || document.querySelector('.inst-row'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 320, clientY: 520, button: 2 })); return true; })()", after: 400 }],
   },
@@ -146,7 +142,6 @@ export const scenarios = [
     id: "main-rename-modal",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const row = [...document.querySelectorAll('.inst-row')].find((x) => x.textContent.includes('纯净 1.20.4')) || document.querySelector('.inst-row'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 320, clientY: 520, button: 2 })); return true; })()", after: 350 },
@@ -157,7 +152,6 @@ export const scenarios = [
     id: "main-copy-modal",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const row = [...document.querySelectorAll('.inst-row')].find((x) => x.textContent.includes('纯净 1.20.4')) || document.querySelector('.inst-row'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 320, clientY: 520, button: 2 })); return true; })()", after: 350 },
@@ -168,7 +162,6 @@ export const scenarios = [
     id: "main-group-menu",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [{
       eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('模组测试')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 210, clientY: 360, button: 2 })); return true; })()",
@@ -179,7 +172,6 @@ export const scenarios = [
     id: "main-move-group",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('模组测试')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 210, clientY: 360, button: 2 })); return true; })()", after: 350 },
@@ -190,7 +182,6 @@ export const scenarios = [
     id: "main-delete-group",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('模组测试')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 210, clientY: 360, button: 2 })); return true; })()", after: 350 },
@@ -201,7 +192,6 @@ export const scenarios = [
     id: "main-multi-bar",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('生存')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 250, button: 2 })); return true; })()", after: 350 },
@@ -212,7 +202,6 @@ export const scenarios = [
     id: "main-multi-delete",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('生存')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 250, button: 2 })); return true; })()", after: 350 },
@@ -224,7 +213,6 @@ export const scenarios = [
     id: "main-search-empty",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [{ eval: setInput(".search-input", "zzzz"), after: 500 }],
   },
@@ -232,7 +220,6 @@ export const scenarios = [
     id: "main-add-group-modal",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group" }),
     actions: [{ eval: click(".sidebar-slot .add-group-row"), after: 450 }],
   },
@@ -241,7 +228,6 @@ export const scenarios = [
     id: "main-java-missing",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       { wait: 800 },
@@ -254,7 +240,6 @@ export const scenarios = [
     id: "main-first-run-lang",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       window_get_gui_config: { fresh: true },
       window_check_colormc: null,
@@ -266,7 +251,6 @@ export const scenarios = [
     id: "main-first-run-old-data",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       window_get_gui_config: { fresh: true },
       window_check_colormc: colorMcInfo,
@@ -282,7 +266,6 @@ export const scenarios = [
     id: "main-first-run-setup",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       window_get_gui_config: { fresh: true },
       window_check_colormc: null,
@@ -298,7 +281,6 @@ export const scenarios = [
     id: "main-group-max",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: click('[aria-label="占满窗口"]'), after: 700 },
@@ -310,7 +292,6 @@ export const scenarios = [
     id: "main-multi-max",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('生存')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 250, button: 2 })); return true; })()", after: 350 },
@@ -321,13 +302,12 @@ export const scenarios = [
   },
 
   /* ---------------- 设置 ---------------- */
-  { id: "settings-ui", kind: "settings", label: "mml-settings", size: [1100, 760], commands: base(), actions: [{ eval: clickTab("界面"), after: 400 }] },
+  { id: "settings-ui", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("界面"), after: 400 }] },
   // 设了背景图：三条滑杆直接浮在图上（不再套卡片底色），并给出「复制到启动器目录」开关
   {
     id: "settings-bg",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base({
       settings_get_bg: {
         source: "C:\\Users\\User\\Pictures\\bg.png",
@@ -341,10 +321,10 @@ export const scenarios = [
     actions: [
       { eval: clickTab("界面"), after: 500 },
       { eval: "(() => { const el = [...document.querySelectorAll('.group-title')].find((x) => x.textContent.includes('背景图')); if (!el) return false; el.scrollIntoView({ block: 'start' }); return true; })()", after: 500 },
-      { assert: "document.querySelector('.row-card.is-plain') !== null", label: "滑杆行不再套卡片底色" },
-      { assert: "getComputedStyle(document.querySelectorAll('.row-card.is-plain')[1]).marginTop === '4px'", label: "三条滑杆之间隔 4px" },
+      { assert: "document.querySelector('#set-bgImage .row-card.is-plain') !== null", label: "滑杆行不再套卡片底色" },
+      { assert: "getComputedStyle(document.querySelectorAll('#set-bgImage .row-card.is-plain')[1]).marginTop === '4px'", label: "三条滑杆之间隔 4px" },
       {
-        assert: "(() => { const y = [...document.querySelectorAll('.row-card.is-plain .range-label')].map((el) => el.getBoundingClientRect().top); return y.length === 3 && Math.abs(y[1] - y[0] - (y[2] - y[1])) <= 2; })()",
+        assert: "(() => { const y = [...document.querySelectorAll('#set-bgImage .row-card.is-plain .range-label')].map((el) => el.getBoundingClientRect().top); return y.length === 3 && Math.abs(y[1] - y[0] - (y[2] - y[1])) <= 2; })()",
         label: "三条滑杆等距",
       },
     ],
@@ -354,7 +334,6 @@ export const scenarios = [
     id: "settings-bg-copy-ask",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: clickTab("界面"), after: 500 },
@@ -370,7 +349,6 @@ export const scenarios = [
     id: "settings-bg-copied",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base({
       settings_get_bg: {
         source: "bg/bg_source.png",
@@ -387,16 +365,15 @@ export const scenarios = [
       { assert: "document.querySelector('.bg-url-input').value === 'bg/bg_source.png'", label: "复制后地址为相对路径" },
     ],
   },
-  { id: "settings-java", kind: "settings", label: "mml-settings", size: [1100, 860], commands: base(), actions: [{ eval: clickTab("Java"), after: 500 }] },
-  { id: "settings-network", kind: "settings", label: "mml-settings", size: [1100, 780], commands: base(), actions: [{ eval: clickTab("网络与下载"), after: 500 }] },
-  { id: "settings-launch", kind: "settings", label: "mml-settings", size: [1100, 780], commands: base(), actions: [{ eval: clickTab("游戏启动"), after: 500 }] },
-  { id: "settings-client", kind: "settings", label: "mml-settings", size: [1100, 780], commands: base(), actions: [{ eval: clickTab("客户端设置"), after: 500 }] },
+  { id: "settings-java", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("Java"), after: 500 }] },
+  { id: "settings-network", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("网络与下载"), after: 500 }] },
+  { id: "settings-launch", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("游戏启动"), after: 500 }] },
+  { id: "settings-client", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("客户端设置"), after: 500 }] },
   // 自定义程序图标：滚到那一组，预览位放一张 8×8 的占位图
   {
     id: "settings-client-icon",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 780],
     commands: base({
       settings_get_program_icon:
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8z8Dwn4EIwESMolGFlCscVUiyQoYRrIBAYRg5CgEAPi0EAcHZ5fEAAAAASUVORK5CYII=",
@@ -410,15 +387,14 @@ export const scenarios = [
       { assert: "document.querySelector('.program-icon-preview img') !== null", label: "预览位显示已设置的图标" },
     ],
   },
-  { id: "settings-gamepad", kind: "settings", label: "mml-settings", size: [1100, 860], commands: base(), actions: [{ eval: clickTab("手柄"), after: 600 }] },
-  { id: "settings-skin", kind: "settings", label: "mml-settings", size: [1100, 800], commands: base(), actions: [{ eval: clickTab("皮肤与头像"), after: 600 }] },
-  { id: "settings-local", kind: "settings", label: "mml-settings", size: [1100, 760], commands: base(), actions: [{ eval: clickTab("本地文件"), after: 500 }] },
-  { id: "settings-experimental", kind: "settings", label: "mml-settings", size: [1100, 760], commands: base(), actions: [{ eval: clickTab("实验性功能"), after: 500 }] },
+  { id: "settings-gamepad", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("手柄"), after: 600 }] },
+  { id: "settings-skin", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("皮肤与头像"), after: 600 }] },
+  { id: "settings-local", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("本地文件"), after: 500 }] },
+  { id: "settings-experimental", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("实验性功能"), after: 500 }] },
   {
     id: "settings-search",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: setInput(".frame-head input", "手柄"), after: 700 }],
   },
@@ -426,7 +402,6 @@ export const scenarios = [
     id: "settings-java-scanning",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base({ settings_scan_java: { __delay: 2200, value: javaList } }),
     actions: [
       { eval: clickTab("Java"), after: 500 },
@@ -437,7 +412,6 @@ export const scenarios = [
     id: "settings-reset-modal",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: clickTab("界面"), after: 400 }, { eval: clickText("恢复本页默认"), after: 450 }],
   },
@@ -445,7 +419,6 @@ export const scenarios = [
     id: "settings-java-remove-all",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base(),
     actions: [{ eval: clickTab("Java"), after: 500 }, { eval: clickText("删除全部"), after: 450 }],
   },
@@ -453,7 +426,6 @@ export const scenarios = [
     id: "settings-client-lock",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 780],
     commands: base(),
     actions: [{ eval: clickTab("客户端设置"), after: 500 }, { eval: clickText("设置密码并锁定"), after: 450 }],
   },
@@ -461,7 +433,6 @@ export const scenarios = [
     id: "settings-local-clear",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: clickTab("本地文件"), after: 700 }, { eval: clickText("清理", ".local-files-list"), after: 450 }],
   },
@@ -469,21 +440,19 @@ export const scenarios = [
     id: "settings-gamepad-new",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base(),
     actions: [{ eval: clickTab("手柄"), after: 600 }, { eval: clickText("新建", ".gp-side"), after: 450 }],
   },
 
   /* ---------------- 资源管理 ---------------- */
-  { id: "resource-mods", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("mods") },
-  { id: "resource-mods-table", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("mods", {}, "table") },
-  { id: "resource-packs", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("resourcepacks") },
-  { id: "resource-saves", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("saves", { resource_list_saves: saves }) },
+  { id: "resource-mods", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods") },
+  { id: "resource-mods-table", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods", {}, "table") },
+  { id: "resource-packs", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("resourcepacks") },
+  { id: "resource-saves", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("saves", { resource_list_saves: saves }) },
   {
     id: "resource-datapacks",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("saves", { resource_list_saves: saves, resource_list_datapacks: datapacks }),
     actions: [
@@ -491,16 +460,15 @@ export const scenarios = [
       { eval: selectAt(".dp-select", 0, "世界一"), after: 500 },
     ],
   },
-  { id: "resource-shaders", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("shaders", { resource_list_shaderpacks: shaders }) },
-  { id: "resource-servers", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("servers", { resource_list_servers: servers }) },
-  { id: "resource-schematics", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("schematics", { resource_list_schematics: schematics }) },
-  { id: "resource-screenshots", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("screenshots") },
-  { id: "resource-empty", kind: "resource", label: "mml-resource-inst-1", size: [1280, 800], query: "uuid=inst-1", commands: withView("mods", { resource_list_mods: [] }) },
+  { id: "resource-shaders", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("shaders", { resource_list_shaderpacks: shaders }) },
+  { id: "resource-servers", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("servers", { resource_list_servers: servers }) },
+  { id: "resource-schematics", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("schematics", { resource_list_schematics: schematics }) },
+  { id: "resource-screenshots", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("screenshots") },
+  { id: "resource-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods", { resource_list_mods: [] }) },
   {
     id: "resource-group-modal",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click(".item-list .add-row-btn"), after: 450 }],
@@ -509,7 +477,6 @@ export const scenarios = [
     id: "resource-mod-note",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [
@@ -524,7 +491,6 @@ export const scenarios = [
     id: "resource-auto-mark",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click('[aria-label="自动标记"]'), after: 450 }],
@@ -533,7 +499,6 @@ export const scenarios = [
     id: "resource-row-menu",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: "(() => { const row = document.querySelector('.mod-rows > *'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 620, clientY: 320, button: 2 })); return true; })()", after: 450 }],
@@ -542,7 +507,6 @@ export const scenarios = [
     id: "resource-server-edit",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("servers"),
     actions: [
@@ -554,7 +518,6 @@ export const scenarios = [
     id: "resource-group-menu",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: "(() => { const g = document.querySelector('.mod-group-head'); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 360, clientY: 180, button: 2 })); return true; })()", after: 450 }],
@@ -563,7 +526,6 @@ export const scenarios = [
     id: "resource-update-check",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click('[aria-label="更新检查"]'), after: 900 }],
@@ -572,7 +534,6 @@ export const scenarios = [
     id: "resource-update-log",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click('[aria-label="更新记录"]'), after: 600 }],
@@ -581,7 +542,6 @@ export const scenarios = [
     id: "resource-dep-test",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click('[aria-label="依赖检测"]'), after: 900 }],
@@ -590,7 +550,6 @@ export const scenarios = [
     id: "resource-dep-graph",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [
@@ -602,7 +561,6 @@ export const scenarios = [
     id: "resource-server-add",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("servers"),
     actions: [{ eval: clickText("添加服务器", ".resource-layout"), after: 500 }],
@@ -611,39 +569,26 @@ export const scenarios = [
     id: "resource-export-modal",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [{ eval: click('[aria-label="导出模组列表"]'), after: 450 }],
   },
 
   /* ---------------- 账户 ---------------- */
-  { id: "account-loaded", kind: "account", label: "mml-account", size: [1000, 700], commands: base() },
-  { id: "account-empty", kind: "account", label: "mml-account", size: [1000, 700], commands: base({ account_get_accounts: { accounts: [], currentUuid: null, locked: false } }) },
-  { id: "account-list", kind: "account", label: "mml-account", size: [1000, 700], commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(2)"), after: 450 }] },
-  { id: "account-detail", kind: "account", label: "mml-account", size: [1000, 700], commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(3)"), after: 450 }] },
-  { id: "account-list-no-match", kind: "account", label: "mml-account", size: [1000, 700], commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(2)"), after: 300 }, { eval: setInput(".search-box .sb-input", "zzz"), after: 450 }] },
-  { id: "account-detail-no-match", kind: "account", label: "mml-account", size: [1000, 700], commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(3)"), after: 300 }, { eval: setInput(".search-box .sb-input", "zzz"), after: 450 }] },
-  { id: "account-add", kind: "account", label: "mml-account", size: [1000, 700], commands: base(), actions: [{ eval: click(".icon-btn-head"), after: 450 }] },
-  {
-    id: "account-add-microsoft",
-    kind: "account",
-    label: "mml-account",
-    size: [1000, 700],
-    commands: base(),
-    actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
-      { eval: selectValue(".modal select", "microsoft"), after: 350 },
-    ],
-  },
+  { id: "account-loaded", kind: "account", label: "mml-account", commands: base() },
+  { id: "account-empty", kind: "account", label: "mml-account", commands: base({ account_get_accounts: { accounts: [], currentUuid: null, locked: false } }) },
+  { id: "account-list", kind: "account", label: "mml-account", commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(2)"), after: 450 }] },
+  { id: "account-detail", kind: "account", label: "mml-account", commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(3)"), after: 450 }] },
+  { id: "account-list-no-match", kind: "account", label: "mml-account", commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(2)"), after: 300 }, { eval: setInput(".search-box .sb-input", "zzz"), after: 450 }] },
+  { id: "account-detail-no-match", kind: "account", label: "mml-account", commands: base(), actions: [{ eval: click(".head-tabs .seg-btn:nth-of-type(3)"), after: 300 }, { eval: setInput(".search-box .sb-input", "zzz"), after: 450 }] },
+  { id: "account-add", kind: "account", label: "mml-account", commands: base(), actions: [{ eval: click(".frame-head .ui-btn.v-primary"), after: 450 }] },
   {
     id: "account-add-littleskin",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 300 },
       { eval: selectValue(".modal select", "littleskin"), after: 350 },
     ],
   },
@@ -651,10 +596,9 @@ export const scenarios = [
     id: "account-add-authlib",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 300 },
       { eval: selectValue(".modal select", "authlib"), after: 350 },
     ],
   },
@@ -662,10 +606,9 @@ export const scenarios = [
     id: "account-add-invalid",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 300 },
       { eval: clickText("添加", ".modal"), after: 400 },
     ],
   },
@@ -673,10 +616,9 @@ export const scenarios = [
     id: "account-add-invalid-authlib",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 300 },
       { eval: selectValue(".modal select", "authlib"), after: 350 },
       { eval: clickText("添加", ".modal"), after: 400 },
     ],
@@ -685,7 +627,6 @@ export const scenarios = [
     id: "account-edit",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Alex')); const b = c?.querySelector('.acc-actions button'); if (b) { b.click(); return true; } return false; })()",
@@ -696,7 +637,6 @@ export const scenarios = [
     id: "account-delete",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Alex')); const bs = c?.querySelectorAll('.acc-actions button'); if (bs?.length) { bs[bs.length - 1].click(); return true; } return false; })()",
@@ -707,7 +647,6 @@ export const scenarios = [
     id: "account-relogin",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('LittleSkinUser')); const bs = c?.querySelectorAll('.acc-actions button'); if (bs?.length) { bs[bs.length - 2].click(); return true; } return false; })()",
@@ -718,7 +657,6 @@ export const scenarios = [
     id: "account-oauth",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "window.__SHOT__.emit('account-oauth', { code: 'K7Q2-9XPM', url: 'https://www.microsoft.com/link' })",
@@ -729,7 +667,6 @@ export const scenarios = [
     id: "account-tooltip",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "(() => { const b = document.querySelector('.acc-card .acc-actions button'); if (!b) return false; const r = b.getBoundingClientRect(); const o = { bubbles: true, clientX: r.left + 12, clientY: r.top + 12 }; b.dispatchEvent(new MouseEvent('mouseenter', o)); document.dispatchEvent(new MouseEvent('mousemove', o)); return true; })()",
@@ -740,7 +677,6 @@ export const scenarios = [
     id: "account-context",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Alex')); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 330, clientY: 470, button: 2 })); return true; })()",
@@ -751,7 +687,6 @@ export const scenarios = [
     id: "account-oauth-xbox",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{ eval: emit("account-oauth-state", { state: "xbox" }), after: 500 }],
   },
@@ -759,7 +694,6 @@ export const scenarios = [
     id: "account-oauth-xsts",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{ eval: emit("account-oauth-state", { state: "xsts" }), after: 500 }],
   },
@@ -767,7 +701,6 @@ export const scenarios = [
     id: "account-oauth-token",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{ eval: emit("account-oauth-state", { state: "token" }), after: 500 }],
   },
@@ -775,7 +708,6 @@ export const scenarios = [
     id: "account-oauth-profile",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{ eval: emit("account-oauth-state", { state: "profile" }), after: 500 }],
   },
@@ -783,7 +715,6 @@ export const scenarios = [
     id: "account-oauth-fail",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base(),
     actions: [{ eval: emit("account-oauth-state", { state: "fail", message: "Xbox 账户受到家长控制限制" }), after: 500 }],
   },
@@ -791,7 +722,6 @@ export const scenarios = [
     id: "account-skin",
     kind: "account",
     label: "mml-account",
-    size: [1000, 720],
     commands: base(),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Steve')); const b = c?.querySelector('.acc-actions button'); if (b) { b.click(); return true; } return false; })()",
@@ -800,22 +730,20 @@ export const scenarios = [
   },
 
   /* ---------------- 添加实例 / 下载资源 ---------------- */
-  { id: "add-new", kind: "add", label: "mml-add", size: [1100, 760], commands: base() },
-  { id: "add-archive", kind: "add", label: "mml-add", size: [1100, 760], commands: base(), actions: [{ eval: clickText("导入压缩包"), after: 450 }] },
-  { id: "add-folder", kind: "add", label: "mml-add", size: [1100, 760], commands: base(), actions: [{ eval: clickText("添加文件夹"), after: 450 }] },
-  { id: "add-online", kind: "add", label: "mml-add", size: [1100, 760], commands: base(), actions: [{ eval: clickText("在线实例"), after: 450 }] },
+  { id: "add-new", kind: "add", label: "mml-add", commands: base() },
+  { id: "add-archive", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("导入压缩包"), after: 450 }] },
+  { id: "add-folder", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("添加文件夹"), after: 450 }] },
+  { id: "add-online", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("在线实例"), after: 450 }] },
   {
     id: "add-new-loading",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ main_get_versions: { __delay: 2200, value: addVersions } }),
   },
   {
     id: "add-new-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ main_get_versions: { __delay: 1600, value: addVersions } }),
     actions: [{ wait: 2000 }],
   },
@@ -823,7 +751,6 @@ export const scenarios = [
     id: "add-new-type-drop",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: click(".type-trigger"), after: 400 }],
   },
@@ -831,7 +758,6 @@ export const scenarios = [
     id: "add-new-group-drop",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: "document.querySelector('.group-combo input')?.focus()", after: 400 }],
   },
@@ -839,7 +765,6 @@ export const scenarios = [
     id: "add-new-version-loading",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_get_support_loaders: { __delay: 2200, value: ["normal", "forge", "neoforge", "fabric"] } }),
     actions: [
       { eval: selectAt(".add-card-content select", 0, "1.21.4"), after: 250 },
@@ -850,7 +775,6 @@ export const scenarios = [
     id: "add-new-version-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_get_support_loaders: { __delay: 900, value: ["normal", "forge", "neoforge", "fabric"] } }),
     actions: [
       { eval: selectAt(".add-card-content select", 0, "1.21.4"), after: 1200 },
@@ -861,7 +785,6 @@ export const scenarios = [
     id: "add-new-loader-version-loading",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({
       add_get_support_loaders: ["normal", "forge", "neoforge", "fabric"],
       add_get_loader_versions: { __delay: 2200, value: ["0.16.10", "0.16.9"] },
@@ -875,7 +798,6 @@ export const scenarios = [
     id: "add-new-loader-version-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({
       add_get_support_loaders: ["normal", "forge", "neoforge", "fabric"],
       add_get_loader_versions: { __delay: 700, value: ["0.16.10", "0.16.9"] },
@@ -889,7 +811,6 @@ export const scenarios = [
     id: "add-new-empty-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: clickText("创建"), after: 500 }],
   },
@@ -897,7 +818,6 @@ export const scenarios = [
     id: "add-new-version-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: setInput("#add-name", "测试实例"), after: 250 },
@@ -908,7 +828,6 @@ export const scenarios = [
     id: "add-archive-loading",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\packs\\BetterMC.zip",
     commands: base({
       add_list_archive: {
@@ -925,7 +844,6 @@ export const scenarios = [
     id: "add-archive-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\packs\\BetterMC.zip",
     commands: base({
       add_list_archive: {
@@ -947,7 +865,6 @@ export const scenarios = [
     id: "add-archive-empty-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: clickText("导入压缩包"), after: 250 },
@@ -959,7 +876,6 @@ export const scenarios = [
     id: "add-archive-read-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\packs\\broken.zip",
     commands: base({ add_list_archive: { __error: "压缩包已损坏" } }),
     actions: [
@@ -971,7 +887,6 @@ export const scenarios = [
     id: "add-folder-confirm",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\instances",
     commands: base(),
     actions: [
@@ -983,7 +898,6 @@ export const scenarios = [
     id: "add-folder-loading",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\instances",
     commands: base({ add_scan_folder: { __delay: 2200, value: [{ path: "E:\\M2L\\instances\\Better MC", name: "Better MC" }] } }),
     actions: [
@@ -996,7 +910,6 @@ export const scenarios = [
     id: "add-folder-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\instances",
     commands: base({ add_scan_folder: { __delay: 700, value: [{ path: "E:\\M2L\\instances\\Better MC", name: "Better MC" }, { path: "E:\\M2L\\instances\\RLCraft", name: "RLCraft" }] } }),
     actions: [
@@ -1009,7 +922,6 @@ export const scenarios = [
     id: "add-folder-tree-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\one-instance",
     commands: base({ add_scan_folder: { value: [] } }),
     actions: [
@@ -1023,7 +935,6 @@ export const scenarios = [
     id: "add-folder-data-ask",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\.minecraft",
     commands: base({
       add_scan_folder: { value: [] },
@@ -1048,7 +959,6 @@ export const scenarios = [
     id: "add-folder-scan-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\denied",
     commands: base({ add_scan_folder: { __error: "没有权限读取该目录" } }),
     actions: [
@@ -1061,7 +971,6 @@ export const scenarios = [
     id: "add-folder-read-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     openPath: "E:\\M2L\\instances",
     commands: base({ add_scan_folder: { value: [] }, add_list_dir: { __error: "没有权限读取该目录" } }),
     actions: [
@@ -1074,7 +983,6 @@ export const scenarios = [
     id: "add-folder-empty-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: clickText("添加文件夹"), after: 250 },
@@ -1086,7 +994,6 @@ export const scenarios = [
     id: "add-online-optional-mods",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({
       add_probe_server_pack: {
         url: "https://example.com/pack/server.json",
@@ -1133,7 +1040,6 @@ export const scenarios = [
     id: "add-online-probing",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_probe_server_pack: { __delay: 2200, value: { url: "https://example.com/pack/server.json", name: "Better MC Server", version: "1.20.1", loader: "forge", loaderVersion: "47.2.0", packVersion: "1.0.0", text: "服务端整合包", fileCount: 132, archiveCount: 4 } } }),
     actions: [
       { eval: clickText("在线实例"), after: 250 },
@@ -1144,7 +1050,6 @@ export const scenarios = [
     id: "add-online-loaded",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_probe_server_pack: { __delay: 700, value: { url: "https://example.com/pack/server.json", name: "Better MC Server", version: "1.20.1", loader: "forge", loaderVersion: "47.2.0", packVersion: "1.0.0", text: "服务端整合包，包含 128 个模组", fileCount: 132, archiveCount: 4 } } }),
     actions: [
       { eval: clickText("在线实例"), after: 250 },
@@ -1155,7 +1060,6 @@ export const scenarios = [
     id: "add-online-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_probe_server_pack: { __error: "add.probeFail" } }),
     actions: [
       { eval: clickText("在线实例"), after: 250 },
@@ -1166,7 +1070,6 @@ export const scenarios = [
     id: "add-online-empty-error",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: clickText("在线实例"), after: 250 },
@@ -1178,7 +1081,6 @@ export const scenarios = [
     id: "add-continue-modal",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base({ add_create_new: "new-instance-uuid" }),
     actions: [
       { eval: setInput("#add-name", "继续添加测试"), after: 250 },
@@ -1190,7 +1092,6 @@ export const scenarios = [
     id: "add-name-conflict-modal",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: emit("add-name-conflict", { id: 1, kind: "instance", name: "1.21.4" }), after: 600 }],
   },
@@ -1198,16 +1099,14 @@ export const scenarios = [
     id: "add-pack-progress-modal",
     kind: "add",
     label: "mml-add",
-    size: [1100, 760],
     commands: base(),
     actions: [{ eval: emit("add-pack-progress", { state: "extract", now: 42, total: 100, subText: "mods/sodium-0.5.11.jar", subNow: 50, subTotal: 100 }), after: 600 }],
   },
-  { id: "addmodpack", kind: "add_modpack", label: "mml-add_modpack", size: [1150, 800], commands: base() },
+  { id: "addmodpack", kind: "add_modpack", label: "mml-add_modpack", commands: base() },
   {
     id: "addmodpack-detail",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_detail: modpackDetail, add_modpack_file: modpackFiles }),
     actions: [
       { eval: click(".pack-main"), after: 1000 },
@@ -1218,7 +1117,6 @@ export const scenarios = [
     id: "addmodpack-manual",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_detail: modpackDetail, add_modpack_file: modpackFiles }),
     actions: [{ eval: "(() => { const p = document.querySelectorAll('.pack-main')[1]; if (p) { p.click(); return true; } return false; })()", after: 1000 }],
   },
@@ -1226,7 +1124,6 @@ export const scenarios = [
     id: "addmodpack-unstar",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base(),
     actions: [{
       eval: "(() => { const s = document.querySelector('.pack-star'); if (!s) return false; const r = s.getBoundingClientRect(); const o = { bubbles: true, clientX: r.left + 10, clientY: r.top + 10 }; s.dispatchEvent(new MouseEvent('mouseenter', o)); s.dispatchEvent(new MouseEvent('mousemove', o)); return true; })()",
@@ -1237,21 +1134,18 @@ export const scenarios = [
     id: "addmodpack-loading",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_list: { __delay: 2200, value: { items: [], count: 0 } } }),
   },
   {
     id: "addmodpack-error",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_list: { __error: "modpack.sourceFail" } }),
   },
   {
     id: "addmodpack-install",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_status: modpackStatus }),
     actions: [{ eval: emit("add-modpack-status", modpackStatus), after: 700 }],
   },
@@ -1259,7 +1153,6 @@ export const scenarios = [
     id: "addmodpack-install-popup",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_status: modpackStatus }),
     actions: [
       { eval: emit("add-modpack-status", modpackStatus), after: 500 },
@@ -1273,7 +1166,6 @@ export const scenarios = [
     id: "addmodpack-install-done",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_status: modpackStatusDone }),
     actions: [
       { eval: emit("add-modpack-status", modpackStatusDone), after: 500 },
@@ -1288,7 +1180,6 @@ export const scenarios = [
     id: "addmodpack-files",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 900],
     commands: base({ add_modpack_detail: modpackDetail, add_modpack_file: modpackFiles }),
     actions: [
       { eval: click(".pack-main"), after: 900 },
@@ -1299,21 +1190,19 @@ export const scenarios = [
     id: "addmodpack-install-error",
     kind: "add_modpack",
     label: "mml-add_modpack",
-    size: [1150, 800],
     commands: base({ add_modpack_status: modpackStatusFailed }),
     actions: [
       { eval: emit("add-modpack-status", modpackStatusFailed), after: 500 },
       { eval: click(".mp-indicator"), after: 500 },
     ],
   },
-  { id: "add-resource", kind: "add_resource", label: "mml-add_resource-inst-1", size: [1200, 800], query: "uuid=inst-1", commands: base() },
+  { id: "add-resource", kind: "add_resource", label: "mml-add_resource-inst-1", query: "uuid=inst-1", commands: base() },
 
   /* ---------------- 收藏 ---------------- */
   {
     id: "collect-loaded",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { assert: "(() => { const names = [...document.querySelectorAll('.cat-rail .cat-item .cat-name')].map((x) => x.textContent.trim()); return names.includes('全部') && names.includes('模组') && names.includes('光影包'); })()", label: "左栏列出全部与默认分组" },
@@ -1324,7 +1213,6 @@ export const scenarios = [
     id: "collect-group-pick",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: '(() => { const el = [...document.querySelectorAll(\'.cat-rail .cat-item\')].find((x) => x.textContent.includes("模组")); if (!el) return false; el.click(); return true; })()', after: 400 },
@@ -1335,7 +1223,6 @@ export const scenarios = [
     id: "collect-group-empty",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: '(() => { const el = [...document.querySelectorAll(\'.cat-rail .cat-item\')].find((x) => x.textContent.includes("我的分组")); if (!el) return false; el.click(); return true; })()', after: 400 },
@@ -1346,7 +1233,6 @@ export const scenarios = [
     id: "collect-card-menu",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const c = document.querySelector('.collect-card'); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 450 },
@@ -1357,7 +1243,6 @@ export const scenarios = [
     id: "collect-card-menu-group",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({
       collect_get_data: {
         items: collectItems,
@@ -1374,7 +1259,6 @@ export const scenarios = [
     id: "collect-remove-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const c = document.querySelector('.collect-card'); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 350 },
@@ -1386,7 +1270,6 @@ export const scenarios = [
     id: "collect-group-menu",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: '(() => { const el = [...document.querySelectorAll(\'.cat-rail .cat-item\')].find((x) => x.textContent.includes("我的分组")); if (!el) return false; el.dispatchEvent(new MouseEvent(\'contextmenu\', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()', after: 450 },
@@ -1397,7 +1280,6 @@ export const scenarios = [
     id: "collect-drag-group",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const card = document.querySelector('.collect-card'); const rail = [...document.querySelectorAll('.cat-rail .cat-item')].find((x) => x.textContent.includes('我的分组')); if (!card || !rail) return false; const c = card.getBoundingClientRect(), r = rail.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const send = (el, type, cx, cy) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true, clientX: cx, clientY: cy })); send(card, 'pointerdown', c.left + 60, c.top + 20); send(window, 'pointermove', c.left + 80, c.top + 40); send(window, 'pointermove', x, y); send(window, 'pointerup', x, y); return true; })()", after: 800 },
@@ -1408,7 +1290,6 @@ export const scenarios = [
     id: "collect-clear-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: '(() => { const el = [...document.querySelectorAll(\'.cat-rail .cat-item\')].find((x) => x.textContent.includes("模组")); if (!el) return false; el.dispatchEvent(new MouseEvent(\'contextmenu\', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()', after: 350 },
@@ -1420,7 +1301,6 @@ export const scenarios = [
     id: "collect-delete-group-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: '(() => { const el = [...document.querySelectorAll(\'.cat-rail .cat-item\')].find((x) => x.textContent.includes("我的分组")); if (!el) return false; el.dispatchEvent(new MouseEvent(\'contextmenu\', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()', after: 350 },
@@ -1432,7 +1312,6 @@ export const scenarios = [
     id: "collect-add-group-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: clickText("添加分组", ".cat-rail"), after: 450 },
@@ -1443,7 +1322,6 @@ export const scenarios = [
     id: "collect-multi-select",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const c = document.querySelector('.collect-card'); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 400 },
@@ -1455,7 +1333,6 @@ export const scenarios = [
     id: "collect-install-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const c = document.querySelector('.collect-card'); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 350 },
@@ -1467,36 +1344,32 @@ export const scenarios = [
     id: "collect-empty",
     kind: "collect",
     label: "mml-collect",
-    size: [1100, 760],
     commands: base({ collect_get_data: { items: [], groups: {}, groupOrder: [] } }),
     actions: [{ assert: "!!document.querySelector('.collect-empty-box')", label: "一个收藏都没有时显示空状态" }],
   },
 
   /* ---------------- 下载 / Java ---------------- */
-  { id: "download-loaded", kind: "download", label: "mml-download", size: [1000, 700], commands: base({ download_get_status: downloadStatus }) },
-  { id: "download-empty", kind: "download", label: "mml-download", size: [1000, 700], commands: base({ download_get_status: { tasks: [], threads: [], speed: 0, paused: false } }) },
+  { id: "download-loaded", kind: "download", label: "mml-download", commands: base({ download_get_status: downloadStatus }) },
+  { id: "download-empty", kind: "download", label: "mml-download", commands: base({ download_get_status: { tasks: [], threads: [], speed: 0, paused: false } }) },
   {
     id: "download-paused",
     kind: "download",
     label: "mml-download",
-    size: [1000, 700],
     commands: base({ download_get_status: { ...downloadStatus, paused: true } }),
   },
   {
     id: "download-stop-modal",
     kind: "download",
     label: "mml-download",
-    size: [1000, 700],
     commands: base({ download_get_status: downloadStatus }),
     actions: [{ eval: clickText("停止"), after: 450 }],
   },
-  { id: "java-download", kind: "java_download", label: "mml-java_download", size: [1000, 720], commands: base({ java_download_get_list: javaDownloadList }) },
+  { id: "java-download", kind: "java_download", label: "mml-java_download", commands: base({ java_download_get_list: javaDownloadList }) },
   // 从「缺少 Java 17」提示打开：主版本应预选 17
   {
     id: "java-download-required",
     kind: "java_download",
     label: "mml-java_download",
-    size: [1000, 720],
     query: "jmajor=17",
     // 真实列表会按主版本筛选；这里只留 17，截图里能直接看出预选对了
     commands: base({ java_download_get_list: [javaDownloadList[1]] }),
@@ -1505,40 +1378,35 @@ export const scenarios = [
     id: "java-loading",
     kind: "java_download",
     label: "mml-java_download",
-    size: [1000, 720],
     commands: base({
       java_download_get_options: { __delay: 2200, value: { types: ["jdk", "jre"], majors: ["21", "17", "8"], systems: ["windows", "linux", "macos"], archs: ["x64", "arm64"] } },
     }),
   },
 
   /* ---------------- 其它窗口 ---------------- */
-  { id: "block-empty", kind: "block", label: "mml-block", size: [1150, 800], commands: base() },
+  { id: "block-empty", kind: "block", label: "mml-block", commands: base() },
   {
     id: "block-rendered",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
   },
   {
     id: "block-rendering",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_status: { rendered: false, version: "", running: true, now: 42, total: 100, text: "正在渲染方块图标", error: null } }),
   },
   {
     id: "block-error",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_status: { rendered: false, version: "", running: false, now: 0, total: 0, text: null, error: "渲染失败，请重试" } }),
   },
   {
     id: "block-detail",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [{ eval: click(".block-cell"), after: 500 }],
   },
@@ -1546,7 +1414,6 @@ export const scenarios = [
     id: "block-multi",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [
       { eval: click('[aria-label="多选"]'), after: 300 },
@@ -1557,7 +1424,6 @@ export const scenarios = [
     id: "block-group-menu",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [{
       eval: "(() => { const cell = document.querySelector('.block-cell'); if (!cell) return false; cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 280, button: 2 })); return true; })()",
@@ -1568,7 +1434,6 @@ export const scenarios = [
     id: "block-new-group",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [{ eval: click(".cat-new"), after: 500 }],
   },
@@ -1576,7 +1441,6 @@ export const scenarios = [
     id: "block-set-group",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [
       { eval: "(() => { const cell = document.querySelector('.block-cell'); if (!cell) return false; cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 280, button: 2 })); return true; })()", after: 300 },
@@ -1587,7 +1451,6 @@ export const scenarios = [
     id: "block-group-menu-custom",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [{
       eval: "(() => { const c = [...document.querySelectorAll('.cat-item')].find((x) => x.textContent.includes('我的方块')); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()",
@@ -1598,7 +1461,6 @@ export const scenarios = [
     id: "block-group-rename",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [
       { eval: "(() => { const c = [...document.querySelectorAll('.cat-item')].find((x) => x.textContent.includes('我的方块')); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()", after: 300 },
@@ -1609,7 +1471,6 @@ export const scenarios = [
     id: "block-group-remove",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [
       { eval: "(() => { const c = [...document.querySelectorAll('.cat-item')].find((x) => x.textContent.includes('我的方块')); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 110, clientY: 260, button: 2 })); return true; })()", after: 300 },
@@ -1620,7 +1481,6 @@ export const scenarios = [
     id: "block-skin-add",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [{ eval: click('[aria-label="添加玩家头颅"]'), after: 500 }],
   },
@@ -1628,16 +1488,14 @@ export const scenarios = [
     id: "block-close-confirm",
     kind: "block",
     label: "mml-block",
-    size: [1150, 800],
     commands: base({ block_status: { rendered: false, version: "", running: true, now: 42, total: 100, text: "正在渲染方块图标", error: null } }),
     actions: [{ eval: emit("close-blocked", ""), after: 500 }],
   },
-  { id: "log", kind: "log", label: "mml-log-inst-1", size: [1100, 720], query: "uuid=inst-1", commands: base() },
+  { id: "log", kind: "log", label: "mml-log-inst-1", query: "uuid=inst-1", commands: base() },
   {
     id: "log-stop-modal",
     kind: "log",
     label: "mml-log-inst-1",
-    size: [1100, 720],
     query: "uuid=inst-1",
     commands: base({ main_get_running: ["inst-1"] }),
     actions: [
@@ -1649,7 +1507,6 @@ export const scenarios = [
     id: "log-crash-modal",
     kind: "log",
     label: "mml-log-inst-1",
-    size: [1100, 720],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: emit("game-exit", { uuid: "inst-1", code: 1 }), after: 600 }],
@@ -1658,17 +1515,15 @@ export const scenarios = [
     id: "log-upload-modal",
     kind: "log",
     label: "mml-log-inst-1",
-    size: [1100, 720],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: click('[aria-label="上传日志"]'), after: 450 }],
   },
-  { id: "export", kind: "export", label: "mml-export", size: [1100, 760], query: "uuid=inst-1", commands: base() },
+  { id: "export", kind: "export", label: "mml-export", query: "uuid=inst-1", commands: base() },
   {
     id: "export-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("文件"), after: 700 }],
@@ -1677,7 +1532,6 @@ export const scenarios = [
     id: "export-meta-filled",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1689,7 +1543,6 @@ export const scenarios = [
     id: "export-mods",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1701,7 +1554,6 @@ export const scenarios = [
     id: "export-curseforge",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("CurseForge"), after: 500 }],
@@ -1710,7 +1562,6 @@ export const scenarios = [
     id: "export-mmc",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("MMC"), after: 500 }],
@@ -1719,7 +1570,6 @@ export const scenarios = [
     id: "export-hmcl",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("HMCL"), after: 500 }],
@@ -1728,7 +1578,6 @@ export const scenarios = [
     id: "export-modrinth",
     kind: "export",
     label: "mml-export",
-    size: [1100, 760],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("Modrinth"), after: 500 }],
@@ -1738,7 +1587,6 @@ export const scenarios = [
     id: "export-curseforge-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1750,7 +1598,6 @@ export const scenarios = [
     id: "export-modrinth-mods",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1762,7 +1609,6 @@ export const scenarios = [
     id: "export-modrinth-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1774,7 +1620,6 @@ export const scenarios = [
     id: "export-mmc-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1786,7 +1631,6 @@ export const scenarios = [
     id: "export-hmcl-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1799,7 +1643,6 @@ export const scenarios = [
     id: "export-mml-files",
     kind: "export",
     label: "mml-export",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1811,7 +1654,6 @@ export const scenarios = [
     id: "export-progress",
     kind: "export",
     label: "mml-export",
-    size: [1100, 760],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{
@@ -1819,12 +1661,11 @@ export const scenarios = [
       after: 600,
     }],
   },
-  { id: "lobby", kind: "lobby", label: "mml-lobby", size: [1050, 720], commands: base() },
+  { id: "lobby", kind: "lobby", label: "mml-lobby", commands: base() },
   {
     id: "lobby-waiting",
     kind: "lobby",
     label: "mml-lobby",
-    size: [1050, 720],
     commands: base({
       lobby_prepare: { ...lobbyView, state: { ...lobbyView.state, state: "waiting" } },
       lobby_status: { ...lobbyView, state: { ...lobbyView.state, state: "waiting" } },
@@ -1834,18 +1675,16 @@ export const scenarios = [
     id: "lobby-error",
     kind: "lobby",
     label: "mml-lobby",
-    size: [1050, 720],
     commands: base({
       lobby_prepare: { ...lobbyView, state: { ...lobbyView.state, state: "guest-ok", exception: "roomFull" } },
       lobby_status: { ...lobbyView, state: { ...lobbyView.state, state: "guest-ok", exception: "roomFull" } },
     }),
   },
-  { id: "config", kind: "config", label: "mml-config-inst-1", size: [1240, 820], query: "uuid=inst-1", commands: base() },
+  { id: "config", kind: "config", label: "mml-config-inst-1", query: "uuid=inst-1", commands: base() },
   {
     id: "config-file",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("options.txt"), after: 700 }],
@@ -1854,7 +1693,6 @@ export const scenarios = [
     id: "config-tree",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("region", ".cfg-tree"), after: 500 }],
@@ -1863,7 +1701,6 @@ export const scenarios = [
     id: "config-nbt",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("servers.dat", ".cfg-tree"), after: 900 }],
@@ -1872,7 +1709,6 @@ export const scenarios = [
     id: "config-mca",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1884,7 +1720,6 @@ export const scenarios = [
     id: "config-mca-chunk",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1897,7 +1732,6 @@ export const scenarios = [
     id: "config-image",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1909,7 +1743,6 @@ export const scenarios = [
     id: "config-hex",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -1921,7 +1754,6 @@ export const scenarios = [
     id: "config-context",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{
@@ -1933,7 +1765,6 @@ export const scenarios = [
     id: "config-folder-context",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{
@@ -1945,7 +1776,6 @@ export const scenarios = [
     id: "server-instance",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 980],
     query: "uuid=inst-1",
     // 假数据取自本机 All the Mods 10-8.6 实例：模组、配置目录、资源包与编号都是真实条目
     commands: base(serverInstanceCommands()),
@@ -1954,7 +1784,6 @@ export const scenarios = [
     id: "server-instance-base",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 760],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [
@@ -1967,7 +1796,6 @@ export const scenarios = [
     id: "server-instance-base-archive",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 620],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands({
       server_instance_get_meta: {
@@ -1983,7 +1811,6 @@ export const scenarios = [
     id: "server-instance-mods",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1420, 780],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("模组", ".tab-rail"), after: 600 }],
@@ -1992,7 +1819,6 @@ export const scenarios = [
     id: "server-instance-packs",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1420, 620],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("资源包", ".tab-rail"), after: 600 }],
@@ -2002,7 +1828,6 @@ export const scenarios = [
     id: "server-instance-configs",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 760],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [
@@ -2015,7 +1840,6 @@ export const scenarios = [
     id: "server-instance-once",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 1160],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("一次更新", ".tab-rail"), after: 600 }],
@@ -2024,7 +1848,6 @@ export const scenarios = [
     id: "server-instance-start",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 760],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("开始生成", ".tab-rail"), after: 600 }],
@@ -2034,7 +1857,6 @@ export const scenarios = [
     id: "server-instance-result",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 760],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands({
       server_instance_generate: {
@@ -2061,7 +1883,6 @@ export const scenarios = [
     id: "server-instance-progress",
     kind: "server_instance",
     label: "mml-server_instance",
-    size: [1050, 760],
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands({
       server_instance_generate: { __delay: 60000, value: { manifest: "server.json", files: [], count: 0 } },
@@ -2072,12 +1893,11 @@ export const scenarios = [
       { eval: emit("server-instance-progress", { now: 372, total: 528, text: "mods/the_bumblezone-7.17.3+1.21.1-neoforge.jar" }), after: 500 },
     ],
   },
-  { id: "server-pack", kind: "server_pack", label: "mml-server_pack", size: [1100, 760], query: "uuid=inst-1", commands: base() },
+  { id: "server-pack", kind: "server_pack", label: "mml-server_pack", query: "uuid=inst-1", commands: base() },
   {
     id: "server-pack-filled",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base({
       custom_ui_status: { ...customUiStatus, pageInstalled: true, css: [{ id: "css-1", name: "暗色主题", enabled: true }] },
@@ -2090,7 +1910,6 @@ export const scenarios = [
     id: "server-pack-java",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -2105,7 +1924,6 @@ export const scenarios = [
     id: "server-pack-progress",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: emit("export-progress", { state: "running", now: 42, total: 100, text: "正在写入服务端文件", error: null, file: "" }), after: 600 }],
@@ -2114,7 +1932,6 @@ export const scenarios = [
     id: "server-pack-done",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: emit("export-progress", { state: "done", now: 100, total: 100, text: "", error: null, file: "server-pack.zip" }), after: 600 }],
@@ -2123,17 +1940,15 @@ export const scenarios = [
     id: "server-pack-error",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: emit("export-progress", { state: "error", now: 12, total: 100, text: "复制失败", error: "目标目录不可写", file: "" }), after: 600 }],
   },
-  { id: "help", kind: "help", label: "mml-help", size: [1050, 760], commands: base() },
+  { id: "help", kind: "help", label: "mml-help", commands: base() },
   {
     id: "help-licenses",
     kind: "help",
     label: "mml-help",
-    size: [1050, 760],
     commands: base(),
     actions: [{ eval: clickText("开源许可"), after: 500 }],
   },
@@ -2141,16 +1956,14 @@ export const scenarios = [
     id: "help-services",
     kind: "help",
     label: "mml-help",
-    size: [1050, 760],
     commands: base(),
     actions: [{ eval: clickText("第三方服务与平台"), after: 500 }],
   },
-  { id: "stats", kind: "stats", label: "mml-stats", size: [1150, 800], commands: base() },
+  { id: "stats", kind: "stats", label: "mml-stats", commands: base() },
   {
     id: "stats-other",
     kind: "stats",
     label: "mml-stats",
-    size: [1150, 800],
     commands: base(),
     actions: [
       // 单实例视图只能从标题栏那颗图标键切过去
@@ -2163,7 +1976,6 @@ export const scenarios = [
     id: "stats-single-day",
     kind: "stats",
     label: "mml-stats",
-    size: [1150, 800],
     commands: base({ stats_get_playtime: statsSingleDay }),
   },
 
@@ -2269,7 +2081,6 @@ export const scenarios = [
     id: "main-launch",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base(
       { main_check_launch: null, main_auto_save_target: null, main_launch_game: null },
       { viewMode: "list", startupPage: "List" },
@@ -2283,7 +2094,6 @@ export const scenarios = [
     id: "main-delete-confirm",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ main_delete_instance: null }, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: "(() => { const g = [...document.querySelectorAll('.group-title-row')].find((x) => x.textContent.includes('生存')); if (!g) return false; g.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 250, button: 2 })); return true; })()", after: 350 },
@@ -2297,7 +2107,6 @@ export const scenarios = [
     id: "main-create-group",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ main_add_group: "grp-smoke" }, { viewMode: "group", startupPage: "List" }),
     actions: [
       { eval: click(".sidebar-slot .add-group-row"), after: 400 },
@@ -2310,7 +2119,6 @@ export const scenarios = [
     id: "account-add-ok",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
     commands: base({
       account_add_account: {
         userName: "冒烟账户",
@@ -2330,17 +2138,22 @@ export const scenarios = [
       },
     }),
     actions: [
-      { eval: click(".icon-btn-head"), after: 300 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 300 },
+      // 默认类型是微软账户：它没有输入框，点「添加」只会起设备码流程。要验真正写账户的命令，
+      // 先切到离线账户 —— 否则这条和 account-add 截出来一模一样
+      { eval: selectValue(".modal select", "offline"), after: 350 },
       { eval: setInput(".modal .field-input", "冒烟账户"), after: 250 },
-      { eval: click(".modal-actions .v-primary"), after: 900 },
-      { assert: "window.__SHOT__.callsOf('account_add_account').length > 0", label: "新增账户命令已发出" },
+      { eval: clickText("添加", ".modal"), after: 900 },
+      {
+        assert: "window.__SHOT__.callsOf('account_add_account').some((c) => JSON.stringify(c.args).includes('offline'))",
+        label: "新增离线账户命令已发出",
+      },
     ],
   },
   {
     id: "settings-custom-css",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 800],
     commands: base({
       window_get_gui_config: {
         client: {
@@ -2359,7 +2172,6 @@ export const scenarios = [
     id: "settings-save",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 760],
     commands: base(),
     actions: [
       { eval: clickTab("界面"), after: 500 },
@@ -2370,7 +2182,6 @@ export const scenarios = [
     id: "java-download-start",
     kind: "java_download",
     label: "mml-java_download",
-    size: [1000, 700],
     commands: base({ java_download_get_list: javaDownloadList, java_download_start: null }),
     actions: [
       { eval: click(".item-card .ui-btn"), after: 800 },
@@ -2381,7 +2192,6 @@ export const scenarios = [
     id: "download-pause",
     kind: "download",
     label: "mml-download",
-    size: [1000, 700],
     ready: ".download-body",
     commands: base({
       download_get_status: downloadStatus,
@@ -2396,14 +2206,12 @@ export const scenarios = [
     id: "java-download-empty",
     kind: "java_download",
     label: "mml-java_download",
-    size: [1000, 700],
     commands: base(),
   },
   {
     id: "download-failed",
     kind: "download",
     label: "mml-download",
-    size: [1000, 700],
     commands: base({
       download_get_status: {
         tasks: [
@@ -2422,7 +2230,6 @@ export const scenarios = [
     id: "add-resource-loaded",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({ add_resource_list: { items: modpackItems.slice(0, 6), count: 6 } }),
     actions: [
       { eval: setInput(".search-input, .search-box .sb-input", "优化"), after: 200 },
@@ -2433,7 +2240,6 @@ export const scenarios = [
     id: "add-resource-loading",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({ add_resource_list: { __delay: 4000, value: { items: resourceItems, count: resourceItems.length } } }),
     actions: [{ assert: "!!document.querySelector('.sk-row')", label: "骨架屏已显示" }],
   },
@@ -2441,7 +2247,6 @@ export const scenarios = [
     id: "add-resource-error",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({ add_resource_list: { __error: "modpack.sourceFail" } }),
     actions: [{ assert: "!!document.querySelector('.load-error')", label: "错误以红字显示" }],
   },
@@ -2449,7 +2254,6 @@ export const scenarios = [
     id: "add-resource-detail",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
       add_resource_detail: modpackDetail,
@@ -2465,7 +2269,6 @@ export const scenarios = [
     id: "add-resource-downloading",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
       add_resource_status: resourceStatusRunning,
@@ -2476,7 +2279,6 @@ export const scenarios = [
     id: "add-resource-save",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
       add_resource_saves: saves,
@@ -2490,7 +2292,6 @@ export const scenarios = [
     id: "add-resource-save-pick",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
@@ -2509,7 +2310,6 @@ export const scenarios = [
     id: "add-resource-instance-pick",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
       add_resource_detail: modpackDetail,
@@ -2525,7 +2325,6 @@ export const scenarios = [
     id: "add-resource-deps",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
@@ -2544,7 +2343,6 @@ export const scenarios = [
     id: "add-resource-deps-skip",
     kind: "add_resource",
     label: "mml-add_resource",
-    size: [1180, 800],
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
@@ -2563,7 +2361,6 @@ export const scenarios = [
     id: "stats-empty",
     kind: "stats",
     label: "mml-stats",
-    size: [1150, 800],
     commands: base({
       stats_get_data: { launchCount: 0, launchDoneCount: 0, launchErrorCount: 0, totalSeconds: 0, instances: [] },
       stats_get_playtime: { days: [], totalSeconds: 0, activeDays: 0, byInstance: [] },
@@ -2573,7 +2370,6 @@ export const scenarios = [
     id: "log-empty",
     kind: "log",
     label: "mml-log",
-    size: [1100, 780],
     commands: base({ log_get_runtime: [] }),
   },
 
@@ -2582,7 +2378,6 @@ export const scenarios = [
     id: "downloaded-resources",
     kind: "downloaded_resources",
     label: "mml-downloaded_resources",
-    size: [1000, 640],
     commands: base({
       settings_list_link_resources: {
         total: 6,
@@ -2607,7 +2402,6 @@ export const scenarios = [
     id: "downloaded-resources-empty",
     kind: "downloaded_resources",
     label: "mml-downloaded_resources",
-    size: [1000, 640],
     commands: base({
       settings_list_link_resources: { total: 0, totalSize: 0, page: 1, pages: 1, pageSize: 20, items: [] },
     }),
@@ -2616,7 +2410,6 @@ export const scenarios = [
     id: "downloaded-resources-no-match",
     kind: "downloaded_resources",
     label: "mml-downloaded_resources",
-    size: [1000, 640],
     commands: base({
       settings_list_link_resources: { total: 0, totalSize: 0, page: 1, pages: 1, pageSize: 20, items: [] },
     }),
@@ -2626,7 +2419,6 @@ export const scenarios = [
     id: "downloaded-resources-tidy",
     kind: "downloaded_resources",
     label: "mml-downloaded_resources",
-    size: [1000, 640],
     commands: base({
       settings_list_link_resources: {
         total: 2,
@@ -2650,7 +2442,6 @@ export const scenarios = [
     id: "lobby-mapping",
     kind: "lobby",
     label: "mml-lobby",
-    size: [1050, 720],
     commands: base({
       lobby_mapping_list: {
         available: true,
@@ -2668,7 +2459,6 @@ export const scenarios = [
     id: "config-find-chunk",
     kind: "config",
     label: "mml-config-inst-1",
-    size: [1240, 820],
     // 查找实体 / 方块的入口只在"从某个存档打开"时出现，所以带上 saveDir
     query: "uuid=inst-1&save=世界一",
     commands: base(),
@@ -2682,7 +2472,6 @@ export const scenarios = [
     id: "settings-gamepad-key",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base({
       gamepad_list: [{ id: 1, name: "Xbox 控制器", layout: "xbox" }],
       gamepad_state: {
@@ -2702,7 +2491,6 @@ export const scenarios = [
     id: "settings-gamepad-action",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base(),
     actions: [
       { eval: clickTab("手柄"), after: 600 },
@@ -2715,7 +2503,6 @@ export const scenarios = [
     id: "main-account-menu",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [{ eval: click(".account-btn"), after: 400 }],
   },
@@ -2723,7 +2510,6 @@ export const scenarios = [
     id: "main-gamepad-popup",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       gamepad_list: [{ id: 1, name: "Xbox 控制器", layout: "xbox" }],
       gamepad_state: { id: 1, name: "Xbox 控制器", buttons: [], axes: [], extras: [] },
@@ -2734,14 +2520,12 @@ export const scenarios = [
     id: "main-download-indicator",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ download_get_status: downloadStatus }, { viewMode: "list", startupPage: "List" }),
   },
   {
     id: "main-upgrade-overlay",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       window_upgrade_status: { running: true, done: false, cancelled: false, now: 42, total: 100 },
     }, { viewMode: "list", startupPage: "List" }),
@@ -2751,7 +2535,6 @@ export const scenarios = [
     id: "main-debugger",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: click(".launch-drop-toggle"), after: 350 },
@@ -2762,7 +2545,6 @@ export const scenarios = [
     id: "main-icon-pick",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     openPath: "E:\\M2L\\image\\icon.png",
     commands: base({
       block_read_icon_source: { src: svgImage("#4f8cff", "图标"), width: 512, height: 512 },
@@ -2776,7 +2558,6 @@ export const scenarios = [
     id: "main-modpack-update",
     kind: "main",
     label: "mml-main",
-    size: [1280, 900],
     commands: base({
       resource_modpack_check: {
         hasUpdate: true,
@@ -2805,7 +2586,6 @@ export const scenarios = [
     id: "main-launch-check",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_check_launch: { mods: 42, loaderNormal: true, maxMemory: 4096, memoryLow: false, checkLoader: true, checkMemory: true },
       main_launch_game: null,
@@ -2817,7 +2597,6 @@ export const scenarios = [
     id: "main-launch-check-memory",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_check_launch: { mods: 186, loaderNormal: false, maxMemory: 2048, memoryLow: true, checkLoader: true, checkMemory: true },
       main_launch_game: null,
@@ -2829,7 +2608,6 @@ export const scenarios = [
     id: "main-gamepad-asm",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ main_gamepad_needs_asm: true, main_launch_game: null }, { viewMode: "list", startupPage: "List" }),
     actions: [{ eval: click(".launch-main-btn"), after: 1200 }],
   },
@@ -2838,7 +2616,6 @@ export const scenarios = [
     id: "main-launch-command",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_launch_commands: { pre: "python.exe E:\\M2L\\update\\updater.py", post: null },
       main_launch_game: null,
@@ -2850,7 +2627,6 @@ export const scenarios = [
     id: "main-autosave",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_auto_save_target: { dir: "世界一", levelName: "新的世界" },
       main_launch_game: null,
@@ -2862,7 +2638,6 @@ export const scenarios = [
     id: "main-account-lock",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ main_launch_game: { __error: "err.accountInUse" } }, { viewMode: "list", startupPage: "List" }),
     actions: [{ eval: click(".launch-main-btn"), after: 1400 }],
   },
@@ -2871,7 +2646,6 @@ export const scenarios = [
     id: "main-launch-cancel",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({ main_launch_game: { __delay: 9000, value: null } }, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: click(".launch-main-btn"), after: 600 },
@@ -2884,7 +2658,6 @@ export const scenarios = [
     id: "main-server-pack-update",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_get_instances: instances.map((i) => (i.uuid === "inst-5" ? { ...i, modpackType: "serverpack" } : i)),
       main_check_launch: null,
@@ -2915,7 +2688,6 @@ export const scenarios = [
     id: "main-server-pack-mods",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       main_get_instances: instances.map((i) => (i.uuid === "inst-5" ? { ...i, modpackType: "serverpack" } : i)),
       main_check_launch: null,
@@ -2953,7 +2725,6 @@ export const scenarios = [
     id: "resource-rename",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     // 重命名只在存档 / 资源包 / 数据包 / 结构文件里有，这里用存档
     commands: withView("saves"),
@@ -2966,7 +2737,6 @@ export const scenarios = [
     id: "resource-delete-confirm",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [
@@ -2978,7 +2748,6 @@ export const scenarios = [
     id: "resource-mod-replace",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods", {
       add_resource_file: {
@@ -3000,7 +2769,6 @@ export const scenarios = [
     id: "block-set-icon",
     kind: "block",
     label: "mml-block",
-    size: [1180, 800],
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
     actions: [
       { eval: "(() => { const el = document.querySelector('.block-cell'); if (!el) return false; el.click(); return true; })()", after: 700 },
@@ -3013,7 +2781,6 @@ export const scenarios = [
     id: "resource-mod-targets",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods", {
       resource_list_mods: mods.map((m) =>
@@ -3046,7 +2813,6 @@ export const scenarios = [
     id: "resource-drop-conflict",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("mods", {
       window_probe_drop: { kind: "file", url: "" },
@@ -3065,7 +2831,6 @@ export const scenarios = [
     id: "main-task-indicators",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({
       download_get_status: downloadStatus,
       add_modpack_status: modpackStatus,
@@ -3080,7 +2845,6 @@ export const scenarios = [
     id: "main-stop-modal",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: emit("launch-state", { uuid: "inst-1", state: "end", progress: null }), after: 700 },
@@ -3092,7 +2856,6 @@ export const scenarios = [
     id: "main-close-ask",
     kind: "main",
     label: "mml-main",
-    size: [1280, 800],
     commands: base({}, { viewMode: "list", startupPage: "List" }),
     actions: [
       // 关闭被下载任务拦住时后端发 close-blocked，带被拦下的窗口标签
@@ -3104,10 +2867,11 @@ export const scenarios = [
     id: "account-login-error",
     kind: "account",
     label: "mml-account",
-    size: [1000, 700],
-    commands: base({ account_add_account: { __error: "account.loginFail" } }),
+    // 失败文案走 tErr：要给出后端会返回的真实错误（i18n 键或已本地化的文本），
+    // 编一个不存在的键会原样显示成 "account.loginFail"
+    commands: base({ account_add_account: { __error: "账户操作失败：用户名或密码错误" } }),
     actions: [
-      { eval: click(".icon-btn-head"), after: 400 },
+      { eval: click(".frame-head .ui-btn.v-primary"), after: 400 },
       // 离线账户：名字必填，密码可空
       { eval: selectValue(".modal select", "offline"), after: 300 },
       { eval: setInput(".modal input", "Steve"), after: 250 },
@@ -3119,7 +2883,6 @@ export const scenarios = [
     id: "collect-add-to-group-modal",
     kind: "collect",
     label: "mml-collect",
-    size: [1180, 800],
     commands: base({ collect_get_data: collectWithData }),
     actions: [
       { eval: "(() => { const card = document.querySelector('.collect-card'); if (!card) return false; card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 420, clientY: 320, button: 2 })); return true; })()", after: 500 },
@@ -3131,7 +2894,6 @@ export const scenarios = [
     id: "log-upload-done",
     kind: "log",
     label: "mml-log-inst-1",
-    size: [1180, 800],
     query: "uuid=inst-1",
     commands: base({ log_upload: "https://mclo.gs/AbCdEfG" }),
     actions: [
@@ -3144,7 +2906,6 @@ export const scenarios = [
     id: "settings-gamepad-reset",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base(),
     actions: [
       { eval: clickTab("手柄"), after: 600 },
@@ -3156,7 +2917,6 @@ export const scenarios = [
     id: "settings-gamepad-delete",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base({ gamepad_get_profiles: [{ name: "默认配置", active: true, error: null }, { name: "备用", active: false, error: null }] }),
     actions: [
       { eval: clickTab("手柄"), after: 600 },
@@ -3168,7 +2928,6 @@ export const scenarios = [
     id: "resource-save-edit",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("saves"),
     actions: [
@@ -3183,7 +2942,6 @@ export const scenarios = [
     id: "export-lock-warn",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -3200,7 +2958,6 @@ export const scenarios = [
     id: "export-close-confirm",
     kind: "server_pack",
     label: "mml-server_pack",
-    size: [1100, 800],
     query: "uuid=inst-1",
     commands: base(),
     actions: [
@@ -3214,7 +2971,6 @@ export const scenarios = [
     id: "resource-schematic-detail",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("schematics", { resource_schematic_detail: { name: "小屋", size: 12, blocks: [{ id: "minecraft:stone", count: 120 }], entities: [], tileEntities: [] } }),
     actions: [
@@ -3227,7 +2983,6 @@ export const scenarios = [
     id: "resource-save-restore",
     kind: "resource",
     label: "mml-resource-inst-1",
-    size: [1280, 800],
     query: "uuid=inst-1",
     commands: withView("saves", {
       resource_list_save_backups: [
@@ -3245,7 +3000,6 @@ export const scenarios = [
     id: "settings-client-unlock",
     kind: "settings",
     label: "mml-settings",
-    size: [1100, 860],
     commands: base({
       window_get_gui_config: {
         ...baseConfig,
@@ -3258,3 +3012,148 @@ export const scenarios = [
     ],
   },
 ];
+
+/* ---------------- 实例云同步（补齐窗口） ---------------- */
+
+/** 云同步窗口的公共包装：实例列表与分组沿用 base()，云命令用 data.mjs 的已连接状态 */
+const cloudBase = (extra = {}) => base(cloudCommands(extra));
+
+scenarios.push(
+  // 没添加服务器
+  { id: "cloud-no-server", kind: "cloud", label: "mml-cloud", commands: cloudBase({ settings_cloud_servers: [] }) },
+  // 有服务器但没有实例
+  { id: "cloud-no-instance", kind: "cloud", label: "mml-cloud", commands: cloudBase({ main_get_instances: [] }) },
+  // 连上了但云端还没建实例：创建 / 绑定
+  {
+    id: "cloud-create",
+    kind: "cloud",
+    label: "mml-cloud",
+    commands: cloudBase({
+      resource_cloud_bound_server: null,
+      resource_cloud_get_config: { ...cloudConfig, remoteUuid: "" },
+      resource_cloud_status: { ...cloudStatus, enabled: false, instance: { exists: false, time: "", size: 0, files: 0 }, worlds: [] },
+    }),
+  },
+  // 已启用：实例页签
+  { id: "cloud-instance", kind: "cloud", label: "mml-cloud", commands: cloudBase() },
+  // 存档页签：本地 / 云端两列
+  {
+    id: "cloud-worlds",
+    kind: "cloud",
+    label: "mml-cloud",
+    commands: cloudBase(),
+    actions: [{ eval: clickText("存档"), after: 800 }],
+  },
+  // 模组页签：云端配置清单
+  {
+    id: "cloud-mods",
+    kind: "cloud",
+    label: "mml-cloud",
+    commands: cloudBase(),
+    actions: [{ eval: clickText("模组"), after: 900 }],
+  },
+  // 还没查完状态：连接中
+  {
+    id: "cloud-loading",
+    kind: "cloud",
+    label: "mml-cloud",
+    commands: cloudBase({ resource_cloud_status: { __delay: 6000 } }),
+  },
+);
+
+/* ---------------- OpenList / OneDrive 文件源（补齐窗口） ---------------- */
+
+const openlistBase = (extra = {}) => base(openlistCommands(extra));
+
+scenarios.push(
+  // 一个来源都没加
+  {
+    id: "openlist-no-server",
+    kind: "openlist",
+    label: "mml-openlist",
+    commands: openlistBase({ settings_openlist_servers: [], settings_onedrive_accounts: [] }),
+  },
+  // /mml 目录浏览
+  { id: "openlist-browse", kind: "openlist", label: "mml-openlist", commands: openlistBase() },
+  // 读取中：骨架行
+  { id: "openlist-loading", kind: "openlist", label: "mml-openlist", commands: openlistBase({ openlist_list: { __delay: 6000 } }) },
+  // 空目录
+  { id: "openlist-empty", kind: "openlist", label: "mml-openlist", commands: openlistBase({ openlist_list: { write: true, nodes: [] } }) },
+  // 读目录失败：错误弹窗
+  { id: "openlist-error", kind: "openlist", label: "mml-openlist", commands: openlistBase({ openlist_list: { __error: "err.openlistSettings" } }) },
+  // OneDrive 来源：切到账户那条，走 onedrive_* 命令
+  {
+    id: "openlist-onedrive",
+    kind: "openlist",
+    label: "mml-openlist",
+    commands: openlistBase({
+      settings_onedrive_accounts: [{ id: "od-1", name: "个人网盘", email: "steve@outlook.com" }],
+      onedrive_list: { write: true, nodes: openlistNodes },
+    }),
+    actions: [{ eval: selectValue(".head-select", "od:od-1"), after: 900 }],
+  },
+  // 下载中：进度弹窗（点压缩包，再补一条进度事件）
+  {
+    id: "openlist-download",
+    kind: "openlist",
+    label: "mml-openlist",
+    commands: openlistBase({ openlist_download: { __delay: 6000 } }),
+    actions: [
+      { eval: "(() => { const rows = [...document.querySelectorAll('.openlist-row')]; const row = rows.find((r) => (r.textContent || '').includes('.zip')); if (!row) return false; row.click(); return true; })()", after: 600 },
+      { eval: emit("file-source-progress", { received: 184549376, total: 612368384 }), after: 500 },
+    ],
+  },
+);
+
+/* ---------------- 年度报告（只在 12 月露出，固定时钟保证可复现） ---------------- */
+
+scenarios.push({
+  id: "stats-report",
+  kind: "stats",
+  label: "mml-stats",
+  fakeDate: "2026-12-20T10:00:00+08:00",
+  commands: base({
+    block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null },
+    settings_terrain_bg: svgImage("#8ecae6", ""),
+    stats_get_playtime: statsReportPlaytime,
+    stats_launcher_icon: svgImage("#3a86ff", "M"),
+    block_list: blockItems,
+  }),
+  actions: [
+    { eval: "(() => { const b = [...document.querySelectorAll('button[aria-label]')].find((x) => (x.getAttribute('aria-label') || '').includes('报告')); if (!b) return false; b.click(); return true; })()", after: 2400 },
+  ],
+});
+
+/* ---------------- 背景图版本：每个窗口一张，跑图时加 --bg=<图片路径> ---------------- */
+
+/** 每个窗口挑一张能代表主界面的场景，背景图版本沿用它的数据与操作 */
+const BG_SOURCES = [
+  "lobby",
+  "main-home",
+  "settings-ui",
+  "stats",
+  "help",
+  "resource-mods",
+  "account-loaded",
+  "add-new",
+  "addmodpack",
+  "add-resource",
+  "collect-loaded",
+  "download-loaded",
+  "downloaded-resources",
+  "java-download",
+  "block-rendered",
+  "log",
+  "export",
+  "config",
+  "server-pack",
+  "server-instance",
+  "cloud-instance",
+  "openlist-browse",
+];
+
+for (const id of BG_SOURCES) {
+  const source = scenarios.find((item) => item.id === id);
+  if (!source) throw new Error("背景图场景缺少母场景: " + id);
+  scenarios.push({ ...source, id: id + "-bg", bg: true });
+}

@@ -155,6 +155,8 @@ export default {
   "err.onedriveProtocol": "OneDrive returned an unexpected response.",
   "err.onedriveIo": "Could not write the downloaded OneDrive file.",
   "err.onedriveForbidden": "This OneDrive account cannot access the path.",
+  "err.onedriveMissing": "The file or folder was not found on OneDrive.",
+  "err.onedriveBusy": "OneDrive is receiving too many requests. Try again later.",
   "err.cloudServerGone": "This cloud server has been removed. Pick another one.",
   "err.cloudNoServer": "No cloud server added yet. Add one in Settings first.",
   "err.openlistSettings": "Invalid OpenList server URL.",

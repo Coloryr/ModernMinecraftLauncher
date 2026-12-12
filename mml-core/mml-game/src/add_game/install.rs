@@ -66,8 +66,8 @@ fn clear_modpack_type_without_ids(uuid: &Uuid) {
 /// # 返回值
 ///
 /// 新实例 uuid；路径不存在或元数据缺失返回对应错误
-pub async fn install_archive_from_file<P: AsRef<Path>>(
-    file: P,
+pub async fn install_archive_from_file(
+    file: &Path,
     name: Option<String>,
     group: Option<Uuid>,
     unselect: Option<Vec<String>>,
@@ -222,7 +222,7 @@ pub async fn install_archive_from_url(
     }
 
     install_archive_from_file(
-        file,
+        &file,
         name,
         group,
         unselect,

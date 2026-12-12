@@ -908,7 +908,7 @@ watch([reportOpen, reportYear, selectedUuid], () => {
   void loadReportPlaytime();
 });
 
-/** 报告头图上要贴的账户头像地址；没登录 / 协议未就绪时为空串，报告里用首字兜底 */
+/** 报告头图上要贴的账户头像地址；没有账户时为空串，没有皮肤时是那张固定的黑白史蒂夫 */
 const reportAvatarUrl = computed(() =>
   currentAccount.value ? accountAvatarUrl(currentAccount.value) : "",
 );

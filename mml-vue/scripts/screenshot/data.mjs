@@ -47,6 +47,7 @@ export const baseConfig = {
     lockInstance: "",
     lockClient: false,
     customHome: false,
+    customHomeUrl: "",
     customCssOn: false,
     customCss: [],
     customPageOn: false,
@@ -248,6 +249,7 @@ export const instanceArgs = {
   envVars: [],
   isolateHome: true,
   mmlEnv: false,
+  colorasm: false,
   lang: "zh_cn",
   logEncoding: "utf8",
   preEnabled: false,
@@ -425,7 +427,11 @@ export const lobbyView = {
   downloading: false,
   downloadPercent: 0,
   nodes: [],
+  installed: true,
+  localGames: [],
+  localScanning: false,
   state: { state: "idle", index: -1, room: null, address: null, difficulty: null, exception: null, profiles: [] },
+  frp: { running: false, kind: "", tunnel: "", address: "", log: [], downloading: false, downloadPercent: 0 },
 };
 
 export const gamepadActions = [
@@ -757,11 +763,11 @@ export const statsData = {
   launchErrorCount: 7,
   totalSeconds: 248400,
   instances: [
-    { uuid: "inst-1", name: "1.21.4 NeoForge", count: 20, failed: 3, seconds: 108000, last: 1761390000000, running: false, deleted: false },
-    { uuid: "inst-2", name: "1.20.1 Forge", count: 12, failed: 2, seconds: 75600, last: 1761290000000, running: false, deleted: false },
-    { uuid: "inst-3", name: "Fabric 1.21.1", count: 7, failed: 1, seconds: 46800, last: 1761190000000, running: false, deleted: false },
-    { uuid: "other", name: "其他", count: 3, failed: 1, seconds: 18000, last: 1761000000000, running: false, deleted: false },
-    { uuid: "gone", name: "已删整合包", count: 2, failed: 0, seconds: 7200, last: 1760900000000, running: false, deleted: true },
+    { uuid: "inst-1", name: "1.21.4 NeoForge", count: 20, failed: 3, seconds: 108000, first: 1760000000000, last: 1761390000000, running: false, deleted: false, version: "1.21.4", loader: "neoforge", loaderVersion: "21.4.100" },
+    { uuid: "inst-2", name: "1.20.1 Forge", count: 12, failed: 2, seconds: 75600, first: 1757000000000, last: 1761290000000, running: false, deleted: false, version: "1.20.1", loader: "forge", loaderVersion: "47.3.0" },
+    { uuid: "inst-3", name: "Fabric 1.21.1", count: 7, failed: 1, seconds: 46800, first: 1760000000000, last: 1761190000000, running: false, deleted: false, version: "1.21.1", loader: "fabric", loaderVersion: "0.16.9" },
+    { uuid: "other", name: "其他", count: 3, failed: 1, seconds: 18000, first: 1759000000000, last: 1761000000000, running: false, deleted: false, version: "1.20.4", loader: "", loaderVersion: "" },
+    { uuid: "gone", name: "已删整合包", count: 2, failed: 0, seconds: 7200, first: 1758000000000, last: 1760900000000, running: false, deleted: true, version: "1.19.2", loader: "forge", loaderVersion: "43.2.0" },
   ],
 };
 
@@ -1102,8 +1108,8 @@ export const javaOptions = {
 /** 其余窗口启动时会问到的命令；给空值也让界面能画出来 */
 export function moreCommands(extra = {}) {
   return {
-    settings_get_launch: { javaList, run: settingsLaunch, window: settingsWindow },
-    settings_get_defaults: { network: settingsNetwork, run: settingsLaunch, window: settingsWindow },
+    settings_get_launch: { javaList, run: settingsLaunch, window: settingsWindow, client: baseConfig.client, launchCheck: baseConfig.launchCheck },
+    settings_get_defaults: { network: settingsNetwork, run: settingsLaunch, window: settingsWindow, client: baseConfig.client, launchCheck: baseConfig.launchCheck },
     main_get_motd: null,
     settings_get_network: settingsNetwork,
     settings_get_local_files: [
@@ -1371,6 +1377,12 @@ export function commonCommands(extra = {}) {
     },
     main_get_custom_json: [],
     settings_get_bg: { source: "", dataUrl: "", opacity: 100, blur: 0, frosted: true, nativeSize: 0 },
+    // 云服务器测速与联机大厅背景：都在 App 级组件上，每个窗口挂载时就会问
+    settings_cloud_servers: [],
+    lobby_frp_keys: { natfrp: "", openfrp: "" },
+    settings_cloud_test_servers: [],
+    settings_cloud_server_statuses: [],
+    lobby_background: null,
     // 加载背景图：后端返回处理后的 dataURL，这里给一张 8×8 占位图
     settings_set_bg:
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8z8Dwn4EIwESMolGFlCscVUiyQoYRrIBAYRg5CgEAPi0EAcHZ5fEAAAAASUVORK5CYII=",
@@ -1402,3 +1414,171 @@ export function commonCommands(extra = {}) {
     ...extra,
   };
 }
+
+// ---------------- 实例云同步 ----------------
+
+/** 标题栏的云服务器：一台自建 MML、一台网盘（网盘才有「压缩包」同步选项） */
+export const cloudServers = [
+  {
+    id: "srv-mml",
+    kind: "mml",
+    name: "自建云同步",
+    server: "https://cloud.example.com",
+    serverKey: "srv-key",
+    clientKey: "client-key",
+    username: "steve",
+    email: "steve@example.com",
+  },
+  {
+    id: "srv-pan",
+    kind: "openlist",
+    name: "OpenList 网盘",
+    server: "https://openlist.example.com",
+    serverKey: "",
+    clientKey: "",
+    username: "steve",
+    email: "",
+  },
+];
+
+/** 已绑定的云端实例配置 */
+export const cloudConfig = {
+  server: "https://cloud.example.com",
+  serverKey: "srv-key",
+  clientKey: "client-key",
+  remoteUuid: "9f3a-c21d-77b0",
+  serverId: "srv-mml",
+};
+
+/** 云端状态里的存档行（实例页签与存档页签共用） */
+export const cloudWorlds = [
+  { uuid: "save-1", name: "新的世界", time: "2026-12-10 21:04", files: 128, size: 48234496, backups: 2, icon: "" },
+  { uuid: "save-2", name: "创造测试", time: "2026-12-08 19:22", files: 64, size: 18874368, backups: 0, icon: "" },
+];
+
+/** 云端实例状态：已启用，占用约 700 MB / 5 GB */
+export const cloudStatus = {
+  enabled: true,
+  used: 734003200,
+  quota: 5368709120,
+  instance: { exists: true, time: "2026-12-10 21:04", size: 48234496, files: 128 },
+  worlds: cloudWorlds,
+  running: false,
+};
+
+/** 云端配置清单：目录 + 模组 / 资源包 / 配置文件，勾选状态按它推 */
+export const cloudConfigFiles = [
+  { path: ".minecraft", size: 0, modified: "", synced: false, locked: false, pid: "", fid: "", source: "", selectable: false, dir: true },
+  { path: ".minecraft/mods", size: 0, modified: "", synced: false, locked: false, pid: "", fid: "", source: "", selectable: false, dir: true },
+  { path: ".minecraft/mods/sodium-0.5.11.jar", size: 874496, modified: "2026-12-10 20:58", synced: true, locked: false, pid: "a1b2c3", fid: "4101", source: "modrinth", selectable: true, dir: false },
+  { path: ".minecraft/mods/iris-1.7.3.jar", size: 1285120, modified: "2026-12-10 20:58", synced: true, locked: false, pid: "d4e5f6", fid: "5301", source: "modrinth", selectable: true, dir: false },
+  { path: ".minecraft/mods/create-6.1.0.jar", size: 1588224, modified: "2026-12-10 20:58", synced: false, locked: false, pid: "0a1b2c", fid: "7712", source: "curseforge", selectable: true, dir: false },
+  { path: ".minecraft/config", size: 0, modified: "", synced: false, locked: false, pid: "", fid: "", source: "", selectable: false, dir: true },
+  { path: ".minecraft/config/sodium-options.json", size: 2252, modified: "2026-12-09 22:41", synced: true, locked: false, pid: "", fid: "", source: "", selectable: true, dir: false },
+  { path: ".minecraft/config/iris.properties", size: 780, modified: "2026-12-09 22:41", synced: false, locked: false, pid: "", fid: "", source: "", selectable: true, dir: false },
+  { path: ".minecraft/resourcepacks", size: 0, modified: "", synced: false, locked: false, pid: "", fid: "", source: "", selectable: false, dir: true },
+  { path: ".minecraft/resourcepacks/Stay True.zip", size: 18874368, modified: "2026-12-05 18:12", synced: false, locked: false, pid: "3c4d5e", fid: "8821", source: "curseforge", selectable: true, dir: false },
+  { path: ".minecraft/options.txt", size: 4210, modified: "2026-12-10 21:02", synced: true, locked: false, pid: "", fid: "", source: "", selectable: false, dir: false },
+];
+
+/** 云端实例的备份 */
+export const cloudBackups = [
+  { id: "bk-1", time: "2026-12-09 20:10", note: "手动备份", size: 47185920, files: 126, icon: "" },
+  { id: "bk-2", time: "2026-12-01 22:35", note: "", size: 45088768, files: 120, icon: "" },
+];
+
+/**
+ * 云同步窗口的公共命令
+ *
+ * 场景只覆盖需要改的那几条（没服务器 / 没实例 / 未绑定 / 同步中），其余沿用这里的已连接状态。
+ *
+ * - `extra`: 覆盖项
+ */
+export function cloudCommands(extra = {}) {
+  return {
+    settings_cloud_servers: cloudServers,
+    resource_cloud_bound_server: "srv-mml",
+    resource_cloud_select_server: cloudConfig,
+    resource_cloud_get_config: cloudConfig,
+    resource_cloud_status: cloudStatus,
+    resource_cloud_config_files: cloudConfigFiles,
+    resource_cloud_checked: cloudConfigFiles.filter((file) => !file.dir && file.selectable).map((file) => file.path),
+    resource_cloud_list_backups: cloudBackups,
+    resource_cloud_sync_mode: false,
+    resource_list_saves: saves,
+    ...extra,
+  };
+}
+
+// ---------------- OpenList / OneDrive 文件源 ----------------
+
+/** OpenList 服务器（标题栏下拉的第一项） */
+export const openlistServers = [
+  {
+    id: "ol-main",
+    name: "OpenList · 主节点",
+    server: "https://openlist.example.com",
+    username: "steve",
+    hasPassword: true,
+    hasToken: true,
+  },
+];
+
+/** OneDrive 账户（与 OpenList 并列成来源列表） */
+export const oneDriveAccounts = [{ id: "od-1", name: "个人网盘", email: "steve@outlook.com" }];
+
+/** /mml 目录：两个文件夹 + 三个文件 */
+export const openlistNodes = [
+  { name: "整合包", path: "/mml/整合包", isDir: true, size: 0, modified: "2026-12-10T21:04:00+08:00", thumb: "" },
+  { name: "服务端", path: "/mml/服务端", isDir: true, size: 0, modified: "2026-12-08T19:22:00+08:00", thumb: "" },
+  { name: "Better MC 1.20.1.zip", path: "/mml/Better MC 1.20.1.zip", isDir: false, size: 612368384, modified: "2026-12-10T21:04:00+08:00", thumb: "" },
+  { name: "RLCraft 2.9.3.zip", path: "/mml/RLCraft 2.9.3.zip", isDir: false, size: 289406976, modified: "2026-12-06T11:37:00+08:00", thumb: "" },
+  { name: "instance.json", path: "/mml/instance.json", isDir: false, size: 1840, modified: "2026-12-10T21:04:00+08:00", thumb: "" },
+];
+
+/**
+ * OpenList 窗口的公共命令
+ *
+ * - `extra`: 覆盖项
+ */
+export function openlistCommands(extra = {}) {
+  return {
+    settings_openlist_servers: openlistServers,
+    settings_onedrive_accounts: [],
+    openlist_ensure_root: true,
+    openlist_instances: [],
+    openlist_list: { write: true, nodes: openlistNodes },
+    onedrive_ensure_root: true,
+    onedrive_instances: [],
+    onedrive_list: { write: true, nodes: openlistNodes },
+    ...extra,
+  };
+}
+
+/** 年度报告用的整年每日数据（2026）：报告页签按年拉一次 */
+export const statsReportPlaytime = {
+  days: [
+    { date: "2026-01-12", seconds: 7200, count: 1, failed: 0 },
+    { date: "2026-02-03", seconds: 14400, count: 2, failed: 0 },
+    { date: "2026-03-18", seconds: 21600, count: 3, failed: 1 },
+    { date: "2026-04-07", seconds: 10800, count: 2, failed: 0 },
+    { date: "2026-05-21", seconds: 28800, count: 4, failed: 1 },
+    { date: "2026-06-11", seconds: 18000, count: 2, failed: 0 },
+    { date: "2026-07-02", seconds: 36000, count: 5, failed: 1 },
+    { date: "2026-07-28", seconds: 25200, count: 3, failed: 0 },
+    { date: "2026-08-15", seconds: 32400, count: 4, failed: 0 },
+    { date: "2026-09-09", seconds: 19800, count: 2, failed: 1 },
+    { date: "2026-10-27", seconds: 28800, count: 5, failed: 1 },
+    { date: "2026-11-14", seconds: 16200, count: 2, failed: 0 },
+    { date: "2026-12-10", seconds: 21600, count: 3, failed: 0 },
+  ],
+  totalSeconds: 295200,
+  activeDays: 13,
+  byInstance: [
+    { uuid: "inst-1", name: "1.21.4 NeoForge", seconds: 108000, count: 20, failed: 3 },
+    { uuid: "inst-2", name: "1.20.1 Forge", seconds: 75600, count: 12, failed: 2 },
+    { uuid: "inst-3", name: "Fabric 1.21.1", seconds: 46800, count: 7, failed: 1 },
+    { uuid: "other", name: "其他", seconds: 18000, count: 3, failed: 1 },
+    { uuid: "gone", name: "已删整合包", seconds: 7200, count: 2, failed: 0 },
+  ],
+};

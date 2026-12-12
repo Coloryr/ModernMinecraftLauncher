@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use regex::Regex;
+use regex_lite::Regex;
 
 use crate::model::{CrashReport, Environment, ExceptionFrame, LoaderKind, LogKind, ModEntry};
 

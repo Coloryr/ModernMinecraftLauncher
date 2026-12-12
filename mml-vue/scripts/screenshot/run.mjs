@@ -12,11 +12,13 @@
 //   node scripts/screenshot/run.mjs --list[=md]           # 列场景名 / 生成 Markdown 表
 //   node scripts/screenshot/run.mjs --clean               # 先清空旧截图再跑
 import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, markdownTable } from "./catalog.mjs";
 import { scenarios } from "./scenarios.mjs";
+import { viewportOf } from "./windowSizes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VUE_DIR = resolve(HERE, "../..");
@@ -43,6 +45,8 @@ const listMode = value("list", flag("list") ? "ids" : "");
 const OUT_DIR = resolve(ROOT, value("out", "target/screens"));
 const PORT = Number(value("port", "1420"));
 const EDGE = value("edge", "C:\\\\Program Files (x86)\\\\Microsoft\\\\Edge\\\\Application\\\\msedge.exe");
+// 背景图：整批截图时给 bg 场景用的图片，路径来自 --bg= 或 MML_SHOT_BG
+const BG = value("bg", process.env.MML_SHOT_BG || "");
 
 if (listMode === "ids") {
   for (const s of scenarios) console.log(s.id);
@@ -63,6 +67,7 @@ if (flag("help")) {
     "--skip=  按 id 子串排除，例如 --skip=lobby（逗号分隔多组）",
     "--list   只列场景 id；--list=md 输出 Markdown 表",
     "--clean  先清空输出目录里的旧截图与 report.json",
+    "--bg=    背景图路径，给 *-bg 场景用（不给则跳过这些场景）",
     "--out=   输出目录，默认 target/screens",
     "--edge=  浏览器路径，默认 Windows Edge",
     "--port=  Vite 端口，默认 1420",
@@ -76,7 +81,7 @@ if (missing.length) {
   process.exit(1);
 }
 
-const chosen = (named.length
+let chosen = (named.length
   ? scenarios.filter((s) => named.includes(s.id))
   : only
     ? scenarios.filter((s) => s.id.includes(only))
@@ -85,6 +90,14 @@ if (!chosen.length) {
   console.error("没有匹配的场景:", only);
   process.exit(1);
 }
+if (BG && !existsSync(BG)) {
+  console.error("找不到背景图:", BG);
+  process.exit(1);
+}
+// 背景图场景要有图才有意义：没给 --bg 时直接跳过，免得覆盖成没背景的旧图
+const skippedBg = BG ? 0 : chosen.filter((s) => s.bg).length;
+if (skippedBg) chosen = chosen.filter((s) => !s.bg);
+console.log("[shots] 场景 " + chosen.length + " 个" + (skippedBg ? "（跳过 " + skippedBg + " 个背景图场景，没有 --bg=）" : ""));
 if (!existsSync(EDGE)) {
   console.error("找不到 Edge:", EDGE);
   process.exit(1);
@@ -224,20 +237,78 @@ function groupOf(scenario) {
   return scenario.group || scenario.kind || "misc";
 }
 
-function scenarioSource(scenario) {
+/**
+ * 场景要注入的页面脚本
+ *
+ * - `scenario`: 场景
+ * - `bgUrl`: `--bg` 起好的背景图地址；场景标了 `bg` 才注入
+ *
+ * # 返回值
+ *
+ * 先写 `window.__SHOT__`，再贴 mock.js
+ */
+function scenarioSource(scenario, bgUrl) {
+  const bgCommands =
+    scenario.bg && bgUrl
+      ? {
+          settings_get_bg: {
+            source: BG,
+            dataUrl: bgUrl,
+            opacity: 100,
+            blur: 0,
+            frosted: true,
+            nativeSize: 100,
+            baseOpacity: 100,
+            baseColor: "",
+          },
+        }
+      : {};
+  const [width, height] = viewportOf(scenario);
   const payload = {
-    commands: scenario.commands || {},
+    // 背景图排最后：母场景的公共数据里也有 settings_get_bg（空的），这里要盖过它
+    commands: { ...(scenario.commands || {}), ...bgCommands },
     label: scenario.label || "mml-" + scenario.kind,
-    width: (scenario.size || [1280, 800])[0],
-    height: (scenario.size || [1280, 800])[1],
+    width,
+    height,
     savePath: scenario.savePath || undefined,
     openPath: scenario.openPath || undefined,
+    fakeDate: scenario.fakeDate || undefined,
   };
   return "window.__SHOT__ = " + JSON.stringify(payload) + ";\n" + MOCK;
 }
 
-async function shoot(cdp, browser, scenario, index) {
-  const [width, height] = scenario.size || [1280, 800];
+/**
+ * 起一个只伺服背景图的本地服务
+ *
+ * 图片不写进页面脚本（原图几 MB，每个场景注入一次太重），也不往仓库放拷贝。
+ *
+ * # 返回值
+ *
+ * `{ server, url }`；没给 `--bg` 时为 null
+ */
+function startBgServer() {
+  if (!BG) return Promise.resolve(null);
+  const bytes = readFileSync(BG);
+  const server = createServer((req, res) => {
+    if (req.url !== "/bg.png") {
+      res.statusCode = 404;
+      res.end();
+      return;
+    }
+    res.setHeader("content-type", "image/png");
+    res.setHeader("cache-control", "max-age=300");
+    res.end(bytes);
+  });
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      resolve({ server, url: "http://127.0.0.1:" + server.address().port + "/bg.png" });
+    });
+  });
+}
+
+async function shoot(cdp, browser, scenario, index, bgUrl) {
+  const [width, height] = viewportOf(scenario);
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const consoleErrors = [];
@@ -257,7 +328,7 @@ async function shoot(cdp, browser, scenario, index) {
     await cdp.send("Page.enable", {}, sessionId);
     await cdp.send("Runtime.enable", {}, sessionId);
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: scenarioSource(scenario) }, sessionId);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: scenarioSource(scenario, bgUrl) }, sessionId);
     const query = scenario.query ? "&" + scenario.query.replace(/^\?/, "") : "";
     // 普通场景按 ?window=<kind> 载入窗口；控件预览这类独立页面直接给 path
     const url = scenario.path
@@ -563,6 +634,7 @@ async function main() {
   const profile = join(ROOT, "target", "temp", "shot-edge-" + process.pid);
   const report = [];
   let edge = null;
+  const bg = await startBgServer();
   try {
     edge = await launchEdge(port, profile);
     const cdp = new Cdp(edge.wsUrl);
@@ -571,7 +643,7 @@ async function main() {
       const scenario = chosen[i];
       process.stdout.write("[" + (i + 1) + "/" + chosen.length + "] " + scenario.id + " … ");
       try {
-        const item = await shoot(cdp, cdp, scenario, i);
+        const item = await shoot(cdp, cdp, scenario, i, bg?.url ?? null);
         report.push(item);
         console.log("ok");
       } catch (e) {
@@ -589,6 +661,7 @@ async function main() {
     }
     await removeProfile(profile);
     if (vite) killTree(vite);
+    if (bg) bg.server.close();
   }
   const failed = report.filter((r) => r.error || (r.unknown && r.unknown.length) || (r.consoleErrors && r.consoleErrors.length));
   const total = countShots(OUT_DIR);

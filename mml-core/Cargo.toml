@@ -15,10 +15,5 @@ mml-tex-draw = { path = "mml-tex-draw" }
 mml-game = { path = "mml-game" }
 mml-jvms = { path = "mml-jvms" }
 mml-link = { path = "mml-link" }
-crossbeam-queue.workspace = true
-tokio.workspace = true
-tokio-util.workspace = true
-semrs.workspace = true
-chrono.workspace = true
 
 [build-dependencies]

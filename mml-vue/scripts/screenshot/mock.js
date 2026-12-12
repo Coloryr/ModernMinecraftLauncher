@@ -6,6 +6,24 @@
 (() => {
   const cfg = window.__SHOT__ || {};
   const data = cfg.commands || {};
+
+  // 固定时钟：给「只在某个月出现」的入口用，场景里写 fakeDate 才生效
+  if (cfg.fakeDate) {
+    const RealDate = Date;
+    const fixed = new RealDate(cfg.fakeDate).getTime();
+    class ShotDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(fixed);
+        else super(...args);
+      }
+
+      static now() {
+        return fixed;
+      }
+    }
+
+    window.Date = ShotDate;
+  }
   const calls = [];
   const unknown = [];
   const errors = [];

@@ -9,7 +9,6 @@ mml-skin = { path = "../mml-skin" }
 tiny-skia.workspace = true
 glam.workspace = true
 wgpu.workspace = true
-pollster.workspace = true
 bytemuck.workspace = true
 
 [dev-dependencies]

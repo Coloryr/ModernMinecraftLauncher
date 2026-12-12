@@ -786,7 +786,8 @@ function tokenLabel(acc: AccountStoreDto): string {
 
 <template>
   <WindowFrame enter=":scope > *" :title="showSkin ? t('account.viewSkin') : t('account.manage')"
-    :body-fill="view === 'detail' || showSkin || filtered.length === 0" :body-flush="showSkin" body-gutter
+    :body-fill="view === 'detail' || showSkin || filtered.length === 0"
+    :body-flush="showSkin || (view === 'detail' && filtered.length > 0)" body-gutter
     :back="showSkin ? t('winCommon.back') : undefined" @back="showSkin = false" @close="$emit('close')">
     <!-- 工具栏：类型筛选 + 搜索 + 视图切换 + 添加账户。高度必须压在 --titlebar-h 内，
          否则会撑高整条顶栏；「查看皮肤」是针对单个账户的动作，留在各条目的按钮里 -->
@@ -803,12 +804,9 @@ function tokenLabel(acc: AccountStoreDto): string {
         <SearchBox v-model="searchText" :placeholder="t('account.search')" width="168px" />
         <SegmentedTabs class="head-tabs" :model-value="view" :options="VIEW_OPTIONS" icon-only
           @update:model-value="view = $event as ViewMode" />
-        <BaseButton size="sm" variant="primary" class="icon-btn-head" v-tip="t('account.addTitle')"
-          :aria-label="t('account.addTitle')" @click="openAdd">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
-            stroke-linecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+        <BaseButton size="sm" variant="primary" :aria-label="t('account.addTitle')" @click="openAdd">
+          <GlyphIcon name="plus" :size="15" :weight="1.8" />
+          <span>{{ t("account.add") }}</span>
         </BaseButton>
       </template>
     </template>

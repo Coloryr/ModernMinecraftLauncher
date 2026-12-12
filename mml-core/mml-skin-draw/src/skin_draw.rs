@@ -304,7 +304,7 @@ pub fn fill_image(
 ///
 /// 越界返回 `None`，尺寸为 0 视为无操作返回 `Some(())`
 ///
-/// 目前没有调用方，留着与 [`fill_image`] 成对；将来仍没人用就删掉。
+/// 只在单元测试里用到（release 构建没有调用方），留着与 [`fill_image`] 成对。
 #[allow(dead_code)]
 pub fn fill_image_mix(
     dest: &mut Pixmap,

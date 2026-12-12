@@ -55,8 +55,9 @@ function isCurrent(acc: AccountStoreDto): boolean {
 </script>
 
 <template>
-  <div class="acc-detail flex min-h-0 flex-1 flex-col gap-3.5">
-    <div v-if="accounts.length > 0" class="table-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-card">
+  <div class="acc-detail flex min-h-0 flex-1 flex-col">
+    <!-- 表格满铺到窗口四边：内容区在详情模式下是 flush，这里不再套卡片圆角与描边 -->
+    <div v-if="accounts.length > 0" class="table-card flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
       <div class="table-wrap">
         <table class="detail-table wide w-full border-collapse">
           <thead>

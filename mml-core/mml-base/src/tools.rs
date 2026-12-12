@@ -1,4 +1,4 @@
-use regex::Regex;
+use regex_lite::Regex;
 use std::{path::Path, sync::LazyLock};
 
 /// 匹配含非数字字符的正则

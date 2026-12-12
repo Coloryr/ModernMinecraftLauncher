@@ -57,7 +57,7 @@ pub async fn install_modrinth(
     // 直接走 modpack，不走 install_archive_from_file：图标要一路塞给 worker，
     // 让它在创建实例时一起写，那个 7 臂分发器吃不下这个参数，其中 5 个臂也用不到
     let uuid = super::modpack::modpack(
-        file,
+        &file,
         ModPackType::Modrinth,
         None,
         group,
@@ -119,7 +119,7 @@ pub async fn install_curseforge(
 
     // 直接走 modpack，不走 install_archive_from_file：理由同 install_modrinth
     let uuid = super::modpack::modpack(
-        file,
+        &file,
         ModPackType::CurseForge,
         None,
         group,

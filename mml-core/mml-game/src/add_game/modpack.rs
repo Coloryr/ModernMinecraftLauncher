@@ -158,8 +158,8 @@ fn report_download(
 /// # 返回值
 ///
 /// 新实例 uuid；路径不存在、元数据缺失或中途取消返回对应错误
-pub(super) async fn modpack<P: AsRef<Path>>(
-    file: P,
+pub(super) async fn modpack(
+    file: &Path,
     source: ModPackType,
     name: Option<String>,
     group: Option<Uuid>,
@@ -170,8 +170,8 @@ pub(super) async fn modpack<P: AsRef<Path>>(
     cancel: CancellationToken,
     icon: Option<String>,
 ) -> CoreResult<Uuid> {
-    if !file.as_ref().exists() || file.as_ref().is_dir() {
-        return Err(path_not_exists(file.as_ref().to_path_buf()));
+    if !file.exists() || file.is_dir() {
+        return Err(path_not_exists(file.to_path_buf()));
     }
 
     if let Some(pack_gui) = &pack_gui {

@@ -13,7 +13,6 @@ mml-downloader = { path = "../mml-downloader" }
 fjall.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-serde_repr.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

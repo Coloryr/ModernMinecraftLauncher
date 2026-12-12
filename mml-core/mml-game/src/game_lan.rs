@@ -13,7 +13,7 @@ use std::{
 };
 
 use mml_base::events::EventArgHandler;
-use regex::Regex;
+use regex_lite::Regex;
 
 use crate::error::{socket_err, thread_err};
 use mml_names::{

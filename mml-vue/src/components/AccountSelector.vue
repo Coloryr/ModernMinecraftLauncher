@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import { t } from "../lib/i18n";
 import { openWindow } from "../windows/windowManager";
 import type { AccountStoreDto } from "../lib/bindings";
-import { accountAvatarUrl, imageFailed, imageLoading, markImageFailed, markImageLoaded } from "../lib/accountImages";
+import { accountAvatarUrl, imageLoading, markImageFailed, markImageLoaded } from "../lib/accountImages";
 import { accountLocked, accountTypeLabel } from "../lib/accountStore";
 
 const props = defineProps<{
@@ -48,15 +48,13 @@ function pick(account: AccountStoreDto) {
     <button class="account-btn" :disabled="accountLocked" v-tip="accountLocked ? t('err.lobbyAccountLocked') : ''"
       @click="toggle">
       <template v-if="account">
-        <!-- 加载中：头像上叠转圈，onload 后消失 -->
-        <span v-if="!imageFailed(account, 'avatar')" class="avatar-box">
+        <!-- 加载中：头像上叠转圈，onload 后消失。没有皮肤时 src 就是那张黑白史蒂夫，
+             不再回退成首字母色块 -->
+        <span class="avatar-box">
           <img class="avatar avatar-img" :class="{ pending: imageLoading(account, 'avatar') }"
             :src="accountAvatarUrl(account)" alt="" data-no-fallback @load="markImageLoaded(account, 'avatar')"
             @error="markImageFailed(account, 'avatar')" />
           <span v-if="imageLoading(account, 'avatar')" class="img-spin" />
-        </span>
-        <span v-else class="avatar" :style="{ background: account.avatarColor }">
-          {{ account.userName.charAt(0).toUpperCase() }}
         </span>
         <span class="account-meta">
           <span class="account-name">{{ account.userName }}</span>
@@ -95,14 +93,11 @@ function pick(account: AccountStoreDto) {
         <div v-if="accounts.length === 0" class="empty-tip">{{ t("account.noAccount") }}</div>
         <button v-for="acc in accounts" :key="acc.uuid" class="menu-item" :disabled="accountLocked"
           :class="{ active: acc.uuid === account?.uuid }" @click="pick(acc)">
-          <span v-if="!imageFailed(acc, 'avatar')" class="avatar-box">
+          <span class="avatar-box">
             <img class="avatar small avatar-img" :class="{ pending: imageLoading(acc, 'avatar') }"
               :src="accountAvatarUrl(acc)" alt="" data-no-fallback @load="markImageLoaded(acc, 'avatar')"
               @error="markImageFailed(acc, 'avatar')" />
             <span v-if="imageLoading(acc, 'avatar')" class="img-spin" />
-          </span>
-          <span v-else class="avatar small" :style="{ background: acc.avatarColor }">
-            {{ acc.userName.charAt(0).toUpperCase() }}
           </span>
           <span class="menu-meta">
             <span class="menu-name" v-tip="acc.userName">{{ acc.userName }}</span>

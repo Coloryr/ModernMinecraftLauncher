@@ -5,8 +5,6 @@ edition = "2024"
 
 [dependencies]
 mml-base = { path = "../mml-base" }
-mml-names = { path = "../mml-names" }
-mml-sys = { path = "../mml-sys" }
 mml-tex-draw = { path = "../mml-tex-draw" }
 serde.workspace = true
 serde_json.workspace = true

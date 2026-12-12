@@ -5,6 +5,7 @@ import { ref } from "vue";
 import type { AccountStoreDto } from "./bindings";
 import type { CapeDisplay } from "./guiConfig";
 import { getImageBaseUrl } from "./api";
+import steveHead from "../assets/steve-head-gray.png";
 
 /** mml-image 协议前缀：进窗口后异步取一次，浏览器预览取不到时保持空串走占位图 */
 export const imageBase = ref("");
@@ -38,18 +39,60 @@ export function resetImageState(acc: AccountStoreDto): void {
 }
 
 /**
- * 头像地址，后端按头像配置选渲染方式
+ * 没有皮肤时的固定头像：黑白史蒂夫脸
+ *
+ * 取自官方默认皮肤 `textures/entity/player/wide/steve.png` 的头部正面（8,8 起的 8×8 像素），
+ * 放大成 128px 后去色。去色是为了不和"这个账户自己的皮肤"混淆：彩色头像一律是真实渲染图。
+ */
+export const DEFAULT_AVATAR = steveHead;
+
+/**
+ * 是否为没有登录凭据的离线账户
+ *
+ * 离线账户没有皮肤，后端没有可渲染的贴图；头像改由内置图兜底，不请求 mml-image。
  *
  * - `acc`: 目标账户
  *
  * # 返回值
  *
- * 渲染图 URL；协议前缀未就绪时为空串
+ * `authType` 为 `offline` 时返回 true
+ */
+export function isOfflineAccount(acc: AccountStoreDto): boolean {
+  return acc.authType === "offline";
+}
+
+/**
+ * 头像是不是那张固定兜底图
+ *
+ * 三种情况都算"没有皮肤"：离线账户本来就没有皮肤；协议前缀还没就绪；后端拉了但失败
+ * （400 / 无皮肤 / 解码失败）。三者对用户是同一件事，界面上统一给固定头像。
+ *
+ * - `acc`: 目标账户
+ *
+ * # 返回值
+ *
+ * 用固定头像时为 true
+ */
+export function usesDefaultAvatar(acc: AccountStoreDto): boolean {
+  return (
+    isOfflineAccount(acc) ||
+    !imageBase.value ||
+    failedImages.value.has(`${acc.uuid}:avatar`)
+  );
+}
+
+/**
+ * 头像地址：有皮肤走后端渲染，没有皮肤一律给固定的黑白史蒂夫
+ *
+ * - `acc`: 目标账户
+ *
+ * # 返回值
+ *
+ * 渲染图 URL；用兜底图时是内置资源地址，不会是空串
  */
 export function accountAvatarUrl(acc: AccountStoreDto): string {
-  return imageBase.value
-    ? `${imageBase.value}/head/${acc.authType}/${acc.uuid}?v=${imageVersion.value}`
-    : "";
+  if (usesDefaultAvatar(acc)) return DEFAULT_AVATAR;
+  return `${imageBase.value}/head/${acc.authType}/${acc.uuid}?v=${imageVersion.value}`;
 }
 
 /**
@@ -145,6 +188,8 @@ export const failedImages = ref(new Set<string>());
  * 立刻触发 @error 把图永久标记失败。之前 base 是异步取的，网格先渲染出 src="" 的 img，
  * error 事件抢在 base 到手前把所有图标记掉，导致皮肤 / 披风请求从未真正发出。
  *
+ * 头像不再用它判断：取不到时改由 `usesDefaultAvatar` 换成固定图，不走"失败就隐藏"这条路。
+ *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
  *
@@ -195,14 +240,17 @@ export const loadedImages = ref(new Set<string>());
 /**
  * 某账户某张图是否正在加载：协议前缀就绪、未失败、还没 onload
  *
+ * 用固定头像时没有加载等待，也就不该在图上叠转圈。
+ *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
  *
  * # 返回值
  *
- * 正在加载中时为 true
+ * 正在加载中时为 true；头像用固定图时恒为 false
  */
 export function imageLoading(acc: AccountStoreDto, kind: string): boolean {
+  if (kind === "avatar" && usesDefaultAvatar(acc)) return false;
   return (
     !!imageBase.value &&
     !imageFailed(acc, kind) &&

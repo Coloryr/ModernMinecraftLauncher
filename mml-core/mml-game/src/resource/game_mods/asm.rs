@@ -10,7 +10,7 @@ use std::{
 };
 
 use mml_base::serialize_tools::MiniJsonObj;
-use regex::Regex;
+use regex_lite::Regex;
 use zip::ZipArchive;
 
 use super::meta::parse_manifest;

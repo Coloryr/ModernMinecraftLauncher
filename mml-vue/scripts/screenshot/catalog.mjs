@@ -2,6 +2,7 @@
 //
 // 说明由场景 id 按「窗口前缀 + 词元」拼出来；词元表覆盖当前全部场景，
 // 新增场景若用了生词，`node scripts/screenshot/docs.mjs` 会原样输出该词，方便发现漏项。
+import { viewportOf as sceneViewport } from "./windowSizes.mjs";
 
 /** 窗口前缀 → 中文窗口名 */
 const WINDOW_LABEL = {
@@ -25,6 +26,8 @@ const WINDOW_LABEL = {
   "server-pack": "服务器包",
   help: "帮助",
   stats: "统计",
+  cloud: "实例云同步",
+  openlist: "文件源",
   control: "控件",
 };
 
@@ -40,7 +43,12 @@ const TOKEN = {
   bar: "工具条",
   block: "方块",
   card: "卡片",
+  bg: "背景图",
+  browse: "浏览目录",
   check: "检查",
+  create: "创建云端实例",
+  onedrive: "OneDrive",
+  worlds: "存档",
   chunk: "区块",
   clear: "清空",
   client: "客户端",
@@ -204,6 +212,22 @@ const PHRASE = [
 
 /** 单独给出的完整说明，优先于词元拼接 */
 const OVERRIDE = {
+  // 0.1.15 补漏：云同步 / 文件源 / 年度报告
+  "cloud-no-server": "实例云同步 · 未添加服务器",
+  "cloud-no-instance": "实例云同步 · 没有实例",
+  "cloud-create": "实例云同步 · 创建 / 绑定云端实例",
+  "cloud-instance": "实例云同步 · 实例页签",
+  "cloud-worlds": "实例云同步 · 存档页签",
+  "cloud-mods": "实例云同步 · 模组页签",
+  "cloud-loading": "实例云同步 · 连接中",
+  "openlist-no-server": "文件源 · 未添加来源",
+  "openlist-browse": "文件源 · 目录浏览",
+  "openlist-loading": "文件源 · 读取中",
+  "openlist-empty": "文件源 · 空目录",
+  "openlist-error": "文件源 · 读取失败",
+  "openlist-onedrive": "文件源 · OneDrive 来源",
+  "openlist-download": "文件源 · 下载进度",
+  "stats-report": "统计 · 年度游玩报告",
   // 0.1.14 补漏：整窗与各处弹窗
   "downloaded-resources": "已下载资源 · 列表",
   "downloaded-resources-empty": "已下载资源 · 空列表",
@@ -385,6 +409,8 @@ export const GROUPS = [
   { key: "config", title: "配置文件" },
   { key: "server-instance", title: "服务器实例" },
   { key: "server-pack", title: "服务器包" },
+  { key: "cloud", title: "实例云同步" },
+  { key: "openlist", title: "OpenList / OneDrive 文件源" },
   { key: "help", title: "帮助" },
   { key: "stats", title: "统计" },
   { key: "control", title: "控件" },
@@ -441,9 +467,9 @@ export function describe(id) {
   return text;
 }
 
-/** 场景视口，形如 `1280×800` */
+/** 场景视口，形如 `920×600`：窗口类场景取该窗口的最小尺寸，见 windowSizes.mjs */
 export function viewportOf(scenario) {
-  const [w, h] = scenario.size ?? [1280, 800];
+  const [w, h] = sceneViewport(scenario);
   return w + "×" + h;
 }
 

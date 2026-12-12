@@ -3,7 +3,7 @@
 import { ref } from "vue";
 import { accountLocked } from "../../../lib/accountStore";
 import { t } from "../../../lib/i18n";
-import { accountAvatarUrl, hasNoSkin, imageFailed, imageLoading, markImageFailed, markImageLoaded } from "../../../lib/accountImages";
+import { accountAvatarUrl, hasNoSkin, imageLoading, markImageFailed, markImageLoaded } from "../../../lib/accountImages";
 import AccountActions from "../../../components/AccountActions.vue";
 import AccountTypeBadge from "../../../components/AccountTypeBadge.vue";
 import HighlightText from "../../../components/ui/HighlightText.vue";
@@ -52,9 +52,8 @@ function isCurrent(acc: AccountStoreDto): boolean {
 // 悬停头像浮动显示头像大图（头部渲染），与平铺视图一致
 const preview = ref<{ x: number; y: number; url: string } | null>(null);
 
-/** 悬停时定位并展示头像大图；该图已加载失败就不展示 */
+/** 悬停时定位并展示头像大图；没有皮肤时放大的是那张黑白史蒂夫 */
 function showPreview(e: MouseEvent, acc: AccountStoreDto) {
-  if (imageFailed(acc, "avatar")) return;
   preview.value = { x: e.clientX, y: e.clientY, url: accountAvatarUrl(acc) };
 }
 
@@ -74,17 +73,13 @@ function hidePreview() {
   <div class="acc-list flex flex-col gap-2" :class="{ empty: accounts.length === 0 }">
     <div v-for="acc in accounts" :key="acc.uuid" class="acc-row flex cursor-default items-center gap-3 rounded-panel border border-border bg-card px-3.5 py-2.5" :class="{ current: isCurrent(acc) }"
       @dblclick="!accountLocked && emit('switch', acc)" @contextmenu.prevent="emit('menu', { event: $event, acc })">
-      <!-- 加载中：图上叠转圈，onload 后消失 -->
-      <div v-if="!imageFailed(acc, 'avatar')" class="row-avatar-box relative h-10 w-10 shrink-0">
+      <!-- 加载中：图上叠转圈，onload 后消失。没有皮肤时 src 就是那张黑白史蒂夫 -->
+      <div class="row-avatar-box relative h-10 w-10 shrink-0">
         <img :src="accountAvatarUrl(acc)" class="row-avatar h-10 w-10 [image-rendering:pixelated]" :class="{ pending: imageLoading(acc, 'avatar') }" alt=""
           data-no-fallback @load="markImageLoaded(acc, 'avatar')" @error="markImageFailed(acc, 'avatar')"
           @mouseenter="showPreview($event, acc)" @mousemove="movePreview" @mouseleave="hidePreview" />
         <div v-if="imageLoading(acc, 'avatar')" class="img-spin absolute inset-0 flex items-center justify-center" />
       </div>
-      <!-- 头像拉取失败回退字母头像（与主页面下拉一致），不显示"无头像"占位 -->
-      <span v-else class="row-avatar row-letter flex h-10 w-10 shrink-0 items-center justify-center text-heading font-bold text-on-accent select-none" :style="{ background: acc.avatarColor }">
-        {{ acc.userName.charAt(0).toUpperCase() }}
-      </span>
       <div class="row-meta flex min-w-0 flex-1 flex-col gap-[3px]">
         <span class="row-name overflow-hidden text-ellipsis whitespace-nowrap text-title font-bold text-fg">
           <HighlightText :text="acc.userName" :query="query" />

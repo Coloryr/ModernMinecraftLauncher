@@ -53,11 +53,15 @@ tokio = { version = "~1.54.1", features = [
 ] }
 tokio-util = "~0.7.20"
 semrs = "~0.5.2"
+# TLS 走 rustls（不用系统栈），协议支持 HTTP/1.1 / HTTP/2。
+# 不开 http3：reqwest 只有在显式调 http3_prior_knowledge() 时才会用 H3，
+# 本项目没有这个调用，编进去只是白白多带 quinn + h3（约 0.6 MB）和 unstable 的构建开关。
 reqwest = { version = "~0.13.5", features = [
     "json",
     "stream",
     "form",
     "multipart",
+    "http2",
 ] }
 chrono = { version = "~0.4.45", features = ["serde"] }
 libc = "~0.2.191"
@@ -104,7 +108,8 @@ xz2 = { version = "~0.1.7", features = ["static"] }
 lz4_flex = "~0.14.0"
 rayon = "~1.12.0"
 sys-locale = "~0.3.2"
-regex = "~1.13.1"
+# 只用到基础语法（字面量 / 字符类 / \d\s / (?i)），换轻量实现省掉 automata+syntax+aho 三份表
+regex-lite = "~0.1"
 itertools = "~0.15.0"
 semka = "~2.0.7"
 soft-canonicalize = "~0.5.6"

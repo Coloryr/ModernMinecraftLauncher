@@ -155,6 +155,8 @@ export default {
   "err.onedriveProtocol": "OneDrive 返回了无法识别的数据。",
   "err.onedriveIo": "写入 OneDrive 下载文件失败。",
   "err.onedriveForbidden": "OneDrive 账户没有访问这个路径的权限。",
+  "err.onedriveMissing": "OneDrive 上找不到这个文件或目录。",
+  "err.onedriveBusy": "OneDrive 请求过于频繁，请稍后再试。",
   "err.cloudNoServer": "还没有添加云同步服务器，请先在设置里添加。",
   "err.cloudServerGone": "这台云同步服务器已被删除，请重新选择。",
   "err.openlistSettings": "OpenList 服务器地址无效，请检查地址。",

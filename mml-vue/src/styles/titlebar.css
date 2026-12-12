@@ -11,8 +11,10 @@
  * - `.icon-btn-head`：**纯图标**按钮（只有图标 + v-tip 的那种）。文字按钮不要挂它；
  *   写成 `BaseButton size="sm" variant="ghost" class="icon-btn-head"`，图标 15px / weight 1.8，
  *   外观与主窗口顶栏的方形图标键一致：透明底，悬停才出底色。
- * - 标题栏里只放图标按钮：按钮一律 `icon-btn-head` + `v-tip` + `aria-label`，文字进提示。
- *   唯一例外是日志窗口的测试启动（要装阶段文本，见下面 `.launch-live`）
+ * - 标题栏按钮默认是图标键：`icon-btn-head` + `v-tip` + `aria-label`，文字进提示。
+ *   要带文案的主操作按普通 `BaseButton size="sm"` 写，图标 15px / weight 1.8 + 文案，
+ *   **不挂** `icon-btn-head`（那个类是方形定宽），例：账户窗口的「添加账户」；
+ *   日志窗口的测试启动是另一类，要装阶段文本，见下面 `.launch-live`
  * - 主窗口自绘顶栏的方形图标键与三个进度指示器：尺寸与圆角也在这里，见文件末尾
  * - `.ui-btn`：标题栏这一排不许被压扁；`.inst-chip` 相反，窗口窄时先让实例名走省略号
  */
@@ -32,6 +34,12 @@
 
 .frame-head .ui-btn {
   flex-shrink: 0;
+}
+
+/* 标题栏里的主按钮不发光：.v-primary 自带 14px 光晕（给内容区的大按钮用），
+   在 32px 高的标题栏里会上下溢出，看着比同一行的下拉 / 搜索框高一截 */
+.frame-head .ui-btn.v-primary {
+  box-shadow: none;
 }
 
 /* 纯图标按钮：文案都在提示与 aria-label 里，不需要横向留白。窗口内工具条上的图标键也挂这一条。

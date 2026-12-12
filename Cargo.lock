@@ -1010,7 +1010,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -3342,7 +3342,7 @@ dependencies = [
 name = "mml-analysis"
 version = "0.1.0"
 dependencies = [
- "regex",
+ "regex-lite",
 ]
 
 [[package]]
@@ -3350,7 +3350,6 @@ name = "mml-auth"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "crossbeam-queue",
  "mml-base",
  "mml-config",
  "mml-log",
@@ -3380,10 +3379,9 @@ dependencies = [
  "mml-names",
  "mml-sys",
  "mml-testutil",
- "regex",
+ "regex-lite",
  "serde",
  "serde_json",
- "serde_repr",
  "sevenz-rust2",
  "sha1",
  "sha2 0.11.3",
@@ -3401,7 +3399,6 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
- "flate2",
  "mml-names",
  "mml-testutil",
  "reqwest",
@@ -3435,8 +3432,6 @@ dependencies = [
 name = "mml-core"
 version = "0.1.14"
 dependencies = [
- "chrono",
- "crossbeam-queue",
  "mml-auth",
  "mml-base",
  "mml-config",
@@ -3448,9 +3443,6 @@ dependencies = [
  "mml-names",
  "mml-net",
  "mml-tex-draw",
- "semrs",
- "tokio",
- "tokio-util",
 ]
 
 [[package]]
@@ -3467,9 +3459,6 @@ dependencies = [
  "mml-testutil",
  "reqwest",
  "semka",
- "serde",
- "serde_json",
- "serde_repr",
  "tokio",
  "tokio-util",
  "url",
@@ -3503,7 +3492,7 @@ dependencies = [
  "mml-tools",
  "notify",
  "rayon",
- "regex",
+ "regex-lite",
  "serde",
  "serde_json",
  "serde_repr",
@@ -3630,7 +3619,6 @@ version = "0.1.0"
 dependencies = [
  "mml-base",
  "mml-config",
- "mml-log",
  "mml-names",
  "mml-sys",
  "mml-testutil",
@@ -3651,7 +3639,6 @@ dependencies = [
  "mml-testutil",
  "serde",
  "serde_json",
- "serde_repr",
  "uuid",
 ]
 
@@ -3722,7 +3709,6 @@ dependencies = [
  "mml-gpu",
  "mml-skin",
  "mml-testutil",
- "pollster",
  "tiny-skia",
  "wgpu",
 ]
@@ -3750,8 +3736,6 @@ version = "0.1.0"
 dependencies = [
  "md-5",
  "mml-base",
- "mml-names",
- "mml-sys",
  "mml-testutil",
  "mml-tex-draw",
  "png",
@@ -3782,7 +3766,6 @@ dependencies = [
  "mml-sys",
  "mml-testutil",
  "png",
- "pollster",
  "rayon",
  "serde",
  "serde_json",
@@ -5022,6 +5005,12 @@ dependencies = [
  "memchr",
  "regex-syntax",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "regex-syntax"
@@ -6546,7 +6535,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

@@ -95,9 +95,9 @@ const previewUrl = (kind: string, acc: AccountStoreDto): string =>
       ? accountSkinUrl(acc)
       : accountCapeUrl(acc, capeDisplay.value);
 
-/** 悬停时定位并展示大图；该图已加载失败就不展示 */
+/** 悬停时定位并展示大图；皮肤 / 披风加载失败就不展示，头像始终有图（没有皮肤时是固定图） */
 function showPreview(e: MouseEvent, acc: AccountStoreDto, kind: string) {
-  if (imageFailed(acc, kind)) return;
+  if (kind !== "avatar" && imageFailed(acc, kind)) return;
   preview.value = {
     x: e.clientX,
     y: e.clientY,
@@ -127,12 +127,13 @@ function hidePreview() {
     <div v-for="acc in accounts" :key="acc.uuid" class="acc-card flex flex-col gap-3.5 rounded-panel border border-border bg-card p-4" :class="{ current: isCurrent(acc) }"
       @dblclick="!accountLocked && emit('switch', acc)" @contextmenu.prevent="emit('menu', { event: $event, acc })">
       <div class="acc-images relative flex items-center justify-center gap-3 rounded-panel bg-side py-4"
-        :class="{ empty: imageFailed(acc, 'avatar') && imageFailed(acc, 'skin') && imageFailed(acc, 'cape') }">
+        :class="{ empty: imageFailed(acc, 'skin') && imageFailed(acc, 'cape') }">
         <span v-if="isCurrent(acc)" class="current-badge absolute left-2 top-2 whitespace-nowrap rounded-pill bg-accent px-2 py-0.5 text-caption text-on-accent">{{ t("account.current") }}</span>
         <!-- 平铺卡片看不到详情表格里的 Token 列，右上角直接标出这一条是否有效 -->
         <span class="validity-badge absolute right-2 top-2 whitespace-nowrap rounded-pill px-2 py-0.5 text-caption" :class="acc.tokenStatus">{{ tokenLabel(acc) }}</span>
-        <!-- 加载中：图上叠转圈，onload 后消失（img 先渲染，加载完才能触发事件） -->
-        <div v-if="!imageFailed(acc, 'avatar')" class="img-box img-avatar-box relative h-14 w-14 shrink-0">
+        <!-- 加载中：图上叠转圈，onload 后消失（img 先渲染，加载完才能触发事件）。
+             没有皮肤时 src 就是那张黑白史蒂夫 -->
+        <div class="img-box img-avatar-box relative h-14 w-14 shrink-0">
           <!-- 头像也点开皮肤弹窗：三者是同一个入口，描边与悬停大图的口径要一致 -->
           <img :src="accountAvatarUrl(acc)" class="img-avatar h-14 w-14 cursor-pointer [image-rendering:pixelated]" role="button" tabindex="0"
             :class="{ pending: imageLoading(acc, 'avatar') }" :alt="t('account.avatar')" data-no-fallback
@@ -140,11 +141,6 @@ function hidePreview() {
             @mouseenter="showPreview($event, acc, 'avatar')" @mousemove="movePreview" @mouseleave="hidePreview"
             @click.stop="openSkin(acc)" @dblclick.stop="openSkin(acc)" @keydown.enter.prevent="openSkin(acc)" />
           <div v-if="imageLoading(acc, 'avatar')" class="img-spin absolute inset-0 flex items-center justify-center" />
-        </div>
-        <!-- 头像由皮肤渲染而来：皮肤都没有时不再显示"无头像"，只留皮肤/披风占位 -->
-        <div v-else-if="!imageFailed(acc, 'skin')" class="img-ph img-avatar-ph flex h-14 w-14 select-none flex-col items-center justify-center gap-1 border border-dashed border-border text-caption text-dim">
-                    <GlyphIcon name="user" :size="20" class="opacity-[0.55]" />
-          <span>{{ t("account.noAvatar") }}</span>
         </div>
         <div v-if="!imageFailed(acc, 'skin')" class="img-box img-skin-box relative h-24 w-12 shrink-0">
           <!-- 点开皮肤弹窗：与操作按钮里的「查看皮肤」同一个入口。

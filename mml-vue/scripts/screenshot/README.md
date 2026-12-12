@@ -15,11 +15,25 @@ npm run shots -- --skip=lobby           # 排除 id 含 lobby 的场景
 npm run shots -- --list                 # 只列场景 id
 npm run shots -- --list=md              # 输出 Markdown 表
 npm run shots -- --clean                # 先清空旧截图再跑
+npm run shots -- --bg="<图片路径>"       # 连同背景图版本一起跑（-bg 场景）
 npm run shots -- --help                 # 全部参数
 ```
 
 全部场景名与视口见仓库的[前端页面截图目录](../../../docs/screenshots.md)，
 也可以直接 `npm run shots -- --list`。场景名就是产物文件名去掉 `.png`。
+
+## 背景图版本
+
+每个窗口另有一张 `<场景>-bg`：同一屏，额外把启动器背景图设成指定图片。图片不在仓库里，
+跑图时用参数给：
+
+```bash
+npm run shots -- --bg="C:\Users\me\Pictures\bg.png" --only=-bg
+```
+
+- 不带 `--bg` 时这些场景会被跳过（不会覆盖成没有背景的图）；
+- 图片由脚本临时起的一个本地服务伺服，不写进页面脚本、也不往仓库放拷贝；
+- 背景图统一 100% 不透明、不模糊、开毛玻璃，也就是启动器默认的背景图样式。
 
 只跑部分场景时，输出目录里的其他截图与索引会保留，方便逐张补齐；要整批重来才加 `--clean`。
 
@@ -37,9 +51,18 @@ npm run shots -- --help                 # 全部参数
 `screens/` 是产物，保留：
 
 - `<窗口>/<场景 id>.png`：每个场景一张，按窗口 kind 分目录（控件预览在 `control/`），
-  视口尺寸由场景的 `size` 决定；
+  视口取该窗口的最小尺寸，见下面「视口」；
 - `index.html`：按窗口分组排列的索引页，失败与未 mock 的命令一并标出；
 - `report.json`：每个场景的失败原因、页面错误、未 mock 的命令。
+
+## 视口
+
+窗口类场景一律按该窗口的最小尺寸出图，也就是没有历史几何时的默认尺寸：唯一来源是
+`mml-gui/src-tauri/src/windows/common/registry/spec.rs` 里的 `WINDOWS_INFO`，
+由 `windowSizes.mjs` 运行时解析，场景里不再写 `size`。
+截图要代表窗口缩到最小时的排布，加高的视口看不出小窗口下的挤压与溢出。
+
+控件预览页不是启动器窗口，视口仍由场景自己的 `size` 决定。
 
 ## 控件预览
 
@@ -88,8 +111,11 @@ run.mjs
 - **mock.js** 在页面脚本之前替换 `window.__TAURI_INTERNALS__`：所有 IPC 命令都走
   `window.__SHOT__.commands` 里的假数据，事件、对话框、窗口 API 给的是无副作用兜底值。
 - **data.mjs** 是假数据：实例 / 账户 / 模组 / 设置 / 更新记录……只覆盖界面读到的字段。
-- **scenarios.mjs** 是场景表：窗口 kind + 窗口标签 + 视口 + 数据覆盖 + 操作。
+- **scenarios.mjs** 是场景表：窗口 kind + 窗口标签 + 数据覆盖 + 操作。
   带 `path` 的场景会直接打开那个页面，不拼 `?window=<kind>`，控件预览就是这么跑的。
+- **windowSizes.mjs** 定视口：窗口类场景用该窗口在 `mml-gui` 注册表
+  （`windows/common/registry/spec.rs` 的 `WINDOWS_INFO`）里的最小尺寸，运行时读那份源码解析，
+  脚本里不另存一份；控件预览页不是启动器窗口，仍用场景自己的 `size`。
 
 窗口标签决定挂哪个窗口（`windows/windowManager.ts` 的 `resolveKind`）：普通窗口是
 `mml-<kind>`，窗口族（resource / config / log / add_resource）是 `mml-<kind>-<实例uuid>`，
@@ -105,7 +131,6 @@ run.mjs
   id: "resource-mods",
   kind: "resource",
   label: "mml-resource-inst-1",
-  size: [1280, 800],
   query: "uuid=inst-1",                 // 窗口族要带实例
   commands: base({ ... }),              // 覆盖公共命令
   actions: [{ eval: clickTab("Java"), after: 500 }],
@@ -126,5 +151,7 @@ run.mjs
 
 - 假数据是**界面级**的：不跑网络、不读磁盘，列表之外的交互（安装、启动、下载）不会真的发生。
 - 截图关掉了动画（`html.no-anim`），但滚动位置、系统字体与真实运行环境可能有细微差异。
+- 带 `fakeDate` 的场景会把页面里的 `Date` 固定到指定时间，用来复现「只在某个月出现」的入口
+  （如年度报告只在 12 月露出）。
 - 只用于界面走查与视觉回归；不要作为功能测试。
 - 新增场景后先看 `report.json` 里的 `unknown`：那里是还没准备假数据的命令。

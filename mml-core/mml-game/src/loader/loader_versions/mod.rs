@@ -14,7 +14,7 @@
 pub(crate) use std::collections::{HashMap, HashSet};
 pub(crate) use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
-pub(crate) use regex::Regex;
+pub(crate) use regex_lite::Regex;
 
 pub(crate) use mml_base::serialize_tools;
 pub(crate) use mml_config::config_obj::SourceLocal;
