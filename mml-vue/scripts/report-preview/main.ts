@@ -54,16 +54,29 @@ const face = async (file: string) => ({
   side: (await loadImage("/tex/" + file + "_side.png")) as HTMLImageElement,
 });
 
-/** 卡片装饰与领奖台用的方块，顺序与 StatsWindow 里的常量一致 */
-const decorFiles = ["grass_block", "oak_log", "birch_log", "diamond_ore", "gold_ore", "redstone_ore", "deepslate"];
+/**
+ * 装饰方块池：后端给出全部 1×1 方块，这里随机抽一批，与真机同一套规则
+ *
+ * 抽多少与 StatsWindow 的 DECOR_POOL_SIZE 一致。
+ */
+const pool = [...((await (await fetch(BASE + "/blocks")).json()) as string[])];
+for (let i = pool.length - 1; i > 0; i -= 1) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [pool[i], pool[j]] = [pool[j], pool[i]];
+}
+const decorFiles = pool.slice(0, 96);
 const podiumFiles = ["diamond_block", "gold_block", "iron_block", "emerald_block", "copper_block",
   "lapis_block", "redstone_block", "netherite_block", "quartz_block", "coal_block"];
 
-const [decor, podium, decorArt] = await Promise.all([
-  Promise.all(decorFiles.map(face)),
+/** 三张数据小卡固定的方块，顺序与 StatsWindow 的 CARD_BLOCK_IDS 一致 */
+const cardFiles = ["gold_block", "redstone_block", "grass_block"];
+
+const [podium, decorArt, cardDecor, cardArt] = await Promise.all([
   Promise.all(podiumFiles.map(face)),
-  // 卡片装饰与月柱贴预渲染的 3D 图，比现拼的等距方块厚
+  // 装饰与月柱贴预渲染的 3D 图，比现拼的等距方块厚
   Promise.all(decorFiles.map((file) => loadImage("/block/" + file + ".png"))),
+  Promise.all(cardFiles.map(face)),
+  Promise.all(cardFiles.map((file) => loadImage("/block/" + file + ".png"))),
 ]);
 
 const topInstances = [
@@ -126,17 +139,13 @@ const model: ReportModel = {
     ["1.18.2", "20.3h · 9 次", 0.05], ["1.16.5", "4.8h · 2 次", 0.01],
   ]),
   loaders: rows([
-    ["Fabric", "468.3h · 212 次", 1], ["NeoForge", "247.9h · 108 次", 0.53],
-    ["Forge", "171.2h · 79 次", 0.37], ["Quilt", "16.7h · 13 次", 0.04],
-  ]),
-  loaderVersions: rows([
-    ["0.16.9", "402.4h · 181 次", 1], ["21.1.77", "247.9h · 108 次", 0.62],
-    ["47.2.20", "171.2h · 79 次", 0.43], ["0.27.0", "66.5h · 31 次", 0.17],
-    ["1.0.1", "16.7h · 13 次", 0.04],
+    ["Fabric 0.16.9", "402.4h · 181 次", 1], ["NeoForge 21.1.77", "247.9h · 108 次", 0.62],
+    ["Forge 47.2.20", "171.2h · 79 次", 0.43], ["Quilt 0.27.0", "66.5h · 31 次", 0.17],
+    ["Quilt 1.0.1", "16.7h · 13 次", 0.04],
   ]),
   labels: {
     months: "每月游玩", topInstance: "玩得最多的实例", versions: "游戏版本",
-    loaders: "加载器", loaderVersions: "加载器版本", share: "占全年",
+    loaders: "加载器 / 版本", share: "占全年",
     launches: "启动次数", total: "全年游玩", rank: "按占全年时长排名", highlights: "年度亮点",
   },
   period: "统计期间 2026-01-01 00:00 – 2026-12-31 23:59",
@@ -151,9 +160,11 @@ const images: ReportImages = {
   instances: {},
   world,
   backdrop: await loadImage("/backdrop.png"),
-  decor,
+  decor: [],
   podium,
   decorArt,
+  cardDecor,
+  cardArt,
 };
 
 const canvas = document.createElement("canvas");

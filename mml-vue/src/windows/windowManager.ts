@@ -143,6 +143,8 @@ export interface WindowOpenParams {
   javaMajor?: number;
   /** 打开后落到哪个标签页，设置窗口用；标题栏手柄弹窗的「手柄设置」靠它直接进手柄页 */
   tab?: string;
+  /** 文件源窗口要预选的来源，形如 `ol:<id>` / `od:<id>`；云同步里点某一项的浏览按钮时带过去 */
+  source?: string;
 }
 
 /**
@@ -172,6 +174,8 @@ export interface WindowParamsState {
   javaMajor: number | null;
   /** 要落到哪个设置标签，见 {@link WindowOpenParams.tab} */
   tab: string | null;
+  /** 文件源窗口要预选的来源，见 {@link WindowOpenParams.source} */
+  source: string | null;
 }
 
 /** 一份空参数，字段与 {@link WindowOpenParams} 一一对应；重置点共用它，别各抄一份 */
@@ -187,6 +191,7 @@ function emptyWindowParams(): WindowParamsState {
     action: null,
     javaMajor: null,
     tab: null,
+    source: null,
   };
 }
 
@@ -388,6 +393,21 @@ export function targetSettingsTab(): string | null {
 }
 
 /**
+ * 取本次打开要预选的文件源
+ *
+ * 多窗口从 URL 读，单窗口读 openWindow 写进来的参数，与 {@link targetUuid} 同一口径。
+ *
+ * # 返回值
+ *
+ * 形如 `ol:<id>` / `od:<id>`；没指定来源时为 null，调用方按第一项处理
+ */
+export function targetSource(): string | null {
+  return multiWindow.value
+    ? new URLSearchParams(window.location.search).get(SOURCE_PARAM)
+    : windowParams.value.source;
+}
+
+/**
  * 用掉本次的设置标签参数
  *
  * 设置窗口落到那个标签后就清掉：之后在窗口里怎么切，都不该被这一个参数拽回去。
@@ -524,6 +544,9 @@ const JAVA_MAJOR_PARAM = "jmajor";
 /** 设置窗口要落到哪个标签的 URL 键；多窗口模式下只能靠 URL 送 */
 const SETTINGS_TAB_PARAM = "stab";
 
+/** 文件源窗口预选来源的 URL 键；多窗口模式下只能靠 URL 送 */
+const SOURCE_PARAM = "fsrc";
+
 /** 按 kind 与带入参数拼出目标窗口的 URL；多窗口模式下新窗口靠它取参数 */
 function urlFor(
   kind: WindowKind,
@@ -574,6 +597,11 @@ function urlFor(
     url.searchParams.set(SETTINGS_TAB_PARAM, params.tab);
   } else {
     url.searchParams.delete(SETTINGS_TAB_PARAM);
+  }
+  if (params?.source) {
+    url.searchParams.set(SOURCE_PARAM, params.source);
+  } else {
+    url.searchParams.delete(SOURCE_PARAM);
   }
   if (params?.drop) {
     url.searchParams.set(DROP_PARAMS.path, params.drop.path);
@@ -835,6 +863,7 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
       action: params?.action ?? null,
       javaMajor: params?.javaMajor ?? null,
       tab: params?.tab ?? null,
+      source: params?.source ?? null,
     };
     if (!isTauri()) window.history.pushState({}, "", urlFor(kind, params));
     return;
@@ -861,6 +890,7 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
       params?.action ||
       params?.javaMajor ||
       params?.tab ||
+      params?.source ||
       params?.project ||
       (kind === "server_pack" && !!params?.uuid)
     ) {

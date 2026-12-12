@@ -62,6 +62,16 @@ pub struct OpenListListDto {
     pub nodes: Vec<OpenListNodeDto>,
 }
 
+/// 文件源下载进度：前端据此画进度条。
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileSourceProgressDto {
+    /// 已接收的字节数。
+    pub received: u64,
+    /// 文件总字节数；服务器没给长度时为 0。
+    pub total: u64,
+}
+
 /// 下载完成后的本地文件。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

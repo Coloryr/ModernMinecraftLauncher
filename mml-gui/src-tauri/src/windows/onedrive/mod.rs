@@ -3,6 +3,7 @@
 //! 目录浏览、下载与实例列表的 wire 形态复用 OpenList 的 DTO。
 
 use mml_cloud::onedrive::{Account, Client, LoginPoll};
+use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::{
@@ -162,11 +163,15 @@ pub async fn onedrive_list(id: String, path: String) -> Result<OpenListListDto, 
 /// 下载一个 OneDrive 文件。
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
-pub async fn onedrive_download(id: String, path: String) -> Result<OpenListDownloadDto, String> {
+pub async fn onedrive_download(
+    app: AppHandle,
+    id: String,
+    path: String,
+) -> Result<OpenListDownloadDto, String> {
     let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
     let root = std::env::temp_dir().join("mml-onedrive");
     let file = client
-        .download(&path, &root)
+        .download(&path, &root, crate::windows::openlist::progress_hook(app))
         .await
         .map_err(|error| error.key.to_string())?;
     Ok(OpenListDownloadDto {

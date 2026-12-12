@@ -20,6 +20,7 @@ import {
   type LinkResourceTidyProgressDto,
 } from "../../lib/bindings";
 import { formatSize } from "../../lib/format";
+import { copyText } from "../../lib/clipboard";
 import { KEYS, readJson, writeJson } from "../../lib/storage";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
@@ -196,11 +197,8 @@ async function load() {
     if (mine !== requestSeq) return;
     data.value = res;
     page.value = res.page;
-    // 索引里还没记过项目名时先补一次：不补的话项目列只能显示项目 ID
-    if (!autoTidyTried && res.items.some((item) => !item.project)) {
-      autoTidyTried = true;
-      void tidy(true);
-    }
+    // 缺项目名的先补一次：不补的话项目列只能显示项目 ID
+    autoTidy(res.items);
   } catch (e) {
     if (mine === requestSeq) showError(String(e));
   } finally {
@@ -208,8 +206,22 @@ async function load() {
   }
 }
 
-/** 这次打开窗口是否已经自动补过项目名 */
-let autoTidyTried = false;
+/** 本窗口已经尝试补过项目名的项目 ID：同一个项目补不上时不再反复请求 */
+const tidyTried = new Set<string>();
+
+/**
+ * 补全这一页里缺项目名的项目
+ *
+ * 列表刷新后会带上新下载的项目，只对没试过的项目发一次请求。
+ *
+ * - `items`: 当前页的记录
+ */
+function autoTidy(items: LinkResourceDto[]) {
+  const missing = items.filter((item) => !item.project && !tidyTried.has(item.pid));
+  if (missing.length === 0) return;
+  for (const item of missing) tidyTried.add(item.pid);
+  void tidy(true);
+}
 
 /**
  * 整理缺失的项目名，完成后刷新当前列表
@@ -417,6 +429,18 @@ function kindLabel(kind: string): string {
 function shortHash(hash: string): string {
   return hash.slice(0, 8) || "—";
 }
+
+/**
+ * 复制一个 ID 到剪贴板
+ *
+ * - `text`: 要复制的 ID；空串不动作
+ */
+async function copyId(text: string) {
+  const value = text.trim();
+  if (!value) return;
+  if (await copyText(value)) showToast(t("winSettings.resourceLinkCopied"));
+  else showError(t("winSettings.resourceLinkCopyFail"));
+}
 </script>
 
 <template>
@@ -424,6 +448,22 @@ function shortHash(hash: string): string {
     <template #head-right>
       <!-- 共 XX 份 · 占用 XX：放在标题栏，正文整块留给表格；整理时让位给进度条 -->
       <span v-if="data && !tidying" class="res-head-count">{{ headText }}</span>
+      <!-- 翻页也放标题栏：正文不必在表格底下留一条给浮层，滚到底就是最后一行 -->
+      <span v-if="data && total > 0" class="res-pager">
+        <BaseButton size="sm" variant="ghost" class="icon-btn-head"
+          :disabled="loading || tidying || currentPage <= 1"
+          v-tip="t('winSettings.resourceLinkPrev')" :aria-label="t('winSettings.resourceLinkPrev')"
+          @click="goPage(currentPage - 1)">
+          <GlyphIcon name="chevron-left" :size="15" />
+        </BaseButton>
+        <span class="res-page">{{ t("winSettings.resourceLinkPage", { page: currentPage, pages: pageCount }) }}</span>
+        <BaseButton size="sm" variant="ghost" class="icon-btn-head"
+          :disabled="loading || tidying || currentPage >= pageCount"
+          v-tip="t('winSettings.resourceLinkNext')" :aria-label="t('winSettings.resourceLinkNext')"
+          @click="goPage(currentPage + 1)">
+          <GlyphIcon name="chevron-right" :size="15" />
+        </BaseButton>
+      </span>
       <span class="res-head-search" :class="{ 'is-busy': tidying }" :inert="tidying || undefined">
         <SearchBox v-model="keyword" width="200px"
           :placeholder="t('winSettings.resourceLinkListSearch')" />
@@ -487,7 +527,7 @@ function shortHash(hash: string): string {
         </div>
 
         <div class="res-scroll" :class="{ 'is-loading': loading }" :aria-busy="loading">
-          <table class="res-table res-table-body">
+          <table class="res-table">
             <colgroup>
               <col v-for="col in HEAD" :key="col.key" :style="{ width: colWidths[col.key] + 'px' }" />
             </colgroup>
@@ -499,17 +539,26 @@ function shortHash(hash: string): string {
                     @contextmenu.prevent="openMenu($event, group)">
                     <div class="res-project">
                       <span class="res-kind">{{ kindLabel(group.kind) }}</span>
-                      <span class="res-project-name" v-tip="group.project || group.pid">
-                        {{ group.project || group.pid || "—" }}
-                      </span>
-                      <span v-if="group.project" class="res-project-id" v-tip="group.pid">{{ group.pid }}</span>
+                      <!-- 项目名还没补上时不再拿 ID 顶名字：ID 单独一行，点一下复制 -->
+                      <span v-if="group.project" class="res-project-name">{{ group.project }}</span>
+                      <button v-if="group.pid" type="button" class="res-project-id"
+                        :aria-label="t('winSettings.resourceLinkCopyPid')" @click="copyId(group.pid)">
+                        {{ group.pid }}
+                      </button>
+                      <span v-else class="res-project-id">—</span>
                     </div>
                   </td>
                   <td class="res-file">
                     <span class="res-file-name" v-tip="item.name || item.file">{{ item.name || item.file }}</span>
                     <span class="res-file-path" v-tip="item.file">{{ item.file }}</span>
                   </td>
-                  <td class="res-fid is-center" v-tip="item.fid">{{ item.fid || "—" }}</td>
+                  <td class="res-fid is-center">
+                    <button v-if="item.fid" type="button" class="res-id-btn"
+                      :aria-label="t('winSettings.resourceLinkCopyFid')" @click="copyId(item.fid)">
+                      {{ item.fid }}
+                    </button>
+                    <template v-else>—</template>
+                  </td>
                   <td class="res-hash is-center" v-tip="item.hash">{{ shortHash(item.hash) }}</td>
                   <td class="is-center res-size">
                     {{ item.exists ? formatSize(item.size) : t("winSettings.resourceLinkListMissing") }}
@@ -521,21 +570,6 @@ function shortHash(hash: string): string {
           </table>
         </div>
       </template>
-
-      <!-- 分页浮在表格右下角：不占正文高度，表格才能铺满整窗 -->
-      <div v-if="data && total > 0" class="res-pager">
-        <button class="res-pager-btn" :disabled="loading || tidying || currentPage <= 1"
-          :aria-label="t('winSettings.resourceLinkPrev')" v-tip="t('winSettings.resourceLinkPrev')"
-          @click="goPage(currentPage - 1)">
-          <GlyphIcon name="chevron-left" :size="14" />
-        </button>
-        <span class="res-page">{{ t("winSettings.resourceLinkPage", { page: currentPage, pages: pageCount }) }}</span>
-        <button class="res-pager-btn" :disabled="loading || tidying || currentPage >= pageCount"
-          :aria-label="t('winSettings.resourceLinkNext')" v-tip="t('winSettings.resourceLinkNext')"
-          @click="goPage(currentPage + 1)">
-          <GlyphIcon name="chevron-right" :size="14" />
-        </button>
-      </div>
     </div>
 
     <RowMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menuItems" @pick="onMenuPick" @close="menu = null" />
@@ -543,9 +577,8 @@ function shortHash(hash: string): string {
 </template>
 
 <style scoped>
-/* 整窗满铺：正文没有外边距，分页是浮层，定位参照在这里 */
+/* 整窗满铺：正文没有外边距，表格铺满整窗；翻页在标题栏，不在正文里占位 */
 .res-body {
-  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -568,7 +601,8 @@ function shortHash(hash: string): string {
   align-items: center;
   gap: 10px;
   min-height: 20px;
-  padding: 10px 14px 0;
+  /* 上下都留出来：进度条贴着标题栏与表头都不好看 */
+  padding: 10px 14px;
 }
 
 /* 标题栏里的份数：与其它窗口标题栏的状态文字同一档 */
@@ -678,12 +712,6 @@ function shortHash(hash: string): string {
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
-}
-
-
-/* 行区那张表：滚到底时最后一行不被分页浮层压住 */
-.res-table-body {
-  margin-bottom: 56px;
 }
 
 .res-table th {
@@ -807,11 +835,24 @@ function shortHash(hash: string): string {
   overflow-wrap: anywhere;
 }
 
+/* 项目 ID：点一下复制；不挂悬浮提示，悬停只加深并加下划线 */
 .res-project-id {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text-dim);
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+
+.res-project-id:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .res-file {
@@ -842,6 +883,26 @@ function shortHash(hash: string): string {
   white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 11.5px;
+}
+
+/* 文件 ID：整格点一下复制，外观跟着单元格走 */
+.res-id-btn {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+
+.res-id-btn:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 
 .res-hash {
@@ -883,51 +944,18 @@ function shortHash(hash: string): string {
   justify-content: center;
 }
 
-/* 分页浮在表格右下角：不占正文高度，表格才能铺满整窗 */
+/* 翻页组：标题栏里的一排，按钮走 .icon-btn-head，这里只管间距 */
 .res-pager {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 20;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
-  box-shadow: var(--shadow-md);
-}
-
-.res-pager-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-}
-
-.res-pager-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.res-pager-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+  gap: 2px;
 }
 
 .res-page {
-  padding: 0 4px;
+  padding: 0 2px;
   font-size: 11.5px;
   color: var(--text-dim);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 </style>

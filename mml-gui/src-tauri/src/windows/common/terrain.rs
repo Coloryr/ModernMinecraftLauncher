@@ -75,6 +75,22 @@ fn client_jar() -> Option<PathBuf> {
     best.map(|(_, path)| path)
 }
 
+/// 报告底图用的随机种子
+
+/// 报告是「生成一次看一次」的东西，每次都给一个新世界；窗口背景仍按 kind 固定，
+/// 那是界面的一部分，每次开窗换一张会显得晃。
+
+/// # 返回值
+
+/// 取自系统时间的正数种子
+fn random_seed() -> i64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    (nanos as u64 & 0x7fff_ffff_ffff_ffff) as i64
+}
+
 /// 用途对应的世界种子：同一用途固定，不同窗口各不相同
 fn seed_of(kind: &str) -> i64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
@@ -89,11 +105,16 @@ fn seed_of(kind: &str) -> i64 {
 ///
 /// - `kind`: 用途，窗口 kind 或 `report`
 ///
+/// 窗口背景按 kind 固定、结果进缓存；`report` 的底图每次换一个随机世界，不进缓存。
+///
 /// # 返回值
 ///
 /// 命中缓存或刚算好的 dataURL；没有客户端 jar、切片生成或渲染失败时返回错误键
 fn generate(kind: &str) -> Result<String, String> {
-    if let Ok(cache) = CACHE.lock()
+    // 报告底图每次都重算：世界是随机的，缓存下来就永远是同一张了
+    let fixed = kind != "report";
+    if fixed
+        && let Ok(cache) = CACHE.lock()
         && let Some(hit) = cache.get(kind)
     {
         return Ok(hit.clone());
@@ -101,7 +122,7 @@ fn generate(kind: &str) -> Result<String, String> {
 
     let jar = client_jar().ok_or_else(|| err_keys::TERRAIN_UNAVAILABLE.to_string())?;
     let (width_px, height_px, sky) = layout(kind);
-    let seed = seed_of(kind);
+    let seed = if fixed { seed_of(kind) } else { random_seed() };
     let engine = WorldGenEngine::from_jar(&jar)?;
 
     // 先探一次最高地形，按目标高度反推每格像素，再按目标宽度反推列数
@@ -160,7 +181,9 @@ fn generate(kind: &str) -> Result<String, String> {
         base64::engine::general_purpose::STANDARD.encode(png)
     );
 
-    if let Ok(mut cache) = CACHE.lock() {
+    if fixed
+        && let Ok(mut cache) = CACHE.lock()
+    {
         cache.insert(kind.to_string(), url.clone());
     }
     Ok(url)
@@ -168,7 +191,8 @@ fn generate(kind: &str) -> Result<String, String> {
 
 /// 取某个用途的地形背景图
 ///
-/// 第一次调用要生成二十来张切片，放阻塞线程池跑；结果按用途缓存。
+/// 第一次调用要生成二十来张切片，放阻塞线程池跑；窗口背景按用途缓存，
+/// `report` 每次重新生成（世界随机），所以报告窗口每打开一次是一张新的底图。
 ///
 /// - `kind`: 用途，窗口 kind 或 `report`
 ///

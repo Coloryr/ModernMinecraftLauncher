@@ -2,7 +2,7 @@
 // 游戏统计窗口：全局汇总 + 按实例与时间段查看每日游玩时间图 + 每实例汇总表
 // 数据来自 Rust 侧 stats_get_data / stats_get_playtime，即内核 game_count::CountObj 快照；
 // 运行中每 5 秒刷新，图表里的今天会跟着本次运行继续长
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -18,11 +18,11 @@ import BaseDatePicker from "../../components/ui/BaseDatePicker.vue";
 import BaseSwitch from "../../components/ui/BaseSwitch.vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import InstanceSelect from "../../components/InstanceSelect.vue";
-import { api, blockRenderCancel, blockRenderStart, getBlockStatus, onBlockRender } from "../../lib/api";
+import { api, blockRenderCancel, blockRenderStart, getBlockList, getBlockStatus, onBlockRender } from "../../lib/api";
 import { accountAvatarUrl } from "../../lib/accountImages";
-import { cachedImageBase } from "../../lib/instanceIconCache";
+import { loadImageBase } from "../../lib/instanceIconCache";
 import { currentAccount, loadAccounts } from "../../lib/accountStore";
-import { t, tErr } from "../../lib/i18n";
+import { locale, t, tErr } from "../../lib/i18n";
 import { commands } from "../../lib/bindings";
 import { showError } from "../../lib/errorDialog";
 import { showToast } from "../../lib/toast";
@@ -194,8 +194,10 @@ interface DistGroup {
   key: string;
   /** 栏目标题，已 t() 好的成品 */
   title: string;
-  /** 栏内各行，按时长降序 */
+  /** 参与分页的已知行，按时长降序 */
   rows: DistRow[];
+  /** 没有记录的那一行，固定在栏底、不参与分页；全都记过时为 null */
+  unknown: DistRow | null;
 }
 
 /** 加载器显示名：ID 取 LoaderType::id，与 add.loader.* 一一对应 */
@@ -233,24 +235,96 @@ function groupInstances(
   return rows;
 }
 
-/** 版本统计三栏：游戏版本 / 加载器 / 加载器版本，口径是全部实例的累计值 */
+/**
+ * 合并栏的显示名：加载器 + 版本
+ *
+ * - `key`: `加载器 ID\0版本号`；空串表示没有记录
+ *
+ * # 返回值
+ *
+ * 形如「Forge 47.2.0」；没有版本号时只有加载器名，没有加载器时是「未知」
+ */
+function loaderVersionLabel(key: string): string {
+  if (!key) return t("winStats.unknown");
+  const [loader, version] = key.split("\u0000");
+  const name = loaderLabel(loader ?? "");
+  return version ? name + " " + version : name;
+}
+
+/**
+ * 把「未知」那一行从列表里摘出来
+ *
+ * 空键是没记录的实例，固定放在栏底：不占列表那十行，也不跟着翻页。
+ *
+ * - `rows`: 汇总结果，已按时长降序
+ *
+ * # 返回值
+ *
+ * `rows` 是参与分页的已知行，`unknown` 是底部那一行（没有时为 null）
+ */
+function splitUnknown(rows: DistRow[]): { rows: DistRow[]; unknown: DistRow | null } {
+  return {
+    rows: rows.filter((row) => row.key !== ""),
+    unknown: rows.find((row) => row.key === "") ?? null,
+  };
+}
+
+/** 版本分布每页的行数，单位行 */
+const DIST_PAGE_SIZE = 10;
+
+/** 版本分布各栏的页码，键是 `DistGroup.key`，从 1 开始 */
+const distPage = reactive<Record<string, number>>({});
+
+/** 版本统计两栏：游戏版本 / 加载器（含版本），口径是全部实例的累计值 */
 const distGroups = computed<DistGroup[]>(() => [
   {
     key: "version",
     title: t("winStats.distVersion"),
-    rows: groupInstances((inst) => inst.version, (key) => key || t("winStats.unknown")),
+    ...splitUnknown(groupInstances((inst) => inst.version, (key) => key || t("winStats.unknown"))),
   },
   {
     key: "loader",
-    title: t("winStats.distLoader"),
-    rows: groupInstances((inst) => inst.loader, loaderLabel),
-  },
-  {
-    key: "loaderVersion",
-    title: t("winStats.distLoaderVersion"),
-    rows: groupInstances((inst) => inst.loaderVersion, (key) => key || t("winStats.unknown")),
+    title: t("winStats.distLoaderVersionMerged"),
+    ...splitUnknown(
+      groupInstances(
+        // 加载器与版本合成一个键：同一个加载器的不同版本算两行
+        (inst) => (inst.loader.trim() ? inst.loader.trim() + "\u0000" + inst.loaderVersion.trim() : ""),
+        loaderVersionLabel,
+      ),
+    ),
   },
 ]);
+
+/** 一栏的总页数，至少一页 */
+function distPages(group: DistGroup): number {
+  return Math.max(1, Math.ceil(group.rows.length / DIST_PAGE_SIZE));
+}
+
+/** 一栏当前在第几页：数据变少时按末页算，不把用户卡在空白页 */
+function distPageOf(group: DistGroup): number {
+  return Math.min(distPage[group.key] ?? 1, distPages(group));
+}
+
+/** 当前页要显示的那十行 */
+function distPageRows(group: DistGroup): DistRow[] {
+  const start = (distPageOf(group) - 1) * DIST_PAGE_SIZE;
+  return group.rows.slice(start, start + DIST_PAGE_SIZE);
+}
+
+/** 一栏共几种：已知行加上底部的未知那一行 */
+function distTotal(group: DistGroup): number {
+  return group.rows.length + (group.unknown ? 1 : 0);
+}
+
+/**
+ * 翻一栏的页
+ *
+ * - `group`: 哪一栏
+ * - `delta`: +1 下一页，-1 上一页
+ */
+function turnDistPage(group: DistGroup, delta: number) {
+  distPage[group.key] = Math.min(distPages(group), Math.max(1, distPageOf(group) + delta));
+}
 
 /** 图表选中的实例；空串表示全部实例 */
 const selectedUuid = ref("");
@@ -1005,6 +1079,26 @@ function groupRange(
   return [...map.values()];
 }
 
+/**
+ * 某一列里真正出现过的分类数
+ *
+ * 空键只是统计桶（实例没有版本 / 加载器快照），不能算成一种版本或加载器。
+ *
+ * - `pick`: 取分类键，与 `groupRange` 用的一样
+ *
+ * # 返回值
+ *
+ * 去重后的非空键个数
+ */
+function distinctOf(pick: (inst: StatsInstanceDto | undefined) => string): number {
+  const set = new Set<string>();
+  for (const row of reportPlaytime.value?.byInstance ?? []) {
+    const key = pick(metaByUuid.value.get(row.uuid)).trim();
+    if (key) set.add(key);
+  }
+  return set.size;
+}
+
 /** 年度报告的内容：口径是选中实例（或全部实例）在这一整年的数据 */
 const reportModel = computed<ReportModel>(() => {
   const play = reportPlaytime.value;
@@ -1037,8 +1131,8 @@ const reportModel = computed<ReportModel>(() => {
     equivalent: t("winStats.reportEquivalent", { days: (total / 86400).toFixed(1) }),
     summary: t("winStats.reportSummary", {
       instances: (play?.byInstance ?? []).length,
-      versions: groupRange((inst) => inst?.version ?? "", (key) => key).length,
-      loaders: groupRange((inst) => inst?.loader ?? "", (key) => key).length,
+      versions: distinctOf((inst) => inst?.version ?? ""),
+      loaders: distinctOf((inst) => inst?.loader ?? ""),
     }),
     stats: [
       { value: String(launches), label: t("winStats.colCount") },
@@ -1077,16 +1171,21 @@ const reportModel = computed<ReportModel>(() => {
       launches: row.count,
     })),
     versions: reportRows(groupRange((inst) => inst?.version ?? "", (key) => key || t("winStats.unknown"))),
-    loaders: reportRows(groupRange((inst) => inst?.loader ?? "", loaderLabel)),
-    loaderVersions: reportRows(
-      groupRange((inst) => inst?.loaderVersion ?? "", (key) => key || t("winStats.unknown")),
+    // 加载器与版本合成一行，和页面上的版本统计同一口径：同一加载器的不同版本算两行
+    loaders: reportRows(
+      groupRange(
+        (inst) => {
+          const loader = inst?.loader?.trim() ?? "";
+          return loader ? loader + "\u0000" + (inst?.loaderVersion?.trim() ?? "") : "";
+        },
+        loaderVersionLabel,
+      ),
     ),
     labels: {
       months: t("winStats.reportMonths"),
       topInstance: t("winStats.reportTopInstances"),
       versions: t("winStats.distVersion"),
-      loaders: t("winStats.distLoader"),
-      loaderVersions: t("winStats.distLoaderVersion"),
+      loaders: t("winStats.distLoaderVersionMerged"),
       share: t("winStats.reportShareLabel"),
       launches: t("winStats.colCount"),
       total: t("winStats.reportTotal"),
@@ -1102,6 +1201,8 @@ const reportModel = computed<ReportModel>(() => {
 
 /** 报告画布：进入子窗口后才存在 */
 const reportCanvas = ref<HTMLCanvasElement | null>(null);
+/** 底图还在 Rust 那边生成：画布上盖一条提示，算完再撤 */
+const reportBackdropLoading = ref(false);
 /** 头图上的两张图，没加载出来时报告用色块兜底 */
 const reportImages = ref<ReportImages>({ launcher: null, avatar: null });
 /** 正在导出 PNG */
@@ -1144,16 +1245,60 @@ const PODIUM_BLOCK_IDS = [
   "minecraft:coal_block",
 ];
 
-/** 卡片装饰用的方块：草方块、两种原木、三种矿石与深板岩，够随机了 */
-const DECOR_BLOCK_IDS = [
+/**
+ * 三张数据小卡右下角固定的那块方块，顺序与卡片一致：
+ * 全年游玩用金块（时间最值钱）、启动次数用红石块（启动信号）、
+ * 有游玩的天数用草方块（玩过的那片世界）。
+ */
+const CARD_BLOCK_IDS = [
+  "minecraft:gold_block",
+  "minecraft:redstone_block",
+  "minecraft:grass_block",
+];
+
+/** 报告里点装饰用的方块池大小：一次只抽这么多，免得开报告时拉几百张图 */
+const DECOR_POOL_SIZE = 96;
+
+/** 全部 1×1 方块的 ID，拉过一次就留着：报告每次打开都取一次列表太重 */
+let decorPoolIds: string[] | null = null;
+
+/** 方块列表拿不到时的兜底装饰方块：宁可少几种，也别一张海报上光秃秃 */
+const DECOR_FALLBACK_IDS = [
   "minecraft:grass_block",
   "minecraft:oak_log",
-  "minecraft:birch_log",
   "minecraft:diamond_ore",
   "minecraft:gold_ore",
-  "minecraft:redstone_ore",
   "minecraft:deepslate",
 ];
+
+/**
+ * 随机挑一批装饰方块
+ *
+ * 池子是方块列表里所有 1×1 的方块：后端只给整块立方体出 2D 平面贴图，台阶、楼梯、
+ * 栅栏这些拼出来的几何没有 2D 面，用 `faces2d` 是否为空就能筛掉它们。
+ * 每次打开报告重新抽一批，不会一直是同几个方块。
+ *
+ * # 返回值
+ *
+ * 最多 DECOR_POOL_SIZE 个方块 ID；方块列表拉不到时为空数组
+ */
+async function pickDecorIds(): Promise<string[]> {
+  if (!decorPoolIds) {
+    try {
+      const list = await getBlockList(locale.value);
+      decorPoolIds = list.filter((item) => item.faces2d.length > 0).map((item) => item.id);
+    } catch {
+      return [];
+    }
+  }
+  // 先打乱整池再取前 N 个：每次打开报告抽到的是不同的一批
+  const ids = [...(decorPoolIds.length > 0 ? decorPoolIds : DECOR_FALLBACK_IDS)];
+  for (let i = ids.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids.slice(0, DECOR_POOL_SIZE);
+}
 
 /**
  * 拉一个方块的立体贴图
@@ -1180,14 +1325,20 @@ async function loadIsoBlockTextures(
 
 /** 拉启动器图标、账户头像与榜单实例的图标，到了再补画一次 */
 async function loadReportImages() {
-  const base = cachedImageBase() ?? "";
+  // 必须现取一次：每个窗口是独立的 webview，缓存只在取过之后才有值；
+  // 报告要是在实例列表渲染之前打开，这里的缓存还是 null，所有方块与图标都会拉空
+  const base = await loadImageBase();
   const version = blockStatus.value?.version ?? "";
   const instances: Record<string, HTMLImageElement | null> = {};
-  // 底图走 Rust 的地形切片；没有客户端 jar 之类的失败就退回程序化那张
+  // 底图走 Rust 的地形切片：报告每次都换一个随机世界，要现算几秒，期间在画布上提示
+  reportBackdropLoading.value = true;
   const backdrop = await commands.settings
     .terrainBg("report")
     .then((url) => loadCanvasImage(url))
-    .catch(() => null);
+    .catch(() => null)
+    .finally(() => {
+      reportBackdropLoading.value = false;
+    });
   const [launcher, avatar, world] = await Promise.all([
     commands.stats.launcherIcon().then(loadCanvasImage).catch(() => null),
     loadCanvasImage(reportAvatarUrl.value),
@@ -1198,24 +1349,32 @@ async function loadReportImages() {
       );
     }),
   ]);
-  const decor = (
-    await Promise.all(DECOR_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)))
-  ).filter((faces): faces is BlockTextures => faces !== null);
+
   const podium = (
     await Promise.all(PODIUM_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)))
   ).filter((faces): faces is BlockTextures => faces !== null);
-  // 卡片装饰与月柱贴预渲染的 3D 图：现拼的等距立方体正面只有半个方框高，比它扁一截
-  const artOf = (id: string) => loadCanvasImage(base ? base + "/block/" + id : "");
-  const decorArt = await Promise.all(DECOR_BLOCK_IDS.map(artOf));
+  // 三张小卡各配一块固定方块；预渲染图优先，缺了再退回现拼的等距立方体
+  const cardDecor = await Promise.all(
+    CARD_BLOCK_IDS.map((id) => loadIsoBlockTextures(id, base, version)),
+  );
+  const cardArt = await Promise.all(
+    CARD_BLOCK_IDS.map((id) => loadCanvasImage(base ? base + "/block/" + id : "")),
+  );
+  // 装饰方块：从全部 1×1 方块里抽一批，只取预渲染的 3D 图（现拼的等距立方体偏扁）
+  const decorArt = await Promise.all(
+    (await pickDecorIds()).map((id) => loadCanvasImage(base ? base + "/block/" + id : "")),
+  );
   reportImages.value = {
     launcher,
     avatar,
     instances,
     world,
     backdrop,
-    decor,
+    decor: [],
     podium,
     decorArt,
+    cardDecor,
+    cardArt,
   };
   paintReport();
 }
@@ -1389,18 +1548,19 @@ onBeforeUnmount(() => {
     :back="reportOpen ? t('winCommon.back') : undefined" body-gutter
     @back="reportOpen = false" @close="$emit('close')">
     <!-- 全局汇总 / 单实例只在标题栏切：一颗图标键，点一下换过去、再点一下换回来。
-         图标画的是"切过去之后"那一边，当前在哪一边看下面的内容（摘要卡 / 表格） -->
+         图标画的是"切过去之后"那一边：单层薄片去单实例，三层叠放去全局；
+         当前在哪一边看下面的内容（摘要卡 / 表格），停在单实例时这颗键另有点亮 -->
     <template v-if="!reportOpen" #head-right>
       <BaseButton size="sm" variant="ghost" class="icon-btn-head stats-view-btn"
         :class="{ 'is-on': view === 'instance' }"
         v-tip="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')"
         :aria-label="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')" @click="toggleView">
-        <GlyphIcon :name="view === 'global' ? 'user' : 'globe'" :size="15" />
+        <GlyphIcon :name="view === 'global' ? 'layer' : 'layers'" :size="15" />
       </BaseButton>
       <!-- 游玩报告：先出预览，确认后再导出 PNG -->
       <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('winStats.report')"
         :aria-label="t('winStats.report')" @click="requestReport">
-        <GlyphIcon name="image" :size="15" />
+        <GlyphIcon name="report" :size="15" />
       </BaseButton>
     </template>
 
@@ -1575,23 +1735,41 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 版本统计：游戏版本 / 加载器 / 加载器版本各一栏，口径是全部实例的累计值 -->
+      <!-- 版本统计：游戏版本 / 加载器（含版本）两栏，口径是全部实例的累计值。
+           列表一页十行；「未知」是没记录的实例，固定钉在栏底，不占那十行、也不参与翻页 -->
       <section v-if="view === 'global'"
-        class="mt-4 grid gap-x-6 gap-y-4 rounded-panel border border-border bg-card p-4 md:grid-cols-3">
+        class="mt-4 grid gap-x-6 gap-y-4 rounded-panel border border-border bg-card p-4 md:grid-cols-2">
         <div v-for="group in distGroups" :key="group.key" class="flex min-w-0 flex-col gap-1.5">
           <h3 class="m-0 flex items-baseline gap-2 text-title font-semibold text-fg">
             {{ group.title }}
-            <span class="text-meta font-normal text-dim">{{ group.rows.length }}</span>
+            <span class="text-meta font-normal text-dim">{{ distTotal(group) }}</span>
           </h3>
           <ul v-if="group.rows.length" class="flex list-none flex-col gap-1">
-            <li v-for="row in group.rows" :key="row.key" class="flex items-center gap-3 text-body">
+            <li v-for="row in distPageRows(group)" :key="row.key" class="flex items-center gap-3 text-body">
               <span class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" :title="row.label">{{
                 row.label }}</span>
               <span class="shrink-0 tabular-nums">{{ hoursShort(row.seconds) }}</span>
               <span class="w-[52px] shrink-0 text-right tabular-nums text-dim">{{ timesOf(row.count) }}</span>
             </li>
           </ul>
-          <p v-else class="m-0 text-meta text-dim">{{ t("winStats.noData") }}</p>
+          <!-- 超过一页才画分页条 -->
+          <div v-if="distPages(group) > 1" class="flex items-center justify-center gap-2">
+            <button type="button" class="page-btn" :disabled="distPageOf(group) <= 1" @click="turnDistPage(group, -1)">
+              {{ t("winStats.prevPage") }}
+            </button>
+            <span class="page-num">{{ distPageOf(group) }} / {{ distPages(group) }}</span>
+            <button type="button" class="page-btn" :disabled="distPageOf(group) >= distPages(group)"
+              @click="turnDistPage(group, 1)">
+              {{ t("winStats.nextPage") }}
+            </button>
+          </div>
+          <!-- 未知固定在最下面：不占列表那十行，也不跟着翻页 -->
+          <div v-if="group.unknown" class="flex items-center gap-3 border-t border-border pt-1.5 text-body text-dim">
+            <span class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{{ group.unknown.label }}</span>
+            <span class="shrink-0 tabular-nums">{{ hoursShort(group.unknown.seconds) }}</span>
+            <span class="w-[52px] shrink-0 text-right tabular-nums">{{ timesOf(group.unknown.count) }}</span>
+          </div>
+          <p v-if="!group.rows.length && !group.unknown" class="m-0 text-meta text-dim">{{ t("winStats.noData") }}</p>
         </div>
       </section>
 
@@ -1660,7 +1838,13 @@ onBeforeUnmount(() => {
           {{ t("winStats.reportExport") }}
         </BaseButton>
       </div>
-      <canvas ref="reportCanvas" class="report-canvas"></canvas>
+      <div class="report-canvas-wrap">
+        <canvas ref="reportCanvas" class="report-canvas"></canvas>
+        <div v-if="reportBackdropLoading" class="report-backdrop-hint" role="status">
+          <span class="report-spinner" aria-hidden="true"></span>
+          {{ t("winStats.reportBackdropLoading") }}
+        </div>
+      </div>
     </div>
 
     <!-- 报告强制要求方块贴图：没渲染过就先渲染，渲染完自动进报告 -->
@@ -1701,6 +1885,47 @@ onBeforeUnmount(() => {
 /* 报告预览：竖版海报按宽度缩放居中，导出读的是画布本身，不受这里影响 */
 .report-page {
   align-items: center;
+}
+
+/* 画布占位：右下角的生成提示要压在它上面，所以这里当定位基准 */
+.report-canvas-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+/* 底图生成中的提示：浮在海报顶部，不挡住导出按钮 */
+.report-backdrop-hint {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-modal);
+  color: var(--text-dim);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.report-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: report-spin 0.9s linear infinite;
+}
+
+@keyframes report-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .report-canvas {

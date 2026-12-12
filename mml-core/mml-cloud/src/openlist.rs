@@ -621,11 +621,21 @@ impl Client {
     /// - `path`: 以 `/` 开头的文件路径
     /// - `password`: 路径密码，没有时为空串
     /// - `root`: 保存根目录，实际落在 `root/<uuid>/<文件名>`
+    /// - `on_progress`: 进度回调，参数是（已接收字节，总字节）；总字节未知时为 0
     ///
     /// # 返回值
     ///
     /// 本地路径、文件名与是否压缩包。
-    pub async fn download(&self, path: &str, password: &str, root: &Path) -> Result<Downloaded> {
+    pub async fn download<F>(
+        &self,
+        path: &str,
+        password: &str,
+        root: &Path,
+        mut on_progress: F,
+    ) -> Result<Downloaded>
+    where
+        F: FnMut(u64, u64),
+    {
         let path = normalize_path(path);
         let value = self
             .call("fs/get", json!({"path": path, "password": password}))
@@ -677,7 +687,12 @@ impl Client {
             })?;
         use tokio::io::AsyncWriteExt;
         let mut response = response;
+        // 服务器没给长度时总字节是 0，调用方按"未知长度"处理
+        let total = response.content_length().unwrap_or(0);
+        let mut received = 0u64;
         while let Some(chunk) = response.chunk().await.map_err(network)? {
+            received += chunk.len() as u64;
+            on_progress(received, total);
             file.write_all(&chunk).await.map_err(|error| Error {
                 key: "err.openlistIo",
                 detail: error.to_string(),

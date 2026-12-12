@@ -282,6 +282,18 @@ function kindLabel(value: string): string {
       : t("winSettings.cloudKindMml");
 }
 
+/**
+ * 打开文件源窗口，并预选这一台服务器 / 账户
+ *
+ * 窗口默认落在第一项（OpenList 排在 OneDrive 前面），不带参数时点 OneDrive 也会进 OpenList。
+ *
+ * - `server`: 列表里的那一项
+ */
+function openFileSource(server: CloudServerDto) {
+  const prefix = server.kind === "onedrive" ? "od" : "ol";
+  void openWindow("openlist", { source: prefix + ":" + server.id });
+}
+
 /** 列表第二行：MML / OpenList 显示地址，OneDrive 显示邮箱 */
 function detailOf(server: CloudServerDto): string {
   if (server.kind === "onedrive") return server.email;
@@ -343,7 +355,7 @@ onDeactivated(() => {
         </div>
         <button v-if="server.kind !== 'mml'" class="ui-btn-icon" :disabled="busy"
           v-tip="t('winSettings.openlistBrowse')" :aria-label="t('winSettings.openlistBrowse')"
-          @click="openWindow('openlist')">
+          @click="openFileSource(server)">
           <GlyphIcon name="folder" :size="15" />
         </button>
         <button class="ui-btn-icon" :disabled="busy" v-tip="t('winSettings.cloudRemove')"

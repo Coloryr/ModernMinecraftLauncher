@@ -46,7 +46,14 @@ fn main() {
     let backdrop = render_backdrop(&jar, &block2d).expect("渲染底图失败");
     println!("底图 {} 字节", backdrop.len());
 
-    let state = std::sync::Arc::new(State { block2d, block3d, backdrop });
+    let blocks = cube_blocks(&block2d);
+    println!("1×1 方块 {} 个", blocks.count);
+    let state = std::sync::Arc::new(State {
+        block2d,
+        block3d,
+        backdrop,
+        blocks: blocks.json,
+    });
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("端口被占用");
     println!("图片源已就绪: http://127.0.0.1:{port}/");
     for stream in listener.incoming().flatten() {
@@ -63,6 +70,58 @@ struct State {
     block3d: PathBuf,
     /// 预算好的底图 PNG
     backdrop: Vec<u8>,
+    /// 全部 1×1 方块的 id（JSON 数组），`/blocks` 用
+    blocks: Vec<u8>,
+}
+
+/// 全部 1×1 方块的 id：给 `/blocks` 用
+struct CubeBlocks {
+    /// 方块个数
+    count: usize,
+    /// JSON 数组
+    json: Vec<u8>,
+}
+
+/// 扫出全部 1×1 方块的 id
+///
+/// 后端只给整块立方体出 2D 面：block2d 里的 `<id>_2d_top.png` 正好就是这个集合，
+/// 台阶、楼梯、栅栏这类拼出来的几何没有这张图。
+///
+/// # 返回值
+///
+/// 见 [`CubeBlocks`]
+fn cube_blocks(block2d: &Path) -> CubeBlocks {
+    let mut ids: Vec<String> = std::fs::read_dir(block2d)
+        .map(|items| {
+            items
+                .flatten()
+                .filter_map(|entry| {
+                    let name = entry.file_name();
+                    let name = name.to_str()?;
+                    let base = name
+                        .strip_prefix("minecraft_")?
+                        .strip_suffix("_2d_top.png")?;
+                    Some(base.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    ids.dedup();
+    let mut json = String::from("[");
+    for (index, id) in ids.iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        json.push('"');
+        json.push_str(id);
+        json.push('"');
+    }
+    json.push(']');
+    CubeBlocks {
+        count: ids.len(),
+        json: json.into_bytes(),
+    }
 }
 
 /// 运行目录：与桌面壳 debug 构建取的一致
@@ -135,20 +194,21 @@ fn block3d_dir(run_dir: &Path) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mml-tex-draw/tests/out/block")
 }
 
-/// 用途对应的世界种子，与 `seed_of(kind)` 同一套哈希
-fn seed_of(kind: &str) -> i64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in kind.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    (hash & 0x7fff_ffff_ffff_ffff) as i64
+/// 报告底图的随机种子：每次起服务换一个世界，与桌面壳的 `random_seed` 同一套取法
+fn random_seed() -> i64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or(0);
+    (nanos as u64 & 0x7fff_ffff_ffff_ffff) as i64
 }
 
 /// 渲染报告底图，参数与 `settings_terrain_bg("report")` 一致
 fn render_backdrop(jar: &Path, block2d: &Path) -> Result<Vec<u8>, String> {
     let engine = WorldGenEngine::from_jar(jar)?;
-    let seed = seed_of("report");
+    // 与桌面壳一致：报告底图每次换一个随机世界
+    let seed = random_seed();
+    println!("底图种子: {seed}");
     let probe = engine.generate_slice(&SliceConfig {
         seed,
         start_x: 0,
@@ -214,6 +274,7 @@ fn serve(mut stream: TcpStream, state: &State) {
     let body = match path.as_str() {
         "/health" => Some(("text/plain; charset=utf-8", b"ok".to_vec())),
         "/backdrop.png" => Some(("image/png", state.backdrop.clone())),
+        "/blocks" => Some(("application/json; charset=utf-8", state.blocks.clone())),
         "/launcher.png" => {
             let icon = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../mml-gui/src-tauri/icons/128x128.png");

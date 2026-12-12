@@ -95,7 +95,8 @@ pub use minecraft_dto::{
     MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto, MinecraftVersionDto,
 };
 pub use openlist_dto::{
-    OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto, OpenListServerDto,
+    FileSourceProgressDto, OpenListDownloadDto, OpenListListDto, OpenListNodeDto,
+    OpenListRecordDto, OpenListServerDto,
 };
 pub use motd_dto::{MotdDto, MotdSegmentDto};
 pub use resource_dto::{

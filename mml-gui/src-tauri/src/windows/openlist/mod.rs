@@ -2,17 +2,23 @@
 //!
 //! 浏览目录与下载单文件，另外维护 `/mml/instances.json` 的实例列表；完整云同步不在这里。
 
+use std::time::{Duration, Instant};
+
 use mml_cloud::openlist::{Client, Server};
+use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 
 use crate::{
     config::cloud,
     dtos::openlist_dto::{
-        OpenListDownloadDto, OpenListListDto, OpenListNodeDto, OpenListRecordDto,
-        OpenListServerDto,
+        FileSourceProgressDto, OpenListDownloadDto, OpenListListDto, OpenListNodeDto,
+        OpenListRecordDto, OpenListServerDto,
     },
-    err_keys,
+    err_keys, listens,
 };
+
+/// 下载进度事件的最短间隔
+const PROGRESS_GAP: Duration = Duration::from_millis(80);
 
 fn server_of(id: &str) -> Result<Server, String> {
     let id = Uuid::parse_str(id).map_err(|_| err_keys::UUID.to_string())?;
@@ -29,6 +35,35 @@ fn client(server: Server) -> Result<Client, String> {
 /// 把核心错误转成界面错误键；网络异常只保留键，不把密钥带进前端。
 fn error_key(error: mml_cloud::Error) -> String {
     error.key.to_string()
+}
+
+/// 文件源下载进度：前端据此画进度条
+///
+/// - `app`: 应用句柄
+/// - `dto`: 已接收字节与总字节
+#[gui_macros::emit]
+pub fn emit_file_source_progress(app: &AppHandle, dto: FileSourceProgressDto) {
+    let _ = app.emit(listens::FILE_SOURCE_PROGRESS, dto);
+}
+
+/// 下载进度回调：按 [`PROGRESS_GAP`] 节流，最后一帧一定发
+///
+/// - `app`: 应用句柄
+///
+/// # 返回值
+///
+/// 可直接交给 `Client::download` 的闭包
+pub(crate) fn progress_hook(app: AppHandle) -> impl FnMut(u64, u64) {
+    let mut last = Instant::now() - PROGRESS_GAP;
+    move |received, total| {
+        // 已收满说明这条流到头了，最后一帧不能被节流丢掉
+        let done = total > 0 && received >= total;
+        if !done && last.elapsed() < PROGRESS_GAP {
+            return;
+        }
+        last = Instant::now();
+        emit_file_source_progress(&app, FileSourceProgressDto { received, total });
+    }
 }
 
 fn server_dto(server: &Server) -> OpenListServerDto {
@@ -249,6 +284,7 @@ pub async fn openlist_list(
 #[gui_macros::ipc_group("openlist")]
 #[gui_macros::command]
 pub async fn openlist_download(
+    app: AppHandle,
     server_id: String,
     path: String,
     password: String,
@@ -257,7 +293,7 @@ pub async fn openlist_download(
     let api = client(server)?;
     let root = std::env::temp_dir().join("mml-openlist");
     let file = api
-        .download(&path, &password, &root)
+        .download(&path, &password, &root, progress_hook(app))
         .await
         .map_err(error_key)?;
     Ok(OpenListDownloadDto {

@@ -30,6 +30,11 @@ export type OpenListListDto = {
   nodes: OpenListNodeDto[],
 };
 
+export type FileSourceProgressDto = {
+  received: number,
+  total: number,
+};
+
 export type OpenListDownloadDto = {
   path: string,
   name: string,
