@@ -191,6 +191,15 @@
   /* 左侧分类栏宽度：资源管理的 .cat-nav 与方块列表的 .cat-rail 共用这一个值。
      两个窗口经常并排看，两边宽度必须一致 */
   --rail-w: 168px;
+
+  /* 新闻分类标签：色相按分类名现算（组件只给 --tag-h），
+     饱和度 / 亮度 / 透明度按主题定档，亮色那份在下面覆盖。
+     暗色取偏亮的字色，亮色反过来压深，免得浅底上看不清 */
+  --tag-sat: 65%;
+  --tag-light: 55%;
+  --tag-alpha: 0.16;
+  --tag-ink-sat: 75%;
+  --tag-ink-light: 70%;
 }
 
 [data-theme="Light"] {
@@ -206,6 +215,13 @@
 
   --text: #1d2229;
   --text-dim: #6a7480;
+
+  /* 新闻分类标签：底色用更深的色相叠一层淡底，字色压到 30% 亮度才在白底上看得清 */
+  --tag-sat: 70%;
+  --tag-light: 45%;
+  --tag-alpha: 0.14;
+  --tag-ink-sat: 65%;
+  --tag-ink-light: 30%;
 
   /* 下拉框箭头：同暗色那份，只换成本主题的 --text-dim */
   --select-arrow: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a7480' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");

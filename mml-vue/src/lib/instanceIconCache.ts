@@ -14,6 +14,27 @@ export const loadedIconUrls = new Set<string>();
 export const loadedIconUuids = new Set<string>();
 /** 已取到的 Blob URL，重建时直接画缓存 */
 export const iconObjectUrls = new Map<string, string>();
+/** 每个实例当前那张图对应的地址；换图时用它回收上一张的 Blob URL */
+const iconLinks = new Map<string, string>();
+
+/**
+ * 记住实例当前用的地址，换图时把上一张的 Blob URL 回收掉
+ *
+ * 不回收的话每改一次图标就多留一份 Blob 与一条失效地址，窗口开久了会一直涨。
+ *
+ * - `uuid`: 实例 uuid
+ * - `link`: 这张图当前的协议地址
+ */
+function adoptLink(uuid: string, link: string) {
+  const previous = iconLinks.get(uuid);
+  if (previous === link) return;
+  iconLinks.set(uuid, link);
+  if (!previous) return;
+  const url = iconObjectUrls.get(previous);
+  if (url) URL.revokeObjectURL(url);
+  iconObjectUrls.delete(previous);
+  loadedIconUrls.delete(previous);
+}
 
 /** 取当前缓存的前缀；没取过为 null */
 export function cachedImageBase(): string | null {
@@ -53,16 +74,23 @@ export function preloadInstanceIcons(uuids: string[]) {
       image.onload = () => {
         loadedIconUrls.add(link);
         loadedIconUuids.add(uuid);
-        cacheIconBlob(link);
+        cacheIconBlob(link, uuid);
       };
       image.src = link;
     }
   });
 }
 
-/** 把协议地址取成 Blob URL，供下一次重建直接使用 */
-export function cacheIconBlob(link: string) {
-  if (!link || iconObjectUrls.has(link)) return;
+/**
+ * 把协议地址取成 Blob URL，供下一次重建直接使用
+ *
+ * - `link`: 协议地址，带 `?v=` 版本参数
+ * - `uuid`: 实例 uuid，用来回收这个实例上一张图的 Blob
+ */
+export function cacheIconBlob(link: string, uuid: string) {
+  if (!link) return;
+  adoptLink(uuid, link);
+  if (iconObjectUrls.has(link)) return;
   fetch(link)
     .then((response) => {
       // 没有图标的实例回的是 400：这种响应体是空的，存成 Blob 也画不出图，
@@ -73,6 +101,8 @@ export function cacheIconBlob(link: string) {
     })
     .then((blob) => {
       if (!blob || blob.size === 0) return;
+      // 取的过程中又换了图：这份已经不是当前那张，存下来没人用还占着不放
+      if (iconLinks.get(uuid) !== link) return;
       if (!iconObjectUrls.has(link)) iconObjectUrls.set(link, URL.createObjectURL(blob));
     })
     .catch(() => {

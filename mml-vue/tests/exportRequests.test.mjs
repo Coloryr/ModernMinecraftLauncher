@@ -28,7 +28,7 @@ function modFixture(save = async () => "mods.txt") {
   const state = { props: { uuid: "a", selectedIds: ["one"] }, format: ref("txt"), fields: ref(["name", "file"]), onlySelected: ref(true), busy: ref(false) };
   const context = { ...state, dialogModule: Promise.resolve({ save }),
     commands: { resource: { exportMods: async (...args) => { calls.push(args); return 1; } } },
-    showToast: (text) => messages.push(text), t: (key) => key, tErr: String, emit: (event) => closed.push(event) };
+    showToast: (text) => messages.push(text), showError: (text) => messages.push(text), t: (key) => key, tErr: String, emit: (event) => closed.push(event) };
   return { ...state, calls, messages, closed, saveList: functions("windows/resource/parts/mod/ModExportModal.vue", ["saveList"], context) };
 }
 
@@ -74,7 +74,7 @@ test("实例信息在加载对话框模块前固定目标，不跟随后续切�
   const busy = ref(false);
   const saveInfo = functions("windows/export/parts/InfoExportButton.vue", ["saveInfo"], {
     props, busy, dialogModule: module.promise, commands: { export: { generateInfo: async (...args) => calls.push(args) } },
-    showToast() {}, t: (key) => key, tErr: String,
+    showToast() {}, showError() {}, t: (key) => key, tErr: String,
   });
   const saving = saveInfo();
   props.uuid = "b";
@@ -103,7 +103,7 @@ function packFixture(save) {
   const busy = computed(() => state.preparing.value || state.progress.value?.state === "running");
   const startExport = functions("windows/export/ExportWindow.vue", ["startExport", "picksOf", "filePicks"], {
     ...state, serverOptions, busy, inTauri: true, dialogModule: Promise.resolve({ save }), loadCustomAssets: async () => {},
-    api: { runExport: async (...args) => calls.push(args) }, showToast: (e) => errors.push(e), t: (key) => key, tErr: String,
+    api: { runExport: async (...args) => calls.push(args) }, showToast: (e) => errors.push(e), showError: (e) => errors.push(e), t: (key) => key, tErr: String,
   });
   return { ...state, calls, errors, startExport };
 }

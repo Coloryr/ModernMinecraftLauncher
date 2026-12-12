@@ -28,7 +28,7 @@ function editor(overrides = {}) {
     // 打开文件时会清掉上一次「查找实体 / 方块」留下的定位目标
     mcaTarget: ref(null),
     listConfigFiles: async () => [], readConfigFile: async () => ({ text: "second", sha1: "new-hash" }),
-    showToast: () => {}, t: (key) => key, tErr: (error) => String(error),
+    showToast: () => {}, showError: () => {}, t: (key) => key, tErr: (error) => String(error),
     applyHunks, diffLines, joinLines, splitLines,
     ...overrides,
   };
@@ -185,6 +185,7 @@ test("旧文件读失败不清掉新请求的 loading，刷新也使旧响应失
   const e = editor({
     readConfigFile: () => new Promise((resolve, reject) => reads.push({ resolve, reject })),
     showToast: (message) => toasts.push(message),
+    showError: (message) => toasts.push(message),
   });
   e.state.text.value = e.state.origin.value;
   const first = e.open({ name: "slow.json", fileType: "json" });

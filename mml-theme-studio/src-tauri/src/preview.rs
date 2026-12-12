@@ -43,6 +43,7 @@ pub const WINDOW_KINDS: &[&str] = &[
     "add_resource",
     "collect",
     "download",
+    "downloaded_resources",
     "java_download",
     "block",
     "log",
@@ -50,6 +51,8 @@ pub const WINDOW_KINDS: &[&str] = &[
     "config",
     "server_pack",
     "server_instance",
+    "cloud",
+    "openlist",
 ];
 
 /// 预览可选的窗口及启动器里的最小客户区尺寸
@@ -77,6 +80,9 @@ pub fn min_size_of_kind(kind: &str) -> WindowMinSize {
         "config" => WindowMinSize::new(820.0, 560.0),
         "server_pack" => WindowMinSize::new(640.0, 420.0),
         "server_instance" => WindowMinSize::new(860.0, 500.0),
+        "cloud" => WindowMinSize::new(880.0, 600.0),
+        "openlist" => WindowMinSize::new(780.0, 520.0),
+        "downloaded_resources" => WindowMinSize::new(980.0, 600.0),
         // 启动器的通用窗口下限
         _ => WindowMinSize::new(640.0, 480.0),
     }

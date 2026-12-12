@@ -3235,32 +3235,10 @@ export function enableResourcepack(uuid: string, file: string): Promise<void> {
  * - `renderdoc`: 是否用 RenderDoc 启动
  * - `nsight`: 是否用本机安装的 Nsight Graphics 启动
  * - `jvmDebug`: JVM 远程调试端口；不给就不加 JDWP 参数
+ *
+ * 与 `api.launchGame` 是同一个实现，具名版本给不经过 api 对象的调用方
  */
-export function launchGame(
-  uuid: string,
-  world?: string,
-  force?: boolean,
-  autoSave?: boolean,
-  serverPack?: "update" | "skip",
-  serverPackSkip?: string[],
-  runCommands?: boolean,
-  renderdoc?: boolean,
-  nsight?: boolean,
-  jvmDebug?: number,
-): Promise<void> {
-  return commands.main.launchGame(
-    uuid,
-    world ?? null,
-    force ?? null,
-    autoSave ?? null,
-    serverPack ?? null,
-    serverPackSkip ?? null,
-    runCommands ?? null,
-    renderdoc ?? null,
-    nsight ?? null,
-    jvmDebug ?? null,
-  );
-}
+export const launchGame = api.launchGame;
 
 /**
  * 取消正在启动中的实例
@@ -3271,9 +3249,7 @@ export function launchGame(
  *
  * 已发出取消返回 `true`；进程已经起来或不在启动中返回 `false`
  */
-export function cancelLaunch(uuid: string): Promise<boolean> {
-  return commands.main.cancelLaunch(uuid);
-}
+export const cancelLaunch = api.cancelLaunch;
 
 /**
  * 取实例配置的自动进入存档，启动前弹窗确认用
@@ -3284,9 +3260,7 @@ export function cancelLaunch(uuid: string): Promise<boolean> {
  *
  * 需要确认时返回目录名与显示名；没配、提醒已关、版本不支持或存档不在了返回 null
  */
-export function autoSaveTarget(uuid: string): Promise<AutoSaveTargetDto | null> {
-  return commands.main.autoSaveTarget(uuid);
-}
+export const autoSaveTarget = api.autoSaveTarget;
 
 /**
  * 禁用材质包，上面那条的反向操作，口径见 `enableResourcepack`
@@ -3554,11 +3528,9 @@ export function listServers(uuid: string): Promise<ServerItemDto[]> {
  *
  * MOTD 查询结果；连不上或无数据时 `state` 为对应失败态
  *
- * 与 `api.getMotd` 是同一个命令，资源窗口的服务器列表用的是这个具名版本
+ * 与 `api.getMotd` 是同一个实现，资源窗口的服务器列表用的是这个具名版本
  */
-export function getMotd(address: string): Promise<MotdDto> {
-  return commands.main.getMotd(address);
-}
+export const getMotd = api.getMotd;
 
 /**
  * 添加服务器

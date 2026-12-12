@@ -76,8 +76,34 @@ jobs:
             echo "发版标签 ${GITHUB_REF_NAME}，版本 ${version}。"
           fi
 
+  # 前端检查：lint / 单元测试 / 类型检查。发版前先过这一关，别让红的测试随包发出去
+  check-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: 设置 Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mml-vue/package-lock.json
+      - name: 安装依赖
+        working-directory: mml-vue
+        run: npm ci
+      - name: 代码检查
+        working-directory: mml-vue
+        run: npm run lint
+      - name: 单元测试
+        working-directory: mml-vue
+        run: npm test
+      - name: 类型检查
+        working-directory: mml-vue
+        run: npx vue-tsc --noEmit
+
   build-windows:
-    needs: check-version
+    needs: [check-version, check-frontend]
     env:
       MML_VERSION: ${{ needs.check-version.outputs.version }}
       MML_FEATURES: ${{ needs.check-version.outputs.features }}
@@ -142,7 +168,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    needs: check-version
+    needs: [check-version, check-frontend]
     env:
       MML_VERSION: ${{ needs.check-version.outputs.version }}
       MML_FEATURES: ${{ needs.check-version.outputs.features }}
@@ -279,7 +305,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
-    needs: check-version
+    needs: [check-version, check-frontend]
     env:
       MML_VERSION: ${{ needs.check-version.outputs.version }}
       MML_FEATURES: ${{ needs.check-version.outputs.features }}

@@ -60,7 +60,7 @@ function syncSrc() {
   }
   src.value = iconObjectUrls.get(link) ?? link;
   // 首次取前缀后就开始存 Blob，别等到图片 load 完才准备
-  cacheIconBlob(link);
+  cacheIconBlob(link, props.uuid);
   if (loadedIconUrls.has(link) || loadedIconUuids.has(props.uuid)) loaded.value = true;
 }
 
@@ -77,7 +77,7 @@ function onLoad() {
     loadedIconUrls.add(url.value);
     loadedIconUuids.add(props.uuid);
     // 首屏加载完后把图片存成 Blob URL，占满 / 收回重建时直接画它
-    cacheIconBlob(url.value);
+    cacheIconBlob(url.value, props.uuid);
   }
   loaded.value = true;
 }

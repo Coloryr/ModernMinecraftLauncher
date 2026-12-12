@@ -1,7 +1,7 @@
 # ColorMC 迁移测试样本
 
 这是**真实的 ColorMC 工作目录**（Windows / Debug 构建）裁出来的一份，供迁移功能
-（`src/windows/colormc.rs`）的用例使用 —— 与 `mml-core/mml-game/tests/packs/` 里的真实启动器
+（`src/windows/colormc/`）的用例使用 —— 与 `mml-core/mml-game/tests/packs/` 里的真实启动器
 导出包同一个路数：**格式对不对用真数据验**，不靠自己编一份可能走样的。
 
 来源：`<ColorMC 仓库>\src\ColorMC.Launcher\bin\Debug\net10.0\colormc\`
@@ -56,7 +56,7 @@
 
 ## 用法
 
-用例在 `src/windows/colormc.rs` 的 `#[cfg(test)]` 模块里，模块路径含 `colormc`，按它过滤即可：
+用例在 `src/windows/colormc/` 的 `#[cfg(test)]` 模块里，模块路径含 `colormc`，按它过滤即可：
 
 ```bash
 # 仓库根目录

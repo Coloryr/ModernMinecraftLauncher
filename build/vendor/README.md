@@ -5,7 +5,7 @@
 
 | 目录 | 来源 | 产物 | 调用方 |
 | --- | --- | --- | --- |
-| `tauri-plugin-decoration/prepare.ps1` / `.sh` | GitHub `oovz/tauri-plugin-decoration` 固定 commit | `target/vendor/tauri-plugin-decoration` | `check`、`build/*`、`mml-gui/tauri.*`、CI |
+| `tauri-plugin-decoration/prepare.ps1` / `.sh` | GitHub `oovz/tauri-plugin-decoration` 固定 commit | `target/vendor/tauri-plugin-decoration` | `build/init.*`、`build/build-*`、`mml-gui/tauri.*`、CI |
 | `sdl3-src/prepare.mjs` | crates.io `sdl3-src-<ver>`（优先用本机 registry 缓存，否则下载并校验 checksum） | `target/vendor/sdl3-src` | 同上 |
 
 cargo 在**解析依赖图时**就要读这些路径下的 `Cargo.toml`，早于任何构建脚本，所以上面的入口都

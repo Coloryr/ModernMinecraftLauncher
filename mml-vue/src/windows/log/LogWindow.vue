@@ -38,6 +38,7 @@ import { familyInstanceFromLabel, targetLogBottom, targetLogFile, targetUuid } f
 import { crashTimeOf, latestCrash } from "../../lib/crash";
 import { launchGame } from "../../lib/launch";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
+import { useInstanceChange } from "../../composables/useInstanceChange";
 import { usePageActive } from "../../lib/pageActive";
 import type { CrashAnalysisDto, InstanceInfoDto, LogLine, LogSettingDto, StateEvent } from "../../lib/bindings";
 import { uniq } from "../../lib/util";
@@ -586,6 +587,17 @@ async function syncInstance(applyParams = false) {
 
 // 单窗口模式：本页被 KeepAlive 缓存，切回时补一次数据；只刷新当前来源，不重放打开参数
 useWindowRefresh(() => syncInstance(false));
+
+// 实例在别处被改名 / 删掉：只更这里记的实例，不重放打开参数，也不打断正在跟的日志
+useInstanceChange(async (type) => {
+  if (type !== "edit" && type !== "remove") return;
+  try {
+    const list = await api.getInstances();
+    instance.value = list.find((item) => item.uuid === lockedUuid.value) ?? null;
+  } catch {
+    // 重拉失败就维持旧名字，切回窗口时还会再读一次
+  }
+});
 
 // 单窗口模式：已停在本页时再开另一个实例就是换锁定对象 —— 会走这里。
 // 来源先清空（file 的 watch 会先拉一遍，syncInstance 再整补一次，读同一份数据幂等），

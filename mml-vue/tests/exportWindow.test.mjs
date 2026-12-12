@@ -47,7 +47,7 @@ function fixture(api) {
   const context = { ...refs, showModsTab, filePickCache: new Map(),
     api: { getExportInfo: async () => null, listExportDir: async () => [], listExportInstanceDir: async () => [], ...api },
     DEFAULT_SKIP: new Set(["logs", "crash-reports"]), MMC_SKIP: new Set(["game.json", "icon.png"]), GAME_DIR: ".minecraft",
-    showToast: (e) => errors.push(e), tErr: String };
+    showToast: (e) => errors.push(e), showError: (e) => errors.push(e), tErr: String };
   const actions = new Function(...Object.keys(context), `${js}\nreturn { loadInfo, reseedFilePicks, changeFileFormat, toggleFile };`)(...Object.values(context));
   function setFormat(next) {
     const previous = refs.pack.value;

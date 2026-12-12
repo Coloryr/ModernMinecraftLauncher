@@ -7,12 +7,22 @@ import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import NumberStepper from "../../../components/ui/NumberStepper.vue";
 import SegmentedTabs from "../../../components/ui/SegmentedTabs.vue";
 import { t } from "../../../lib/i18n";
+import { useRowKeys } from "../../../composables/useRowKeys";
 import { ServerInstanceKey } from "../context";
 import type { OnceEntry } from "../useServerInstance";
 
 const ctx = inject(ServerInstanceKey);
 if (!ctx) throw new Error("server instance context missing");
 const { updateOnce, busy, pickOnceFile, pickOnceLocalFile, addOnceEntry, removeOnceEntry } = ctx;
+
+/** 一次更新的条目也可编辑，行 key 不能用索引，见 useRowKeys */
+const { keys: onceKeys, drop: dropOnceKey } = useRowKeys(updateOnce);
+
+/** 删掉一条，同时把它的行 key 去掉；新增走 addOnceEntry，key 由长度对齐补上 */
+function removeEntry(index: number) {
+  removeOnceEntry(index);
+  dropOnceKey(index);
+}
 
 /** 添加文件时的内容来源 */
 const modeOptions = computed(() => [
@@ -47,7 +57,7 @@ function setArchive(entry: OnceEntry, on: boolean) {
       <p class="page-hint">{{ t("serverInstance.secOnceHint") }}</p>
 
       <!-- 一条一张卡：第一行是动作、路径、轮次与开关，第二行是内容来源或校验哈希 -->
-      <div v-for="(entry, index) in updateOnce" :key="index" class="si-once-card">
+      <div v-for="(entry, index) in updateOnce" :key="onceKeys[index]" class="si-once-card">
         <div class="si-once-head">
           <select v-model="entry.action" class="field-select si-once-action" :disabled="busy">
             <option value="add">{{ t("serverInstance.customAdd") }}</option>
@@ -74,7 +84,7 @@ function setArchive(entry: OnceEntry, on: boolean) {
             {{ t("serverInstance.colOptional") }}
           </label>
           <button class="si-remove" :disabled="busy" v-tip="t('serverInstance.remove')"
-            :aria-label="t('serverInstance.remove')" @click="removeOnceEntry(index)">
+            :aria-label="t('serverInstance.remove')" @click="removeEntry(index)">
             <GlyphIcon name="trash" :size="14" />
           </button>
         </div>

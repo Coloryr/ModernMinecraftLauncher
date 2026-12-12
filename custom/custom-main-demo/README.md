@@ -112,6 +112,7 @@ src/
 ├── bridge.ts       window.mml → mml-ipc 的命令 / 事件封装
 ├── entry.ts        注册 __mmlHomePages 回调
 ├── style.css       主页样式（构建时被限定在 .mml-home 内）
+├── theme.css       Tailwind 入口（@import mml-vue/tailwind.css）
 ├── theme.json      包清单（type 为 home），打包时复制到包根
 └── vite-env.d.ts   Vite 类型
 scripts/pack.mjs    把 dist-theme 与 src/theme.json 打成 zip

@@ -9,6 +9,8 @@ M²L 启动器的前端界面（Vue 3 + Vite + TypeScript）。构建产物由 `
 npm install
 npm run dev      # http://localhost:1420（与 mml-gui 的 devUrl 一致，端口被占用会直接失败）
 npm run build    # vue-tsc --noEmit && vite build → dist/
+npm run lint     # ESLint（0 error 是硬要求）
+npm test         # 单元测试（node --test，纯 Node，不需要浏览器）
 npm run shots    # 用假数据把所有窗口渲染成 PNG，见 scripts/screenshot/
 ```
 
@@ -34,8 +36,11 @@ http://localhost:1420/?window=settings
 | `src/windows/<kind>/` | 各窗口页面；复杂窗口再分 `parts/`、`composables/`、`views/`、`modes/` |
 | `src/components/` | 跨窗口通用组件；`src/components/ui/` 是基础控件（按钮 / 开关 / 弹窗 / 骨架屏等） |
 | `src/lib/` | 命令包装（`api.ts`）、`bindings.ts`、`i18n/`、`theme.ts`、`storage.ts`、`toast.ts`、`customHomeBridge.ts` 等 |
-| `src/composables/` | 通用组合式函数（拖拽、多选、文件拖放、事件退订等） |
-| `src/styles/` | 全局样式与主题变量 |
+| `src/composables/` | 通用组合式函数（拖拽、多选、文件拖放、事件退订、行 key 等） |
+| `src/styles/` | 全局样式：`themes.css`（主题变量）、`controls.css`（控件外观）、Tailwind 入口与 token 映射、各域 `parts/` |
+| `src/generated/` | `gen-ui` 生成的控件清单与样式出口，经 `mml-vue/ui-kit*` 暴露给自定义主题 |
+| `scripts/` | `gen-ui.ts`（生成 `src/generated/`）、`gen-icons.ts`、`gen-monaco-nls.ts`、`screenshot/`（整页截图） |
+| `tests/` | `node --test` 用例：请求竞态、配置编辑器、文本差异、虚拟滚动等 |
 
 ## IPC 契约：来自 mml-ipc
 
@@ -67,5 +72,9 @@ cd ../mml-gui && cargo check --manifest-path src-tauri/Cargo.toml
 - 自定义主页面走 iframe + `src/lib/customHomeBridge.ts` 的 `postMessage` 桥接，
   事件有白名单限制。
 - 样式：全局在 `src/styles/`（主题变量 / 控件外观 / 毛玻璃表），窗口自己的排版留在窗口 css。
-  Tailwind 只出工具类，入口是 `src/styles/tailwind.css`，也作为 `mml-vue/tailwind.css`
-  暴露给主题工程；token 映射在 `src/styles/tailwind-tokens.css`，颜色一律指回主题变量。
+  Tailwind 只出工具类：启动器自己用 `src/styles/tailwind.css`，给自定义主题的入口是
+  `src/styles/tailwind-theme.css`（不带 `@source`，扫描范围交给主题工程），两者都引
+  `src/styles/tailwind-tokens.css` 的 token 映射，颜色一律指回主题变量。`package.json` 的
+  `./tailwind.css` 出口指向 `tailwind-theme.css`，所以主题工程里 `@import "mml-vue/tailwind.css"`
+  拿到的是不带 `@source` 的那份。
+- 改控件后重跑 `node scripts/gen-ui.ts`（`npm run gen`），`src/generated/` 与 `mml-vue/ui-kit*` 一起更新。

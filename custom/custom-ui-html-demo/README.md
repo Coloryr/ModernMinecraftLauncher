@@ -126,8 +126,8 @@ zip 根目录：
 
 - `window.mml` 只在启动器里存在；直接打开页面或在开发参数下预览时没有，必须自己兜底；
 - 命令名与参数用 Rust 侧的命令名，如 `main_launch_game` 的 `{ uuid, world, force, autoSave }`；
-- 事件只放行 `launch-state` / `launch-error` / `game-exit` / `game-log` / `instance-change`；
+- 事件只放行 `launch-state` / `launch-error` / `game-exit` / `game-log` / `instance-change` / `account-change`；
 - iframe 是 opaque origin，别访问 `document.cookie` / `localStorage` / `parent.document`；
 - 窗口关闭会走启动器的关闭确认，和内置界面一致；
-- 开发时也可以用启动器前端的 `?customPage=http://localhost:1522/` 参数直接看某个地址，
-  但这种加载没有桥接脚本，页面仍是预览模式。
+- 开发时直接打开 `src/index.html` 看页面（走页面自带的假数据），要连真实命令就把包装进
+  启动器；启动器只认 `custom_ui_status` 给出的整页地址，没有 URL 参数能临时指向别处。

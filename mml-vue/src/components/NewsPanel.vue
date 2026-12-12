@@ -41,14 +41,22 @@ usePageKeys({
   },
 });
 
-/** 分类标签配色：按 tag 字符串哈希取色相，同一分类颜色稳定且各不相同 */
-function tagColor(tag: string) {
+/**
+ * 分类标签的色相：按 tag 字符串哈希取 0–359，同一分类颜色稳定且各不相同
+ *
+ * 只给色相，饱和度 / 亮度 / 透明度由 themes.css 的 --tag-* 按主题给，
+ * 亮色主题下字色会自动压深，免得浅底上看不清。
+ *
+ * - `tag`: 分类名
+ *
+ * # 返回值
+ *
+ * 可直接绑到 :style 的自定义属性
+ */
+function tagHue(tag: string): { "--tag-h": string } {
   let h = 0;
   for (const c of tag) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return {
-    background: `hsla(${h}, 65%, 55%, 0.16)`,
-    color: `hsl(${h}, 75%, 70%)`,
-  };
+  return { "--tag-h": String(h) };
 }
 </script>
 
@@ -82,7 +90,7 @@ function tagColor(tag: string) {
           <!-- 新闻配图来自网络，挂了就换成占位（灰底图片图标），不留破图 -->
           <AsyncImage class="banner" :src="item.image" />
           <div class="news-meta">
-            <span class="news-tag" :style="tagColor(item.tag)">{{ item.tag }}</span>
+            <span class="news-tag" :style="tagHue(item.tag)">{{ item.tag }}</span>
             <span class="news-date" v-tip="item.date">{{ item.date }}</span>
           </div>
           <h3 class="news-title">{{ item.title }}</h3>
@@ -259,11 +267,13 @@ html.has-bg.bg-frosted .news-list.is-loading-dim .news-item > * {
   padding: 10px 14px 0;
 }
 
-/* 底色与文字色由 tagColor 按分类现算，见脚本 */
+/* 色相由 tagHue 按分类算好放进 --tag-h，饱和度 / 亮度 / 透明度在 themes.css 按主题给 */
 .news-tag {
   font-size: 10.5px;
   padding: 1px 8px;
   border-radius: 999px;
+  background: hsl(var(--tag-h) var(--tag-sat) var(--tag-light) / var(--tag-alpha));
+  color: hsl(var(--tag-h) var(--tag-ink-sat) var(--tag-ink-light));
 }
 
 .news-date {

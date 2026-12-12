@@ -37,14 +37,18 @@ Tauri CLI 由 Cargo 安装：`cargo install tauri-cli --version "^2" --locked`�
 
 | 路径 | 说明 |
 | --- | --- |
-| `src/main.rs`、`src/lib.rs` | 入口与 `run()`：注册 `mml-image` / `mml-home` 协议、窗口事件、Java 与下载器回调，再异步执行 `mml_core::load()` |
-| `src/windows/<窗口>.rs` | 各窗口的规格（标签 / 标题 / 尺寸）、窗口专属数据模型与 IPC 命令 |
-| `src/windows/mod.rs` | 全部窗口的创建 / 聚焦 / 关闭，窗口几何（`window_save.json`）与 GUI 配置的读写 |
+| `src/main.rs`、`src/lib.rs` | 入口与 `run()`：注册 `mml-image` / `mml-home` / `mml-ui` 协议、窗口事件、Java 与下载器回调，再异步执行 `mml_core::load()`；模块表现在本文件头部 |
+| `src/windows/<窗口>/` | 各窗口的规格（标签 / 标题 / 尺寸）、窗口专属数据模型与 IPC 命令；`mod.rs` 统一做创建 / 聚焦 / 关闭 |
+| `src/windows/common/` | 窗口共用逻辑：注册表 `registry/`（`WINDOWS_INFO` 与最小尺寸）、几何（`window_save.json`）、生命周期 |
+| `src/config/` | GUI 配置与用户数据：`gui_config` / `gui_setting`、收藏与方块分组、云同步设置、客户端锁、集成设置 |
+| `src/sys/` | 系统集成：托盘、通知、单开、启动参数、菜单、错误弹窗、音乐协议、构建信息 |
 | `src/dtos/` | 跨 IPC 的 DTO（磁盘配置 `snake_case` → 前端 `camelCase`） |
-| `src/gui_config.rs`、`src/gui_setting.rs` | GUI 自身配置 / 实例界面设置（归属 GUI 而非内核） |
+| `src/err_keys.rs` | 命令返回给前端的错误键，与语言表对账 |
+| `src/log_text.rs` | 界面侧日志文案，中英两套，不进内核 i18n |
 | `src/image_manager/` | `mml-image://` 协议：图片资源加载 |
 | `src/windows/custom_home/` | `mml-home://` 协议：自定义主页面（zip 常驻句柄、按条目现读，不落盘解压） |
-| `src/err_box.rs` | 致命错误弹窗 |
+| `src/windows/custom_ui/` | `mml-ui://` 协议：自定义 CSS 包与整页包，与主页包同一套现读口径 |
+| `src/windows/custom_config.rs` | 自定义页面共用的 `.custom_config` 读写（`read_custom_config` 及其兼容拼写） |
 | `resources/custom_home_bridge.js` | 注入自定义主页面的桥接脚本（内置资源，不在用户包里） |
 
 ## IPC 代码生成
@@ -102,7 +106,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build/vendor/tauri-plugin-de
 cargo test -p mml-gui
 ```
 
-- 内核那几个系统是进程级单例，测试共用 `src/test_support.rs` 里的一份 boot。
+- 内核那几个系统是进程级单例，测试共用 `src/test_support.rs` 里的一份 boot
+  （文件在 `tests/unit/lib_test_support.rs`，由 `lib.rs` 的 `#[path]` 挂进来）。
 - 测试的临时目录统一走 `mml-testutil`（落到根目录 `target/temp`），不要用系统 `%TEMP%`。
-- `tests/colormc/` 是从真实 ColorMC 工作目录裁出的迁移测试样本（用例在 `src/windows/colormc.rs`），
+- `tests/colormc/` 是从真实 ColorMC 工作目录裁出的迁移测试样本（用例在 `src/windows/colormc/`），
   见该目录的 [README](src-tauri/tests/colormc/README.md)。

@@ -91,25 +91,34 @@ function rawId() {
   return serverId.value.slice(3);
 }
 
-/** 首次进入时建好 /mml，并默认落在它里面；只读账号回落到根目录。 */
-async function ensureRoot() {
-  if (!serverId.value) {
-    path.value = "/";
-    return;
-  }
+/** 请求世代：切来源 / 换目录后，旧请求的结果直接丢掉 */
+let loadSeq = 0;
+
+/** 本次打开已经确认过根目录的来源 → 进去后该落到的路径 */
+const rootPaths = new Map<string, string>();
+
+/**
+ * 建好来源的 /mml，返回进入后该落到的路径
+ *
+ * 只读账号建不了目录时回落到根目录。
+ */
+async function ensureRoot(): Promise<string> {
+  if (!serverId.value) return "/";
   try {
     const ok = source.value?.kind === "onedrive"
       ? await commands.onedrive.ensureRoot(rawId())
       : await commands.openlist.ensureRoot(rawId());
-    path.value = ok ? "/mml" : "/";
+    return ok ? "/mml" : "/";
   } catch {
-    path.value = "/";
+    return "/";
   }
 }
 
 async function loadPath() {
+  const mine = ++loadSeq;
   if (!serverId.value) {
     nodes.value = [];
+    loading.value = false;
     return;
   }
   loading.value = true;
@@ -117,13 +126,37 @@ async function loadPath() {
     const result = source.value?.kind === "onedrive"
       ? await commands.onedrive.list(rawId(), path.value)
       : await commands.openlist.list(rawId(), path.value, "");
+    if (mine !== loadSeq) return;
     nodes.value = result.nodes;
   } catch (reason) {
+    if (mine !== loadSeq) return;
     nodes.value = [];
     showError(tErr(reason));
   } finally {
-    loading.value = false;
+    if (mine === loadSeq) loading.value = false;
   }
+}
+
+/**
+ * 切到当前来源：先出骨架，再建根目录、读目录
+ *
+ * 建 /mml 要一个网络来回，之前是等它回来才置 loading，切来源时会静着一两秒；
+ * 现在进函数就先亮骨架。同一个来源已经确认过根目录的直接复用，不再等这一趟。
+ */
+async function openSource() {
+  const mine = ++loadSeq;
+  loading.value = true;
+  nodes.value = [];
+  const key = serverId.value;
+  let start = rootPaths.get(key);
+  if (start === undefined) {
+    start = await ensureRoot();
+    rootPaths.set(key, start);
+  }
+  if (mine !== loadSeq) return;
+  path.value = start;
+  // 收尾的 loading 与世代判断都在 loadPath 里：它进来会再 ++loadSeq，这里判不出自己那一代
+  await loadPath();
 }
 
 async function enter(node: OpenListNodeDto) {
@@ -201,9 +234,11 @@ async function up() {
   await loadPath();
 }
 
-watch(serverId, async () => {
-  await ensureRoot();
-  await loadPath();
+/** 装配阶段由 onMounted 统一开一次；loadServers 落初值时也会改 serverId，别让这里重复触发 */
+let mounted = false;
+
+watch(serverId, () => {
+  if (mounted) void openSource();
 });
 
 // 单窗口模式下本页被缓存：再点另一个来源的浏览按钮只换参数，靠这里落到新来源
@@ -215,13 +250,17 @@ watch(
 );
 
 useWindowRefresh(async () => {
+  const before = serverId.value;
   await loadServers();
+  // 来源被换掉时交给 watch 去开新来源；这里再按旧路径拉一次会拉到新来源的旧目录
+  if (serverId.value !== before) return;
   await loadPath();
 });
 onMounted(async () => {
   await loadServers();
-  await ensureRoot();
-  await loadPath();
+  // 在这之后 serverId 的变化（手选来源、带参数进来）才走 watch
+  mounted = true;
+  await openSource();
 });
 </script>
 

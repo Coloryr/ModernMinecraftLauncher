@@ -10,6 +10,7 @@ import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
 
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
+import { useInstanceChange } from "../../composables/useInstanceChange";
 import {
   api,
   deleteConfigFile,
@@ -700,6 +701,26 @@ onBeforeUnmount(() => {
 // 单窗口模式切回本窗口时重读；有没保存的改动就不动，免得把编辑内容冲掉
 useWindowRefresh(() => {
   if (!dirty.value && !nbtDirty.value) void load();
+});
+
+// 实例在别处被改名 / 删掉：只更标题栏上的名字与版本，不动正在编辑的文件
+useInstanceChange(async (type) => {
+  if (type !== "edit" && type !== "remove") return;
+  try {
+    const list = await api.getInstances();
+    const found = list.find((item) => item.uuid === instanceUuid.value);
+    if (!found) {
+      instanceUuid.value = "";
+      instanceName.value = "";
+      instanceVersion.value = "";
+      worlds.value = [];
+      return;
+    }
+    instanceName.value = found.name;
+    instanceVersion.value = found.version;
+  } catch {
+    // 重拉失败就维持现状，切回窗口时还会再读一次
+  }
 });
 </script>
 

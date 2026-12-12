@@ -26,11 +26,11 @@
 | 资源管理 | 模组（分组 / 启用停用 / 备注 / 检查依赖 / 更新 / 整页依赖图）、资源包、光影包、存档（备份与还原）、截图、结构文件、数据包、服务器列表 |
 | 账户 | 微软 OAuth、Nide8、Authlib-Injector、LittleSkin、自建 LittleSkin、离线（需先登录过微软账户）、自定义（由自定义主页面写入）七种认证 |
 | Java | 扫描本机 Java；从 Adoptium / Zulu / OpenJ9 / Foojay 下载 JRE / JDK |
-| 下载 | 多线程、断点续传、哈希校验，带独立的下载管理窗口 |
+| 下载 | 多线程、断点续传、哈希校验，带独立的下载管理窗口；另有 OpenList / OneDrive 文件源，可浏览目录、下载文件并新建实例记录 |
 | 渲染 | 从客户端 jar 离线渲染方块 / 物品图标；方块另有 2D 平面贴图，可按顶 / 侧 / 底面查看；皮肤、披风、头像的 2D / 3D 绘制，渲染后可以设置为实例图标 |
 | 迁移 | 从 ColorMC 迁移数据；导入 `.minecraft`（官方 / HMCL / PCL）；MMC 通过实例导入 |
 | 联机(制作中) | 陶瓦联机：正版账户验证、创建 / 加入房间、邀请码与直连地址；映射大厅预留 |
-| 统计 | 每日游玩时间图、实例明细、启动次数与失败统计 |
+| 统计 | 每日游玩时间图、实例明细、启动次数与失败统计；年度游玩报告（12 月的年终入口，导出竖版 PNG） |
 | 手柄 | SDL3 读取手柄并映射到键鼠：组合键、连续 / 循环按下、轴区间、Xbox / PlayStation 外观；鼠标模式与游戏内模式可各用一套按钮绑定；游戏内输入按需开启，标题栏检测到手柄时有快捷入口 |
 | 分发 | 实例导出（直接压缩 / CurseForge / Modrinth / MMC / HMCL）、生成实例信息、服务器包（实例 + 启动器配置）、服务器实例（MML / HMCL）与可直接导入 MMC / Prism 的服务器包 |
 | 界面 | 多窗口与单窗口两种模式，暗色 / 亮色 / 跟随系统，中英双语；可导入自定义主页面、样式包，或整页重写主窗口 |
@@ -95,6 +95,16 @@ cd mml-gui
 `tauri dev` 已自带 Vite，不要同时起。浏览器直接打开 `http://localhost:1420/?window=<kind>`
 只能看到没有 IPC 数据的空状态。
 
+### 测试
+
+```bash
+cargo test -p <改到的 crate> --lib    # 内核 / 桌面壳，按改动范围只跑相关 crate
+cd mml-vue && npm test                # 前端单元测试（纯 Node，无需浏览器）
+```
+
+前端另有 `npm run lint`（ESLint）与 `npx vue-tsc --noEmit`。发版流水线里的 `check-frontend`
+会先跑这三项，红了不出包；测试口径见 [AGENTS.md](AGENTS.md) §3。
+
 ### 出包
 
 | 目标 | 命令 | 产物 |
@@ -120,8 +130,8 @@ Windows 默认出 x64 / arm64，只要一种用 `-Arch x64`；Linux / macOS 本�
 ## 项目结构
 
 ```text
-ModernColoryrMinecraftLauncher/
-├─ Cargo.toml                      Rust workspace 清单（收编内核、桌面壳、云同步服务端与 ipc-gen）
+ModernMinecraftLauncher/
+├─ Cargo.toml                      Rust workspace 清单（收编内核、桌面壳、主题工具与 ipc-gen）
 ├─ mml-core/                       启动器内核，Rust workspace 主体
 │  ├─ src/                         内核总入口：init / load / stop
 │  ├─ mml-base/                    基础库：JSON/TOML、哈希、压缩包、事件、版本号
@@ -143,6 +153,7 @@ ModernColoryrMinecraftLauncher/
 │  ├─ mml-skin/                    皮肤类型识别与位图读写
 │  ├─ mml-skin-draw/               皮肤 / 披风 / 头像的 2D / 3D 渲染
 │  ├─ mml-tex-draw/                方块 / 物品图标离线渲染
+│  ├─ mml-terrain-draw/            原版 2D 地形剖面生成与渲染（年度报告底图、切片出图）
 │  ├─ mml-gpu/                     公共 wgpu 离屏渲染后端
 │  ├─ mml-sys/                     进程 / 路径 / 内存 / 剪贴板等系统交互
 │  ├─ mml-tools/                   启动器自带的工具链（`tools/` 下的 Python 运行时等）
@@ -150,7 +161,7 @@ ModernColoryrMinecraftLauncher/
 ├─ mml-gui/                        Tauri 2 桌面壳
 │  ├─ src-tauri/src/windows/       各窗口规格、模型与 IPC；registry / geometry / lifecycle 是共用窗口逻辑
 │  ├─ src-tauri/src/dtos/          跨 IPC 的 DTO
-│  ├─ src-tauri/src/               入口、GUI 配置、托盘、图片 / 自定义页面协议
+│  ├─ src-tauri/src/               入口；config/ 是 GUI 配置与用户数据，sys/ 是托盘 / 通知 / 启动参数 / 错误弹窗
 │  ├─ src-tauri/tests/             集成测试与迁移样本
 │  ├─ src-tauri/capabilities/      Tauri 权限
 │  └─ vendor/                      tauri-plugin-decoration 的 patch 与还原脚本
@@ -173,7 +184,8 @@ ModernColoryrMinecraftLauncher/
 │  ├─ src/                         扫描 Rust 源码并生成 TypeScript
 │  └─ macros/                      命令 / 事件标记过程宏（gui-macros）
 ├─ custom/                         五种自定义界面示例，各自构建成可导入的 zip
-│  ├─ custom-main-demo/            自定义主页面（home）
+│  ├─ custom-main-demo/            自定义主页面 · Vue 组件（home）
+│  ├─ custom-main-html-demo/       自定义主页面 · HTML（home）
 │  ├─ custom-ui-demo/              整页主题 · Vue 组件（page）
 │  ├─ custom-ui-html-demo/         整页主题 · HTML（page）
 │  └─ custom-ui-css-demo/          自定义 CSS（css）

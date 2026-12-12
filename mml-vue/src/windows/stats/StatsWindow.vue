@@ -832,6 +832,14 @@ function instanceLabel(inst: StatsInstanceDto): string {
 /** 报告预览弹窗是否打开 */
 const reportOpen = ref(false);
 
+/**
+ * 年度报告的入口要不要露出来：只在 12 月
+ *
+ * 它是年终总结，平时挂在标题栏没意义；窗口是 12 月开的就一直留着，不用等到次年刷新。
+ * 要放宽成「12 月到次年 1 月」改这里的判断即可。
+ */
+const reportEntryVisible = new Date().getMonth() === 11;
+
 /** 报告可选的年份：从最早一条记录到今年，新的在前 */
 const reportYears = computed(() => {
   const list = data.value?.instances ?? [];
@@ -1414,7 +1422,8 @@ watch(reportOpen, async (open) => {
   if (!open) return;
   await nextTick();
   paintReport();
-  void loadReportImages();
+  // 图拉不到就按缺图出报（函数内部对单张图已是这个口径），别让它变成未处理的 rejection
+  void loadReportImages().catch(() => undefined);
 });
 watch([reportModel, reportImages], () => {
   if (reportOpen.value) paintReport();
@@ -1557,9 +1566,9 @@ onBeforeUnmount(() => {
         :aria-label="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')" @click="toggleView">
         <GlyphIcon :name="view === 'global' ? 'layer' : 'layers'" :size="15" />
       </BaseButton>
-      <!-- 游玩报告：先出预览，确认后再导出 PNG -->
-      <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('winStats.report')"
-        :aria-label="t('winStats.report')" @click="requestReport">
+      <!-- 游玩报告：只在 12 月露出来的年终入口，先出预览，确认后再导出 PNG -->
+      <BaseButton v-if="reportEntryVisible" size="sm" variant="ghost" class="icon-btn-head"
+        v-tip="t('winStats.report')" :aria-label="t('winStats.report')" @click="requestReport">
         <GlyphIcon name="report" :size="15" />
       </BaseButton>
     </template>

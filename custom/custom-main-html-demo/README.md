@@ -124,8 +124,8 @@ zip 根目录：
 
 ## 约定与注意点
 
-- `window.mml` 只在启动器里存在；直接打开页面或在主题编辑器里预览时没有，必须自己兜底；
+- `window.mml` 只在启动器与主题编辑器的预览里存在；直接打开页面时没有，必须自己兜底；
 - 命令名与参数用 Rust 侧的命令名，如 `main_launch_game` 的 `{ uuid, world, force, autoSave }`；
-- 事件只放行 `launch-state` / `launch-error` / `game-exit` / `game-log` / `instance-change`；
+- 事件只放行 `launch-state` / `launch-error` / `game-exit` / `game-log` / `instance-change` / `account-change`；
 - iframe 是 opaque origin，别访问 `document.cookie` / `localStorage` / `parent.document`；
 - 这一页只铺满主页内容区，不要自己画标题栏或窗口按钮，那些由启动器负责。

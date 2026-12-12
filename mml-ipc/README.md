@@ -14,6 +14,7 @@
 | `src/listens.ts` | 生成 | 事件名常量、`EventPayloads` 类型映射与 `createEvents(on)` 订阅函数 |
 | `src/invoke.ts` | 手写 | 传输层类型 `Invoke`，把 Tauri / 自定义主页的差异挡在包外 |
 | `src/home.ts` | 手写 | 自定义主页契约：`MmlApi`（`window.mml`）与 `getCommands()`，白名单事件从 `EventPayloads` 里挑 |
+| `src/customUi.ts` | 手写 | 自定义界面类型：窗口页面 / 主页回调注册表、CSS 入口上下文（`CustomCssContext`） |
 | `src/index.ts` | 手写 | 包入口，再导出上面几份 |
 
 **`src/bindings.ts`、`src/listens.ts` 与 `src/types/**` 都是生成产物，不要手改。**
