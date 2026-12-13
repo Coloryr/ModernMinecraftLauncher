@@ -64,7 +64,7 @@ package_one() {
 
 if [ -n "${MML_TARGETS:-}" ]; then
   for target in $MML_TARGETS; do
-    echo "正在构建 frontend-debug（$target）..."
+    echo "正在构建 frontend-debug（${target}）..."
     # custom-protocol 不能漏：否则 tauri 把这次构建当成 dev，前端会去连 localhost:1420
     cargo build --profile prerelease --target "$target" --features custom-protocol,frontend-debug
     package_one "$root/target/$target/prerelease/mml-gui" "$(arch_of "$target")"
