@@ -95,8 +95,8 @@ pub(crate) const SETTINGS_MIN_WIDTH: f64 = 850.0;
 /// 设置窗口最小高度
 pub(crate) const SETTINGS_MIN_HEIGHT: f64 = 600.0;
 
-/// Java 下载窗口最小宽度，四行下拉加下载按钮的小表单窗
-pub(crate) const JAVA_DOWNLOAD_MIN_WIDTH: f64 = 520.0;
+/// Java 下载窗口最小宽度，一排筛选下拉加两列下载卡片
+pub(crate) const JAVA_DOWNLOAD_MIN_WIDTH: f64 = 700.0;
 
 /// Java 下载窗口最小高度
 pub(crate) const JAVA_DOWNLOAD_MIN_HEIGHT: f64 = 420.0;

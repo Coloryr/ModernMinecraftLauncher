@@ -16,11 +16,20 @@ npm run shots -- --list                 # 只列场景 id
 npm run shots -- --list=md              # 输出 Markdown 表
 npm run shots -- --clean                # 先清空旧截图再跑
 npm run shots -- --bg="<图片路径>"       # 连同背景图版本一起跑（-bg 场景）
+npm run shots -- --scrollbars           # 保留滚动条出图（默认藏掉）
 npm run shots -- --help                 # 全部参数
 ```
 
 全部场景名与视口见仓库的[前端页面截图目录](../../../docs/screenshots.md)，
 也可以直接 `npm run shots -- --list`。场景名就是产物文件名去掉 `.png`。
+
+默认给 Edge 加 `--hide-scrollbars`：滚动条会盖住右边缘那 9px，出图时内容左右边距看着不对称，
+容易误判成排版问题。要判断滚动条位置本身（比如它该落在 26px 边距里、还是吃掉内容盒），
+加 `--scrollbars` 单独出一份，别覆盖正常那套：
+
+```bash
+npm run shots -- --only=java-download --scrollbars --out=target/temp/screens-scroll
+```
 
 ## 背景图版本
 

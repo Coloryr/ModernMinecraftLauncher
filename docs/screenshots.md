@@ -322,12 +322,12 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `java-download` | Java 下载 · 列表 | `java_download` | 520×420 |
-| `java-download-required` | Java 下载 · 缺 Java 时预选版本 | `java_download` | 520×420 |
-| `java-loading` | Java 下载 · 加载中 | `java_download` | 520×420 |
-| `java-download-start` | Java 下载 · 点击下载（断言命令） | `java_download` | 520×420 |
-| `java-download-empty` | Java 下载 · 无匹配 | `java_download` | 520×420 |
-| `java-download-bg` | Java 下载 · 下载 · 背景图 | `java_download` | 520×420 |
+| `java-download` | Java 下载 · 列表 | `java_download` | 700×420 |
+| `java-download-required` | Java 下载 · 缺 Java 时预选版本 | `java_download` | 700×420 |
+| `java-loading` | Java 下载 · 加载中 | `java_download` | 700×420 |
+| `java-download-start` | Java 下载 · 点击下载（断言命令） | `java_download` | 700×420 |
+| `java-download-empty` | Java 下载 · 无匹配 | `java_download` | 700×420 |
+| `java-download-bg` | Java 下载 · 下载 · 背景图 | `java_download` | 700×420 |
 
 ### 方块与物品
 

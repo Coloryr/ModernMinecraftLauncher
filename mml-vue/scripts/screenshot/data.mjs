@@ -1094,10 +1094,14 @@ export const downloadStatus = {
   speed: 5242880,
   paused: false,
 };
+// 六条：两列三排，列表一屏装不下，滚动条才真的出来（边距对不对要看得到那条）
 export const javaDownloadList = [
   { uuid: "jdk-21", name: "Temurin 21 (LTS)", javaVersion: "21.0.4", filename: "OpenJDK21U-jdk_x64_windows_hotspot_21.0.4_7.zip", size: 198180864 },
   { uuid: "jdk-17", name: "Temurin 17 (LTS)", javaVersion: "17.0.12", filename: "OpenJDK17U-jdk_x64_windows_hotspot_17.0.12_7.zip", size: 190840832 },
   { uuid: "jre-8", name: "Temurin 8 (LTS)", javaVersion: "1.8.0_422", filename: "OpenJDK8U-jre_x64_windows_hotspot_8u422b05.zip", size: 41943040 },
+  { uuid: "jdk-21-0-3", name: "Temurin 21.0.3 (LTS)", javaVersion: "21.0.3", filename: "OpenJDK21U-jdk_x64_windows_hotspot_21.0.3_9.zip", size: 197656576 },
+  { uuid: "jdk-17-0-11", name: "Temurin 17.0.11 (LTS)", javaVersion: "17.0.11", filename: "OpenJDK17U-jdk_x64_windows_hotspot_17.0.11_9.zip", size: 190316544 },
+  { uuid: "jdk-11", name: "Temurin 11.0.25 (LTS)", javaVersion: "11.0.25", filename: "OpenJDK11U-jdk_x64_windows_hotspot_11.0.25_9.zip", size: 188743680 },
 ];
 
 export const javaOptions = {

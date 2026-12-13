@@ -329,7 +329,7 @@ async function loadList() {
 
 <template>
   <WindowFrame enter=":scope > *" :title="t('winJavaDownload.title')" @close="$emit('close')">
-    <div class="java-download-body flex h-full flex-col overflow-y-auto">
+    <div class="java-download-body flex h-full min-h-0 flex-col">
       <div class="field-row flex flex-wrap gap-2.5">
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
           <label class="field-label whitespace-nowrap" for="java-source">{{ t("winJavaDownload.source") }}</label>
@@ -374,7 +374,7 @@ async function loadList() {
       </div>
 
       <!-- 匹配的包列表：grid 文本卡片 -->
-      <div v-if="!items.length && !listLoading && !optionsLoading" class="list-empty mt-1 text-body text-red">
+      <div v-if="!items.length && !listLoading && !optionsLoading" class="list-empty mt-3.5 text-body text-red">
         {{ t("winJavaDownload.listEmpty") }}
       </div>
       <div class="item-grid mt-3.5 grid flex-1 content-start gap-3 overflow-y-scroll [scrollbar-gutter:stable] grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
@@ -387,8 +387,8 @@ async function loadList() {
               {{ isInstalling(item.uuid) ? t("winJavaDownload.downloading") : t("winJavaDownload.download") }}
             </BaseButton>
           </div>
-          <div class="item-sub truncate text-meta text-dim">{{ item.name }}</div>
-          <div class="item-sub truncate text-meta text-dim">{{ item.filename }}</div>
+          <div class="item-sub truncate text-meta text-dim" :title="item.name">{{ item.name }}</div>
+          <div class="item-sub truncate text-meta text-dim" :title="item.filename">{{ item.filename }}</div>
           <div v-if="item.size > 0" class="item-sub truncate text-meta text-dim">{{ formatSize(item.size) }}</div>
         </div>
       </div>
@@ -397,8 +397,25 @@ async function loadList() {
 </template>
 
 <style scoped>
-/* 排版都改到模板上的工具类了；这里只剩转圈本体（边框 + 动画），
-   工具类表达不了 keyframes。 */
+/* 这几个筛选框就是内容区第一行：标签自带的 12px 上外边距会叠在 .frame-body 的 22px 上，
+   顶上比左右 26 与底部 22 多出一截。清零后上下都是 22，行间距改由 row-gap 兜住 */
+.field-label {
+  margin-top: 0;
+}
+
+/* 窗口窄到换行时，行间距要比列间距大一档：上一行是下拉，下一行是标签，10px 会粘在一起 */
+.field-row {
+  row-gap: 12px;
+}
+
+/* 滚动条画进 26px 右边距里，卡片右缘才与上面的筛选行落在同一条线上。
+   槽位照旧常驻（内容不随滚动条出现而横跳），成对写法与理由见 styles/scrollbar.css 第 5 条 */
+.item-grid {
+  margin-right: -26px;
+  padding-right: calc(26px - 9px);
+}
+
+/* 转圈本体（边框 + 动画）工具类表达不了 keyframes。 */
 .loading-spin {
   width: 14px;
   height: 14px;

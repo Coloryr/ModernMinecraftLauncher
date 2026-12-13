@@ -41,6 +41,8 @@ const named = [
   ...args.filter((a) => !a.startsWith("--")),
 ].map((s) => s.trim()).filter(Boolean);
 const clean = flag("clean");
+// 默认把滚动条藏掉（截图里滚动条位置无法代表真实观感）；要看滚动条就从启动参数里去掉那条
+const showScrollbars = flag("scrollbars");
 const listMode = value("list", flag("list") ? "ids" : "");
 const OUT_DIR = resolve(ROOT, value("out", "target/screens"));
 const PORT = Number(value("port", "1420"));
@@ -67,6 +69,7 @@ if (flag("help")) {
     "--skip=  按 id 子串排除，例如 --skip=lobby（逗号分隔多组）",
     "--list   只列场景 id；--list=md 输出 Markdown 表",
     "--clean  先清空输出目录里的旧截图与 report.json",
+    "--scrollbars  保留滚动条出图（默认 --hide-scrollbars，滚动条位置看不出来时用）",
     "--bg=    背景图路径，给 *-bg 场景用（不给则跳过这些场景）",
     "--out=   输出目录，默认 target/screens",
     "--edge=  浏览器路径，默认 Windows Edge",
@@ -386,7 +389,7 @@ async function shoot(cdp, browser, scenario, index, bgUrl) {
   }
 }
 
-async function launchEdge(port, profile) {
+async function launchEdge(port, profile, scrollbars = false) {
   if (existsSync(profile)) rmSync(profile, { recursive: true, force: true });
   mkdirSync(profile, { recursive: true });
   const child = spawn(
@@ -394,7 +397,7 @@ async function launchEdge(port, profile) {
     [
       "--headless=new",
       "--disable-gpu",
-      "--hide-scrollbars",
+      ...(scrollbars ? [] : ["--hide-scrollbars"]),
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-background-networking",
@@ -636,7 +639,7 @@ async function main() {
   let edge = null;
   const bg = await startBgServer();
   try {
-    edge = await launchEdge(port, profile);
+    edge = await launchEdge(port, profile, showScrollbars);
     const cdp = new Cdp(edge.wsUrl);
     await cdp.open();
     for (let i = 0; i < chosen.length; i += 1) {

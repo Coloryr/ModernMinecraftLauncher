@@ -2237,6 +2237,9 @@ export const scenarios = [
     commands: base({ java_download_get_list: javaDownloadList, java_download_start: null }),
     actions: [
       { eval: click(".item-card .ui-btn"), after: 800 },
+      // 按钮只在 javaTasks 里有这条任务时才变「下载中」：点完补一条安装进度事件，
+      // 否则这张图与 java-download 一模一样
+      { eval: emit("java-install-status", [{ id: "jdk-21", name: "Temurin 21 (LTS)", stage: "download", progress: 0.42, error: null }]), after: 500 },
       { assert: "window.__SHOT__.callsOf('java_download_start').length > 0", label: "Java 下载命令已发出" },
     ],
   },
