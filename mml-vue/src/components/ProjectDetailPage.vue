@@ -16,6 +16,7 @@ import ImagePreview from "./ui/ImagePreview.vue";
 import { api } from "../lib/api";
 import { useDownloadBadges } from "../lib/downloadBadges";
 import { formatCount, t, tErr } from "../lib/i18n";
+import { showError } from "../lib/errorDialog";
 import { svgIcon } from "../lib/modrinthIcon";
 import { usePageActive } from "../lib/pageActive";
 import { usePageKeys } from "../composables/usePageKeys";
@@ -137,6 +138,21 @@ const { projectInstalled, projectRunning, fileInstalled, fileRunning } = useDown
 /** 所属页面是否在前台；单窗口模式下被 KeepAlive 切走时，这份 Teleport 浮层不能留在别的页面上 */
 const active = usePageActive();
 
+/**
+ * 详情页是否正显示着（与模板里的 v-if 同一条件）
+ *
+ * 给 <html> 挂 `has-detail-page`，由 project-detail.css 把窗口内容整体 filter 糊掉：
+ * 详情页自己只负责半透明，不再指望 backdrop-filter（透明窗口 / 软件合成下它会被丢掉，
+ * 那样半透明的页面会把底下的列表原样透出来）。
+ */
+const detailShown = computed(() => !!active.value && !!props.item && !!current.value);
+watch(detailShown, (on) => {
+  document.documentElement.classList.toggle("has-detail-page", on);
+}, { immediate: true });
+onUnmounted(() => {
+  document.documentElement.classList.remove("has-detail-page");
+});
+
 /** 打开项目：详情与版本列表并行加载，版本筛选沿用列表页选中的游戏版本 */
 async function open(item: ProjectItemDto) {
   const mine = ++detailSeq;
@@ -162,6 +178,7 @@ async function open(item: ProjectItemDto) {
   } catch (e) {
     if (mine !== detailSeq) return;
     detailError.value = tErr(e);
+    showError(detailError.value);
   } finally {
     if (mine === detailSeq) detailLoading.value = false;
   }
@@ -199,6 +216,7 @@ async function fetchFiles(pid: string, page: number) {
     fileTotal.value = 0;
     latestFile.value = null;
     filesError.value = tErr(e);
+    showError(filesError.value);
     filesView.value += 1;
   } finally {
     if (mine === fileSeq) filesLoading.value = false;

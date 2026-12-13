@@ -94,6 +94,11 @@ watch(
 </template>
 
 <style scoped>
+/* 卡片第一行：标签不吃上边距，卡片上下留白一致 */
+.field-label:first-child {
+  margin-top: 0;
+}
+
 /* 只剩两条工具类表达不了的规则：伪类首元素与原生下拉的弹层方向。 */
 
 /* 卡片里第一条标签顶格，不留多余的 12px */

@@ -67,16 +67,18 @@ const cloudInstanceId = ref("");
 const cloudLoading = ref(false);
 const cloudError = ref("");
 
-/** 页签清单：四种模式 + 有云同步服务器时的云实例 + 末尾的整合包下载入口 */
-const ADD_TABS = computed<Array<{ id: AddTabId; labelKey: string; icon: string }>>(() => {
-  const tabs: Array<{ id: AddTabId; labelKey: string; icon: string }> = [...ADD_MODES];
-  if (cloudServers.value.length) {
-    tabs.push({ id: "cloud", labelKey: "add.modeCloud", icon: "server" });
-  }
+/**
+ * 页签清单：四种模式 + 云同步 + 末尾的整合包下载入口
+ *
+ * 云同步页签常驻，不按"有没有配服务器"隐藏：没配时页内提示先去设置里添加（见 CloudMode），
+ * 隐藏了用户就不知道能直接从云端下载实例。
+ */
+const ADD_TABS: Array<{ id: AddTabId; labelKey: string; icon: string }> = [
+  ...ADD_MODES,
+  { id: "cloud", labelKey: "add.modeCloud", icon: "server" },
   // 点它只开「下载整合包」窗口，所以永远不进入选中态
-  tabs.push({ id: "modpack", labelKey: "add.downloadModpack", icon: "download" });
-  return tabs;
-});
+  { id: "modpack", labelKey: "add.downloadModpack", icon: "download" },
+];
 
 /** 拉云同步服务器；添加过服务器才露出云实例页签 */
 async function loadCloudServers() {
@@ -111,6 +113,7 @@ async function loadCloudInstances() {
     cloudInstances.value = [];
     cloudInstanceId.value = "";
     cloudError.value = tErr(e);
+    showError(cloudError.value);
   } finally {
     cloudLoading.value = false;
   }
@@ -1175,7 +1178,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('add.title')" :body-fill="addMode === 'archive' || addMode === 'folder'" body-gutter
+  <WindowFrame enter=":scope > *" :title="t('add.title')"
+    :body-fill="addMode === 'archive' || addMode === 'folder' || addMode === 'cloud'" body-gutter
     @close="$emit('close')">
     <!-- 内容区：撑满窗口，底部按钮靠 margin-top:auto 钉在右下角 -->
     <div class="add-body flex min-h-full flex-1 flex-col">
@@ -1205,47 +1209,49 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- 模式内容（各模式组件见 modes/ 目录） -->
-      <div class="add-card add-card-content mb-3.5 min-h-[180px] rounded-panel border border-border bg-card px-[18px] py-4"
-        :class="{ 'flex min-h-0 flex-1 flex-col': addMode === 'archive' || addMode === 'folder' }">
-        <NewMode v-if="addMode === 'new'" :versions="filteredVersions" :versions-loaded="versions.length > 0"
-          :ver-loading="verLoading" :ver-types="verTypes" :version-types="versionTypes" :new-version="newVersion"
-          :loader="loader" :loaders="loaders" :loader-loading="loaderLoading" :query-step="queryStep"
-          :query-total="queryTotal" :loader-version="loaderVersion" :loader-versions="loaderVersions"
-          :loader-ver-loading="loaderVerLoading" :no-loader-version="NO_VERSION_LOADERS.includes(loader)"
-          :loader-path="loaderPath" :invalid-version="addErrorField === 'version'"
-          :error="addErrorField === 'version' ? addError : ''" @refresh-versions="refreshVersions"
-          @refresh-loaders="refreshSupportLoaders" @refresh-loader-versions="refreshLoaderVersions"
-          @update:ver-types="verTypes = $event" @update:new-version="newVersion = $event"
-          @update:loader="loader = $event" @update:loader-version="loaderVersion = $event"
-          @update:loader-path="loaderPath = $event" />
-        <ArchiveMode v-else-if="addMode === 'archive'" :path="addArchivePath" :tree="archiveTree"
-          :checked="archiveChecked" :expanded="archiveExpanded" :pack-types="packTypes" :pack-type="addPackType"
-          :phase="archivePhase" :invalid="addErrorField === 'archive'"
-          :error="addErrorField === 'archive' ? addError : ''" @update:path="addArchivePath = $event"
-          @pick="pickArchive" @toggle-file="onArchiveToggleFile" @toggle-dir="onArchiveToggleDir"
-          @toggle-expand="onArchiveToggleExpand" @set-all="setAllArchive" @update:pack-type="addPackType = $event" />
-        <FolderMode v-else-if="addMode === 'folder'" :path="addFolderPath" :tree="folderTree" :checked="folderChecked"
-          :expanded="folderExpanded" :loading="folderLoading" :found="folderFound" :picked="folderPicked"
-          :scanning="folderScanning"
-          :scan-error="folderScanError" :invalid="addErrorField === 'folder'"
-          :error="addErrorField === 'folder' ? addError : ''" @update:path="addFolderPath = $event" @pick="pickFolder"
-          @rescan="scanFolder" @toggle-instance="toggleFoundInstance" @set-all-instances="setAllFoundInstances"
-          @toggle-file="onFolderToggleFile" @toggle-dir="onFolderToggleDir" @toggle-expand="onFolderToggleExpand"
-          @lazy-load="onFolderLazyLoad" @set-all="setAllFolder" />
-        <OnlineMode v-else-if="addMode === 'online'" :url="addUrl" :invalid="addErrorField === 'url'"
-          :error="addErrorField === 'url' ? addError : ''" :probe="onlineProbe" :probing="onlineProbing"
-          :probe-error="onlineProbeError" @update:url="addUrl = $event" />
-        <CloudMode v-else :servers="cloudServers" :server-id="cloudServerId"
-          :instances="cloudInstances" :instance-id="cloudInstanceId" :loading="cloudLoading"
-          :error="cloudError" @update:server-id="cloudServerId = $event"
-          @select="selectCloudInstance" />
-      </div>
-
-      <div class="modal-actions mt-auto">
-        <BaseButton variant="primary" :disabled="busy" @click="create">
-          {{ createLabel }}
-        </BaseButton>
+      <!-- 模式内容（各模式组件见 modes/ 目录）：卡片撑满窗口剩下的高度，创建按钮贴在卡片底部。
+           中间这层负责吃掉剩余高度，文件树（压缩包 / 文件夹模式）才会跟着长到按钮边上 -->
+      <div class="add-card add-card-content flex min-h-0 flex-1 flex-col rounded-panel border border-border bg-card px-[18px] py-4">
+        <div class="add-mode-body flex min-h-0 flex-1 flex-col">
+          <NewMode v-if="addMode === 'new'" :versions="filteredVersions" :versions-loaded="versions.length > 0"
+            :ver-loading="verLoading" :ver-types="verTypes" :version-types="versionTypes" :new-version="newVersion"
+            :loader="loader" :loaders="loaders" :loader-loading="loaderLoading" :query-step="queryStep"
+            :query-total="queryTotal" :loader-version="loaderVersion" :loader-versions="loaderVersions"
+            :loader-ver-loading="loaderVerLoading" :no-loader-version="NO_VERSION_LOADERS.includes(loader)"
+            :loader-path="loaderPath" :invalid-version="addErrorField === 'version'"
+            :error="addErrorField === 'version' ? addError : ''" @refresh-versions="refreshVersions"
+            @refresh-loaders="refreshSupportLoaders" @refresh-loader-versions="refreshLoaderVersions"
+            @update:ver-types="verTypes = $event" @update:new-version="newVersion = $event"
+            @update:loader="loader = $event" @update:loader-version="loaderVersion = $event"
+            @update:loader-path="loaderPath = $event" />
+          <ArchiveMode v-else-if="addMode === 'archive'" :path="addArchivePath" :tree="archiveTree"
+            :checked="archiveChecked" :expanded="archiveExpanded" :pack-types="packTypes" :pack-type="addPackType"
+            :phase="archivePhase" :invalid="addErrorField === 'archive'"
+            :error="addErrorField === 'archive' ? addError : ''" @update:path="addArchivePath = $event"
+            @pick="pickArchive" @toggle-file="onArchiveToggleFile" @toggle-dir="onArchiveToggleDir"
+            @toggle-expand="onArchiveToggleExpand" @set-all="setAllArchive" @update:pack-type="addPackType = $event" />
+          <FolderMode v-else-if="addMode === 'folder'" :path="addFolderPath" :tree="folderTree" :checked="folderChecked"
+            :expanded="folderExpanded" :loading="folderLoading" :found="folderFound" :picked="folderPicked"
+            :scanning="folderScanning"
+            :scan-error="folderScanError" :invalid="addErrorField === 'folder'"
+            :error="addErrorField === 'folder' ? addError : ''" @update:path="addFolderPath = $event" @pick="pickFolder"
+            @rescan="scanFolder" @toggle-instance="toggleFoundInstance" @set-all-instances="setAllFoundInstances"
+            @toggle-file="onFolderToggleFile" @toggle-dir="onFolderToggleDir" @toggle-expand="onFolderToggleExpand"
+            @lazy-load="onFolderLazyLoad" @set-all="setAllFolder" />
+          <OnlineMode v-else-if="addMode === 'online'" :url="addUrl" :invalid="addErrorField === 'url'"
+            :error="addErrorField === 'url' ? addError : ''" :probe="onlineProbe" :probing="onlineProbing"
+            :probe-error="onlineProbeError" @update:url="addUrl = $event" />
+          <CloudMode v-else :servers="cloudServers" :server-id="cloudServerId"
+            :instances="cloudInstances" :instance-id="cloudInstanceId" :loading="cloudLoading"
+            :error="cloudError" @update:server-id="cloudServerId = $event"
+            @select="selectCloudInstance" />
+        </div>
+        <!-- 创建 / 下载：贴卡片底部。mt-auto 推开上面的内容，内容再长也不挤按钮 -->
+        <div class="add-actions mt-auto flex shrink-0 items-center justify-end pt-4">
+          <BaseButton variant="primary" :disabled="busy" @click="create">
+            {{ createLabel }}
+          </BaseButton>
+        </div>
       </div>
     </div>
 
@@ -1259,7 +1265,8 @@ onUnmounted(() => {
 
     <!-- 选完目录的二次确认：读目录 = 读磁盘，先问一句再扫 -->
     <BaseModal v-if="scanAsk" :title="t('add.folderAskTitle')" :closable="false" @close="scanAsk = ''">
-      <p class="modal-text break-all">{{ t("add.folderAskText", { path: scanAsk }) }}</p>
+      <p class="modal-text">{{ t("add.folderAskText") }}</p>
+      <p class="modal-detail">{{ scanAsk }}</p>
       <div class="modal-actions">
         <BaseButton @click="scanAsk = ''">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="confirmScan">{{ t("add.folderAllow") }}</BaseButton>
@@ -1296,15 +1303,17 @@ onUnmounted(() => {
   position: relative;
   z-index: 2;
 }
-</style>
 
-<style scoped>
-/* 整页布局里的底部操作条要贴底：全局 .modal-actions 带 16px 上边距（弹窗里用），
-   在这里得推开到底，光靠 mt-auto 工具类压不住那条无层规则 */
-.add-body > .modal-actions {
-  margin-top: auto;
+/* 卡片第一行的标签不吃上边距：卡片顶部留白要跟底部一样是 16px，
+   否则「实例名称」看着比输入框离卡片下沿更远。
+   模式组件是多根节点（fragment），拿不到本组件的 scope 属性，穿不进去，
+   它们各自的第一行在各自组件里处理 */
+.add-card > .field-row-2:first-child .field-label {
+  margin-top: 0;
 }
 </style>
+
+
 
 
 

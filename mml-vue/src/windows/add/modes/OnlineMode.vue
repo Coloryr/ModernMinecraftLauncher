@@ -87,6 +87,11 @@ function fillManifest() {
 </template>
 
 <style scoped>
+/* 卡片第一行：标签不吃上边距，卡片上下留白一致 */
+.field-label:first-child {
+  margin-top: 0;
+}
+
 /* 卡片里第一条标签顶格，不留多余的 12px */
 .field-label:first-child {
   margin-top: 0;

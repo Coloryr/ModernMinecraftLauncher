@@ -871,7 +871,8 @@ onBeforeUnmount(() => {
 
     <!-- 异常退出：多半就是来找日志的，直接问一句要不要传；上传期间同上传确认框 -->
     <BaseModal v-if="crashAsk" :title="t('logWindow.crashTitle')" :close-disabled="uploading" @close="crashAsk = false">
-      <p class="modal-text">{{ t("logWindow.crashUpload", { code: crashCode }) }}</p>
+      <p class="modal-text">{{ t("logWindow.crashUpload") }}</p>
+      <p class="modal-detail">{{ t("logWindow.exitCode", { code: crashCode }) }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="uploading" @click="crashAsk = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="uploading" @click="doUpload">

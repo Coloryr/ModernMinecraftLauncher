@@ -1,6 +1,7 @@
 // 截图用的假数据：只覆盖界面真正会读到的字段。
 //
 // 新增窗口 / 新状态时优先改这里，scenarios.mjs 只负责"用哪份数据 + 怎么点"。
+import { Buffer } from "node:buffer";
 
 /** 简单的 SVG 占位图，转成 data URI；避免截图时去请求外网图片 */
 export function svgImage(color, text = "") {
@@ -1086,8 +1087,9 @@ export const downloadStatus = {
     { id: 2, total: 1, completed: 1, failed: 0, allBytes: 1048576, nowBytes: 1048576, elapsedMs: 3000, paused: false },
   ],
   threads: [
-    { thread: 1, name: "sodium-0.6.5.jar", state: "下载中", progress: 62, nowBytes: 1048576, allBytes: 2097152, speed: 3145728 },
-    { thread: 2, name: "iris-1.8.8.jar", state: "下载中", progress: 31, nowBytes: 655360, allBytes: 2097152, speed: 2097152 },
+    // state 是内核的口径（winDownload.state.* 的后半段），不是翻译好的文案
+    { thread: 0, name: "sodium-0.6.5.jar", state: "download", progress: 62, nowBytes: 1048576, allBytes: 2097152, speed: 3145728 },
+    { thread: 1, name: "iris-1.8.8.jar", state: "download", progress: 31, nowBytes: 655360, allBytes: 2097152, speed: 2097152 },
   ],
   speed: 5242880,
   paused: false,
@@ -1254,7 +1256,15 @@ export function moreCommands(extra = {}) {
     config_get_nbt: configNbt,
     config_get_mca: configMca,
     config_get_image: svgImage("#4f8cff", "图"),
-    config_get_bytes_slice: { offset: 0, length: 256, total: 4096, data: "AAECAwQFBgcICQ==" },
+    // 二进制视图：256 字节（16 行）× 16，凑一个看得出列对齐的十六进制块
+  config_get_bytes_slice: {
+    offset: 0,
+    length: 256,
+    total: 8192,
+    data: Buffer.from(
+      Array.from({ length: 256 }, (_, i) => (i % 16 === 0 ? 0x30 + ((i / 16) % 10) : 0x20 + (i % 0x5f))),
+    ).toString("base64"),
+  },
     config_delete_file: null,
     config_close_nbt: null,
     config_get_file: {

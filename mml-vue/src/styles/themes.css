@@ -100,6 +100,10 @@
   --bg: #14161a;
   --bg-side: #1a1d23;
   --bg-card: #22262e;
+  /* 不透明底：给"铺满一屏、底下不能透"的地方用（项目详情页、下拉、浮层）。
+     背景图 / 窗口材质模式会重新定义成半透明；没有它，var(--bg-solid) 在这些模式之外是空值，
+     整条 background 声明失效 —— 详情页就变成全透明，底下的列表原样透出来 */
+  --bg-solid: #22262e;
   --bg-hover: #2a2f38;
   --bg-raised: #3a4150;
   --bg-console: #0d0f12;
@@ -208,6 +212,7 @@
   --bg: #eef1f5;
   --bg-side: #f7f8fa;
   --bg-card: #ffffff;
+  --bg-solid: #ffffff;
   --bg-hover: #e9ecf1;
   --bg-raised: #ffffff;
   --bg-console: #10151d;
@@ -602,6 +607,8 @@ html.has-bg.bg-frosted :is(
   .about, .faq-item, .footer-note, .lic-block,
   /* 方块列表 */
   .block-prompt, .block-progress, .block-cell, .size-dock,
+  /* 空状态卡：同一套虚线卡观感（云同步窗口 / 已下载资源等） */
+  .cloud-empty-box, .empty-state,
   /* 资源收藏 / 资源管理 */
   .collect-empty-box, .collect-card,
   /* 空分组那句「这个分组里没有收藏」在背景图模式下垫了胶囊底，跟着一起糊 */

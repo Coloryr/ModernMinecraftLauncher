@@ -1302,7 +1302,8 @@ onBeforeUnmount(deactivate);
     <!-- 删除隧道前确认一次，平台侧删掉就回不来了 -->
     <BaseModal v-if="deletePick" :title="t('lobby.frp.deleteTitle')" :width="420" below-titlebar
       @close="deletePick = null">
-      <p class="modal-text">{{ t('lobby.frp.deleteHint', { name: deletePick.tunnel.name }) }}</p>
+      <p class="modal-text">{{ t('lobby.frp.deleteHint') }}</p>
+      <p class="modal-detail">{{ deletePick.tunnel.name }}</p>
       <div class="modal-actions">
         <BaseButton @click="deletePick = null">{{ t('actions.cancel') }}</BaseButton>
         <BaseButton variant="danger" :disabled="busy" @click="removeTunnel">{{ t('lobby.frp.delete') }}</BaseButton>

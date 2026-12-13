@@ -20,7 +20,8 @@ const emit = defineEmits<{
 
 <template>
   <BaseModal :title="t('add.addedTitle')" :closable="false" @close="emit('finish')">
-    <p class="modal-text">{{ t("add.askContinue", { name }) }}</p>
+    <p class="modal-text">{{ t("add.askContinue") }}</p>
+    <p class="modal-detail">{{ name }}</p>
     <div class="modal-actions">
       <BaseButton @click="emit('finish')">{{ t("add.cancel") }}</BaseButton>
       <BaseButton variant="primary" @click="emit('continue')">{{ t("actions.confirm") }}</BaseButton>

@@ -100,8 +100,8 @@ const pendingChildTitle = computed(() =>
 /** 确认框正文：实例沿用主窗口的删除文案 */
 const pendingChildText = computed(() =>
   pendingChild.value?.entry === "instances"
-    ? t("actions.deleteConfirm", { name: pendingChildName.value })
-    : t("winSettings.localFileChildDeleteConfirm", { name: pendingChildName.value }),
+    ? t("actions.deleteConfirm")
+    : t("winSettings.localFileChildDeleteConfirm"),
 );
 
 /** 确认按钮文案：实例是「删除实例」，其余是「删除」 */
@@ -259,9 +259,8 @@ async function onConfirmClear() {
   </SettingsGroup>
 
   <BaseModal v-if="pending" :title="t('winSettings.localFileClearTitle')" @close="pending = ''">
-    <p class="modal-text">
-      {{ t("winSettings.localFileClearConfirm", { name: pendingName }) }}
-    </p>
+    <p class="modal-text">{{ t("winSettings.localFileClearConfirm") }}</p>
+    <p class="modal-detail">{{ pendingName }}</p>
     <div class="modal-actions">
       <BaseButton @click="pending = ''">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="danger" :disabled="downloading" @click="onConfirmClear">
@@ -273,6 +272,7 @@ async function onConfirmClear() {
   <!-- 删除明细：缓存类清空目录，Java 运行时连目录一起删，实例走主窗口的删除流程 -->
   <BaseModal v-if="pendingChild" :title="pendingChildTitle" @close="pendingChild = null">
     <p class="modal-text">{{ pendingChildText }}</p>
+    <p class="modal-detail">{{ pendingChildName }}</p>
     <div class="modal-actions">
       <BaseButton @click="pendingChild = null">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="danger" @click="onConfirmChild">{{ pendingChildAction }}</BaseButton>

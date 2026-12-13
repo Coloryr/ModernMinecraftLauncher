@@ -167,9 +167,16 @@ function sizeText(now: number, all: number): string {
   return all > 0 ? `${formatBytes(now)} / ${formatBytes(all)}` : formatBytes(now);
 }
 
-/** 线程状态 → 标签文案，键为 winDownload.state.* */
+/**
+ * 线程状态 → 标签文案，键为 winDownload.state.*
+ *
+ * 认不出的状态原样显示：`t()` 对未知键返回键名本身，标签里就成了
+ * 一截 `winDownload.state.xxx` 的英文，比不显示还不如
+ */
 function stateLabel(state: string): string {
-  return t(`winDownload.state.${state}`);
+  const key = `winDownload.state.${state}`;
+  const text = t(key);
+  return text === key ? state : text;
 }
 
 // ================= 数据刷新 =================

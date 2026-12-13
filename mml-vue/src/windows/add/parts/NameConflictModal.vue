@@ -21,12 +21,9 @@ const emit = defineEmits<{
 <template>
   <BaseModal :title="t('add.nameConflictTitle')" :closable="false" @close="emit('answer', false)">
     <p class="modal-text">
-      {{
-        kind === "overwrite"
-          ? t("add.nameConflictOverwrite", { name })
-          : t("add.nameConflictRename")
-      }}
+      {{ kind === "overwrite" ? t("add.nameConflictOverwrite") : t("add.nameConflictRename") }}
     </p>
+    <p v-if="kind === 'overwrite'" class="modal-detail">{{ name }}</p>
     <div class="modal-actions">
       <BaseButton @click="emit('answer', false)">{{ t("add.cancel") }}</BaseButton>
       <BaseButton variant="primary" @click="emit('answer', true)">{{ t("actions.confirm") }}</BaseButton>

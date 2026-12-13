@@ -3865,6 +3865,31 @@ export function readConfigBytes(
   return commands.config.getBytesSlice(uuid, source, file, offset, length);
 }
 
+/**
+ * 覆盖文件的一段字节，二进制视图保存用
+ *
+ * 只覆盖、不改长度：`offset` + 数据长度超出文件大小时后端报 `err.hexWriteRange`。
+ *
+ * - `uuid`: 实例 uuid
+ * - `source`: 来源，空串为实例本身，否则是存档目录名
+ * - `file`: 来源内的相对路径
+ * - `offset`: 起始偏移，单位字节
+ * - `data`: 要写入的字节，标准 Base64
+ *
+ * # 返回值
+ *
+ * 写入成功时 resolve
+ */
+export function writeConfigBytes(
+  uuid: string,
+  source: string,
+  file: string,
+  offset: number,
+  data: string,
+): Promise<void> {
+  return commands.config.writeBytes(uuid, source, file, offset, data);
+}
+
 // ==================== 数据包（存档子页） ====================
 
 /**

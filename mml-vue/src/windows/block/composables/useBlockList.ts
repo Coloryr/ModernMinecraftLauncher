@@ -28,7 +28,7 @@ import {
 } from "../../../lib/api";
 import { openWindow } from "../../windowManager";
 import type { BlockItemDto, BlockStatusDto } from "../../../lib/bindings";
-import { SKIN_CAT, isBlockSize, type BlockGridSize } from "../types";
+import { SKIN_CAT, isBlockSize, type BlockSize } from "../types";
 
 /** 上次的浏览上下文，存本地存储 */
 interface ViewPref {
@@ -36,10 +36,8 @@ interface ViewPref {
   cat: string;
   /** 上次的搜索词；离开本页会清空，这里只兜住进程异常退出的情况 */
   keyword: string;
-  /** 上次的图标尺寸档，或自定义 */
-  size: BlockGridSize;
-  /** 自定义档的图标边长，单位 px */
-  customSize: number;
+  /** 上次的图标尺寸档 */
+  size: BlockSize;
 }
 
 /** 一个游戏分类：左栏键、原始分类 id 与显示名 */
@@ -232,18 +230,13 @@ export function useBlockList(hooks?: BlockListHooks) {
   const pref = readPref();
   const keyword = ref(typeof pref.keyword === "string" ? pref.keyword : "");
   const cat = ref(typeof pref.cat === "string" ? pref.cat : "");
-  const size = ref<BlockGridSize>(
-    isBlockSize(pref.size) || pref.size === "custom" ? pref.size : "md",
-  );
-  /** 自定义档的图标边长，单位 px；只在 size === "custom" 时生效 */
-  const customSize = ref<number>(typeof pref.customSize === "number" ? pref.customSize : 72);
+  const size = ref<BlockSize>(isBlockSize(pref.size) ? pref.size : "md");
 
-  watch([cat, keyword, size, customSize], () => {
+  watch([cat, keyword, size], () => {
     writeJson(KEYS.blockView, {
       cat: cat.value,
       keyword: keyword.value,
       size: size.value,
-      customSize: customSize.value,
     });
   });
 
@@ -437,7 +430,6 @@ export function useBlockList(hooks?: BlockListHooks) {
     keyword,
     cat,
     size,
-    customSize,
     cats,
     catCounts,
     catLabel,

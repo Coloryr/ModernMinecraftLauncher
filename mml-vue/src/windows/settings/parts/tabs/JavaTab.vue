@@ -191,8 +191,9 @@ async function removeGroup() {
       below-titlebar :closable="false"
       @close="confirmRemoveGroup = null">
       <p class="modal-text">
-        {{ t("winSettings.javaRemoveGroupConfirm", { vendor: confirmRemoveGroup.vendor, n: confirmRemoveGroup.names.length }) }}
+        {{ t("winSettings.javaRemoveGroupConfirm", { n: confirmRemoveGroup.names.length }) }}
       </p>
+      <p class="modal-detail">{{ confirmRemoveGroup.vendor }}</p>
       <div class="modal-actions">
         <BaseButton @click="confirmRemoveGroup = null">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="danger" @click="removeGroup">{{ t("actions.confirm") }}</BaseButton>

@@ -436,7 +436,8 @@ onDeactivated(() => {
 
   <BaseModal v-if="removing" :title="t('winSettings.cloudRemoveTitle')" :close-disabled="busy"
     @close="removing = null">
-    <p class="modal-text">{{ t("winSettings.cloudRemoveText", { name: removing.name }) }}</p>
+    <p class="modal-text">{{ t("winSettings.cloudRemoveText") }}</p>
+    <p class="modal-detail">{{ removing.name }}</p>
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="removing = null">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="danger" :disabled="busy" @click="remove">{{ t("winSettings.cloudRemove") }}</BaseButton>

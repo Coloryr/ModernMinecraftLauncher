@@ -1047,7 +1047,27 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
     <!-- 已经有收藏时，两个"去挑收藏"的入口收进标题栏：内容区留给卡片，
          空状态下它们仍在占位框里（那里是引导，需要文字） -->
     <template #head-right>
-      <template v-if="!isEmpty">
+      <!-- 多选时整排换成多选操作，两个"去挑收藏"的入口先收起（与方块窗口同一口径） -->
+      <template v-if="multiSelect">
+        <span class="multi-count">{{ t("collect.installCount", { count: checked.size }) }}</span>
+        <button class="multi-btn" @click="selectAllVisible">{{ t("multi.selectAll") }}</button>
+        <button class="multi-btn" :disabled="checked.size === 0 || customGroups.length === 0"
+          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : customGroups.length === 0 ? t('collect.addToGroupNone') : ''"
+          @click="askAddToGroup">
+          {{ t("collect.addToGroup") }}
+        </button>
+        <button class="multi-btn" :disabled="checked.size === 0"
+          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : ''" @click="installChecked">
+          {{ t("collect.installDo") }}
+        </button>
+        <button class="multi-btn danger" :disabled="checked.size === 0"
+          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : ''" @click="askRemove">
+          {{ t("collect.deleteFav") }}
+        </button>
+        <span class="multi-sep"></span>
+        <button class="multi-exit" @click="toggleMultiSelect">{{ t("multi.exit") }}</button>
+      </template>
+      <template v-else-if="!isEmpty">
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('collect.addModpack')"
           :aria-label="t('collect.addModpack')" @click="openWindow('add_modpack')">
           <GlyphIcon name="package" :size="15" add />
@@ -1077,27 +1097,6 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
     </div>
 
     <div v-else class="collect-body flex min-h-0 flex-1 flex-col gap-3" @click="closeMenu()">
-      <!-- 多选条：由卡片右键菜单的「多选」进入 -->
-      <div v-if="multiSelect" class="multi-bar">
-        <span class="multi-count">{{ t("collect.installCount", { count: checked.size }) }}</span>
-        <button class="multi-btn" @click="selectAllVisible">{{ t("multi.selectAll") }}</button>
-        <button class="multi-btn" :disabled="checked.size === 0 || customGroups.length === 0"
-          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : customGroups.length === 0 ? t('collect.addToGroupNone') : ''"
-          @click="askAddToGroup">
-          {{ t("collect.addToGroup") }}
-        </button>
-        <button class="multi-btn" :disabled="checked.size === 0"
-          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : ''" @click="installChecked">
-          {{ t("collect.installDo") }}
-        </button>
-        <button class="multi-btn danger" :disabled="checked.size === 0"
-          v-tip="checked.size === 0 ? t('collect.multiNoneTip') : ''" @click="askRemove">
-          {{ t("collect.deleteFav") }}
-        </button>
-        <span class="multi-sep"></span>
-        <button class="multi-exit" @click="toggleMultiSelect">{{ t("multi.exit") }}</button>
-      </div>
-
       <!-- 左栏：全部 + 默认分组 + 自建分组，与方块窗口同一个分类栏 -->
       <div class="collect-main flex min-h-0 flex-1 gap-4">
         <CategoryRail :all-label="t('collect.all')" :all-count="shownCount" :items="railItems"
@@ -1211,7 +1210,8 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
     <!-- 删除分组确认 -->
     <BaseModal v-if="deleteGroupTarget" :title="t('collect.deleteGroup')" :closable="false"
       @close="deleteGroupTarget = ''">
-      <p class="delete-tip">{{ t("collect.deleteGroupConfirm", { name: groupLabel(deleteGroupTarget) }) }}</p>
+      <p class="delete-tip">{{ t("collect.deleteGroupConfirm") }}</p>
+      <p class="modal-detail">{{ groupLabel(deleteGroupTarget) }}</p>
       <div class="modal-actions">
         <BaseButton @click="deleteGroupTarget = ''">{{ t("add.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="confirmDeleteGroup">{{ t("actions.confirm") }}</BaseButton>
@@ -1233,9 +1233,10 @@ function openGroupMenu(payload: { event: MouseEvent; id: string; label: string }
         {{
           isDefaultGroupKey(clearGroup)
             ? t("collect.removeConfirm", { count: clearCount })
-            : t("collect.clearGroupConfirm", { name: groupLabel(clearGroup) })
+            : t("collect.clearGroupConfirm")
         }}
       </p>
+      <p v-if="!isDefaultGroupKey(clearGroup)" class="modal-detail">{{ groupLabel(clearGroup) }}</p>
       <div class="modal-actions">
         <BaseButton @click="clearOpen = false">{{ t("add.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="confirmClear">{{ t("actions.confirm") }}</BaseButton>

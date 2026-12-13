@@ -142,6 +142,9 @@ pub const FILE_TOO_LARGE: &str = "err.fileTooLarge";
 pub const FILE_CHANGED: &str = "err.fileChanged";
 /// 文件是只读的，写不回去
 pub const FILE_READ_ONLY: &str = "err.fileReadOnly";
+
+/// 二进制视图写入的字节超出了文件范围
+pub const HEX_WRITE_RANGE: &str = "err.hexWriteRange";
 /// 不是区域文件
 pub const NOT_MCA_FILE: &str = "err.notMcaFile";
 

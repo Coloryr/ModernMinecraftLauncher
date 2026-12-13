@@ -99,13 +99,29 @@ const nbtSaving = ref(false);
 /** NBT 视图实例，保存时要调它的 `save` */
 const nbtRef = ref<InstanceType<typeof NbtTree> | null>(null);
 
+/** 二进制视图里有没有未保存的字节改动，由 HexView 报上来 */
+const hexDirty = ref(false);
+/** 二进制视图实例，保存时要调它的 `save` */
+const hexRef = ref<InstanceType<typeof HexView> | null>(null);
+
 const dirty = computed(() => text.value !== origin.value);
 const isText = computed(() => !!selected.value && TEXT_TYPES.includes(selected.value.fileType));
 const isNbt = computed(() => selected.value?.fileType === "nbt");
-/** 当前视图能不能保存：文本与 NBT 都是可改的 */
-const canSave = computed(() => isText.value || isNbt.value);
+/** 二进制视图：文本 / NBT / 区块 / 图片以外的都走十六进制编辑器 */
+const isHex = computed(
+  () =>
+    !!selected.value &&
+    !isText.value &&
+    !isNbt.value &&
+    selected.value.fileType !== "mca" &&
+    selected.value.fileType !== "image",
+);
+/** 当前视图能不能保存：文本、NBT 与二进制都可改 */
+const canSave = computed(() => isText.value || isNbt.value || isHex.value);
 /** 当前视图有没有未保存的改动 */
-const unsaved = computed(() => (isText.value ? dirty.value : nbtDirty.value));
+const unsaved = computed(() =>
+  isText.value ? dirty.value : isNbt.value ? nbtDirty.value : hexDirty.value,
+);
 /** 正忙着落盘：保存键在这期间不能再点 */
 const busy = computed(() => saving.value || nbtSaving.value || deleting.value);
 
@@ -120,7 +136,7 @@ const pendingDiscard = ref<((discard: boolean) => void) | null>(null);
  */
 async function allowTextLoss(): Promise<boolean> {
   if (busy.value || pendingDiscard.value || configClosePrompt.value) return false;
-  if (!isText.value || !dirty.value) return true;
+  if ((!isText.value || !dirty.value) && !hexDirty.value) return true;
   return new Promise((resolve) => { pendingDiscard.value = resolve; });
 }
 
@@ -322,6 +338,7 @@ async function loadFiles(confirmed = false) {
   text.value = "";
   origin.value = "";
   nbtDirty.value = false;
+  hexDirty.value = false;
   // 树与搜索都跟着这批文件走：换了来源 / 实例，旧的目录 key 与关键字都没意义了
   expanded.value = new Set();
   query.value = "";
@@ -367,6 +384,7 @@ async function open(file: FileItemDto) {
   origin.value = "";
   originSha1.value = "";
   nbtDirty.value = false;
+  hexDirty.value = false;
   if (!TEXT_TYPES.includes(file.fileType)) {
     loading.value = false;
     return true;
@@ -400,6 +418,10 @@ async function save() {
     } finally {
       nbtSaving.value = false;
     }
+    return;
+  }
+  if (isHex.value) {
+    await hexRef.value?.save();
     return;
   }
   await saveText();
@@ -448,6 +470,7 @@ async function saveText(): Promise<boolean> {
 
 async function saveBeforeClose(): Promise<boolean> {
   if (dirty.value && !(await saveText())) return false;
+  if (hexDirty.value && !(await hexRef.value?.save())) return false;
   try {
     for (const session of dirtySessions()) {
       if (!(await saveSession(session))) return false;
@@ -850,7 +873,8 @@ useInstanceChange(async (type) => {
           :chunk="mcaTarget?.chunk" :reveal="mcaTarget?.path" />
         <ImageView v-else-if="selected.fileType === 'image'" :uuid="instanceUuid" :source="source"
           :file="selected.name" />
-        <HexView v-else :uuid="instanceUuid" :source="source" :file="selected.name" />
+        <HexView v-else ref="hexRef" :uuid="instanceUuid" :source="source" :file="selected.name"
+          @dirty="hexDirty = $event" />
         <!-- 读文本文件期间：空占位编辑器上盖一层代码骨架，读盘不再是一片空白 -->
         <div v-if="loading && selected && isText" class="cfg-sk-editor" aria-hidden="true">
           <span v-for="n in 14" :key="n" class="sk cfg-sk-code" />

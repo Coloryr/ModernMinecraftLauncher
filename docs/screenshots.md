@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 343 个场景，按窗口分组。
+共 346 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -200,52 +200,57 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `add-new` | 添加实例 · 新建 | `add` | 700×585 |
-| `add-archive` | 添加实例 · 压缩包 | `add` | 700×585 |
-| `add-folder` | 添加实例 · 文件夹 | `add` | 700×585 |
-| `add-online` | 添加实例 · 在线地址 | `add` | 700×585 |
-| `add-new-loading` | 添加实例 · 新建 · 加载中 | `add` | 700×585 |
-| `add-new-loaded` | 添加实例 · 新建 · 已加载 | `add` | 700×585 |
-| `add-new-type-drop` | 添加实例 · 新建 · 类型下拉 | `add` | 700×585 |
-| `add-new-group-drop` | 添加实例 · 新建分组下拉 | `add` | 700×585 |
-| `add-new-version-loading` | 添加实例 · 新建 · 版本 · 加载中 | `add` | 700×585 |
-| `add-new-version-loaded` | 添加实例 · 新建 · 版本 · 已加载 | `add` | 700×585 |
-| `add-new-loader-version-loading` | 添加实例 · 新建 · 加载器 · 版本 · 加载中 | `add` | 700×585 |
-| `add-new-loader-version-loaded` | 添加实例 · 新建 · 加载器 · 版本 · 已加载 | `add` | 700×585 |
-| `add-new-empty-error` | 添加实例 · 新建 · 空状态 · 错误 | `add` | 700×585 |
-| `add-new-version-error` | 添加实例 · 新建 · 版本 · 错误 | `add` | 700×585 |
-| `add-archive-loading` | 添加实例 · 压缩包 · 加载中 | `add` | 700×585 |
-| `add-archive-loaded` | 添加实例 · 压缩包 · 已加载 | `add` | 700×585 |
-| `add-archive-empty-error` | 添加实例 · 压缩包 · 空状态 · 错误 | `add` | 700×585 |
-| `add-archive-read-error` | 添加实例 · 压缩包读取失败 | `add` | 700×585 |
-| `add-folder-confirm` | 添加实例 · 文件夹 · 确认 | `add` | 700×585 |
-| `add-folder-loading` | 添加实例 · 文件夹 · 加载中 | `add` | 700×585 |
-| `add-folder-loaded` | 添加实例 · 文件夹 · 已加载 | `add` | 700×585 |
-| `add-folder-tree-loaded` | 添加实例 · 文件夹 · 目录树 · 已加载 | `add` | 700×585 |
-| `add-folder-data-ask` | 添加实例 · 文件夹 · 复制资源与运行库 | `add` | 700×585 |
-| `add-folder-scan-error` | 添加实例 · 文件夹扫描失败 | `add` | 700×585 |
-| `add-folder-read-error` | 添加实例 · 文件夹读取失败 | `add` | 700×585 |
-| `add-folder-empty-error` | 添加实例 · 文件夹 · 空状态 · 错误 | `add` | 700×585 |
-| `add-online-optional-mods` | 添加实例 · 首次导入挑选可选模组 | `add` | 700×585 |
-| `add-online-probing` | 添加实例 · 在线地址 · 探测中 | `add` | 700×585 |
-| `add-online-loaded` | 添加实例 · 在线地址 · 已加载 | `add` | 700×585 |
-| `add-online-error` | 添加实例 · 在线地址 · 错误 | `add` | 700×585 |
-| `add-online-empty-error` | 添加实例 · 在线地址 · 空状态 · 错误 | `add` | 700×585 |
-| `add-continue-modal` | 添加实例 · 继续安装弹窗 | `add` | 700×585 |
-| `add-name-conflict-modal` | 添加实例 · 重名弹窗 | `add` | 700×585 |
-| `add-pack-progress-modal` | 添加实例 · 整合包进度弹窗 | `add` | 700×585 |
-| `add-resource-loaded` | 添加资源 · 搜索结果 | `add_resource` | 800×510 |
-| `add-resource-loading` | 添加资源 · 加载中 | `add_resource` | 800×510 |
-| `add-resource-error` | 添加资源 · 加载失败 | `add_resource` | 800×510 |
-| `add-resource-detail` | 添加资源 · 项目详情 | `add_resource` | 800×510 |
-| `add-resource-downloading` | 添加资源 · 下载中 | `add_resource` | 800×510 |
-| `add-resource-save` | 添加资源 · 存档类型 | `add_resource` | 800×510 |
-| `add-resource-save-pick` | 添加资源 · 选择存档 | `add_resource` | 800×510 |
-| `add-resource-instance-pick` | 添加资源 · 选择实例 | `add_resource` | 800×510 |
-| `add-resource-deps` | 添加资源 · 前置选择 | `add_resource` | 800×510 |
-| `add-resource-deps-skip` | 添加资源 · 跳过前置确认 | `add_resource` | 800×510 |
-| `add-new-bg` | 添加实例 · 新建 · 背景图 | `add` | 700×585 |
-| `add-resource-bg` | 添加资源 · 背景图 | `add_resource` | 800×510 |
+| `add-new` | 添加实例 · 新建 | `add` | 780×585 |
+| `add-archive` | 添加实例 · 压缩包 | `add` | 780×585 |
+| `add-folder` | 添加实例 · 文件夹 | `add` | 780×585 |
+| `add-online` | 添加实例 · 在线地址 | `add` | 780×585 |
+| `add-cloud` | 添加实例 · 云同步 · 未配置服务器 | `add` | 780×585 |
+| `add-cloud-instances` | 添加实例 · 云同步 · 云端实例列表 | `add` | 780×585 |
+| `add-cloud-empty` | 添加实例 · 云同步 · 服务器上没有实例 | `add` | 780×585 |
+| `add-cloud-loading` | 添加实例 · 云同步 · 读取中 | `add` | 780×585 |
+| `add-cloud-error` | 添加实例 · 云同步 · 读取失败 | `add` | 780×585 |
+| `add-new-loading` | 添加实例 · 新建 · 加载中 | `add` | 780×585 |
+| `add-new-loaded` | 添加实例 · 新建 · 已加载 | `add` | 780×585 |
+| `add-new-type-drop` | 添加实例 · 新建 · 类型下拉 | `add` | 780×585 |
+| `add-new-group-drop` | 添加实例 · 新建分组下拉 | `add` | 780×585 |
+| `add-new-version-loading` | 添加实例 · 新建 · 版本 · 加载中 | `add` | 780×585 |
+| `add-new-version-loaded` | 添加实例 · 新建 · 版本 · 已加载 | `add` | 780×585 |
+| `add-new-loader-version-loading` | 添加实例 · 新建 · 加载器 · 版本 · 加载中 | `add` | 780×585 |
+| `add-new-loader-version-loaded` | 添加实例 · 新建 · 加载器 · 版本 · 已加载 | `add` | 780×585 |
+| `add-new-empty-error` | 添加实例 · 新建 · 空状态 · 错误 | `add` | 780×585 |
+| `add-new-version-error` | 添加实例 · 新建 · 版本 · 错误 | `add` | 780×585 |
+| `add-archive-loading` | 添加实例 · 压缩包 · 加载中 | `add` | 780×585 |
+| `add-archive-loaded` | 添加实例 · 压缩包 · 已加载 | `add` | 780×585 |
+| `add-archive-empty-error` | 添加实例 · 压缩包 · 空状态 · 错误 | `add` | 780×585 |
+| `add-archive-read-error` | 添加实例 · 压缩包读取失败 | `add` | 780×585 |
+| `add-folder-confirm` | 添加实例 · 文件夹 · 确认 | `add` | 780×585 |
+| `add-folder-loading` | 添加实例 · 文件夹 · 加载中 | `add` | 780×585 |
+| `add-folder-loaded` | 添加实例 · 文件夹 · 已加载 | `add` | 780×585 |
+| `add-folder-tree-loaded` | 添加实例 · 文件夹 · 目录树 · 已加载 | `add` | 780×585 |
+| `add-folder-data-ask` | 添加实例 · 文件夹 · 复制资源与运行库 | `add` | 780×585 |
+| `add-folder-scan-error` | 添加实例 · 文件夹扫描失败 | `add` | 780×585 |
+| `add-folder-read-error` | 添加实例 · 文件夹读取失败 | `add` | 780×585 |
+| `add-folder-empty-error` | 添加实例 · 文件夹 · 空状态 · 错误 | `add` | 780×585 |
+| `add-online-optional-mods` | 添加实例 · 首次导入挑选可选模组 | `add` | 780×585 |
+| `add-online-probing` | 添加实例 · 在线地址 · 探测中 | `add` | 780×585 |
+| `add-online-loaded` | 添加实例 · 在线地址 · 已加载 | `add` | 780×585 |
+| `add-online-error` | 添加实例 · 在线地址 · 错误 | `add` | 780×585 |
+| `add-online-empty-error` | 添加实例 · 在线地址 · 空状态 · 错误 | `add` | 780×585 |
+| `add-continue-modal` | 添加实例 · 继续安装弹窗 | `add` | 780×585 |
+| `add-name-conflict-modal` | 添加实例 · 重名弹窗 | `add` | 780×585 |
+| `add-pack-progress-modal` | 添加实例 · 整合包进度弹窗 | `add` | 780×585 |
+| `add-resource-loaded` | 添加资源 · 搜索结果 | `add_resource` | 920×600 |
+| `add-resource-loading` | 添加资源 · 加载中 | `add_resource` | 920×600 |
+| `add-resource-error` | 添加资源 · 加载失败 | `add_resource` | 920×600 |
+| `add-resource-detail` | 添加资源 · 项目详情 | `add_resource` | 920×600 |
+| `add-resource-downloading` | 添加资源 · 下载中 | `add_resource` | 920×600 |
+| `add-resource-save` | 添加资源 · 存档类型 | `add_resource` | 920×600 |
+| `add-resource-save-pick` | 添加资源 · 选择存档 | `add_resource` | 920×600 |
+| `add-resource-instance-pick` | 添加资源 · 选择实例 | `add_resource` | 920×600 |
+| `add-resource-deps` | 添加资源 · 前置选择 | `add_resource` | 920×600 |
+| `add-resource-deps-skip` | 添加资源 · 跳过前置确认 | `add_resource` | 920×600 |
+| `add-new-bg` | 添加实例 · 新建 · 背景图 | `add` | 780×585 |
+| `add-resource-bg` | 添加资源 · 背景图 | `add_resource` | 920×600 |
 
 ### 下载整合包
 
@@ -268,28 +273,28 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `add-resource` | 添加资源 · 默认页 | `add_resource` | 800×510 |
+| `add-resource` | 添加资源 · 默认页 | `add_resource` | 920×600 |
 
 ### 收藏
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `collect-loaded` | 收藏 · 已加载 | `collect` | 640×480 |
-| `collect-group-pick` | 收藏 · 选中分组 | `collect` | 640×480 |
-| `collect-group-empty` | 收藏 · 空分组 | `collect` | 640×480 |
-| `collect-card-menu` | 收藏 · 卡片菜单 | `collect` | 640×480 |
-| `collect-card-menu-group` | 收藏 · 卡片菜单 · 分组 | `collect` | 640×480 |
-| `collect-remove-modal` | 收藏 · 移除弹窗 | `collect` | 640×480 |
-| `collect-group-menu` | 收藏 · 分组菜单 | `collect` | 640×480 |
-| `collect-drag-group` | 收藏 · 拖到分组 | `collect` | 640×480 |
-| `collect-clear-modal` | 收藏 · 清空弹窗 | `collect` | 640×480 |
-| `collect-delete-group-modal` | 收藏 · 删除分组弹窗 | `collect` | 640×480 |
-| `collect-add-group-modal` | 收藏 · 添加分组弹窗 | `collect` | 640×480 |
-| `collect-multi-select` | 收藏 · 多选模式 | `collect` | 640×480 |
-| `collect-install-modal` | 收藏 · 安装确认弹窗 | `collect` | 640×480 |
-| `collect-empty` | 收藏 · 空状态 | `collect` | 640×480 |
-| `collect-add-to-group-modal` | 收藏 · 移动到分组 | `collect` | 640×480 |
-| `collect-loaded-bg` | 收藏 · 已加载 · 背景图 | `collect` | 640×480 |
+| `collect-loaded` | 收藏 · 已加载 | `collect` | 780×480 |
+| `collect-group-pick` | 收藏 · 选中分组 | `collect` | 780×480 |
+| `collect-group-empty` | 收藏 · 空分组 | `collect` | 780×480 |
+| `collect-card-menu` | 收藏 · 卡片菜单 | `collect` | 780×480 |
+| `collect-card-menu-group` | 收藏 · 卡片菜单 · 分组 | `collect` | 780×480 |
+| `collect-remove-modal` | 收藏 · 移除弹窗 | `collect` | 780×480 |
+| `collect-group-menu` | 收藏 · 分组菜单 | `collect` | 780×480 |
+| `collect-drag-group` | 收藏 · 拖到分组 | `collect` | 780×480 |
+| `collect-clear-modal` | 收藏 · 清空弹窗 | `collect` | 780×480 |
+| `collect-delete-group-modal` | 收藏 · 删除分组弹窗 | `collect` | 780×480 |
+| `collect-add-group-modal` | 收藏 · 添加分组弹窗 | `collect` | 780×480 |
+| `collect-multi-select` | 收藏 · 多选模式 | `collect` | 780×480 |
+| `collect-install-modal` | 收藏 · 安装确认弹窗 | `collect` | 780×480 |
+| `collect-empty` | 收藏 · 空状态 | `collect` | 780×480 |
+| `collect-add-to-group-modal` | 收藏 · 移动到分组 | `collect` | 780×480 |
+| `collect-loaded-bg` | 收藏 · 已加载 · 背景图 | `collect` | 780×480 |
 
 ### 下载
 
@@ -362,19 +367,17 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `export` | 导出实例 | `export` | 800×640 |
-| `export-files` | 导出实例 · 文件 | `export` | 800×640 |
 | `export-meta-filled` | 导出实例 · 元数据已填 | `export` | 800×640 |
 | `export-mods` | 导出实例 · 模组 | `export` | 800×640 |
 | `export-curseforge` | 导出实例 · CurseForge | `export` | 800×640 |
-| `export-mmc` | 导出实例 · MMC | `export` | 800×640 |
-| `export-hmcl` | 导出实例 · HMCL | `export` | 800×640 |
-| `export-modrinth` | 导出实例 · Modrinth | `export` | 800×640 |
 | `export-curseforge-files` | 导出实例 · CurseForge · 文件 | `export` | 800×640 |
+| `export-modrinth` | 导出实例 · Modrinth | `export` | 800×640 |
 | `export-modrinth-mods` | 导出实例 · Modrinth · 模组 | `export` | 800×640 |
 | `export-modrinth-files` | 导出实例 · Modrinth · 文件 | `export` | 800×640 |
+| `export-mmc` | 导出实例 · MMC | `export` | 800×640 |
 | `export-mmc-files` | 导出实例 · MMC · 文件 | `export` | 800×640 |
+| `export-hmcl` | 导出实例 · HMCL | `export` | 800×640 |
 | `export-hmcl-files` | 导出实例 · HMCL · 文件 | `export` | 800×640 |
-| `export-mml-files` | 导出实例 · 直接压缩 · 文件 | `export` | 800×640 |
 | `export-progress` | 导出实例 · 进度 | `export` | 800×640 |
 | `export-lock-warn` | 服务器包 · 实例 / 登录未锁住的提醒 | `server_pack` | 640×420 |
 | `export-close-confirm` | 服务器包 · 导出中关窗确认 | `server_pack` | 640×420 |

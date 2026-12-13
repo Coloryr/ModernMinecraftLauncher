@@ -74,9 +74,11 @@ export function useSettingsClient() {
 
   async function load() {
     const cfg = await loadGuiConfig();
-    if (cfg?.client) client.value = { ...cfg.client };
-    if (cfg?.experimental) experimental.value = { ...cfg.experimental };
-    if (cfg?.launchCheck) launchCheck.value = { ...cfg.launchCheck };
+    // 用默认值兜底再覆盖：老配置文件 / 精简过的假数据可能少字段，
+    // 缺字段直接铺到界面就是开关拿到 undefined（BaseSwitch 的 modelValue 只收布尔）
+    if (cfg?.client) client.value = { ...defaultConfig().client, ...cfg.client };
+    if (cfg?.experimental) experimental.value = { ...defaultConfig().experimental, ...cfg.experimental };
+    if (cfg?.launchCheck) launchCheck.value = { ...defaultConfig().launchCheck, ...cfg.launchCheck };
     await loadProgramIcon();
   }
 

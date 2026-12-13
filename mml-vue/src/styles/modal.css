@@ -32,3 +32,16 @@
   color: var(--text);
   line-height: 1.6;
 }
+
+/* 弹窗里的变量行：路径 / 名字 / 返回码这类"不是文案"的内容单独占一行、居中，
+   过长时按任意字符断开换行（路径里没有空格，只靠 white-space 换不了行）。
+   所有带可变信息的弹窗都照这个写：固定文案用 .modal-text，值用 .modal-detail */
+.modal-detail {
+  margin: 0 0 10px;
+  text-align: center;
+  /* 与正文同色时"我的分组"读起来像句子的一部分；换成强调色，一眼看出这是传入的值 */
+  color: var(--accent);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

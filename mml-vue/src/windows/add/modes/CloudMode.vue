@@ -40,30 +40,43 @@ const emit = defineEmits<{
   <p v-else-if="!serverId" class="field-hint">{{ t("add.cloudServerHint") }}</p>
   <p v-else-if="!instances.length" class="empty-tip">{{ t("add.cloudEmpty") }}</p>
 
-  <div v-else class="cloud-list mt-3 flex flex-col gap-2">
-    <button v-for="item in instances" :key="item.uuid" type="button" class="cloud-item"
-      :class="{ 'is-active': item.uuid === instanceId, 'is-taken': item.downloaded }"
-      :disabled="item.downloaded" @click="emit('select', item)">
-      <span class="cloud-name">{{ item.name }}</span>
-      <span class="cloud-uuid">{{ item.uuid }}</span>
-      <span v-if="item.downloaded" class="cloud-taken">
-        {{ t("add.cloudDownloaded", { name: item.localName || item.localUuid }) }}
-      </span>
-    </button>
-  </div>
+  <!-- 下拉框和下面的实例卡片长得像同一组控件，这里给一行说明把两者分开 -->
+  <template v-else>
+    <p class="field-hint">{{ t("add.cloudListHint") }}</p>
+    <div class="cloud-list mt-1 flex flex-col gap-2">
+      <button v-for="item in instances" :key="item.uuid" type="button" class="cloud-item"
+        :class="{ 'is-active': item.uuid === instanceId, 'is-taken': item.downloaded }"
+        :disabled="item.downloaded" @click="emit('select', item)">
+        <span class="cloud-name">{{ item.name }}</span>
+        <span class="cloud-uuid">{{ item.uuid }}</span>
+        <span v-if="item.downloaded" class="cloud-taken">
+          {{ t("add.cloudDownloaded", { name: item.localName || item.localUuid }) }}
+        </span>
+      </button>
+    </div>
+  </template>
 </template>
 
 <style scoped>
+/* 卡片第一行：标签不吃上边距，卡片上下留白一致 */
+.field-label:first-child {
+  margin-top: 0;
+}
+
+/* 列表吃掉卡片里剩下的高度并自己滚：条目再多也不会把底部的「下载实例」顶出窗口，
+   卡片本身也不会被撑高到页面要整页滚 */
 .cloud-list {
-  max-height: 240px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .cloud-item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-card);
@@ -88,19 +101,26 @@ const emit = defineEmits<{
 }
 
 .cloud-name {
+  flex-shrink: 0;
   font-size: 13px;
   font-weight: 600;
 }
 
+/* UUID 只做核对用：能省就省，名字长了先压它 */
 .cloud-uuid {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11.5px;
   color: var(--text-dim);
-  word-break: break-all;
 }
 
 .cloud-taken {
-  margin-top: 2px;
+  margin-left: auto;
+  flex-shrink: 0;
   font-size: 11.5px;
   color: var(--yellow);
+  white-space: nowrap;
 }
 </style>

@@ -9,6 +9,7 @@ import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import SearchBox from "../../components/ui/SearchBox.vue";
+import EmptyState from "../../components/ui/EmptyState.vue";
 import RowMenu, { type RowMenuItem } from "../../components/ui/RowMenu.vue";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 import { t, tErr } from "../../lib/i18n";
@@ -498,8 +499,9 @@ async function copyId(text: string) {
       <div v-if="loading && !data" class="res-state empty-tip">
         {{ t("winSettings.resourceLinkListLoading") }}
       </div>
-      <div v-else-if="total === 0" class="res-state empty-tip">
-        {{ keyword.trim() ? t("winSettings.resourceLinkListNoMatch") : t("winSettings.resourceLinkListEmpty") }}
+      <div v-else-if="total === 0" class="res-empty">
+        <EmptyState :icon="keyword.trim() ? 'search' : 'download'"
+          :title="keyword.trim() ? t('winSettings.resourceLinkListNoMatch') : t('winSettings.resourceLinkListEmpty')" />
       </div>
       <template v-else>
         <!-- 表头单独一层：竖向滚动条从表头下面开始，不会跨过表头；横向滚动时跟着平移 -->
@@ -681,11 +683,13 @@ async function copyId(text: string) {
 }
 
 /* 表头单独一层：不参与竖向滚动，滚动条只出现在行区（从表头下面开始）。
-   overflow: hidden 也会占住 9px 滚动条槽，两边列宽才能对齐 */
+   overflow: hidden 也会占住 9px 滚动条槽，两边列宽才能对齐。
+   底色铺满这一层：留出的那 9px 跟表头同色，不会看着像滚动条从上面伸下来 */
 .res-head {
   flex: none;
   overflow: hidden;
   scrollbar-gutter: stable;
+  background: var(--bg-card);
 }
 
 /* 表格铺满整个内容区，只在这里滚 */
@@ -942,6 +946,15 @@ async function copyId(text: string) {
   flex: 1;
   align-items: center;
   justify-content: center;
+}
+
+/* 空状态卡：铺满正文区，留出与其它窗口一致的 22 / 26 边距 */
+.res-empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 22px 26px;
 }
 
 /* 翻页组：标题栏里的一排，按钮走 .icon-btn-head，这里只管间距 */

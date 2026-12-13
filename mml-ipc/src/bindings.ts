@@ -236,6 +236,7 @@ export function createCommands(invoke: Invoke) {
       setNbt: (game: string, source: string, file: string, index: number | null, baseSha1: string, edits: NbtEditDto[]) => invoke<string>("config_set_nbt", { game, source, file, index, baseSha1, edits }),
       setTreeWidth: (width: number) => invoke<void>("config_set_tree_width", { width }),
       treeWidth: () => invoke<number>("config_tree_width"),
+      writeBytes: (game: string, source: string, file: string, offset: number, data: string) => invoke<void>("config_write_bytes", { game, source, file, offset, data }),
     },
     customConfig: {
       readCustomConfig: () => invoke<string>("read_custom_config"),

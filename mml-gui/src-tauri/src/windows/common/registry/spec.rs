@@ -46,6 +46,13 @@ pub(crate) const MAIN_MIN_WIDTH: f64 = 920.0;
 /// 主窗口最小高度
 pub(crate) const MAIN_MIN_HEIGHT: f64 = 600.0;
 
+/// 资源收藏窗口最小宽度：标题栏要排下多选条（计数 + 四个操作 + 退出），
+/// 通用档 640 会被挤到贴住窗口按钮
+pub(crate) const COLLECT_MIN_WIDTH: f64 = 780.0;
+
+/// 资源收藏窗口最小高度
+pub(crate) const COLLECT_MIN_HEIGHT: f64 = 480.0;
+
 /// 账户窗口最小宽度
 pub(crate) const ACCOUNT_MIN_WIDTH: f64 = 800.0;
 
@@ -58,8 +65,8 @@ pub(crate) const RESOURCE_MIN_WIDTH: f64 = 800.0;
 /// 资源管理窗口最小高度
 pub(crate) const RESOURCE_MIN_HEIGHT: f64 = 510.0;
 
-/// 添加实例窗口最小宽度
-pub(crate) const ADD_MIN_WIDTH: f64 = 700.0;
+/// 添加实例窗口最小宽度：六个模式页签等分整行，再窄标签就要被省略号截断
+pub(crate) const ADD_MIN_WIDTH: f64 = 780.0;
 
 /// 添加实例窗口最小高度
 pub(crate) const ADD_MIN_HEIGHT: f64 = 585.0;
@@ -76,11 +83,11 @@ pub(crate) const ADD_MODPACK_MIN_WIDTH: f64 = 920.0;
 /// 下载整合包窗口最小高度
 pub(crate) const ADD_MODPACK_MIN_HEIGHT: f64 = 600.0;
 
-/// 下载资源窗口最小宽度
-pub(crate) const ADD_RESOURCE_MIN_WIDTH: f64 = 800.0;
+/// 下载资源窗口最小宽度：与「下载整合包」同属项目浏览类、骨架一致，两边取同一档
+pub(crate) const ADD_RESOURCE_MIN_WIDTH: f64 = 920.0;
 
 /// 下载资源窗口最小高度
-pub(crate) const ADD_RESOURCE_MIN_HEIGHT: f64 = 510.0;
+pub(crate) const ADD_RESOURCE_MIN_HEIGHT: f64 = 600.0;
 
 /// 设置窗口最小宽度，左侧标签导航布局需要这么宽
 pub(crate) const SETTINGS_MIN_WIDTH: f64 = 850.0;
@@ -252,8 +259,8 @@ pub(crate) static WINDOWS_INFO: LazyLock<HashMap<Uuid, WindowEntry>> = LazyLock:
             COLLECT_WINDOW_UUID,
             WindowEntry {
                 label: "mml-collect",
-                min_width: MIN_WIDTH,
-                min_height: MIN_HEIGHT,
+                min_width: COLLECT_MIN_WIDTH,
+                min_height: COLLECT_MIN_HEIGHT,
             },
         ),
         (

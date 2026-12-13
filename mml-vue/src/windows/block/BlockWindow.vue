@@ -39,6 +39,9 @@ let unlisten: (() => void) | null = null;
 /** 多选模式：方块右键菜单的「多选」进入，勾选与设置分组在 BlockPanel 里 */
 const multiSelect = ref(false);
 
+/** 面板实例：多选条在标题栏上，通过它读勾选数、发全选 / 设置分组 / 退出 */
+const panel = ref<InstanceType<typeof BlockPanel> | null>(null);
+
 /** 关闭被渲染拦下时的二次确认框 */
 const confirmClose = ref(false);
 
@@ -93,8 +96,21 @@ async function confirmCloseRender() {
 
 <template>
   <WindowFrame enter=":scope > *" body-fill :title="t('home.blocks')" @close="emit('close')">
-    <BlockPanel :settings="list" :groups="groups" :current-instance="currentInstance" :multi-select="multiSelect"
-      @update:multi-select="multiSelect = $event" />
+    <!-- 多选条：直接放进标题栏，动作与勾选数仍由面板持有 -->
+    <template #head-right>
+      <template v-if="multiSelect && panel">
+        <span class="multi-count">{{ t("multi.selected", { count: panel.selectedCount }) }}</span>
+        <button class="multi-btn" @click="panel.selectAllVisible()">{{ t("multi.selectAll") }}</button>
+        <button class="multi-btn" :disabled="!panel.selectedCount" @click="panel.openMultiGroup()">
+          {{ t("blocks.menuSetGroup") }}
+        </button>
+        <span class="multi-sep" />
+        <button class="multi-exit" @click="panel.exitMultiSelect()">{{ t("multi.exit") }}</button>
+      </template>
+    </template>
+
+    <BlockPanel ref="panel" :settings="list" :groups="groups" :current-instance="currentInstance"
+      :multi-select="multiSelect" @update:multi-select="multiSelect = $event" />
 
     <!-- 渲染中关窗：确认后中断渲染再关 -->
     <BaseModal v-if="confirmClose" :title="t('blocks.closeRenderTitle')" :closable="false"
@@ -109,3 +125,6 @@ async function confirmCloseRender() {
     </BaseModal>
   </WindowFrame>
 </template>
+
+<!-- 标题栏上的多选条沿用主窗口 / 收藏窗口那套控件外观（.multi-count / .multi-btn / .multi-exit） -->
+<style scoped src="../../styles/parts/multi-bar.css"></style>

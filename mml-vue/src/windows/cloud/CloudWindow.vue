@@ -3,6 +3,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import InstanceSelect from "../../components/InstanceSelect.vue";
 import { api, onCloudServerChange } from "../../lib/api";
 import { commands, type CloudServerDto, type InstanceInfoDto } from "../../lib/bindings";
@@ -148,12 +149,33 @@ onMounted(() => {
     </template>
 
     <div class="cloud-window flex min-h-0 flex-1 flex-col">
-      <div v-if="!syncServers.length" class="cloud-empty flex flex-col items-start gap-2">
-        <p class="empty-tip">{{ t("cloud.noServer") }}</p>
-        <BaseButton size="sm" @click="openWindow('settings', { tab: 'cloud' })">{{ t("cloud.openSettings") }}</BaseButton>
+      <!-- 三种"没得同步"的提示：与方块列表的渲染失败卡同一套观感
+           （铺满内容区的虚线卡，图标 + 标题 + 说明 + 按钮） -->
+      <div v-if="!syncServers.length" class="cloud-empty-wrap">
+        <div class="cloud-empty-box">
+          <div class="cloud-empty-icon"><GlyphIcon name="cloud" :size="40" /></div>
+          <h2 class="cloud-empty-title">{{ t("cloud.noServerTitle") }}</h2>
+          <p class="cloud-empty-desc">{{ t("cloud.noServer") }}</p>
+          <BaseButton variant="primary" @click="openWindow('settings', { tab: 'cloud' })">
+            {{ t("cloud.openSettings") }}
+          </BaseButton>
+        </div>
       </div>
-      <p v-else-if="!uuid" class="cloud-empty empty-tip">{{ t("cloud.noInstance") }}</p>
-      <p v-else-if="!serverId" class="cloud-empty empty-tip">{{ t("cloud.noServerSelected") }}</p>
+      <div v-else-if="!uuid" class="cloud-empty-wrap">
+        <div class="cloud-empty-box">
+          <div class="cloud-empty-icon"><GlyphIcon name="cloud" :size="40" /></div>
+          <h2 class="cloud-empty-title">{{ t("cloud.noInstanceTitle") }}</h2>
+          <p class="cloud-empty-desc">{{ t("cloud.noInstanceHint") }}</p>
+          <BaseButton variant="primary" @click="openWindow('add')">{{ t("cloud.newInstance") }}</BaseButton>
+        </div>
+      </div>
+      <div v-else-if="!serverId" class="cloud-empty-wrap">
+        <div class="cloud-empty-box">
+          <div class="cloud-empty-icon"><GlyphIcon name="cloud" :size="40" /></div>
+          <h2 class="cloud-empty-title">{{ t("cloud.noServerSelectedTitle") }}</h2>
+          <p class="cloud-empty-desc">{{ t("cloud.noServerSelected") }}</p>
+        </div>
+      </div>
       <CloudPanel v-else :key="panelKey" :uuid="uuid" :server-id="serverId" :kind="selectedKind"
         @busy="busy = $event" />
     </div>
@@ -161,20 +183,67 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 背景图模式下外壳整窗透明（同设置窗口）：底色只补在内容区，
-   标题栏与左侧标签栏保持半透明。没有可同步的服务器 / 实例时，内容区整块都是这些提示，
-   所以给它们也补同一层 --bg */
-html.has-bg .cloud-empty {
+/* 空状态铺满内容区并居中；背景图模式下外壳整窗透明（同设置窗口），
+   底色补在这一层，标题栏与左侧标签栏保持半透明 */
+.cloud-empty-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 26px;
+}
+
+html.has-bg .cloud-empty-wrap {
   background: var(--bg);
 }
 
 /* 材质模式同理：不让提示文字直接压在云母 / 亚克力上 */
-html.has-material .cloud-empty {
+html.has-material .cloud-empty-wrap {
   background: color-mix(in srgb, var(--bg) var(--window-alpha, 85%), transparent);
 }
 
-.cloud-empty {
-  padding: 22px 26px;
+/* 提示卡：铺满内容区的虚线卡，与方块列表的渲染失败卡同一套
+   （.block-prompt：84px 图标底 + 18px 标题 + 13px 说明 + 主操作按钮） */
+.cloud-empty-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 20px;
+  border: 1px dashed var(--accent-border);
+  border-radius: 12px;
+  background: var(--bg-card);
+  text-align: center;
+}
+
+.cloud-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.cloud-empty-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cloud-empty-desc {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-dim);
 }
 
 .head-select {

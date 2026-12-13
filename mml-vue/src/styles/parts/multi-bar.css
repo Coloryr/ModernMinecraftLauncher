@@ -38,6 +38,8 @@
   gap: 6px;
   height: var(--ctl-h);
   padding: 0 12px;
+  /* 标题栏里这一排宽度有限：文案不折行，宁可整体挤一点也别变成两行高 */
+  white-space: nowrap;
   border-radius: var(--ctl-radius);
   border: 1px solid var(--border);
   background: var(--bg);
@@ -79,6 +81,7 @@
 .multi-exit {
   height: var(--ctl-h);
   padding: 0 12px;
+  white-space: nowrap;
   border-radius: var(--ctl-radius);
   border: 1px solid var(--border);
   background: var(--bg-raised);

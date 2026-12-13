@@ -37,6 +37,18 @@ const withView = (category, extra = {}, modView = "list") =>
     ...extra,
   });
 
+/** 添加实例 · 云同步页签用的已配置服务器（只服务这一屏，与云同步窗口那份 mock 无关） */
+const addCloudServers = [
+  { id: "srv-mml", kind: "mml", name: "自建云同步", server: "https://cloud.example.com", serverKey: "srv-key", clientKey: "client-key", username: "steve", email: "" },
+];
+
+/** 添加实例 · 云同步页签的云端实例：两条可下载、一条已在本机 */
+const addCloudRemote = [
+  { uuid: "cloud-a", name: "Better MC 1.21", downloaded: false, localUuid: "", localName: "" },
+  { uuid: "cloud-b", name: "原版生存", downloaded: false, localUuid: "", localName: "" },
+  { uuid: "cloud-c", name: "Create 机械", downloaded: true, localUuid: "inst-1", localName: "Create 机械（本地）" },
+];
+
 const click = (selector) =>
   "(() => { const el = document.querySelector(" + JSON.stringify(selector) + "); if (el) { el.click(); return true; } return false; })()";
 
@@ -53,6 +65,11 @@ const clickText = (text, scope = "body") =>
   " els.find((x) => x.textContent.includes(" + JSON.stringify(text) + "));" +
   " if (!el) return false; el.click(); return true; })()";
 
+/** 点 IconTabs 的图标页签（导出窗口那种整行等分的选项卡） */
+const clickIconTab = (text) =>
+  "(() => { const b = [...document.querySelectorAll('.tabs .tab-btn')].find((x) => x.textContent.includes(" +
+  JSON.stringify(text) +
+  ")); if (b) { b.click(); return true; } return false; })()";
 /** 给下拉框设值并触发 change，绕开原生弹层 */
 const selectValue = (selector, value) =>
   "(() => { const el = document.querySelector(" + JSON.stringify(selector) + "); if (!el) return false;" +
@@ -734,6 +751,45 @@ export const scenarios = [
   { id: "add-archive", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("导入压缩包"), after: 450 }] },
   { id: "add-folder", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("添加文件夹"), after: 450 }] },
   { id: "add-online", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("在线实例"), after: 450 }] },
+  // 云同步页签：没有配服务器时页内提示先去设置里添加
+  { id: "add-cloud", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("云同步实例"), after: 450 }] },
+  // 云同步页签：配好服务器后的四种状态（列表 / 空 / 读取中 / 失败）
+  {
+    id: "add-cloud-instances",
+    kind: "add",
+    label: "mml-add",
+    commands: base({ settings_cloud_servers: addCloudServers, add_cloud_instances: addCloudRemote }),
+    actions: [{ eval: clickText("云同步实例"), after: 600 }],
+  },
+  {
+    id: "add-cloud-empty",
+    kind: "add",
+    label: "mml-add",
+    commands: base({ settings_cloud_servers: addCloudServers, add_cloud_instances: [] }),
+    actions: [{ eval: clickText("云同步实例"), after: 600 }],
+  },
+  {
+    id: "add-cloud-loading",
+    kind: "add",
+    label: "mml-add",
+    commands: base({
+      settings_cloud_servers: addCloudServers,
+      add_cloud_instances: { __delay: 5000, value: addCloudRemote },
+    }),
+    actions: [{ eval: clickText("云同步实例"), after: 500 }],
+  },
+  {
+    id: "add-cloud-error",
+    kind: "add",
+    label: "mml-add",
+    commands: base({
+      settings_cloud_servers: addCloudServers,
+      add_cloud_instances: { __error: "err.cloudAuth" },
+    }),
+    actions: [{ eval: clickText("云同步实例"), after: 600 }],
+  },
+
+
   {
     id: "add-new-loading",
     kind: "add",
@@ -1183,7 +1239,8 @@ export const scenarios = [
     commands: base({ add_modpack_detail: modpackDetail, add_modpack_file: modpackFiles }),
     actions: [
       { eval: click(".pack-main"), after: 900 },
-      { eval: "(() => { const p = document.querySelector('.detail-page'); if (p) { p.scrollTo(0, 9999); return true; } return false; })()", after: 500 },
+      // 滚动容器是 .detail-scroll（.detail-page 本身不滚），以前滚的是外层，等于没滚
+      { eval: "(() => { const s = document.querySelector('.detail-scroll'); if (s) { s.scrollTo(0, 9999); return true; } return false; })()", after: 500 },
     ],
   },
   {
@@ -1326,7 +1383,8 @@ export const scenarios = [
     actions: [
       { eval: "(() => { const c = document.querySelector('.collect-card'); if (!c) return false; c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 400 },
       { eval: clickText("多选", ".row-ctx-menu"), after: 400 },
-      { assert: "!!document.querySelector('.multi-bar') && document.querySelectorAll('.card-check').length > 0", label: "从右键菜单进入多选模式" },
+      // 多选条已挪进标题栏：认标题栏里的计数，不再认内容区的 .multi-bar
+      { assert: "!!document.querySelector('.frame-head .multi-count') && document.querySelectorAll('.card-check').length > 0", label: "从右键菜单进入多选模式" },
     ],
   },
   {
@@ -1415,9 +1473,17 @@ export const scenarios = [
     kind: "block",
     label: "mml-block",
     commands: base({ block_list: blockItems, block_status: { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null } }),
+    // 多选的入口在方块右键菜单里（标题栏没有这个按钮）：右键第一块 → 点「多选」→ 再点两块
     actions: [
-      { eval: click('[aria-label="多选"]'), after: 300 },
-      { eval: click(".block-cell"), after: 400 },
+      {
+        eval: "(() => { const cell = document.querySelector('.block-cell'); if (!cell) return false; cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 280, button: 2 })); return true; })()",
+        after: 350,
+      },
+      { eval: clickText("多选", ".row-ctx-menu"), after: 400 },
+      {
+        eval: "(() => { const cells = [...document.querySelectorAll('.block-cell')]; cells[1]?.click(); cells[2]?.click(); return true; })()",
+        after: 400,
+      },
     ],
   },
   {
@@ -1519,15 +1585,9 @@ export const scenarios = [
     commands: base(),
     actions: [{ eval: click('[aria-label="上传日志"]'), after: 450 }],
   },
+  // 导出格式是原生 <select>，点选项文字改不了值 —— 之前这些场景全停在「直接压缩」上，
+  // 十几张图一模一样。一律用 selectValue 设值；页签是 IconTabs，用 clickIconTab 点
   { id: "export", kind: "export", label: "mml-export", query: "uuid=inst-1", commands: base() },
-  {
-    id: "export-files",
-    kind: "export",
-    label: "mml-export",
-    query: "uuid=inst-1",
-    commands: base(),
-    actions: [{ eval: clickText("文件"), after: 700 }],
-  },
   {
     id: "export-meta-filled",
     kind: "export",
@@ -1535,10 +1595,15 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("CurseForge"), after: 500 },
-      { eval: "(() => { const vals = ['Better MC', 'Luna', '1.0.0', '一个用于截图测试的完整整合包']; const inputs = [...document.querySelectorAll('.tab-body .field-input')]; inputs.forEach((el, i) => { el.value = vals[i] ?? ''; el.dispatchEvent(new Event('input', { bubbles: true })); }); return inputs.length; })()", after: 500 },
+      { eval: selectValue("#export-format", "curseforge"), after: 500 },
+      { eval: setInput("#export-meta-name", "Better MC"), after: 120 },
+      { eval: setInput("#export-meta-author", "Luna"), after: 120 },
+      { eval: setInput("#export-meta-version", "1.0.0"), after: 120 },
+      { eval: setInput("#export-meta-summary", "一个用于截图测试的完整整合包"), after: 300 },
     ],
   },
+  // 每个格式 × 每个页签各一张：模组页只有 CurseForge / Modrinth 有；
+  // 「直接压缩」没有页签（只有文件一页），就是上面那张 export
   {
     id: "export-mods",
     kind: "export",
@@ -1546,8 +1611,8 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("CurseForge"), after: 400 },
-      { eval: clickText("模组"), after: 500 },
+      { eval: selectValue("#export-format", "curseforge"), after: 500 },
+      { eval: clickIconTab("模组"), after: 500 },
     ],
   },
   {
@@ -1556,33 +1621,8 @@ export const scenarios = [
     label: "mml-export",
     query: "uuid=inst-1",
     commands: base(),
-    actions: [{ eval: clickText("CurseForge"), after: 500 }],
+    actions: [{ eval: selectValue("#export-format", "curseforge"), after: 500 }],
   },
-  {
-    id: "export-mmc",
-    kind: "export",
-    label: "mml-export",
-    query: "uuid=inst-1",
-    commands: base(),
-    actions: [{ eval: clickText("MMC"), after: 500 }],
-  },
-  {
-    id: "export-hmcl",
-    kind: "export",
-    label: "mml-export",
-    query: "uuid=inst-1",
-    commands: base(),
-    actions: [{ eval: clickText("HMCL"), after: 500 }],
-  },
-  {
-    id: "export-modrinth",
-    kind: "export",
-    label: "mml-export",
-    query: "uuid=inst-1",
-    commands: base(),
-    actions: [{ eval: clickText("Modrinth"), after: 500 }],
-  },
-  // 每个格式 × 每个页签都出一张：模组页只有 CurseForge / Modrinth 有，文件页每种格式都有
   {
     id: "export-curseforge-files",
     kind: "export",
@@ -1590,9 +1630,17 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("CurseForge"), after: 400 },
-      { eval: clickText("文件"), after: 700 },
+      { eval: selectValue("#export-format", "curseforge"), after: 500 },
+      { eval: clickIconTab("文件"), after: 700 },
     ],
+  },
+  {
+    id: "export-modrinth",
+    kind: "export",
+    label: "mml-export",
+    query: "uuid=inst-1",
+    commands: base(),
+    actions: [{ eval: selectValue("#export-format", "modrinth"), after: 500 }],
   },
   {
     id: "export-modrinth-mods",
@@ -1601,8 +1649,8 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("Modrinth"), after: 400 },
-      { eval: clickText("模组"), after: 600 },
+      { eval: selectValue("#export-format", "modrinth"), after: 500 },
+      { eval: clickIconTab("模组"), after: 500 },
     ],
   },
   {
@@ -1612,9 +1660,17 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("Modrinth"), after: 400 },
-      { eval: clickText("文件"), after: 700 },
+      { eval: selectValue("#export-format", "modrinth"), after: 500 },
+      { eval: clickIconTab("文件"), after: 700 },
     ],
+  },
+  {
+    id: "export-mmc",
+    kind: "export",
+    label: "mml-export",
+    query: "uuid=inst-1",
+    commands: base(),
+    actions: [{ eval: selectValue("#export-format", "mmc"), after: 500 }],
   },
   {
     id: "export-mmc-files",
@@ -1623,9 +1679,17 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("MMC"), after: 400 },
-      { eval: clickText("文件"), after: 700 },
+      { eval: selectValue("#export-format", "mmc"), after: 500 },
+      { eval: clickIconTab("文件"), after: 700 },
     ],
+  },
+  {
+    id: "export-hmcl",
+    kind: "export",
+    label: "mml-export",
+    query: "uuid=inst-1",
+    commands: base(),
+    actions: [{ eval: selectValue("#export-format", "hmcl"), after: 500 }],
   },
   {
     id: "export-hmcl-files",
@@ -1634,20 +1698,8 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickText("HMCL"), after: 400 },
-      { eval: clickText("文件"), after: 700 },
-    ],
-  },
-  // 「直接压缩」没有模组页，信息页也不出现，只有实例文件这一档
-  {
-    id: "export-mml-files",
-    kind: "export",
-    label: "mml-export",
-    query: "uuid=inst-1",
-    commands: base(),
-    actions: [
-      { eval: clickText("直接压缩"), after: 400 },
-      { eval: clickText("文件"), after: 700 },
+      { eval: selectValue("#export-format", "hmcl"), after: 500 },
+      { eval: clickIconTab("文件"), after: 700 },
     ],
   },
   {
@@ -3157,3 +3209,5 @@ for (const id of BG_SOURCES) {
   if (!source) throw new Error("背景图场景缺少母场景: " + id);
   scenarios.push({ ...source, id: id + "-bg", bg: true });
 }
+
+

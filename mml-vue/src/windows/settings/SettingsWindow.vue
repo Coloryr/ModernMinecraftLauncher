@@ -467,9 +467,8 @@ function onKeyDown(e: KeyboardEvent) {
 
     <!-- 恢复本页默认：只影响当前页，仍先确认一次 -->
     <BaseModal v-if="confirmResetPage" :title="t('winSettings.resetPageTitle')" @close="confirmResetPage = false">
-      <p class="modal-text">
-        {{ t("winSettings.resetPageConfirm", { page: t(`winSettings.tab.${tab}`) }) }}
-      </p>
+      <p class="modal-text">{{ t("winSettings.resetPageConfirm") }}</p>
+      <p class="modal-detail">{{ t(`winSettings.tab.${tab}`) }}</p>
       <div class="modal-actions">
         <BaseButton @click="confirmResetPage = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="danger" @click="onResetPage">{{ t("winSettings.resetPage") }}</BaseButton>

@@ -261,6 +261,11 @@ function onLoaderPathPick(e: Event) {
 </template>
 
 <style scoped>
+/* 卡片第一行：标签不吃上边距，卡片上下留白一致 */
+.field-row-2:first-child .field-label {
+  margin-top: 0;
+}
+
 
 .type-opt:hover {
   background: var(--bg-hover);

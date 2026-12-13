@@ -18,12 +18,14 @@
   flex-direction: column;
 }
 
-/* 背景图 + 高斯模糊开着时改成"半透明 + 背景模糊"：背景图还看得见，底下的列表被糊掉，
-   不会再透出一行行文字。没开模糊时保持上面的不透明底（糊不了就必须盖住） */
+/* 背景图 + 高斯模糊开着时改成半透明：背景图还看得见，底下的列表由
+   `html.has-detail-page .frame-body > *` 那层 filter 糊掉（见文末）。
+   这里不再用 backdrop-filter —— WebView2 在透明窗口 / 软件合成下会把它丢掉，
+   页面就成了"半透明但不糊"，列表原样透出来，正是这个 bug 的样子。
+   透明度取 66%，与全 app 的毛玻璃卡片同一档：82% 时底下的东西几乎看不见了。
+   没开模糊时保持上面的不透明底（糊不了就必须盖住） */
 html.has-bg.bg-frosted .detail-page {
-  background: color-mix(in srgb, var(--bg-solid) 82%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.06);
-  backdrop-filter: blur(18px) saturate(1.06);
+  background: color-mix(in srgb, var(--bg-solid) 66%, transparent);
 }
 
 /* 不再套一层卡片：详情铺满整个窗口，头部下沿一条分隔线就够了 */
@@ -316,6 +318,17 @@ html.has-bg.bg-frosted .detail-page {
 /* 内容区容器：详情不再套卡片，这里只作分区容器 */
 .detail-card {
   padding: 0;
+}
+
+/* 详情页打开时把窗口内容（那一屏列表）糊掉。
+   用 filter 而不是 backdrop-filter：后者在透明窗口 / 软件合成下会被整条丢掉，
+   详情页虽然半透明却一点也不糊，底下的列表会原样透出来。
+   详情页自己 Teleport 到 body 上，不在 .frame-body 里，不会被这条糊到 */
+/* 这份 CSS 是 <style scoped src>，选择器会被加 data-v：这里要糊的是别的组件里的窗口内容，
+   所以包一层 :global() 让选择器原样输出 */
+:global(html.has-bg.bg-frosted.has-detail-page .frame-body > *) {
+  filter: blur(10px);
+  transition: filter 0.18s var(--ease-out);
 }
 
 /* 内容到货的入场：简介与截图整块升起，与页面进场同一套观感。

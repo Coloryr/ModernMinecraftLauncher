@@ -8,13 +8,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
 import { SKIN_CAT } from "./types";
-import {
-  BLOCK_IMG_MAX,
-  BLOCK_IMG_MIN,
-  BLOCK_SIZES,
-  BLOCK_SIZE_ORDER,
-  customBlockMetrics,
-} from "./types";
+import { BLOCK_SIZES, BLOCK_SIZE_ORDER } from "./types";
 import CategoryRail from "../../components/CategoryRail.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import BlockGrid from "./parts/BlockGrid.vue";
@@ -22,7 +16,6 @@ import BlockDetailModal from "./parts/BlockDetailModal.vue";
 import InstancePickModal from "./parts/InstancePickModal.vue";
 import SkinAddModal from "./parts/SkinAddModal.vue";
 import RowMenu, { type RowMenuItem } from "../../components/ui/RowMenu.vue";
-import NumberStepper from "../../components/ui/NumberStepper.vue";
 import SearchBox from "../../components/ui/SearchBox.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -63,7 +56,6 @@ const {
   keyword,
   cat,
   size,
-  customSize,
   cats,
   catCounts,
   catLabel,
@@ -423,20 +415,16 @@ async function onSkinSubmit(input: string) {
   }
 }
 
-/** 当前网格度量：五档预设，或自定义边长 */
-const sizeMetrics = computed(() =>
-  size.value === "custom" ? customBlockMetrics(customSize.value) : BLOCK_SIZES[size.value],
-);
+/** 当前网格度量：五档预设 */
+const sizeMetrics = computed(() => BLOCK_SIZES[size.value]);
 
-/** 尺寸滑杆的下标：0–4 是五档，最后一格是「自定义」 */
-const sizeIndex = computed(() =>
-  size.value === "custom" ? BLOCK_SIZE_ORDER.length : Math.max(0, BLOCK_SIZE_ORDER.indexOf(size.value)),
-);
+/** 尺寸滑杆的下标：0–4 对应五档 */
+const sizeIndex = computed(() => Math.max(0, BLOCK_SIZE_ORDER.indexOf(size.value)));
 
-/** 滑杆拖动：前五格换算回尺寸档，拖到最后一格切自定义 */
+/** 滑杆拖动：换算回尺寸档 */
 function onSizeSlider(event: Event) {
   const next = BLOCK_SIZE_ORDER[Number((event.target as HTMLInputElement).value)];
-  size.value = next ?? "custom";
+  if (next) size.value = next;
 }
 
 /** 右键菜单里删除分组：只断开这个方块的归属，分组本身保留 */
@@ -524,6 +512,18 @@ async function onDetailRemove() {
   const b = detail.value;
   if (b) await removeSkin(b);
 }
+
+/**
+ * 多选条挪到标题栏了（BlockWindow 的 #head-right），那边通过这几个入口读计数、发动作
+ *
+ * 状态还在本组件里（勾选集合与列表同源），标题栏只当"遥控器"。
+ */
+defineExpose({
+  selectedCount: computed(() => selectedIds.value.size),
+  selectAllVisible,
+  openMultiGroup,
+  exitMultiSelect,
+});
 </script>
 
 <template>
@@ -545,18 +545,6 @@ async function onDetailRemove() {
       <BaseButton size="sm" :disabled="cancelling" @click="cancelRender">
         {{ cancelling ? t("blocks.cancelling") : t("blocks.cancelRender") }}
       </BaseButton>
-    </div>
-
-    <!-- 多选工具条：与主窗口、收藏窗口同一套外观。排在内容区最上方，
-         出现时把下面的分类栏与网格一起挤下去，不压住第一行 -->
-    <div v-if="multiSelect" class="multi-bar">
-      <span class="multi-count">{{ t("multi.selected", { count: selectedIds.size }) }}</span>
-      <button class="multi-btn" @click="selectAllVisible">{{ t("multi.selectAll") }}</button>
-      <button class="multi-btn" :disabled="!selectedIds.size" @click="openMultiGroup">
-        {{ t("blocks.menuSetGroup") }}
-      </button>
-      <span class="multi-sep" />
-      <button class="multi-exit" @click="exitMultiSelect">{{ t("multi.exit") }}</button>
     </div>
 
     <!-- 内容区工具条：搜索与玩家皮肤入口都放这里，不占标题栏。
@@ -587,20 +575,13 @@ async function onDetailRemove() {
       </div>
     </div>
 
-    <!-- 尺寸滑杆：右下角，小 → 大；最后一格是自定义，右侧换成像素步进器 -->
+    <!-- 尺寸滑杆：右下角，小 → 大，只有五档预设 -->
     <div v-if="rendered"
       class="size-dock absolute bottom-[8px] right-[34px] z-20 flex items-center gap-2 rounded-pill border border-border bg-card px-3 py-1.5 shadow-[var(--shadow-md)]">
       <span class="size-edge text-meta text-dim">{{ t("blocks.size.sm") }}</span>
-      <input class="size-range" type="range" min="0" :max="BLOCK_SIZE_ORDER.length" step="1" :value="sizeIndex"
+      <input class="size-range" type="range" min="0" :max="BLOCK_SIZE_ORDER.length - 1" step="1" :value="sizeIndex"
         :aria-label="t('blocks.size.title')" :title="t('blocks.size.title')" @input="onSizeSlider" />
       <span class="size-edge text-meta text-dim">{{ t("blocks.size.lg") }}</span>
-      <template v-if="size === 'custom'">
-        <NumberStepper v-model="customSize" :min="BLOCK_IMG_MIN" :max="BLOCK_IMG_MAX" :step="4" />
-        <span class="text-meta text-dim">px</span>
-      </template>
-      <button v-else type="button" class="size-custom text-meta text-accent" @click="size = 'custom'">
-        {{ t("blocks.size.custom") }}
-      </button>
     </div>
 
     <!-- 未渲染：提示卡；渲染中显示进度说明，不再给按钮 -->
@@ -690,11 +671,6 @@ async function onDetailRemove() {
    .size-dock 这些在 themes.css 的毛玻璃表里，主题包也按类名覆盖）。
    这里只留工具类压不住的部分：全局类覆盖、:deep 穿透、滑块与进度条的控件外观。 */
 
-/* 多选条位置：.multi-bar 的外观来自无层全局样式，工具类压不住 */
-.multi-bar {
-  margin: -12px 26px 0 0;
-}
-
 /* 搜索框占满整行，右侧的「添加皮肤」按内容宽度跟在后面 */
 .block-filters :deep(.search-box) {
   flex: 1;
@@ -708,19 +684,6 @@ async function onDetailRemove() {
   cursor: pointer;
 }
 
-/* 切到自定义尺寸的文字按钮：与滑杆同一行的轻量入口 */
-.size-custom {
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  cursor: pointer;
-  transition: color 0.12s var(--ease-out);
-}
-
-.size-custom:hover {
-  color: var(--accent-hover);
-}
 
 /* 渲染进度条：两端文字按内容宽度，条子占满中段 */
 /* 内容区贴到窗口下沿：底部那 22px 不再常驻，留白放在 .grid-scroll 的滚动内容里

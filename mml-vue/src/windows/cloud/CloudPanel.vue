@@ -1089,6 +1089,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 
     <BaseModal v-if="pending" :title="t('cloud.confirmTitle')" :close-disabled="busy" @close="pending = null">
       <p class="modal-text">{{ confirmText }}</p>
+    <p v-if="pending?.name" class="modal-detail">{{ stripFormatting(pending.name) }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="busy" @click="pending = null">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" :disabled="busy" @click="execute">{{ t(busy ? "cloud.working" : "cloud.continue") }}</BaseButton>

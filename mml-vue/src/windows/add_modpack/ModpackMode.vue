@@ -11,6 +11,7 @@ import { api, getAddModpackSource, setAddModpackSource } from "../../lib/api";
 import { pickSource, sourceOptions } from "../../lib/projectSources";
 import { useDownloadBadges } from "../../lib/downloadBadges";
 import { t, tErr } from "../../lib/i18n";
+import { showError } from "../../lib/errorDialog";
 import { toggleStar } from "../../lib/projectCollect";
 import { useCollectStars } from "../../lib/useCollectStars";
 import { useRefreshKey } from "../../composables/useRefreshKey";
@@ -142,7 +143,9 @@ async function loadSources() {
   try {
     sources.value = sourceOptions(await api.getModpackSources());
   } catch (e) {
+    // 就地红字 + 弹窗：结果区可能正被骨架 / 旧结果占着，只留红字容易被忽略
     error.value = tErr(e);
+    showError(error.value);
     return;
   }
   if (sources.value.length === 0) {
@@ -198,6 +201,7 @@ async function loadSource() {
   } catch (e) {
     if (mine !== sourceSeq) return;
     error.value = tErr(e);
+    showError(error.value);
     searching.value = false;
     return;
   }
@@ -269,6 +273,7 @@ async function search() {
     items.value = [];
     total.value = 0;
     error.value = tErr(e);
+    showError(error.value);
     listView.value += 1;
   } finally {
     // 只有最新一发负责收掉锁定弹窗

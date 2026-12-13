@@ -3,11 +3,8 @@
 // 尺寸档里的 `cell` 是**固定单元格高度**：虚拟滚动按「cell + gap」算行高，
 // 所以这里改了数值必须与 BlockGrid 里的实际渲染高度一致（模板用 CSS 变量注入）。
 
-/** 图标尺寸档；`custom` 另按用户给的像素边长算 */
+/** 图标尺寸档：五档预设 */
 export type BlockSize = "xs" | "sm" | "md" | "lg" | "xl";
-
-/** 网格实际使用的尺寸：五档预设，或自定义 */
-export type BlockGridSize = BlockSize | "custom";
 
 export interface BlockSizeMetrics {
   /** 网格列最小宽度（自适应列数） */
@@ -34,35 +31,6 @@ export const BLOCK_SIZES: Record<BlockSize, BlockSizeMetrics> = {
 
 /** 尺寸档顺序（右下角滑杆用），小 → 大 */
 export const BLOCK_SIZE_ORDER: readonly BlockSize[] = ["xs", "sm", "md", "lg", "xl"];
-
-/** 自定义图标边长的取值范围，单位 px */
-export const BLOCK_IMG_MIN = 24;
-export const BLOCK_IMG_MAX = 160;
-
-/**
- * 自定义尺寸档的度量：格高、列宽、内边距都跟着图标边长走
- *
- * 口径与五档预设一致 —— 格高 = 图标 + 上下内边距 + 24，列最小宽再小一点，
- * 字号固定用 body 那一档的小号。
- *
- * - `img`: 图标边长，单位 px，超出 24–160 会被夹到边界
- *
- * # 返回值
- *
- * 可直接交给网格的度量
- */
-export function customBlockMetrics(img: number): BlockSizeMetrics {
-  const side = Math.min(Math.max(Math.round(img), BLOCK_IMG_MIN), BLOCK_IMG_MAX);
-  const pad = Math.min(Math.max(Math.round(side * 0.18), 6), 16);
-  return {
-    minCol: side + pad * 2 + 16,
-    img: side,
-    cell: side + pad * 2 + 24,
-    gap: 10,
-    pad,
-    font: 11.5,
-  };
-}
 
 /**
  * 判断任意值是不是合法的尺寸档

@@ -410,7 +410,10 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
       <label class="field-label" for="gamepad-profile-name">{{ t("winGamepad.nameLabel") }}</label>
       <input id="gamepad-profile-name" ref="createInput" v-model="createName" class="field-input"
         spellcheck="false" autocomplete="off" maxlength="32" @keydown.enter="submitCreate" />
-      <p v-if="copySource" class="modal-text">{{ t("winGamepad.createCopy", { name: copySource }) }}</p>
+      <template v-if="copySource">
+        <p class="modal-text">{{ t("winGamepad.createCopy") }}</p>
+        <p class="modal-detail">{{ copySource }}</p>
+      </template>
       <p class="modal-text">{{ t("winGamepad.nameHint") }}</p>
       <p v-if="createError" class="error-text">{{ createError }}</p>
       <div class="modal-actions">
@@ -434,7 +437,8 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
 
     <!-- 删除确认 -->
     <BaseModal v-if="deleteOpen" :title="t('winGamepad.delete')" @close="deleteOpen = false">
-      <p class="modal-text">{{ t("winGamepad.deleteConfirm", { name: editing }) }}</p>
+      <p class="modal-text">{{ t("winGamepad.deleteConfirm") }}</p>
+      <p class="modal-detail">{{ editing }}</p>
       <div class="modal-actions">
         <BaseButton @click="deleteOpen = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="danger" @click="doDelete">{{ t("winGamepad.delete") }}</BaseButton>

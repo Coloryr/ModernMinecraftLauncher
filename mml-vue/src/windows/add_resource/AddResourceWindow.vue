@@ -311,6 +311,7 @@ async function loadSources() {
     sources.value = list;
   } catch (e) {
     error.value = tErr(e);
+    showError(error.value);
     return;
   }
   if (sources.value.length === 0) {
@@ -373,6 +374,7 @@ async function loadSource() {
     if (mine !== sourceSeq) return;
     // mcmod 的排序 / 版本 / 分类也是附加信息：拿不到就不搜这一页，但不报错
     error.value = source.value === "mcmod" ? "" : tErr(e);
+    if (error.value) showError(error.value);
     searching.value = false;
     return;
   }
@@ -441,6 +443,7 @@ async function search() {
     total.value = 0;
     // mcmod 是附加的百科源：接口不可用时静默跳过，别拿整段 HTML 报文占住列表
     error.value = source.value === "mcmod" ? "" : tErr(e);
+    if (error.value) showError(error.value);
     listView.value += 1;
   } finally {
     if (mine === searchSeq) searching.value = false;
@@ -1287,7 +1290,8 @@ onActivated(async () => {
       <!-- mcmod 项目在两个源都有条目：让用户选打开哪一个 -->
       <BaseModal v-if="projectPickItem" :title="t('addResource.chooseProject')" :width="420" below-titlebar
         :closable="false" @close="projectPickItem = null">
-        <p class="modal-text">{{ t("addResource.chooseProjectHint", { name: projectPickItem.name }) }}</p>
+        <p class="modal-text">{{ t("addResource.chooseProjectHint") }}</p>
+        <p class="modal-detail">{{ projectPickItem.name }}</p>
         <div class="modal-actions">
           <BaseButton @click="projectPickItem = null">{{ t("actions.cancel") }}</BaseButton>
           <BaseButton variant="accent" @click="pickProjectItem('curseforge')">{{ t("modpack.curseforge") }}</BaseButton>

@@ -936,10 +936,17 @@ const movePickDesc = computed(() => {
   const source = groupMoveSource.value;
   if (source) {
     const g = groups.value.find((x) => x.id === source);
-    return t("group.pickGroupDesc", { name: g?.name ?? "", count: g?.items.length ?? 0 });
+    return t("group.pickGroupDesc", { count: g?.items.length ?? 0 });
   }
-  if (moveSingleName.value) return t("group.pickInstanceDesc", { name: moveSingleName.value });
+  if (moveSingleName.value) return t("group.pickInstanceDesc");
   return t("group.pickMultiDesc", { count: selectedIds.value.size });
+});
+
+/** 弹窗里单独一行的名字：整个分组 / 单个实例；移动多选时没有名字，返回空串 */
+const movePickName = computed(() => {
+  const source = groupMoveSource.value;
+  if (source) return groups.value.find((x) => x.id === source)?.name ?? "";
+  return moveSingleName.value;
 });
 
 /** 弹窗里点"确定"：把下拉框选中的目标交出去 */
@@ -3372,7 +3379,8 @@ onMounted(async () => {
     <!-- ===== 删除实例确认 ===== -->
     <BaseModal v-if="showDelete && selected" :title="t('actions.deleteTitle')" :closable="false"
       @close="!deleteBusy && (showDelete = false)">
-      <p class="delete-tip">{{ t("actions.deleteConfirm", { name: selected.name }) }}</p>
+      <p class="delete-tip">{{ t("actions.deleteConfirm") }}</p>
+      <p class="modal-detail">{{ selected.name }}</p>
 
       <!-- 删除进度：整目录挪回收站无法取得真实进度，只显示滚动动画条 -->
       <div v-if="deleteBusy" class="delete-progress">
@@ -3422,7 +3430,8 @@ onMounted(async () => {
     <!-- ===== 启动缺 Java：先提示，确认后去下载对应版本 ===== -->
     <BaseModal v-if="javaMissing !== null" :title="t('launch.javaMissingTitle')" :width="440"
       :closable="false" @close="javaMissing = null">
-      <p class="modal-text">{{ t("launch.javaMissingText", { java: javaMissing }) }}</p>
+      <p class="modal-text">{{ t("launch.javaMissingText") }}</p>
+      <p class="modal-detail">{{ javaMissing }}</p>
       <div class="modal-actions">
         <BaseButton @click="javaMissing = null">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="downloadMissingJava">
@@ -3454,6 +3463,7 @@ onMounted(async () => {
     <BaseModal v-if="showMoveGroupPick" :title="t('group.pickTitle')" :closable="false"
       @close="showMoveGroupPick = false">
       <p class="delete-tip">{{ movePickDesc }}</p>
+      <p v-if="movePickName" class="modal-detail">{{ movePickName }}</p>
 
       <!-- 目标分组：候选里已排掉源分组自己，所以"确定"下去一定有实际动作 -->
       <select v-model="moveGroupTarget" class="field-select pick-select" :disabled="!movePickOptions.length">
@@ -3473,7 +3483,8 @@ onMounted(async () => {
 
     <!-- ===== 删除分组确认 ===== -->
     <BaseModal v-if="showDeleteGroup" :title="t('group.delete')" :closable="false" @close="showDeleteGroup = false">
-      <p class="delete-tip">{{ t("group.deleteConfirm", { name: deleteGroupName, count: deleteGroupCount }) }}</p>
+      <p class="delete-tip">{{ t("group.deleteConfirm", { count: deleteGroupCount }) }}</p>
+      <p class="modal-detail">{{ deleteGroupName }}</p>
 
       <div class="modal-actions">
         <BaseButton @click="showDeleteGroup = false">{{ t("add.cancel") }}</BaseButton>

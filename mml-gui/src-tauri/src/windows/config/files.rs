@@ -273,6 +273,53 @@ pub async fn config_get_bytes_slice(
     read_slice(&path, offset, length)
 }
 
+/// 覆盖文件的一段字节，给二进制视图编辑用
+///
+/// 只覆盖、不改长度：`offset + data.len()` 超出文件大小时直接报错，
+/// 免得顺手把文件拉长或截断（那是另一种操作）。写完关掉这个文件的 NBT 会话，
+/// 下次进树视图按新字节重读。
+///
+/// - `game`: 实例 uuid
+/// - `source`: 来源，空串为实例本身，否则是存档目录名
+/// - `file`: 来源内的相对路径
+/// - `offset`: 起始偏移，单位字节
+/// - `data`: 要写入的字节，标准 Base64
+///
+/// # 返回值
+///
+/// 写入成功返回 `Ok(())`；路径非法返回 `err.fileName`，越界返回 `err.hexWriteRange`，
+/// 写盘失败返回内核错误串
+#[gui_macros::ipc_group("config")]
+#[gui_macros::command]
+pub async fn config_write_bytes(
+    game: String,
+    source: String,
+    file: String,
+    offset: u64,
+    data: String,
+) -> Result<(), String> {
+    use base64::Engine as _;
+
+    let game = instance_snapshot(&game)?;
+    let path = resolve_source(&game, &source, &file)?;
+    let patch = base64::engine::general_purpose::STANDARD
+        .decode(data.as_bytes())
+        .map_err(|err| err.to_string())?;
+
+    let mut all = path_helper::read_byte(&path).map_err(|err| err.to_string())?;
+    let start = usize::try_from(offset).map_err(|_| err_keys::HEX_WRITE_RANGE.to_string())?;
+    let end = start
+        .checked_add(patch.len())
+        .ok_or_else(|| err_keys::HEX_WRITE_RANGE.to_string())?;
+    if end > all.len() {
+        return Err(err_keys::HEX_WRITE_RANGE.to_string());
+    }
+    all[start..end].copy_from_slice(&patch);
+    path_helper::write_bytes(&path, &all).map_err(|err| err.to_string())?;
+    nbt_session::close(&path, None);
+    Ok(())
+}
+
 /// 图片文件扩展名 → MIME
 ///
 /// 与 [`get_file_type`] 的 `Image` 分支同口径；认不出的按二进制流给，让浏览器自己判。
