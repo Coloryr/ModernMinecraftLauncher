@@ -435,6 +435,35 @@ export const lobbyView = {
   frp: { running: false, kind: "", tunnel: "", address: "", log: [], downloading: false, downloadPercent: 0 },
 };
 
+/** 联机大厅 · 两只局域网存档：一条有名字、一条没名字（界面上回落成「未命名存档」） */
+export const lobbyLocalGames = [
+  { motd: "生存服 · 1.21.4", port: 25565, address: "192.168.1.20:25565" },
+  { motd: "", port: 25566, address: "192.168.1.31:25566" },
+];
+
+/** 联机大厅 · 已存的 FRP 凭据：切到对应页会自动拉隧道、节点与账户 */
+export const lobbyFrpKeys = { natfrp: "natfrp-access-token", openfrp: "openfrp-auth-token" };
+
+/** 联机大厅 · 两个平台的隧道列表 */
+export const lobbyFrpTunnels = [
+  { id: "tun-1", name: "mc-survival", kind: "tcp", remote: "frp.example.com:25565", local: "127.0.0.1:25565" },
+  { id: "tun-2", name: "mc-creative", kind: "tcp", remote: "frp.example.com:25566", local: "127.0.0.1:25566" },
+];
+
+/** 联机大厅 · 建隧道可选的节点：普通与 VIP 各一个，VIP 档位高于账户等级时下拉里禁用 */
+export const lobbyFrpNodes = [
+  { id: 1, name: "上海 1", host: "sh1.example.com", vip: 0, description: "", creatable: true, publicGame: true, http: false },
+  { id: 2, name: "广州 VIP", host: "gz1.example.com", vip: 1, description: "", creatable: true, publicGame: true, http: false },
+];
+
+/** 联机大厅 · FRP 账户信息 */
+export const lobbyFrpAccount = { name: "Steve", group: "默认用户组", level: 1, maxTunnels: 4 };
+
+/** 联机大厅 · 自定义 frps 条目 */
+export const lobbyCustomEntries = [
+  { id: "custom-1", name: "家里的服务器", server: "frp.home.example.com", serverPort: 7000, token: "secret-token", remotePort: 25565 },
+];
+
 export const gamepadActions = [
   "KeyW", "KeyA", "KeyS", "KeyD", "Space", "ShiftLeft", "ControlLeft", "Escape",
   "Digit1", "Digit2", "F1", "F5", "Enter", "Tab",

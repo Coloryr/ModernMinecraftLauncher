@@ -822,18 +822,14 @@ onBeforeUnmount(deactivate);
                 <p class="page-sub">{{ t('lobby.localDesc') }}</p>
               </header>
 
-              <!-- 扫描开关单独一组，行卡片与设置窗口的设置行同一外观 -->
+              <!-- 这一页只有一组：实时扫描的开关并进分组标题行，不再单独占一个标题和一张行卡 -->
               <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.localScanGroup') }}</h3>
-                <div class="page-row">
-                  <span class="text-title font-semibold">{{ t('lobby.localScanSwitch') }}</span>
-                  <BaseSwitch :model-value="scanningLocal" :disabled="busy" @update:model-value="toggleLocalScan" />
-                </div>
-              </section>
-
-              <!-- 检测到的游戏：一个游戏一张行卡片 -->
-              <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.localGamesGroup') }}</h3>
+                <h3 class="page-group-title">
+                  <span class="min-w-0 flex-1">{{ t('lobby.localGamesGroup') }}</span>
+                  <span class="lobby-scan-label">{{ t('lobby.localScanSwitch') }}</span>
+                  <BaseSwitch :model-value="scanningLocal" :disabled="busy" :aria-label="t('lobby.localScanSwitch')"
+                    @update:model-value="toggleLocalScan" />
+                </h3>
                 <p v-if="!localGames.length && scanningLocal" class="page-hint" role="status">
                   {{ t('lobby.localScanning') }}
                 </p>
@@ -1370,6 +1366,13 @@ onBeforeUnmount(deactivate);
 /* 背景图会透到内容区，垫一层接近页面底色的半透明层，保证正文对比度 */
 .lobby-content {
   background: color-mix(in srgb, var(--bg) 86%, transparent);
+}
+
+/* 分组标题行里的开关标签：标题是 13.5px 粗体，这里退回正文色调的小字 */
+.lobby-scan-label {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-dim);
 }
 
 /* 标题栏右侧的账户胶囊：锁定说明放 tooltip，不占正文 */

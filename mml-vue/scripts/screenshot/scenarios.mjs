@@ -7,6 +7,7 @@
 // - actions: 字符串按 JS 执行；{ wait } 等待；{ eval } 执行后等一会
 import {
   addVersions, blockItems, collectItems, collectWithData, commonCommands, downloadStatus, groups, instances, javaDownloadList, lobbyView,
+  lobbyLocalGames, lobbyFrpKeys, lobbyFrpTunnels, lobbyFrpNodes, lobbyFrpAccount, lobbyCustomEntries,
   statsSingleDay, customHomeStatus, customUiStatus, modpackDetail, modpackFiles, modpackItems, modpackStatus, modpackStatusDone, modpackStatusFailed,
   resourceDeps, resourceFiles, resourceItems, resourceStatusRunning,
   colorMcInfo, minecraftInfo,
@@ -48,6 +49,35 @@ const addCloudRemote = [
   { uuid: "cloud-b", name: "原版生存", downloaded: false, localUuid: "", localName: "" },
   { uuid: "cloud-c", name: "Create 机械", downloaded: true, localUuid: "inst-1", localName: "Create 机械（本地）" },
 ];
+
+/** 联机大厅：准备与轮询用同一份快照，页面上再覆盖 state / nodes 之类 */
+const lobbyBase = (extra) => ({
+  lobby_prepare: { ...lobbyView, ...extra },
+  lobby_status: { ...lobbyView, ...extra },
+});
+
+/** 联机大厅 · 建房完成后的快照：邀请码 / 地址 / 难度 / 两位成员 */
+const lobbyRoomState = {
+  state: "host-ok",
+  index: 3,
+  room: "A1B2C3",
+  address: "192.168.1.20:25565",
+  difficulty: "普通",
+  exception: null,
+  profiles: [
+    { id: "p1", name: "Steve", kind: "HOST", vendor: "" },
+    { id: "p2", name: "Alex", kind: "GUEST", vendor: "Terracotta" },
+  ],
+};
+
+/** 联机大厅 · FRP 三个平台页的公共假数据：切过去自动拉的隧道 / 节点 / 账户 */
+const lobbyFrpCommands = {
+  lobby_frp_tunnels: lobbyFrpTunnels,
+  lobby_frp_nodes: lobbyFrpNodes,
+  lobby_frp_account: lobbyFrpAccount,
+  // 拉完隧道顺手测一轮节点延迟，两个节点各给一个毫秒数
+  lobby_frp_ping: [12, 48],
+};
 
 const click = (selector) =>
   "(() => { const el = document.querySelector(" + JSON.stringify(selector) + "); if (el) { el.click(); return true; } return false; })()";
@@ -1713,24 +1743,97 @@ export const scenarios = [
       after: 600,
     }],
   },
+  // 联机大厅默认停在「本地游戏」页；其余五个页面各点一次页签进去出图
   { id: "lobby", kind: "lobby", label: "mml-lobby", commands: base() },
+  // 本地游戏 · 实时扫描开着、扫到两台
+  {
+    id: "lobby-local-games",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base(lobbyBase({ localScanning: true, localGames: lobbyLocalGames })),
+  },
+  // 陶瓦联机 · 准备就绪：一栏刷新节点、一栏建房与加入
+  {
+    id: "lobby-terracotta",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base(),
+    actions: [{ eval: clickText("陶瓦联机", ".tab-rail"), after: 700 }],
+  },
+  // 陶瓦联机 · 等待建房或加入：节点可勾选
   {
     id: "lobby-waiting",
     kind: "lobby",
     label: "mml-lobby",
-    commands: base({
-      lobby_prepare: { ...lobbyView, state: { ...lobbyView.state, state: "waiting" } },
-      lobby_status: { ...lobbyView, state: { ...lobbyView.state, state: "waiting" } },
-    }),
+    commands: base(lobbyBase({
+      nodes: ["cn-1.terracotta.example.com", "cn-2.terracotta.example.com"],
+      state: { ...lobbyView.state, state: "waiting" },
+    })),
+    actions: [{ eval: clickText("陶瓦联机", ".tab-rail"), after: 700 }],
   },
+  // 陶瓦联机 · 房间已就绪：邀请码、地址、难度与成员一人一行
+  {
+    id: "lobby-room",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base(lobbyBase({ state: lobbyRoomState })),
+    actions: [{ eval: clickText("陶瓦联机", ".tab-rail"), after: 700 }],
+  },
+  // 陶瓦联机 · 连不上房主：异常文案标红。exception 是编号，键是 lobby.exception.<n>
   {
     id: "lobby-error",
     kind: "lobby",
     label: "mml-lobby",
-    commands: base({
-      lobby_prepare: { ...lobbyView, state: { ...lobbyView.state, state: "guest-ok", exception: "roomFull" } },
-      lobby_status: { ...lobbyView, state: { ...lobbyView.state, state: "guest-ok", exception: "roomFull" } },
-    }),
+    commands: base(lobbyBase({ state: { ...lobbyView.state, state: "exception", exception: 0 } })),
+    actions: [{ eval: clickText("陶瓦联机", ".tab-rail"), after: 700 }],
+  },
+  // NATFRP / OpenFRP · 有已存凭据：切过去自动拉隧道、节点与账户
+  {
+    id: "lobby-natfrp",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ ...lobbyFrpCommands, lobby_frp_keys: { ...lobbyFrpKeys, openfrp: "" } }),
+    actions: [{ eval: clickText("NATFRP", ".tab-rail"), after: 900 }],
+  },
+  {
+    id: "lobby-openfrp",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ ...lobbyFrpCommands, lobby_frp_keys: { ...lobbyFrpKeys, natfrp: "" } }),
+    actions: [{ eval: clickText("OpenFRP", ".tab-rail"), after: 900 }],
+  },
+  // 自定义 FRP · 已有一条条目 + 空表单 + 直接填配置
+  {
+    id: "lobby-custom",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ lobby_frp_custom_list: lobbyCustomEntries }),
+    actions: [{ eval: clickText("自定义 FRP", ".tab-rail"), after: 700 }],
+  },
+  // FRP 进程 · frpc 在跑：页签栏多出「FRP 进程」；新外网地址会弹一次弹窗，点掉再拍
+  {
+    id: "lobby-process",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base(lobbyBase({
+      frp: {
+        running: true,
+        kind: "natfrp",
+        tunnel: "mc-survival",
+        address: "frp.example.com:25565",
+        log: [
+          "[I] [service.go:123] login to server success, get run id [abc123]",
+          "[I] [proxy_manager.go:144] proxy added: [mc-survival]",
+          "[I] [proxy_manager.go:305] [mc-survival] start proxy success",
+        ],
+        downloading: false,
+        downloadPercent: 0,
+      },
+    })),
+    actions: [
+      { eval: clickText("FRP 进程", ".tab-rail"), after: 900 },
+      { eval: clickText("取消", ".modal"), after: 400 },
+    ],
   },
   { id: "config", kind: "config", label: "mml-config-inst-1", query: "uuid=inst-1", commands: base() },
   {

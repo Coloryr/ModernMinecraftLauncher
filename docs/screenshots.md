@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 346 个场景，按窗口分组。
+共 353 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -388,8 +388,15 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `lobby` | 联机大厅 | `lobby` | 780×600 |
+| `lobby-local-games` | 联机大厅 · 本地 · games | `lobby` | 780×600 |
+| `lobby-terracotta` | 联机大厅 · terracotta | `lobby` | 780×600 |
 | `lobby-waiting` | 联机大厅 · 等待中 | `lobby` | 780×600 |
+| `lobby-room` | 联机大厅 · room | `lobby` | 780×600 |
 | `lobby-error` | 联机大厅 · 错误 | `lobby` | 780×600 |
+| `lobby-natfrp` | 联机大厅 · natfrp | `lobby` | 780×600 |
+| `lobby-openfrp` | 联机大厅 · openfrp | `lobby` | 780×600 |
+| `lobby-custom` | 联机大厅 · 自定义 | `lobby` | 780×600 |
+| `lobby-process` | 联机大厅 · process | `lobby` | 780×600 |
 | `lobby-mapping` | 联机大厅 · 映射大厅 | `lobby` | 780×600 |
 | `lobby-bg` | 联机大厅 · 背景图 | `lobby` | 780×600 |
 

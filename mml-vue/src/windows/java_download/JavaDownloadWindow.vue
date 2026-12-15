@@ -367,30 +367,37 @@ async function loadList() {
         </div>
       </div>
 
-      <!-- 加载提示放行内：改筛选时不该弹一层面板盖住列表 -->
-      <div v-if="optionsLoading || listLoading" class="list-loading mt-3 flex items-center gap-2 text-body text-dim">
-        <span class="loading-spin" />
-        <span>{{ t("winJavaDownload.loadingTitle") }}</span>
-      </div>
-
       <!-- 匹配的包列表：grid 文本卡片 -->
       <div v-if="!items.length && !listLoading && !optionsLoading" class="list-empty mt-3.5 text-body text-red">
         {{ t("winJavaDownload.listEmpty") }}
       </div>
-      <div class="item-grid mt-3.5 grid flex-1 content-start gap-3 overflow-y-scroll [scrollbar-gutter:stable] grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
-        <div v-for="item in items" :key="item.uuid"
-          class="item-card flex min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card px-3.5 py-3">
-          <div class="item-head flex items-center justify-between gap-2">
-            <div class="item-title text-heading font-semibold">{{ item.javaVersion }}</div>
-            <BaseButton variant="accent" :disabled="isInstalling(item.uuid)"
-              @click="startDownload(item)">
-              {{ isInstalling(item.uuid) ? t("winJavaDownload.downloading") : t("winJavaDownload.download") }}
-            </BaseButton>
+      <!-- 加载态：首次（还没有内容）摆占位卡，换筛选时旧卡片压暗；口径见 styles/skeleton.css -->
+      <div class="item-grid mt-3.5 grid flex-1 content-start gap-3 overflow-y-scroll [scrollbar-gutter:stable] grid-cols-[repeat(auto-fill,minmax(230px,1fr))]"
+        :class="{ 'is-loading-dim': (optionsLoading || listLoading) && items.length > 0 }">
+        <template v-if="(optionsLoading || listLoading) && items.length === 0">
+          <div v-for="n in 6" :key="'sk-' + n"
+            class="item-card flex min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card px-3.5 py-3" aria-hidden="true">
+            <div class="sk sk-title w45"></div>
+            <div class="sk sk-line w60"></div>
+            <div class="sk sk-line w90"></div>
+            <div class="sk sk-line w40"></div>
           </div>
-          <div class="item-sub truncate text-meta text-dim" :title="item.name">{{ item.name }}</div>
-          <div class="item-sub truncate text-meta text-dim" :title="item.filename">{{ item.filename }}</div>
-          <div v-if="item.size > 0" class="item-sub truncate text-meta text-dim">{{ formatSize(item.size) }}</div>
-        </div>
+        </template>
+        <template v-else>
+          <div v-for="item in items" :key="item.uuid"
+            class="item-card flex min-w-0 flex-col gap-1.5 rounded-card border border-border bg-card px-3.5 py-3">
+            <div class="item-head flex items-center justify-between gap-2">
+              <div class="item-title text-heading font-semibold">{{ item.javaVersion }}</div>
+              <BaseButton variant="accent" :disabled="isInstalling(item.uuid)"
+                @click="startDownload(item)">
+                {{ isInstalling(item.uuid) ? t("winJavaDownload.downloading") : t("winJavaDownload.download") }}
+              </BaseButton>
+            </div>
+            <div class="item-sub truncate text-meta text-dim" :title="item.name">{{ item.name }}</div>
+            <div class="item-sub truncate text-meta text-dim" :title="item.filename">{{ item.filename }}</div>
+            <div v-if="item.size > 0" class="item-sub truncate text-meta text-dim">{{ formatSize(item.size) }}</div>
+          </div>
+        </template>
       </div>
     </div>
   </WindowFrame>
@@ -415,20 +422,10 @@ async function loadList() {
   padding-right: calc(26px - 9px);
 }
 
-/* 转圈本体（边框 + 动画）工具类表达不了 keyframes。 */
-.loading-spin {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: loading-spin 0.8s linear infinite;
-}
-
-@keyframes loading-spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* 占位卡里的版本号那条比说明行高一档，跟真卡片的标题对齐（.sk-line 是 11px 且宽度档位挂在 .sk-line 上） */
+.sk-title {
+  width: 45%;
+  height: 18px;
 }
 
 </style>
