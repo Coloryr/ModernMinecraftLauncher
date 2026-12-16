@@ -29,6 +29,12 @@ export const GLYPHS = {
   "chevron-right": '<path d="m9 6 6 6-6 6" />',
   /** 下折线：下拉箭头 */
   "chevron-down": '<path d="m6 9 6 6 6-6" />',
+  /** 自动换行：三行文字，中间一行回折成箭头（Lucide wrap-text） */
+  "wrap-text": '<path d="M3 6h18" /><path d="M3 12h15a3 3 0 1 1 0 6h-4" /><path d="m16 16-2 2 2 2" /><path d="M3 18h10" />',
+  /** 自动下拉：双下折线，跟着日志末尾走（Lucide chevrons-down） */
+  "chevrons-down": '<path d="m7 6 5 5 5-5" /><path d="m7 13 5 5 5-5" />',
+  /** 过滤：漏斗（Lucide filter），日志窗口的过滤规则开关 */
+  filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />',
 
   // ---------- 操作 ----------
   /** 上移：带杆的箭头，与只有折线的 chevron 区分开 */

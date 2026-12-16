@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// OpenList 下载源窗口：选服务器 → 浏览目录 → 下载；压缩包交给「添加实例」导入。
-import { computed, onMounted, ref, watch } from "vue";
+// 文件源窗口：选 OpenList 服务器或 OneDrive 账户 → 浏览目录 → 下载 / 新建文件夹 / 上传 /
+// 重命名 / 删除；压缩包下载后交给「添加实例」导入。写操作按当前目录的 write 标记锁。
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -18,6 +19,9 @@ import { t, tErr } from "../../lib/i18n";
 import { formatSize, formatTime } from "../../lib/format";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
+import RowMenu, { type RowMenuItem } from "../../components/ui/RowMenu.vue";
+import EmptyState from "../../components/ui/EmptyState.vue";
+import { isTauri } from "../../lib/util";
 import { openWindow, targetSource } from "../windowManager";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
 
@@ -43,8 +47,15 @@ const sources = computed(() => [
 const source = computed(() => sources.value.find((item) => item.id === serverId.value));
 const path = ref("/");
 const nodes = ref<OpenListNodeDto[]>([]);
+/** 下载进行中（与写操作一起锁住整屏交互） */
 const busy = ref(false);
 const loading = ref(false);
+/** 当前目录是否可写：OpenList 只读账号 / 受限路径为 false */
+const writable = ref(true);
+/** 新建文件夹 / 重命名 / 上传 / 删除进行中 */
+const acting = ref(false);
+/** 任何操作进行中：整屏交互锁住 */
+const locked = computed(() => busy.value || acting.value);
 
 
 const parentPath = computed(() => {
@@ -128,9 +139,11 @@ async function loadPath() {
       : await commands.openlist.list(rawId(), path.value, "");
     if (mine !== loadSeq) return;
     nodes.value = result.nodes;
+    writable.value = result.write;
   } catch (reason) {
     if (mine !== loadSeq) return;
     nodes.value = [];
+    writable.value = false;
     showError(tErr(reason));
   } finally {
     if (mine === loadSeq) loading.value = false;
@@ -166,6 +179,172 @@ async function enter(node: OpenListNodeDto) {
   }
   path.value = node.path;
   await loadPath();
+}
+
+/** 当前目录下一项的完整路径：写操作的目标都用它拼 */
+function childPath(name: string) {
+  const base = path.value === "/" ? "" : path.value.replace(/\/+$/, "");
+  return `${base}/${name}`;
+}
+
+/** 名字弹窗：新建文件夹（mkdir）与重命名（rename）共用，null = 没开 */
+const nameAsk = ref<"mkdir" | "rename" | null>(null);
+/** 重命名针对的那一项 */
+const renameNode = ref<OpenListNodeDto | null>(null);
+/** 名字输入框草稿 */
+const nameDraft = ref("");
+/** 名字输入框元素，打开时聚焦并全选 */
+const nameInput = ref<HTMLInputElement | null>(null);
+/** 删除确认弹窗针对的那一项 */
+const removeNode = ref<OpenListNodeDto | null>(null);
+/** 行右键菜单：位置与目标节点 */
+const rowMenu = ref<{ x: number; y: number; node: OpenListNodeDto } | null>(null);
+
+/** 名字是否可用：非空且不含路径分隔符 */
+const nameValid = computed(() => {
+  const value = nameDraft.value.trim();
+  return value !== "" && !value.includes("/");
+});
+
+/** 新建文件夹：先开名字弹窗 */
+function openMkdir() {
+  if (!writable.value || locked.value) return;
+  renameNode.value = null;
+  nameDraft.value = "";
+  nameAsk.value = "mkdir";
+  void nextTick(() => nameInput.value?.focus());
+}
+
+/** 重命名：预填原名并选中主干 */
+function openRename(node: OpenListNodeDto) {
+  if (!writable.value || locked.value) return;
+  renameNode.value = node;
+  nameDraft.value = node.name;
+  nameAsk.value = "rename";
+  void nextTick(() => {
+    nameInput.value?.focus();
+    nameInput.value?.select();
+  });
+}
+
+/** 提交名字弹窗：按来源调 OpenList / OneDrive 的新建或重命名 */
+async function submitName() {
+  if (!nameAsk.value || acting.value || !nameValid.value) return;
+  const name = nameDraft.value.trim();
+  acting.value = true;
+  try {
+    if (nameAsk.value === "mkdir") {
+      const target = childPath(name);
+      await (source.value?.kind === "onedrive"
+        ? commands.onedrive.mkdir(rawId(), target)
+        : commands.openlist.mkdir(rawId(), target));
+      showToast(t("openlist.mkdirDone", { name }));
+    } else if (renameNode.value) {
+      const node = renameNode.value;
+      await (source.value?.kind === "onedrive"
+        ? commands.onedrive.rename(rawId(), node.path, name)
+        : commands.openlist.rename(rawId(), node.path, name));
+      showToast(t("openlist.renameDone"));
+    }
+    nameAsk.value = null;
+    renameNode.value = null;
+    await loadPath();
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    acting.value = false;
+  }
+}
+
+/** 上传：选一个或多个本机文件，依次传到当前目录（同名覆盖） */
+async function uploadFiles() {
+  if (!writable.value || locked.value || !isTauri()) return;
+  let picked: string | string[] | null;
+  try {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    picked = await open({ title: t("openlist.upload"), multiple: true });
+  } catch (reason) {
+    showError(tErr(reason));
+    return;
+  }
+  const files = typeof picked === "string" ? [picked] : Array.isArray(picked) ? picked : [];
+  if (!files.length) return;
+  acting.value = true;
+  let done = 0;
+  try {
+    for (const local of files) {
+      const name = local.replace(/\\/g, "/").split("/").pop() ?? "";
+      if (!name) continue;
+      const target = childPath(name);
+      await (source.value?.kind === "onedrive"
+        ? commands.onedrive.upload(rawId(), target, local)
+        : commands.openlist.upload(rawId(), target, local));
+      done += 1;
+    }
+    if (done) showToast(t("openlist.uploadDone", { n: done }));
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    acting.value = false;
+    // 失败时前面可能已经传上去几份，统一刷新一次
+    await loadPath();
+  }
+}
+
+/** 打开删除确认 */
+function openRemove(node: OpenListNodeDto) {
+  if (!writable.value || locked.value) return;
+  removeNode.value = node;
+}
+
+/** 确认删除：按来源调 OpenList / OneDrive 的删除 */
+async function confirmRemove() {
+  const node = removeNode.value;
+  if (!node || acting.value) return;
+  acting.value = true;
+  try {
+    await (source.value?.kind === "onedrive"
+      ? commands.onedrive.remove(rawId(), node.path)
+      : commands.openlist.remove(rawId(), node.path));
+    showToast(t("openlist.removeDone", { name: node.name }));
+    removeNode.value = null;
+    await loadPath();
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    acting.value = false;
+  }
+}
+
+/** 右键行：打开菜单（只读目录里的文件仍可下载） */
+function openRowMenu(event: MouseEvent, node: OpenListNodeDto) {
+  if (locked.value) return;
+  if (!writable.value && node.isDir) return;
+  event.preventDefault();
+  rowMenu.value = { x: event.clientX, y: event.clientY, node };
+}
+
+/** 行菜单项：下载（文件）/ 重命名、删除（可写时） */
+const rowMenuItems = computed<RowMenuItem[]>(() => {
+  const node = rowMenu.value?.node;
+  if (!node) return [];
+  const items: RowMenuItem[] = [];
+  if (!node.isDir) items.push({ id: "download", label: t("openlist.download") });
+  if (writable.value) {
+    items.push({ id: "rename", label: t("openlist.rename") });
+    items.push({ id: "remove", label: t("openlist.remove"), danger: true, separated: items.length > 0 });
+  }
+  return items;
+});
+
+/** 行菜单选中分发 */
+function onRowPick(id: string) {
+  const node = rowMenu.value?.node;
+  rowMenu.value = null;
+  if (!node) return;
+  if (id === "download") void download(node);
+  else if (id === "rename") openRename(node);
+  else if (id === "remove") openRemove(node);
 }
 
 /** 正在获取的文件名；空串表示当前没有下载 */
@@ -267,7 +446,7 @@ onMounted(async () => {
 <template>
   <WindowFrame :title="t('winTitle.openlist')" body-fill body-flush @close="$emit('close')">
     <template #head-right>
-      <select v-if="sources.length" v-model="serverId" class="field-select head-select" :disabled="busy || loading"
+      <select v-if="sources.length" v-model="serverId" class="field-select head-select" :disabled="locked || loading"
         :aria-label="t('openlist.source')">
         <option v-for="item in sources" :key="item.id" :value="item.id">
           {{ item.name }}{{ item.kind === "onedrive" ? " · OneDrive" : "" }}
@@ -277,25 +456,42 @@ onMounted(async () => {
 
     <!-- 整页不滚：路径条固定，滚动交给目录列表；留白与设置窗口同一档 -->
     <div class="openlist-page page-scope">
+      <!-- 还没有任何来源：与云同步 / 方块列表同一套虚线空状态卡 -->
       <div v-if="!sources.length" class="openlist-empty">
-        <p class="page-hint">{{ t("openlist.noServer") }}</p>
-        <BaseButton size="sm" @click="openWindow('settings', { tab: 'cloud' })">
-          {{ t("openlist.openSettings") }}
-        </BaseButton>
+        <EmptyState icon="cloud" :title="t('openlist.noServerTitle')" :hint="t('openlist.noServerHint')">
+          <BaseButton variant="primary" @click="openWindow('settings', { tab: 'cloud' })">
+            {{ t("openlist.openSettings") }}
+          </BaseButton>
+        </EmptyState>
       </div>
 
       <template v-else>
-        <!-- 路径条：上级 / 路径 / 刷新；两颗图标键走标题栏同一档外观 -->
+        <!-- 路径条：路径输入框（返回上一级压在输入框右端）/ 新建文件夹 / 上传 / 刷新；图标键走标题栏同一档外观 -->
         <div class="openlist-bar">
+          <div class="openlist-path-wrap">
+            <input v-model="path" class="field-input openlist-path" :disabled="locked || loading" spellcheck="false"
+              :aria-label="t('openlist.path')" @keyup.enter="loadPath" />
+            <BaseButton size="sm" variant="ghost" class="icon-btn-head openlist-up"
+              :disabled="locked || loading || path === '/'" v-tip="t('openlist.up')"
+              :aria-label="t('openlist.up')" @click="up">
+              <GlyphIcon name="arrow-up" :size="15" />
+            </BaseButton>
+          </div>
+          <!-- 写操作按当前目录的 write 标记锁；只读来源给出原因提示 -->
           <BaseButton size="sm" variant="ghost" class="icon-btn-head"
-            :disabled="busy || loading || path === '/'" v-tip="t('openlist.up')"
-            :aria-label="t('openlist.up')" @click="up">
-            <GlyphIcon name="arrow-up" :size="15" />
+            :disabled="!writable || locked || loading"
+            v-tip="writable ? t('openlist.mkdir') : t('openlist.readOnly')"
+            :aria-label="t('openlist.mkdir')" @click="openMkdir">
+            <GlyphIcon name="folder-plus" :size="15" />
           </BaseButton>
-          <input v-model="path" class="field-input openlist-path" :disabled="busy || loading" spellcheck="false"
-            :aria-label="t('openlist.path')" @keyup.enter="loadPath" />
           <BaseButton size="sm" variant="ghost" class="icon-btn-head"
-            :disabled="busy || loading" v-tip="t('openlist.refresh')"
+            :disabled="!writable || locked || loading"
+            v-tip="writable ? t('openlist.upload') : t('openlist.readOnly')"
+            :aria-label="t('openlist.upload')" @click="uploadFiles">
+            <GlyphIcon name="export" :size="15" />
+          </BaseButton>
+          <BaseButton size="sm" variant="ghost" class="icon-btn-head"
+            :disabled="locked || loading" v-tip="t('openlist.refresh')"
             :aria-label="t('openlist.refresh')" @click="loadPath">
             <GlyphIcon name="refresh" :size="15" class="openlist-refresh"
               :class="{ 'is-spinning': loading }" />
@@ -325,7 +521,7 @@ onMounted(async () => {
             </div>
             <template v-else>
               <button v-for="node in nodes" :key="node.path" type="button" class="openlist-row"
-                :disabled="busy" @click="enter(node)">
+                :disabled="locked" @click="enter(node)" @contextmenu.prevent="openRowMenu($event, node)">
                 <GlyphIcon :name="node.isDir ? 'folder' : 'document'" :size="16" class="openlist-icon" />
                 <span class="openlist-name" :title="node.name">{{ node.name }}</span>
                 <span class="openlist-size">{{ node.isDir ? "" : formatSize(node.size) }}</span>
@@ -337,6 +533,41 @@ onMounted(async () => {
 
       </template>
     </div>
+
+    <!-- 行右键菜单：下载（文件）/ 重命名、删除（可写目录） -->
+    <RowMenu v-if="rowMenu" :x="rowMenu.x" :y="rowMenu.y" :items="rowMenuItems" @pick="onRowPick"
+      @close="rowMenu = null" />
+
+    <!-- 新建文件夹 / 重命名：一个输入框，回车提交 -->
+    <BaseModal v-if="nameAsk" :title="nameAsk === 'mkdir' ? t('openlist.mkdirTitle') : t('openlist.renameTitle')"
+      :width="420" below-titlebar :closable="false" @close="nameAsk = null">
+      <label class="field-label" for="openlist-name-input">{{ t("openlist.name") }}</label>
+      <input id="openlist-name-input" ref="nameInput" v-model="nameDraft" class="field-input" spellcheck="false"
+        autocomplete="off" :placeholder="t('openlist.namePlaceholder')" :disabled="acting"
+        @keydown.enter.prevent="submitName" @keydown.esc.prevent="nameAsk = null" />
+      <p v-if="nameDraft.trim() && nameDraft.includes('/')" class="field-hint text-red">
+        {{ t("openlist.nameInvalid") }}
+      </p>
+      <div class="modal-actions">
+        <BaseButton :disabled="acting" @click="nameAsk = null">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="acting || !nameValid" :loading="acting" @click="submitName">
+          {{ nameAsk === "mkdir" ? t("openlist.mkdirAction") : t("openlist.renameAction") }}
+        </BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- 删除确认：变量名单独一行 -->
+    <BaseModal v-if="removeNode" :title="t('openlist.removeTitle')" :width="420" below-titlebar :closable="false"
+      @close="removeNode = null">
+      <p class="modal-text">{{ removeNode.isDir ? t("openlist.removeDirHint") : t("openlist.removeFileHint") }}</p>
+      <p class="modal-detail">{{ removeNode.name }}</p>
+      <div class="modal-actions">
+        <BaseButton :disabled="acting" @click="removeNode = null">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton variant="danger" :disabled="acting" :loading="acting" @click="confirmRemove">
+          {{ t("openlist.removeAction") }}
+        </BaseButton>
+      </div>
+    </BaseModal>
 
     <!-- 获取文件：文件名 + 进度条；下载期间不给关，命令返回后自己消失 -->
     <BaseModal v-if="fetching" :title="t('openlist.fetchTitle')" :width="440" :closable="false">
@@ -365,14 +596,15 @@ onMounted(async () => {
   padding: 22px 26px;
 }
 
+/* 空状态铺满整个内容区：EmptyState 自己居中虚线卡 */
 .openlist-empty {
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
 }
 
-/* 路径条：上级 / 路径 / 刷新挤在一行，输入框铺满中间 */
+/* 路径条：输入框铺满、刷新在右；返回上一级压在输入框右端内部 */
 .openlist-bar {
   display: flex;
   flex: none;
@@ -380,11 +612,27 @@ onMounted(async () => {
   gap: 8px;
 }
 
-.openlist-path {
+/* 给压右端的上级键做定位参照；输入框撑满外壳 */
+.openlist-path-wrap {
+  position: relative;
+  display: flex;
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* 右侧给上级键让位：32px 图标键 + 4px 留白 */
+.openlist-path {
+  min-width: 0;
+  padding-right: calc(var(--ctl-h) + 4px);
   font-family: var(--font-mono);
   font-size: 11.5px;
+}
+
+.openlist-up {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
 }
 
 /* 读目录时刷新键转圈：与其它窗口的刷新键同一档 */

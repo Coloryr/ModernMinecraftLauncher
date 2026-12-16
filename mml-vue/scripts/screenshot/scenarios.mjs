@@ -1608,6 +1608,14 @@ export const scenarios = [
     actions: [{ eval: emit("game-exit", { uuid: "inst-1", code: 1 }), after: 600 }],
   },
   {
+    id: "log-filter",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: base(),
+    actions: [{ eval: click('[aria-label="过滤"]'), after: 500 }],
+  },
+  {
     id: "log-upload-modal",
     kind: "log",
     label: "mml-log-inst-1",
@@ -1809,6 +1817,30 @@ export const scenarios = [
     label: "mml-lobby",
     commands: base({ lobby_frp_custom_list: lobbyCustomEntries }),
     actions: [{ eval: clickText("自定义 FRP", ".tab-rail"), after: 700 }],
+  },
+  // 自定义 FRP · 添加条目弹窗：页面上只留条目列表，表单在弹窗里填
+  {
+    id: "lobby-custom-form",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ lobby_frp_custom_list: lobbyCustomEntries }),
+    actions: [
+      { eval: clickText("自定义 FRP", ".tab-rail"), after: 700 },
+      { eval: clickText("添加条目", ".page-scope"), after: 500 },
+    ],
+  },
+  // 自定义 FRP · 条目弹窗里的高级区：展开后直接粘贴 frpc 配置
+  {
+    id: "lobby-custom-advanced",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ lobby_frp_custom_list: lobbyCustomEntries }),
+    actions: [
+      { eval: clickText("自定义 FRP", ".tab-rail"), after: 700 },
+      { eval: clickText("添加条目", ".page-scope"), after: 500 },
+      { eval: selectValue("#lobby-custom-mode", "advanced"), after: 400 },
+      { eval: setInput(".modal textarea", 'serverAddr = "frp.home.example.com"\nserverPort = 7000\nauth.token = "secret-token"\n\n[[proxies]]\nname = "mc-survival"\ntype = "tcp"\nlocalIP = "127.0.0.1"\nlocalPort = 25565\nremotePort = 25565\n'), after: 400 },
+    ],
   },
   // FRP 进程 · frpc 在跑：页签栏多出「FRP 进程」；新外网地址会弹一次弹窗，点掉再拍
   {
@@ -3233,6 +3265,28 @@ scenarios.push(
   },
   // /mml 目录浏览
   { id: "openlist-browse", kind: "openlist", label: "mml-openlist", commands: openlistBase() },
+  // 行右键菜单：文件有下载，可写目录另有重命名 / 删除
+  {
+    id: "openlist-menu",
+    kind: "openlist",
+    label: "mml-openlist",
+    commands: openlistBase(),
+    actions: [
+      { wait: 600 },
+      { eval: "(() => { const row = [...document.querySelectorAll('.openlist-row')].find((el) => el.textContent.includes('instance.json')); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 480, clientY: 300, button: 2 })); return true; })()", after: 500 },
+    ],
+  },
+  // 新建文件夹弹窗
+  {
+    id: "openlist-mkdir",
+    kind: "openlist",
+    label: "mml-openlist",
+    commands: openlistBase(),
+    actions: [
+      { wait: 600 },
+      { eval: click('[aria-label="新建文件夹"]'), after: 500 },
+    ],
+  },
   // 读取中：骨架行
   { id: "openlist-loading", kind: "openlist", label: "mml-openlist", commands: openlistBase({ openlist_list: { __delay: 6000 } }) },
   // 空目录

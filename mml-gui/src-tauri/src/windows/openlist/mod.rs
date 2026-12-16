@@ -318,3 +318,76 @@ pub async fn openlist_test(id: String) -> Result<(), String> {
     api.test().await.map_err(error_key)?;
     Ok(())
 }
+
+/// 新建文件夹。
+///
+/// - `server_id`: 服务器 id
+/// - `path`: 新文件夹的完整路径
+///
+/// # 返回值
+///
+/// 创建成功返回空结果；同名项已存在时返回错误键。
+#[gui_macros::ipc_group("openlist")]
+#[gui_macros::command]
+pub async fn openlist_mkdir(server_id: String, path: String) -> Result<(), String> {
+    let server = server_of(&server_id)?;
+    let api = client(server)?;
+    api.mkdir(&path).await.map_err(error_key)
+}
+
+/// 重命名文件或文件夹（同一目录内改名）。
+///
+/// - `server_id`: 服务器 id
+/// - `path`: 原路径
+/// - `name`: 新名字
+///
+/// # 返回值
+///
+/// 重命名成功返回空结果；同名项已存在或名字非法时返回错误键。
+#[gui_macros::ipc_group("openlist")]
+#[gui_macros::command]
+pub async fn openlist_rename(server_id: String, path: String, name: String) -> Result<(), String> {
+    let server = server_of(&server_id)?;
+    let api = client(server)?;
+    api.rename(&path, &name).await.map_err(error_key)
+}
+
+/// 删除文件或文件夹。
+///
+/// - `server_id`: 服务器 id
+/// - `path`: 要删除项的完整路径
+///
+/// # 返回值
+///
+/// 删除成功返回空结果。
+#[gui_macros::ipc_group("openlist")]
+#[gui_macros::command]
+pub async fn openlist_remove(server_id: String, path: String) -> Result<(), String> {
+    let server = server_of(&server_id)?;
+    let api = client(server)?;
+    api.remove(&path).await.map_err(error_key)
+}
+
+/// 上传本机文件到指定路径。
+///
+/// - `server_id`: 服务器 id
+/// - `path`: 目标文件的完整路径
+/// - `local_path`: 待上传的本机文件路径
+///
+/// # 返回值
+///
+/// 上传成功返回空结果；读本机文件失败时返回 `err.uploadRead`。
+#[gui_macros::ipc_group("openlist")]
+#[gui_macros::command]
+pub async fn openlist_upload(
+    server_id: String,
+    path: String,
+    local_path: String,
+) -> Result<(), String> {
+    let data = tokio::fs::read(&local_path)
+        .await
+        .map_err(|_| "err.uploadRead".to_string())?;
+    let server = server_of(&server_id)?;
+    let api = client(server)?;
+    api.put(&path, data).await.map_err(error_key)
+}

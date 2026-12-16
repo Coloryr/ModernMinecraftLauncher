@@ -400,7 +400,11 @@ export function createCommands(invoke: Invoke) {
       ensureRoot: (id: string) => invoke<boolean>("onedrive_ensure_root", { id }),
       instances: (id: string) => invoke<OpenListRecordDto[]>("onedrive_instances", { id }),
       list: (id: string, path: string) => invoke<OpenListListDto>("onedrive_list", { id, path }),
+      mkdir: (id: string, path: string) => invoke<void>("onedrive_mkdir", { id, path }),
       pollLogin: (flow: string) => invoke<OneDrivePollDto>("onedrive_poll_login", { flow }),
+      remove: (id: string, path: string) => invoke<void>("onedrive_remove", { id, path }),
+      rename: (id: string, path: string, name: string) => invoke<void>("onedrive_rename", { id, path, name }),
+      upload: (id: string, path: string, localPath: string) => invoke<void>("onedrive_upload", { id, path, localPath }),
     },
     openlist: {
       createInstance: (serverId: string, name: string) => invoke<OpenListRecordDto>("openlist_create_instance", { serverId, name }),
@@ -408,7 +412,11 @@ export function createCommands(invoke: Invoke) {
       ensureRoot: (serverId: string) => invoke<boolean>("openlist_ensure_root", { serverId }),
       instances: (serverId: string) => invoke<OpenListRecordDto[]>("openlist_instances", { serverId }),
       list: (serverId: string, path: string, password: string) => invoke<OpenListListDto>("openlist_list", { serverId, path, password }),
+      mkdir: (serverId: string, path: string) => invoke<void>("openlist_mkdir", { serverId, path }),
+      remove: (serverId: string, path: string) => invoke<void>("openlist_remove", { serverId, path }),
+      rename: (serverId: string, path: string, name: string) => invoke<void>("openlist_rename", { serverId, path, name }),
       test: (id: string) => invoke<void>("openlist_test", { id }),
+      upload: (serverId: string, path: string, localPath: string) => invoke<void>("openlist_upload", { serverId, path, localPath }),
     },
     resource: {
       backupSave: (uuid: string, dir: string) => invoke<string>("resource_backup_save", { uuid, dir }),

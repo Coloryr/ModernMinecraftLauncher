@@ -678,6 +678,84 @@ impl Client {
         Ok(Some(bytes.to_vec()))
     }
 
+    /// 在指定父目录下新建一个文件夹。
+    ///
+    /// - `path`: 新文件夹以 `/` 开头的完整路径
+    ///
+    /// # 返回值
+    ///
+    /// 创建成功返回空结果；已存在返回 `err.sourceExists`
+    pub async fn mkdir(&self, path: &str) -> Result<()> {
+        let path = normalize(path);
+        let (parent, name) = split_parent(&path)?;
+        let target = if parent == "/" {
+            "/me/drive/root/children".to_string()
+        } else {
+            format!(
+                "/me/drive/root:/{}:/children",
+                encode_path(parent.trim_start_matches('/'))
+            )
+        };
+        let response = self
+            .request(
+                Method::POST,
+                &target,
+                Some(json!({
+                    "name": name,
+                    "folder": {},
+                    "@microsoft.graph.conflictBehavior": "fail"
+                })),
+            )
+            .await?;
+        if response.status().is_success() {
+            return Ok(());
+        }
+        if response.status() == StatusCode::CONFLICT {
+            return Err(Error::new("err.sourceExists"));
+        }
+        Err(status_error(response.status()))
+    }
+
+    /// 同一目录内重命名一个文件或文件夹。
+    ///
+    /// - `path`: 原路径
+    /// - `name`: 新名字，不能为空、不能含 `/`
+    ///
+    /// # 返回值
+    ///
+    /// 重命名成功返回空结果；新名字已被占用返回 `err.sourceExists`
+    pub async fn rename(&self, path: &str, name: &str) -> Result<()> {
+        let path = normalize(path);
+        let name = name.trim();
+        if name.is_empty() || name.contains('/') {
+            return Err(Error::new("err.sourceName"));
+        }
+        let (_, old) = split_parent(&path)?;
+        if old == name {
+            return Ok(());
+        }
+        let response = self
+            .request(
+                Method::PATCH,
+                &format!(
+                    "/me/drive/root:/{}",
+                    encode_path(path.trim_start_matches('/'))
+                ),
+                Some(json!({"name": name})),
+            )
+            .await?;
+        if response.status().is_success() {
+            return Ok(());
+        }
+        if response.status() == StatusCode::CONFLICT {
+            return Err(Error::new("err.sourceExists"));
+        }
+        if response.status() == StatusCode::NOT_FOUND {
+            return Err(Error::new("err.onedriveMissing"));
+        }
+        Err(status_error(response.status()))
+    }
+
     /// 删除一个文件或目录
     ///
     /// - `path`: 以 `/` 开头的路径
@@ -800,6 +878,16 @@ fn normalize(path: &str) -> String {
     } else {
         format!("/{}", path.trim_end_matches('/'))
     }
+}
+
+/// 拆出父目录与最后一段名字；根路径没有名字，按非法处理
+fn split_parent(path: &str) -> Result<(&str, &str)> {
+    let trimmed = path.trim_end_matches('/');
+    let (parent, name) = trimmed
+        .rsplit_once('/')
+        .filter(|(_, name)| !name.is_empty())
+        .ok_or_else(|| Error::new("err.sourceName"))?;
+    Ok((if parent.is_empty() { "/" } else { parent }, name))
 }
 
 fn join(parent: &str, name: &str) -> String {

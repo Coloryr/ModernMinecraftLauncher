@@ -285,9 +285,9 @@ function pick(account: AccountStoreDto) {
   width: 240px;
   /* 顶栏全屏时会更高，按实际占位算，否则菜单底部会被屏幕切掉 */
   max-height: calc(100vh - var(--titlebar-actual-h, var(--titlebar-h)) - 16px);
-  overflow-y: scroll;
-  scrollbar-gutter: stable both-edges;
-  /* 见 styles/scrollbar.css */
+  /* 不常驻滚动条槽：both-edges 会左右各多占 9px，菜单内边距就成了左右 17 / 上下 8。
+     账户少时菜单不滚，收起（auto）时四周都是 8px */
+  overflow-y: auto;
   background: var(--bg-modal);
   border: 1px solid var(--border);
   border-radius: 12px;

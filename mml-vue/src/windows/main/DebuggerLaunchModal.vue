@@ -48,6 +48,14 @@ const info = ref<DebugLaunchDto | null>(null);
 /** 刚复制过的那一项，只用来短暂改按钮文字 */
 const copied = ref("");
 
+// Nsight 不可用（没装 / 被卸载）时，选中的调试器只能是 RenderDoc
+watch(
+  () => props.nsight,
+  (on) => {
+    if (!on && picked.value === "nsight") picked.value = "renderdoc";
+  },
+);
+
 // 每次打开都回到默认状态：上一次生成的结果带着令牌，不能留着
 watch(
   () => props.open,
@@ -79,11 +87,6 @@ const launchLabel = computed(() => {
   if (!renderOn.value) return t("debugger.launchPlain");
   return picked.value === "nsight" ? t("debugger.useNsight") : t("debugger.useRenderdoc");
 });
-
-/** 渲染调试的说明行 */
-const renderHint = computed(() =>
-  picked.value === "nsight" ? t("debugger.nsightHint") : t("debugger.renderdocHint"),
-);
 
 /** 四项参数的展示顺序；环境变量为空时给一行占位 */
 const fields = computed(() => {
@@ -172,7 +175,9 @@ async function generate() {
           <option v-if="nsight" value="nsight">Nsight Graphics</option>
         </select>
       </div>
-      <p v-if="renderOn" class="dbg-hint">{{ renderHint }}</p>
+      <!-- 两行说明各管各的：只有渲染调试开着且选中对应调试器时才显示 -->
+      <p v-if="renderOn && picked === 'renderdoc'" class="dbg-hint">{{ t("debugger.renderdocHint") }}</p>
+      <p v-else-if="renderOn && picked === 'nsight'" class="dbg-hint">{{ t("debugger.nsightHint") }}</p>
 
       <div class="modal-actions">
         <BaseButton @click="emit('close')">{{ t("actions.cancel") }}</BaseButton>

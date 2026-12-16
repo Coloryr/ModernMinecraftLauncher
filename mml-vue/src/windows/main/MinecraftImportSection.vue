@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// .minecraft 导入：「发现旧数据」弹窗里的一节
+// .minecraft 导入：「发现旧数据」弹窗里的一页（页签切换，v-show 保持挂载）
 //
 // 用户选一个版本、可改实例名；只搬游戏数据，见后端 windows/minecraft。
 // 版本列表里 M²L 没收录的（LabyMod 这类）按自定义版本导入，界面上说明一句。
@@ -20,6 +20,8 @@ const emit = defineEmits<{
   (e: "done"): void;
   (e: "busy", busy: boolean): void;
   (e: "skip"): void;
+  /** 给父组件共享进度区的快照；null 表示不在跑 */
+  (e: "progress", value: { stage: string; percent: number; done: number; total: number; text: string } | null): void;
 }>();
 
 /** 版本列表，按 id 排序 */
@@ -55,6 +57,20 @@ const percent = computed(() => {
   if (!p || p.total <= 0) return -1;
   return Math.min(100, Math.max(0, Math.round((p.done / p.total) * 100)));
 });
+
+/** 共享进度区的一帧：不在跑就发 null */
+const sharedProgress = computed(() =>
+  running.value
+    ? {
+        stage: t("minecraft.importing"),
+        percent: percent.value,
+        done: progress.value?.done ?? 0,
+        total: progress.value?.total ?? 0,
+        text: progress.value?.text ?? "",
+      }
+    : null,
+);
+watch(sharedProgress, (value) => emit("progress", value));
 
 watch(version, (now) => {
   if (!nameEdited.value) name.value = now;
@@ -130,17 +146,7 @@ async function skip() {
       </div>
     </template>
 
-    <!-- ---------- 2. 导入中 ---------- -->
-    <template v-else-if="running">
-      <p class="modal-text">{{ t("minecraft.importing") }}</p>
-      <div class="bar" :class="{ indet: percent < 0 }">
-        <div class="bar-fill" :style="percent < 0 ? undefined : { width: percent + '%' }" />
-      </div>
-      <div class="run-info">
-        <span v-if="progress && progress.total > 0">{{ progress.done }} / {{ progress.total }}</span>
-        <span class="cur">{{ progress?.text }}</span>
-      </div>
-    </template>
+    <!-- 导入中由弹窗里的共享进度区统一画（切页也看得见） -->
 
     <!-- ---------- 3. 结果 ---------- -->
     <template v-else-if="result">

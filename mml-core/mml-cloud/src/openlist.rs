@@ -148,6 +148,16 @@ fn storage_quota(content: &Value) -> Option<Quota> {
     details_quota(&picked["mount_details"])
 }
 
+/// 拆出父目录与最后一段名字；根路径没有名字，按非法处理
+fn split_parent(path: &str) -> Result<(&str, &str)> {
+    let trimmed = path.trim_end_matches('/');
+    let (parent, name) = trimmed
+        .rsplit_once('/')
+        .filter(|(_, name)| !name.is_empty())
+        .ok_or_else(|| Error::new("err.sourceName"))?;
+    Ok((if parent.is_empty() { "/" } else { parent }, name))
+}
+
 fn join_path(parent: &str, name: &str) -> String {
     let parent = parent.trim_end_matches('/');
     if parent.is_empty() {
@@ -456,6 +466,48 @@ impl Client {
             }
             return Err(protocol(&value));
         }
+    }
+
+    /// 在指定父目录下新建一个文件夹。
+    ///
+    /// - `path`: 新文件夹以 `/` 开头的完整路径
+    ///
+    /// # 返回值
+    ///
+    /// 创建成功返回空结果；同名项已存在返回 `err.sourceExists`
+    pub async fn mkdir(&self, path: &str) -> Result<()> {
+        let path = normalize_path(path);
+        let (parent, name) = split_parent(&path)?;
+        if self.list(&parent, "").await?.nodes.iter().any(|node| node.name == name) {
+            return Err(Error::new("err.sourceExists"));
+        }
+        self.call("fs/mkdir", json!({"path": path})).await?;
+        Ok(())
+    }
+
+    /// 同一目录内重命名一个文件或文件夹。
+    ///
+    /// - `path`: 原路径
+    /// - `name`: 新名字，不能为空、不能含 `/`
+    ///
+    /// # 返回值
+    ///
+    /// 重命名成功返回空结果；新名字已被占用返回 `err.sourceExists`
+    pub async fn rename(&self, path: &str, name: &str) -> Result<()> {
+        let path = normalize_path(path);
+        let name = name.trim();
+        if name.is_empty() || name.contains('/') {
+            return Err(Error::new("err.sourceName"));
+        }
+        let (parent, old) = split_parent(&path)?;
+        if old == name {
+            return Ok(());
+        }
+        if self.list(&parent, "").await?.nodes.iter().any(|node| node.name == name) {
+            return Err(Error::new("err.sourceExists"));
+        }
+        self.call("fs/rename", json!({"path": path, "name": name})).await?;
+        Ok(())
     }
 
     /// 读取服务器上的一个小文件。

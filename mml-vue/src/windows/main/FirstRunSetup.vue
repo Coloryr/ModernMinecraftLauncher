@@ -1,19 +1,17 @@
 <script setup lang="ts">
-// 主页面设置：首启向导的最后一步（语言 → 旧数据 → 这里），问主页面样式、背景图与透明模式
+// 主页面设置：首启向导的最后一步（语言 → 旧数据 → 这里），问主页面样式与背景图
 //
-// 三项都是**选中即生效**（主窗口就在弹窗底下，能立刻看到效果），所以只有一个「完成」
-// 按钮负责关窗；之后要改走设置窗口。透明模式是窗口材质，只有 Windows 有这一节。
+// 两项都是**选中即生效**（主窗口就在弹窗底下，能立刻看到效果），所以只有一个「完成」
+// 按钮负责关窗；之后要改走设置窗口（窗口材质也只在设置窗口里调）。
 // 弹窗在旧数据询问结束后出现，见 MainWindow。
 import { computed, onMounted, ref } from "vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
-import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import { t } from "../../lib/i18n";
 import { setViewMode, viewMode, type ViewMode } from "../../lib/settings";
-import { applyWindowMaterial, bgImage, bgLoading, setBgImage, setBgImageFromOriginal } from "../../lib/appearance";
-import { loadGuiConfig, saveGuiConfig } from "../../lib/guiConfig";
-import { detectOs } from "../../lib/titlebar";
+import { bgImage, bgLoading, setBgImage, setBgImageFromOriginal } from "../../lib/appearance";
+import { loadGuiConfig } from "../../lib/guiConfig";
 import { isTauri } from "../../lib/util";
 
 const emit = defineEmits<{ (e: "close"): void }>();
@@ -24,23 +22,10 @@ const MODES: { value: ViewMode; icon: "folder" | "list"; label: string; desc: st
   { value: "list", icon: "list", label: "mode.list", desc: "firstRun.modeListDesc" },
 ];
 
-/** 窗口材质（云母 / 亚克力）只有 Windows 提供，其他平台不显示这一节 */
-const supportsMaterial = detectOs() === "windows";
-
-/** 当前材质，只用于高亮；真值在 gui_config 的 client.windowEffect */
-const material = ref("none");
-
-/** 材质选项文案，语言切换后跟着重算 */
-const materialOptions = computed(() => [
-  { value: "none", label: t("firstRun.materialNone") },
-  { value: "mica", label: t("firstRun.materialMica") },
-  { value: "acrylic", label: t("firstRun.materialAcrylic") },
-]);
-
 /** 先不画：配置回来之前不知道有没有被服主锁住，锁着的话首启设置也不该出现 */
 const visible = ref(false);
 
-// 打开时先确认没被锁，再按当前配置高亮材质
+// 打开时先确认没被锁
 onMounted(async () => {
   const cfg = await loadGuiConfig();
   if (cfg?.client.lockClient) {
@@ -48,11 +33,6 @@ onMounted(async () => {
     return;
   }
   visible.value = true;
-  if (!cfg) return;
-  // 旧配置可能还是 auto / blur，这三档之外按关闭显示
-  material.value = ["none", "mica", "acrylic"].includes(cfg.client.windowEffect)
-    ? cfg.client.windowEffect
-    : "none";
 });
 
 /**
@@ -62,17 +42,6 @@ onMounted(async () => {
  */
 function pickMode(v: ViewMode) {
   setViewMode(v);
-}
-
-/**
- * 换窗口材质：写 CSS 类再落盘，弹窗底下的主窗口当场就换
- *
- * - `v`: `none` / `mica` / `acrylic`
- */
-function pickMaterial(v: string) {
-  material.value = v;
-  applyWindowMaterial(v);
-  void saveGuiConfig({ client: { windowEffect: v } });
 }
 
 /** 缩略图的背景样式；没图时不给，交给 .bg-preview.empty 的斜纹占位 */
@@ -132,13 +101,6 @@ function clearImage() {
             <p class="run-hint">{{ t("firstRun.bgHint") }}</p>
           </div>
         </div>
-      </section>
-
-      <!-- 透明模式：云母 / 亚克力由系统在窗口背后合成，只有 Windows 有 -->
-      <section v-if="supportsMaterial" class="run-sec">
-        <h4 class="run-title">{{ t("firstRun.materialTitle") }}</h4>
-        <SegmentedTabs :model-value="material" :options="materialOptions" @update:model-value="pickMaterial" />
-        <p class="run-hint">{{ t("firstRun.materialHint") }}</p>
       </section>
 
       <div class="modal-actions">

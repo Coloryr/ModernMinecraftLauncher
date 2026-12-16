@@ -1220,7 +1220,7 @@ onActivated(async () => {
         </div>
       </BaseModal>
 
-      <!-- 前置勾选弹窗（下载模组前）：必选默认勾上且取消不了，可选的自己挑；右上角有关闭按钮 -->
+      <!-- 前置勾选弹窗（下载模组前）：必选默认勾上且取消不了，可选的自己挑；页脚「取消」直接关掉不下载 -->
       <BaseModal v-if="depFile" :title="t('addResource.depsTitle')" :width="640" fixed-height="520px" below-titlebar
         @close="closeDeps">
         <div class="deps-hint">{{ t("addResource.depsHint") }}</div>
@@ -1264,6 +1264,7 @@ onActivated(async () => {
           </template>
         </div>
         <div class="modal-actions">
+          <BaseButton @click="closeDeps">{{ t("actions.cancel") }}</BaseButton>
           <BaseButton :disabled="depsLoading" @click="askSkipDeps">
             {{ t("addResource.depsSkip") }}
           </BaseButton>

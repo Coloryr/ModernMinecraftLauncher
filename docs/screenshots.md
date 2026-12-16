@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 353 个场景，按窗口分组。
+共 358 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -354,13 +354,14 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `log` | 游戏日志 | `log` | 800×480 |
-| `log-stop-modal` | 游戏日志 · 停止弹窗 | `log` | 800×480 |
-| `log-crash-modal` | 游戏日志 · 崩溃分析 | `log` | 800×480 |
-| `log-upload-modal` | 游戏日志 · 上传弹窗 | `log` | 800×480 |
-| `log-empty` | 日志 · 无输出 | `log` | 800×480 |
-| `log-upload-done` | 游戏日志 · 上传完成 | `log` | 800×480 |
-| `log-bg` | 游戏日志 · 背景图 | `log` | 800×480 |
+| `log` | 游戏日志 | `log` | 900×600 |
+| `log-stop-modal` | 游戏日志 · 停止弹窗 | `log` | 900×600 |
+| `log-crash-modal` | 游戏日志 · 崩溃分析 | `log` | 900×600 |
+| `log-filter` | 游戏日志 · filter | `log` | 900×600 |
+| `log-upload-modal` | 游戏日志 · 上传弹窗 | `log` | 900×600 |
+| `log-empty` | 日志 · 无输出 | `log` | 900×600 |
+| `log-upload-done` | 游戏日志 · 上传完成 | `log` | 900×600 |
+| `log-bg` | 游戏日志 · 背景图 | `log` | 900×600 |
 
 ### 导出实例
 
@@ -396,6 +397,8 @@ npm run shots -- --clean
 | `lobby-natfrp` | 联机大厅 · natfrp | `lobby` | 780×600 |
 | `lobby-openfrp` | 联机大厅 · openfrp | `lobby` | 780×600 |
 | `lobby-custom` | 联机大厅 · 自定义 | `lobby` | 780×600 |
+| `lobby-custom-form` | 联机大厅 · 自定义 · form | `lobby` | 780×600 |
+| `lobby-custom-advanced` | 联机大厅 · 自定义 · 扩展参数 | `lobby` | 780×600 |
 | `lobby-process` | 联机大厅 · process | `lobby` | 780×600 |
 | `lobby-mapping` | 联机大厅 · 映射大厅 | `lobby` | 780×600 |
 | `lobby-bg` | 联机大厅 · 背景图 | `lobby` | 780×600 |
@@ -464,6 +467,8 @@ npm run shots -- --clean
 | --- | --- | --- | --- |
 | `openlist-no-server` | 文件源 · 未添加来源 | `openlist` | 780×520 |
 | `openlist-browse` | 文件源 · 目录浏览 | `openlist` | 780×520 |
+| `openlist-menu` | 文件源 · 菜单 | `openlist` | 780×520 |
+| `openlist-mkdir` | 文件源 · mkdir | `openlist` | 780×520 |
 | `openlist-loading` | 文件源 · 读取中 | `openlist` | 780×520 |
 | `openlist-empty` | 文件源 · 空目录 | `openlist` | 780×520 |
 | `openlist-error` | 文件源 · 读取失败 | `openlist` | 780×520 |

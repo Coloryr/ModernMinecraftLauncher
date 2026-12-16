@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// ColorMC 迁移：「发现旧数据」弹窗里的一节
+// ColorMC 迁移：「发现旧数据」弹窗里的一页（页签切换，v-show 保持挂载）
 //
 // 数据由主窗口在加载期间探测，见 MainWindow 的 oldDataReady；这一节只负责"问一次"：
 // 复制 / 移动 / 不迁移。三个按钮都算回答，不选就一直留着（关掉整个弹窗不算回答）。
 //
 // 文案一律从简：来源 + 实例数 + 一句话提醒 + 三个按钮；结果页只列条目名，
 // 每条兼容性结论的长说明挂在 `title` 上（悬停才看）。
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { ColorMcInfoDto, ColorMcProgressDto, ColorMcReportDto } from "../../lib/bindings";
 import { commands } from "../../lib/bindings";
 import { api, onColormcProgress } from "../../lib/api";
@@ -24,6 +24,8 @@ const emit = defineEmits<{
   (e: "done"): void;
   (e: "busy", busy: boolean): void;
   (e: "skip"): void;
+  /** 给父组件共享进度区的快照；null 表示不在跑 */
+  (e: "progress", value: { stage: string; percent: number; done: number; total: number; text: string } | null): void;
 }>();
 
 /** 迁移进行中（按钮禁用 + 不允许关闭） */
@@ -51,6 +53,20 @@ const percent = computed(() => {
   if (!p || p.total <= 0) return -1;
   return Math.min(100, Math.max(0, Math.round((p.done / p.total) * 100)));
 });
+
+/** 共享进度区的一帧：不在跑就发 null */
+const sharedProgress = computed(() =>
+  running.value
+    ? {
+        stage: stageText.value,
+        percent: percent.value,
+        done: progress.value?.done ?? 0,
+        total: progress.value?.total ?? 0,
+        text: progress.value?.text ?? "",
+      }
+    : null,
+);
+watch(sharedProgress, (value) => emit("progress", value));
 
 /** 命中来源；后端只给 run / app / default / fallback */
 const fromText = computed(() => t(`colormc.from.${props.info.from}`));
@@ -127,17 +143,7 @@ async function skip() {
       </div>
     </template>
 
-    <!-- ---------- 2. 迁移中 ---------- -->
-    <template v-else-if="running">
-      <p class="modal-text">{{ stageText }}</p>
-      <div class="bar" :class="{ indet: percent < 0 }">
-        <div class="bar-fill" :style="percent < 0 ? undefined : { width: percent + '%' }" />
-      </div>
-      <div class="run-info">
-        <span v-if="progress && progress.total > 0">{{ progress.done }} / {{ progress.total }}</span>
-        <span class="cur">{{ progress?.text }}</span>
-      </div>
-    </template>
+    <!-- 迁移中由弹窗里的共享进度区统一画（切页也看得见） -->
 
     <!-- ---------- 3. 结果 ---------- -->
     <template v-else-if="report">

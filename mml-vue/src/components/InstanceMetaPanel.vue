@@ -789,6 +789,7 @@ function onPlatformChange(value: string) {
           </div>
         </div>
         <div class="modal-actions">
+          <BaseButton @click="sourcesOpen = false">{{ t("actions.cancel") }}</BaseButton>
           <BaseButton @click="restoreSources">{{ t("meta.sourcesRestore") }}</BaseButton>
           <BaseButton @click="addSource">{{ t("meta.sourcesAdd") }}</BaseButton>
           <BaseButton variant="primary" @click="saveSources">{{ t("actions.confirm") }}</BaseButton>

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// 统一弹窗：标题 + 内容插槽 + 关闭
+// 统一弹窗：标题 + 内容插槽 + 关闭（没有右上角 ×，关闭统一走页脚的取消 / 关闭按钮）
 //
 // 只在**所属页面处于前台**时渲染，见 lib/pageActive.ts：单窗口模式下 App.vue 把窗口组件
 // KeepAlive 缓存，切走只是停用，页面 DOM 被挪走，可本弹窗是 `Teleport to="body"` 的 ——
 // 不挡住的话它会留在别的页面上照常显示、还能点，而点下去的执行上下文是原页面。
 // "是否继续添加"的"否"就这么把启动器关掉过。状态在父组件里，回到那一页它自然还在。
 import { nextTick, onMounted, ref } from "vue";
-import GlyphIcon from "./GlyphIcon.vue";
 import { usePageActive } from "../../lib/pageActive";
 
 const props = withDefaults(
@@ -19,9 +18,9 @@ const props = withDefaults(
      *  内容区吃掉剩余高度、内部自己滚，下载弹窗的线程表一直在增删行，不锁会一直抽动；
      *  不传则按内容自适应 */
     fixedHeight?: string;
-    /** 是否画右上角关闭按钮 */
+    /** 已废弃：右上角关闭按钮已移除（关闭统一走页脚按钮），保留字段兼容旧调用 */
     closable?: boolean;
-    /** 关闭按钮是否禁用：按钮还在，只是点不动。上传这类"开始后不能中断"的流程用 */
+    /** 已废弃：随右上角关闭按钮一起移除，保留字段兼容旧调用 */
     closeDisabled?: boolean;
     /** 遮罩从自绘标题栏下方开始，让标题栏（可拖动 / 窗口按钮）保持可操作。
      *  默认开启：所有弹窗都不应挡住标题栏 */
@@ -37,8 +36,9 @@ const props = withDefaults(
   },
 );
 
-const emit = defineEmits<{
-  /** 请求关闭；由右上角 ✕ 或弹窗自己的按钮发出，点遮罩不会发这条 */
+// 关闭由使用方的页脚按钮自己处理状态；@close 只为兼容旧监听保留声明
+defineEmits<{
+  /** 请求关闭（已不再由 × 触发，保留事件声明兼容旧监听） */
   (e: "close"): void;
 }>();
 
@@ -75,9 +75,6 @@ onMounted(async () => {
           :style="{ width: width + 'px', height: props.fixedHeight || undefined }">
           <div v-if="title" class="modal-head">
             <h3>{{ title }}</h3>
-            <button v-if="closable" class="modal-x" :disabled="closeDisabled" @click="emit('close')">
-              <GlyphIcon name="close" :size="14" />
-            </button>
           </div>
           <div class="modal-body">
             <slot />
@@ -174,34 +171,6 @@ onMounted(async () => {
 
 .modal-head h3 {
   font-size: 17px;
-}
-
-.modal-x {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* 与全 app 的图标按钮同尺寸 */
-  width: var(--ctl-h);
-  height: var(--ctl-h);
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 0;
-  border-radius: var(--ctl-radius);
-  line-height: 1;
-}
-
-.modal-x:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-/* 禁用态：按钮留在原位，只是点不动，别让人以为卡住了 */
-.modal-x:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 </style>

@@ -101,11 +101,11 @@ pub(crate) const JAVA_DOWNLOAD_MIN_WIDTH: f64 = 700.0;
 /// Java 下载窗口最小高度
 pub(crate) const JAVA_DOWNLOAD_MIN_HEIGHT: f64 = 420.0;
 
-/// 游戏日志窗口最小宽度，日志控制台加实例选择条
-pub(crate) const LOG_MIN_WIDTH: f64 = 800.0;
+/// 游戏日志窗口最小宽度，日志控制台、实例选择条加标题栏一排图标键
+pub(crate) const LOG_MIN_WIDTH: f64 = 900.0;
 
-/// 游戏日志窗口最小高度
-pub(crate) const LOG_MIN_HEIGHT: f64 = 480.0;
+/// 游戏日志窗口最小高度，两行工具条下面留出能看日志的正文区
+pub(crate) const LOG_MIN_HEIGHT: f64 = 600.0;
 
 /// 实例导出窗口最小宽度，元数据表单加两侧勾选列表
 pub(crate) const EXPORT_MIN_WIDTH: f64 = 800.0;

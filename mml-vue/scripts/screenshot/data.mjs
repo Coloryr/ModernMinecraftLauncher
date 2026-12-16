@@ -1594,6 +1594,15 @@ export function openlistCommands(extra = {}) {
     onedrive_ensure_root: true,
     onedrive_instances: [],
     onedrive_list: { write: true, nodes: openlistNodes },
+    // 文件管理写操作：截图里不真的改动远端
+    openlist_mkdir: null,
+    openlist_rename: null,
+    openlist_remove: null,
+    openlist_upload: null,
+    onedrive_mkdir: null,
+    onedrive_rename: null,
+    onedrive_remove: null,
+    onedrive_upload: null,
     ...extra,
   };
 }

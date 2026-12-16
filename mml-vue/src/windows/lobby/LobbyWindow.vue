@@ -150,6 +150,10 @@ const customEntries = ref<LobbyCustomFrpDto[]>([]);
 const customLoaded = ref(false);
 /** 表单：正在编辑的条目 id，空串表示新增 */
 const customId = ref("");
+/** 条目弹窗是否打开：添加 / 编辑 / 直接填配置都收在同一个弹窗里 */
+const customFormOpen = ref(false);
+/** 弹窗里的输入方式：form = 传统表单，advanced = 直接填 frpc 配置 */
+const customMode = ref<"form" | "advanced">("form");
 const customName = ref("");
 const customServer = ref("");
 const customServerPort = ref<number | string>(7000);
@@ -355,19 +359,25 @@ function deactivate() {
  * 执行一个大厅操作，随后刷新一次快照
  *
  * - `operation`: 要执行的后端命令
+ *
+ * # 返回值
+ *
+ * 成功返回 `true`；失败已弹错误框，返回 `false`
  */
-async function run(operation: () => Promise<unknown>) {
-  if (busy.value) return;
+async function run(operation: () => Promise<unknown>): Promise<boolean> {
+  if (busy.value) return false;
   const ticket = generation;
   busy.value = true;
   try {
     await operation();
     const next = await commands.lobby.status();
     if (active && ticket === generation) applyView(next);
+    return true;
   } catch (cause) {
     if (active && ticket === generation) {
       showError(tErr(cause));
     }
+    return false;
   } finally {
     if (active && ticket === generation) busy.value = false;
   }
@@ -657,6 +667,11 @@ function startFrpc() {
   return run(() => commands.lobby.frpStart("custom", customConfig.value));
 }
 
+/** 从弹窗里的高级配置启动 frpc：成功才收弹窗，失败留着配置好改 */
+async function startAdvancedFrpc() {
+  if (await startFrpc()) closeCustomForm();
+}
+
 /** 拉一次自定义条目 */
 async function loadCustom() {
   try {
@@ -665,6 +680,20 @@ async function loadCustom() {
   } catch (cause) {
     showError(tErr(cause));
   }
+}
+
+/** 打开新增条目弹窗：先清成空表单，输入方式回到传统 */
+function openCustomAdd() {
+  resetCustomForm();
+  customMode.value = "form";
+  customFormOpen.value = true;
+}
+
+/** 关闭条目弹窗并清掉表单 */
+function closeCustomForm() {
+  customFormOpen.value = false;
+  customMode.value = "form";
+  resetCustomForm();
 }
 
 /** 表单回到新增状态 */
@@ -677,7 +706,7 @@ function resetCustomForm() {
   customRemotePort.value = "";
 }
 
-/** 把一条条目填进表单 */
+/** 把一条条目填进弹窗表单并打开 */
 function editCustom(entry: LobbyCustomFrpDto) {
   customId.value = entry.id;
   customName.value = entry.name;
@@ -685,6 +714,9 @@ function editCustom(entry: LobbyCustomFrpDto) {
   customServerPort.value = entry.serverPort;
   customToken.value = entry.token;
   customRemotePort.value = entry.remotePort;
+  // 编辑已有条目只改表单字段，不走直接填配置
+  customMode.value = "form";
+  customFormOpen.value = true;
 }
 
 /** 新增或更新条目 */
@@ -702,7 +734,7 @@ async function saveCustom() {
       remotePort: Number(customRemotePort.value),
     });
     showToast(t(updating ? "lobby.frp.customUpdated" : "lobby.frp.customSaved"));
-    resetCustomForm();
+    closeCustomForm();
   } catch (cause) {
     showError(tErr(cause));
   } finally {
@@ -715,7 +747,7 @@ async function removeCustom(entry: LobbyCustomFrpDto) {
   if (busy.value) return;
   try {
     customEntries.value = await commands.lobby.frpCustomRemove(entry.id);
-    if (customId.value === entry.id) resetCustomForm();
+    if (customId.value === entry.id) closeCustomForm();
     showToast(t("lobby.frp.customRemoved"));
   } catch (cause) {
     showError(tErr(cause));
@@ -763,6 +795,8 @@ watch(section, (now) => {
   } else if (now === "custom" && !customLoaded.value) {
     void loadCustom();
   }
+  // 离开自定义页时弹窗收掉，别让它留在别的页面上
+  if (now !== "custom" && customFormOpen.value) closeCustomForm();
 });
 
 // 进程退出后离开「FRP 进程」页，别的页不跟着跳
@@ -812,30 +846,31 @@ onBeforeUnmount(deactivate);
       <TabRail v-if="view && !loading" v-model="section" :items="railItems" />
 
       <div class="lobby-content min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]">
-        <div class="page-scope mx-auto flex w-full max-w-[780px] flex-col gap-3.5 px-6 py-5">
+        <div class="page-scope flex min-h-full w-full flex-col gap-3.5 pb-[22px] pl-[26px] pr-[17px] pt-[22px]">
           <p v-if="loading" role="status">{{ t('lobby.verifying') }}</p>
 
           <template v-if="view && !loading">
             <template v-if="section === 'local'">
-              <header class="page-head">
-                <h2 class="page-title">{{ t('lobby.localTitle') }}</h2>
-                <p class="page-sub">{{ t('lobby.localDesc') }}</p>
-              </header>
-
-              <!-- 这一页只有一组：实时扫描的开关并进分组标题行，不再单独占一个标题和一张行卡 -->
-              <section class="page-group">
-                <h3 class="page-group-title">
-                  <span class="min-w-0 flex-1">{{ t('lobby.localGamesGroup') }}</span>
-                  <span class="lobby-scan-label">{{ t('lobby.localScanSwitch') }}</span>
+              <!-- 这一页只有一列内容：不套小分组标题，实时扫描开关直接放页面头右端 -->
+              <div class="flex items-start justify-between gap-3">
+                <header class="page-head">
+                  <h2 class="page-title">{{ t('lobby.localTitle') }}</h2>
+                  <p class="page-sub">{{ t('lobby.localDesc') }}</p>
+                </header>
+                <div class="flex shrink-0 items-center gap-2">
+                  <span class="text-meta text-dim">{{ t('lobby.localScanSwitch') }}</span>
                   <BaseSwitch :model-value="scanningLocal" :disabled="busy" :aria-label="t('lobby.localScanSwitch')"
                     @update:model-value="toggleLocalScan" />
-                </h3>
-                <p v-if="!localGames.length && scanningLocal" class="page-hint" role="status">
-                  {{ t('lobby.localScanning') }}
-                </p>
-                <p v-else-if="!localGames.length" class="page-hint">{{ t('lobby.localScanOff') }}</p>
+                </div>
+              </div>
+              <!-- 没有扫到游戏时提示放在剩余区域正中间（横向、纵向都居中），有游戏才走列表 -->
+              <div v-if="!localGames.length" class="flex flex-1 items-center justify-center">
+                <p v-if="scanningLocal" class="empty-tip" role="status">{{ t('lobby.localScanning') }}</p>
+                <p v-else class="empty-tip">{{ t('lobby.localScanOff') }}</p>
+              </div>
+              <div v-else class="flex flex-col gap-2.5">
                 <LocalGameItem v-for="game in localGames" :key="game.port" :game="game" />
-              </section>
+              </div>
             </template>
 
             <template v-else-if="section === 'terracotta'">
@@ -1152,13 +1187,18 @@ onBeforeUnmount(deactivate);
             </template>
 
             <template v-else-if="section === 'custom'">
-              <header class="page-head">
-                <h2 class="page-title">{{ t('lobby.frp.custom') }}</h2>
-                <p class="page-sub">{{ t('lobby.frp.customDesc') }}</p>
-              </header>
-
-              <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.frp.customEntries') }}</h3>
+              <!-- 这一页只有一列内容：不套小分组标题，添加按钮挪到页面头右端 -->
+              <div class="flex items-start justify-between gap-3">
+                <header class="page-head">
+                  <h2 class="page-title">{{ t('lobby.frp.custom') }}</h2>
+                  <p class="page-sub">{{ t('lobby.frp.customDesc') }}</p>
+                </header>
+                <BaseButton size="sm" class="shrink-0" :disabled="busy" @click="openCustomAdd">
+                  {{ t('lobby.frp.customAddTitle') }}
+                </BaseButton>
+              </div>
+              <!-- 条目只列已有的，添加 / 编辑走弹窗 -->
+              <div class="flex flex-col gap-2.5">
                 <p v-if="!customEntries.length" class="page-hint">{{ t('lobby.frp.customEmpty') }}</p>
                 <div v-for="entry in customEntries" :key="entry.id" class="page-row">
                   <div class="flex min-w-0 flex-col gap-1">
@@ -1179,70 +1219,7 @@ onBeforeUnmount(deactivate);
                     </BaseButton>
                   </div>
                 </div>
-              </section>
-
-              <section class="page-group">
-                <h3 class="page-group-title">
-                  {{ customId ? t('lobby.frp.customEditTitle') : t('lobby.frp.customAddTitle') }}
-                </h3>
-                <div class="page-field">
-                  <label class="text-meta text-dim" for="lobby-custom-name">{{ t('lobby.frp.customName') }}</label>
-                  <input id="lobby-custom-name" v-model="customName" class="field-input"
-                    :placeholder="t('lobby.frp.customNamePlaceholder')" />
-                </div>
-                <div class="page-field">
-                  <label class="text-meta text-dim" for="lobby-custom-server">{{ t('lobby.frp.customServer') }}</label>
-                  <input id="lobby-custom-server" v-model="customServer" class="field-input"
-                    :placeholder="t('lobby.frp.customServerPlaceholder')" />
-                </div>
-                <div class="flex flex-wrap gap-2.5">
-                  <div class="page-field min-w-0 flex-1">
-                    <label class="text-meta text-dim" for="lobby-custom-server-port">{{ t('lobby.frp.customServerPort') }}</label>
-                    <input id="lobby-custom-server-port" v-model.number="customServerPort" type="number" min="1"
-                      max="65535" class="field-input" />
-                  </div>
-                  <div class="page-field min-w-0 flex-1">
-                    <label class="text-meta text-dim" for="lobby-custom-remote-port">{{ t('lobby.frp.customRemotePort') }}</label>
-                    <input id="lobby-custom-remote-port" v-model.number="customRemotePort" type="number" min="1"
-                      max="65535" class="field-input" />
-                  </div>
-                </div>
-                <div class="page-field">
-                  <label class="text-meta text-dim" for="lobby-custom-token">{{ t('lobby.frp.customToken') }}</label>
-                  <input id="lobby-custom-token" v-model="customToken" class="field-input"
-                    :placeholder="t('lobby.frp.customTokenPlaceholder')" />
-                </div>
-                <div class="page-row">
-                  <span class="page-hint">{{ t('lobby.frp.customFormHint') }}</span>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <BaseButton v-if="customId" :disabled="savingCustom" @click="resetCustomForm">
-                      {{ t('lobby.frp.customCancel') }}
-                    </BaseButton>
-                    <BaseButton variant="accent" :disabled="savingCustom || !canSaveCustom" :loading="savingCustom"
-                      @click="saveCustom">
-                      {{ customId ? t('lobby.frp.customUpdate') : t('lobby.frp.customSave') }}
-                    </BaseButton>
-                  </div>
-                </div>
-              </section>
-
-              <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.frp.customAdvanced') }}</h3>
-                <p class="page-hint">{{ t('lobby.frp.customAdvancedHint') }}</p>
-                <div class="page-field">
-                  <textarea v-model="customConfig" rows="10" :aria-label="t('lobby.frp.config')"
-                    class="cmd-text" :placeholder="t('lobby.frp.configPlaceholder')"></textarea>
-                </div>
-                <div class="page-row">
-                  <span class="page-hint">{{ frpRunning ? t('lobby.frp.alreadyRunning') : t('lobby.frp.customHint') }}</span>
-                  <BaseButton variant="accent" :disabled="busy || view.frp.downloading || frpRunning" @click="startFrpc">
-                    {{ t('lobby.frp.start') }}
-                  </BaseButton>
-                </div>
-                <p v-if="view.frp.downloading" class="page-hint">
-                  {{ t('lobby.frp.frpcDownloading', { percent: view.frp.downloadPercent }) }}
-                </p>
-              </section>
+              </div>
             </template>
 
             <template v-else>
@@ -1306,6 +1283,76 @@ onBeforeUnmount(deactivate);
       </div>
     </BaseModal>
 
+    <!-- 自定义 FRP · 条目弹窗：顶部下拉在「传统 / 高级」之间切，表单与直接填配置共用一扇窗 -->
+    <BaseModal v-if="customFormOpen" :title="customId ? t('lobby.frp.customEditTitle') : t('lobby.frp.customAddTitle')"
+      :width="500" below-titlebar @close="closeCustomForm">
+      <div class="flex flex-col gap-2">
+        <!-- 编辑已有条目只改表单字段：输入方式锁在传统，不出现下拉 -->
+        <template v-if="!customId">
+          <label class="field-label" for="lobby-custom-mode">{{ t('lobby.frp.customMode') }}</label>
+          <select id="lobby-custom-mode" v-model="customMode" class="field-select">
+            <option value="form">{{ t('lobby.frp.customModeForm') }}</option>
+            <option value="advanced">{{ t('lobby.frp.customModeCustom') }}</option>
+          </select>
+        </template>
+
+        <template v-if="customMode === 'form'">
+          <!-- 两项并排：弹窗加了下拉这一行后，字段竖排到底会把底部的添加 / 取消顶出 600 高的窗口 -->
+          <div class="field-row-2">
+            <div class="flex flex-col gap-2">
+              <label class="field-label" for="lobby-custom-name">{{ t('lobby.frp.customName') }}</label>
+              <input id="lobby-custom-name" v-model="customName" class="field-input"
+                :placeholder="t('lobby.frp.customNamePlaceholder')" />
+            </div>
+            <div class="flex flex-col gap-2">
+              <label class="field-label" for="lobby-custom-server">{{ t('lobby.frp.customServer') }}</label>
+              <input id="lobby-custom-server" v-model="customServer" class="field-input"
+                :placeholder="t('lobby.frp.customServerPlaceholder')" />
+            </div>
+          </div>
+          <div class="field-row-2">
+            <div class="flex flex-col gap-2">
+              <label class="field-label" for="lobby-custom-server-port">{{ t('lobby.frp.customServerPort') }}</label>
+              <input id="lobby-custom-server-port" v-model.number="customServerPort" type="number" min="1" max="65535"
+                class="field-input" />
+            </div>
+            <div class="flex flex-col gap-2">
+              <label class="field-label" for="lobby-custom-remote-port">{{ t('lobby.frp.customRemotePort') }}</label>
+              <input id="lobby-custom-remote-port" v-model.number="customRemotePort" type="number" min="1" max="65535"
+                class="field-input" />
+            </div>
+          </div>
+          <label class="field-label" for="lobby-custom-token">{{ t('lobby.frp.customToken') }}</label>
+          <input id="lobby-custom-token" v-model="customToken" class="field-input"
+            :placeholder="t('lobby.frp.customTokenPlaceholder')" />
+          <p class="field-hint">{{ t('lobby.frp.customFormHint') }}</p>
+        </template>
+
+        <template v-else>
+          <p class="text-meta text-dim">{{ t('lobby.frp.customAdvancedHint') }}</p>
+          <textarea v-model="customConfig" rows="10" :aria-label="t('lobby.frp.config')" class="cmd-text"
+            :placeholder="t('lobby.frp.configPlaceholder')"></textarea>
+          <p v-if="view?.frp.downloading" class="text-meta text-dim">
+            {{ t('lobby.frp.frpcDownloading', { percent: view.frp.downloadPercent }) }}
+          </p>
+          <p v-else class="text-meta text-dim">
+            {{ frpRunning ? t('lobby.frp.alreadyRunning') : t('lobby.frp.customHint') }}
+          </p>
+        </template>
+      </div>
+      <div class="modal-actions">
+        <BaseButton @click="closeCustomForm">{{ t('actions.cancel') }}</BaseButton>
+        <BaseButton v-if="customMode === 'advanced'" variant="primary"
+          :disabled="busy || view?.frp.downloading || frpRunning" :loading="busy" @click="startAdvancedFrpc">
+          {{ t('lobby.frp.start') }}
+        </BaseButton>
+        <BaseButton v-else variant="primary" :disabled="savingCustom || !canSaveCustom" :loading="savingCustom"
+          @click="saveCustom">
+          {{ customId ? t('lobby.frp.customUpdate') : t('lobby.frp.customSave') }}
+        </BaseButton>
+      </div>
+    </BaseModal>
+
     <!-- 本机开着多个局域网游戏：映射前先选一个 -->
     <BaseModal v-if="mapPick" :title="t('lobby.frp.pickGameTitle')" :width="460" below-titlebar
       @close="mapPick = null">
@@ -1366,13 +1413,6 @@ onBeforeUnmount(deactivate);
 /* 背景图会透到内容区，垫一层接近页面底色的半透明层，保证正文对比度 */
 .lobby-content {
   background: color-mix(in srgb, var(--bg) 86%, transparent);
-}
-
-/* 分组标题行里的开关标签：标题是 13.5px 粗体，这里退回正文色调的小字 */
-.lobby-scan-label {
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--text-dim);
 }
 
 /* 标题栏右侧的账户胶囊：锁定说明放 tooltip，不占正文 */

@@ -225,3 +225,81 @@ pub async fn onedrive_create_instance(
         created: record.created,
     })
 }
+
+/// 新建文件夹。
+///
+/// - `id`: OneDrive 账户 id
+/// - `path`: 新文件夹的完整路径
+///
+/// # 返回值
+///
+/// 创建成功返回空结果；同名项已存在时返回错误键。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_mkdir(id: String, path: String) -> Result<(), String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    client.mkdir(&path).await.map_err(|error| error.key.to_string())
+}
+
+/// 重命名文件或文件夹（同一目录内改名）。
+///
+/// - `id`: OneDrive 账户 id
+/// - `path`: 原路径
+/// - `name`: 新名字
+///
+/// # 返回值
+///
+/// 重命名成功返回空结果；同名项已存在或名字非法时返回错误键。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_rename(id: String, path: String, name: String) -> Result<(), String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    client
+        .rename(&path, &name)
+        .await
+        .map_err(|error| error.key.to_string())
+}
+
+/// 删除文件或文件夹。
+///
+/// - `id`: OneDrive 账户 id
+/// - `path`: 要删除项的完整路径
+///
+/// # 返回值
+///
+/// 删除成功返回空结果。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_remove(id: String, path: String) -> Result<(), String> {
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    client
+        .remove(&path)
+        .await
+        .map_err(|error| error.key.to_string())
+}
+
+/// 上传本机文件到指定路径。
+///
+/// - `id`: OneDrive 账户 id
+/// - `path`: 目标文件的完整路径
+/// - `local_path`: 待上传的本机文件路径
+///
+/// # 返回值
+///
+/// 上传成功返回空结果；读本机文件失败时返回 `err.uploadRead`。
+#[gui_macros::ipc_group("onedrive")]
+#[gui_macros::command]
+pub async fn onedrive_upload(
+    id: String,
+    path: String,
+    local_path: String,
+) -> Result<(), String> {
+    let data = tokio::fs::read(&local_path)
+        .await
+        .map_err(|_| "err.uploadRead".to_string())?;
+    let client = Client::new(account_of(&id)?).map_err(|error| error.key.to_string())?;
+    client
+        .put(&path, data)
+        .await
+        .map_err(|error| error.key.to_string())
+}

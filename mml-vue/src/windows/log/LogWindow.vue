@@ -5,8 +5,8 @@
 // 同一实例重复打开只聚焦）；单窗口模式下与别的窗口一样是应用内的一页，实例由
 // windowParams 带进来，已在本页上时参数变化就是换实例，见 lockedUuid 的 watch。
 //
-// 布局照 ColorMC 的 GameLogControl：一行"日志文件 + 刷新 / 崩溃分析 / 搜索 / 上传 / 测试启动"，
-// 一行"自动换行 / 自动下拉 + 五个等级"，一行"线程 / 分组"，最后是日志正文。
+// 标题栏放日志来源与一排操作 / 开关图标键（换行、自动下拉、过滤等），内容区整块给日志正文占满。
+// 等级 / 线程 / 分组规则收在标题栏的过滤弹窗里：过滤默认不启用，启用后才按规则筛。
 // 等级与自动下拉存进实例的 `gui_setting.json`（一个实例一套）；自动打开日志窗口也存在那里，
 // 但开关在实例设置里，本窗口不再提供。**自动换行不跟实例走** —— 它是全局偏好（lib/editorWrap），
 // 与配置编辑器共用一份，Alt+Z 在任一处都能切。线程与分组只筛当前这份日志，不落盘。
@@ -157,6 +157,12 @@ const loadingSource = ref(false);
 /** 线程 / 分组筛选；空串表示全部 */
 const thread = ref("");
 const category = ref("");
+/** 过滤悬浮卡是否打开 */
+const filterOpen = ref(false);
+/** 悬浮卡位置：贴着标题栏过滤按钮下方、右缘对齐（fixed 定位，单位 px） */
+const filterPos = ref({ top: 0, right: 0 });
+/** 过滤规则是否启用：默认不启用，关闭时显示全部日志；启用后才按等级 / 线程 / 分组筛 */
+const filterOn = ref(false);
 
 /** 日志行是否属于当前运行日志来源（只有它跟着 game-log 事件增长） */
 const liveSource = computed(() => file.value === "");
@@ -166,14 +172,42 @@ function fileName(path: string): string {
   return path.replace(/\\/g, "/").split("/").pop() ?? path;
 }
 
-/** 按等级 / 线程 / 分组筛出要显示的行 */
+/** 打开 / 收起过滤悬浮卡；打开时按标题栏那枚过滤按钮的位置摆好 */
+async function toggleFilter() {
+  if (filterOpen.value) {
+    filterOpen.value = false;
+    return;
+  }
+  filterOpen.value = true;
+  await nextTick();
+  const button = document.querySelector<HTMLElement>(".log-filter-btn");
+  const rect = button?.getBoundingClientRect();
+  if (rect) filterPos.value = { top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) };
+}
+
+/** 点悬浮卡与过滤按钮之外的任何地方（包括日志正文）就收起 */
+function onFilterOutside(e: PointerEvent) {
+  if (!filterOpen.value) return;
+  const target = e.target as Element | null;
+  if (target?.closest(".log-filter-pop, .log-filter-btn")) return;
+  filterOpen.value = false;
+}
+
+/** Esc 收起过滤悬浮卡 */
+function onFilterEsc(e: KeyboardEvent) {
+  if (e.key === "Escape" && filterOpen.value) filterOpen.value = false;
+}
+
+/** 要显示的行：过滤未启用时全部原样显示，启用后按等级 / 线程 / 分组筛 */
 const shownLogs = computed(() =>
-  sourceLogs.value.filter(
-    (l) =>
-      levelOn(l.level) &&
-      (thread.value === "" || l.thread === thread.value) &&
-      (category.value === "" || l.category === category.value),
-  ),
+  !filterOn.value
+    ? sourceLogs.value
+    : sourceLogs.value.filter(
+        (l) =>
+          levelOn(l.level) &&
+          (thread.value === "" || l.thread === thread.value) &&
+          (category.value === "" || l.category === category.value),
+      ),
 );
 
 /** 当前来源里出现过的线程名，去重后作筛选下拉的选项 */
@@ -494,7 +528,7 @@ watch(viewRef, (view) => {
   if (view) void scrollIfPending();
 });
 
-/** 打开页内查找框：工具栏搜索按钮与 Ctrl+F 都走这里 */
+/** 打开页内查找框：Ctrl+F 走这里（标题栏不再放搜索按钮） */
 function onSearch() {
   viewRef.value?.openFind();
 }
@@ -741,7 +775,14 @@ onMounted(async () => {
   unlistenGameExit = gameExit;
 });
 
+onMounted(() => {
+  document.addEventListener("pointerdown", onFilterOutside, true);
+  document.addEventListener("keydown", onFilterEsc);
+});
+
 onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onFilterOutside, true);
+  document.removeEventListener("keydown", onFilterEsc);
   gone = true;
   dropPending();
   window.removeEventListener("keydown", onFindKey, true);
@@ -754,7 +795,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="title" body-fill hide-download-indicator class="log-frame"
+  <WindowFrame enter=":scope > *" :title="title" body-fill body-flush hide-download-indicator class="log-frame"
     @close="$emit('close')">
     <!-- 日志来源与操作都放标题栏：不占内容区高度；除「测试启动」外只留图标，文字进提示 -->
     <template #head-right>
@@ -781,9 +822,22 @@ onBeforeUnmount(() => {
           v-tip="t('logWindow.openDir')" :aria-label="t('logWindow.openDir')" @click="openLogDir">
           <GlyphIcon name="folder" :size="15" />
         </BaseButton>
-        <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('logWindow.search')"
-          :aria-label="t('logWindow.search')" @click="onSearch">
-                    <GlyphIcon name="search" :size="15" />
+        <!-- 显示开关搬到标题栏：自动换行读全局偏好，自动下拉跟实例走；按下（variant=accent）即开启 -->
+        <BaseButton size="sm" :variant="wordWrap ? 'accent' : 'ghost'" class="icon-btn-head"
+          v-tip="t('logWindow.wordWrap')" :aria-label="t('logWindow.wordWrap')" :aria-pressed="wordWrap"
+          @click="toggleWordWrap()">
+          <GlyphIcon name="wrap-text" :size="15" :weight="1.8" />
+        </BaseButton>
+        <BaseButton size="sm" :variant="setting.auto ? 'accent' : 'ghost'" class="icon-btn-head"
+          v-tip="t('logWindow.autoScroll')" :aria-label="t('logWindow.autoScroll')" :aria-pressed="setting.auto"
+          @click="setting.auto = !setting.auto">
+          <GlyphIcon name="chevrons-down" :size="15" :weight="1.8" />
+        </BaseButton>
+        <!-- 过滤按钮：按下开 / 关悬浮卡，蓝底表示过滤规则已启用（默认不启用） -->
+        <BaseButton size="sm" :variant="filterOn ? 'accent' : 'ghost'" class="icon-btn-head log-filter-btn"
+          v-tip="t('logWindow.filter')" :aria-label="t('logWindow.filter')" :aria-pressed="filterOn"
+          :aria-expanded="filterOpen" @click="toggleFilter">
+          <GlyphIcon name="filter" :size="15" :weight="1.8" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="uploading"
           v-tip="uploading ? t('logWindow.uploading') : t('logWindow.upload')"
@@ -815,39 +869,6 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="log-window flex h-full min-h-0 flex-col gap-2.5">
-      <!-- 第一行：换行 / 自动下拉 / 等级。等级也走开关，与旁边两个同款；
-           "等级"这行标签与第二行的"线程 / 分组"同一套 -->
-      <div class="bar flex shrink-0 flex-wrap items-center gap-2">
-        <label class="sw flex cursor-pointer select-none items-center gap-1.5 text-body text-fg">
-          <!-- 开关读的是全局换行偏好（lib/editorWrap），与配置编辑器共用一份 -->
-          <BaseSwitch :model-value="wordWrap" @update:model-value="toggleWordWrap" />
-          <span>{{ t("logWindow.wordWrap") }}</span>
-        </label>
-        <label class="sw flex cursor-pointer select-none items-center gap-1.5 text-body text-fg">
-          <BaseSwitch v-model="setting.auto" />
-          <span>{{ t("logWindow.autoScroll") }}</span>
-        </label>
-        <span class="lbl text-body text-dim">{{ t("logWindow.level") }}</span>
-        <label v-for="lv in LEVELS" :key="lv.key" class="sw flex cursor-pointer select-none items-center gap-1.5 text-body text-fg">
-          <BaseSwitch v-model="setting[lv.key]" />
-          <span>{{ t(lv.label) }}</span>
-        </label>
-      </div>
-
-      <!-- 第二行：线程 / 分组 -->
-      <div class="bar flex shrink-0 flex-wrap items-center gap-2">
-        <span class="lbl text-body text-dim">{{ t("logWindow.thread") }}</span>
-        <select v-model="thread" class="field-select pick min-w-[140px] flex-1">
-          <option value="">{{ t("logWindow.filterAll") }}</option>
-          <option v-for="th in threads" :key="th" :value="th">{{ th }}</option>
-        </select>
-        <span class="lbl text-body text-dim">{{ t("logWindow.category") }}</span>
-        <select v-model="category" class="field-select pick min-w-[140px] flex-1">
-          <option value="">{{ t("logWindow.filterAll") }}</option>
-          <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
-        </select>
-      </div>
-
       <!-- 崩溃分析：主因、可疑模组与证据，结论由后端规则给出 -->
       <CrashAnalysisCard v-if="analysis && analysis.findings.length" :analysis="analysis" @close="analysis = null" />
 
@@ -855,6 +876,45 @@ onBeforeUnmount(() => {
       <MonacoLogView ref="viewRef" :logs="shownLogs" :auto-scroll="setting.auto"
         :empty-hint="loadingSource ? t('logWindow.loading') : undefined" fill @scroll-away="setting.auto = false" />
     </div>
+
+    <!-- 过滤规则：标题栏过滤按钮下的悬浮卡（不是弹窗）；点日志区域或 Esc 收起 -->
+    <Teleport to="body">
+      <div v-if="filterOpen" class="log-filter-pop" role="dialog" :aria-label="t('logWindow.filter')"
+        :style="{ top: filterPos.top + 'px', right: filterPos.right + 'px' }">
+        <label class="sw flex cursor-pointer select-none items-start justify-between gap-3 text-body text-fg">
+          <span class="flex min-w-0 flex-col gap-1">
+            <span class="text-title font-semibold">{{ t("logWindow.filterEnable") }}</span>
+            <span class="text-meta text-dim">{{ t("logWindow.filterHint") }}</span>
+          </span>
+          <BaseSwitch v-model="filterOn" />
+        </label>
+
+        <div class="flex flex-col gap-2">
+          <span class="lbl">{{ t("logWindow.level") }}</span>
+          <div class="flex flex-wrap gap-x-3 gap-y-2">
+            <label v-for="lv in LEVELS" :key="lv.key" class="sw">
+              <BaseSwitch v-model="setting[lv.key]" />
+              <span>{{ t(lv.label) }}</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="lbl" for="log-filter-thread">{{ t("logWindow.thread") }}</label>
+          <select id="log-filter-thread" v-model="thread" class="field-select">
+            <option value="">{{ t("logWindow.filterAll") }}</option>
+            <option v-for="th in threads" :key="th" :value="th">{{ th }}</option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label class="lbl" for="log-filter-category">{{ t("logWindow.category") }}</label>
+          <select id="log-filter-category" v-model="category" class="field-select">
+            <option value="">{{ t("logWindow.filterAll") }}</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- 上传确认：日志会发到第三方站点，先问一句。上传期间弹窗不关，
          关闭键与按钮都禁用，上传键原位换成转圈 + 上传中 -->
@@ -882,12 +942,18 @@ onBeforeUnmount(() => {
       </div>
     </BaseModal>
 
-    <!-- 上传结果：只读地址 + 复制 -->
-    <BaseModal v-if="uploadUrl" :title="t('logWindow.uploadDone')" @close="uploadUrl = ''">
-      <input class="field-input url" :value="uploadUrl" readonly spellcheck="false" />
+    <!-- 上传结果：只读展示，跟微软账户登录弹窗同一套（只读文本 + 强调色字，点整块复制） -->
+    <BaseModal v-if="uploadUrl" :title="t('logWindow.uploadDone')" :closable="false" @close="uploadUrl = ''">
+      <!-- 下面那块是只读值，不是表单控件：用 div 而不是 input，补 role / tabindex / 回车与空格 -->
+      <span class="field-label">{{ t("logWindow.uploadUrl") }}</span>
+      <div class="group flex cursor-pointer select-text items-center justify-between gap-2.5 rounded-card border border-border bg-side px-3.5 py-2.5 text-title text-accent break-all transition-[border-color] duration-150 hover:border-accent"
+        role="button" tabindex="0" v-tip="t('logWindow.copyUrl')" :aria-label="t('logWindow.copyUrl')"
+        @click="copyUrl" @keydown.enter.prevent="copyUrl" @keydown.space.prevent="copyUrl">
+        <span class="min-w-0 text-left">{{ uploadUrl }}</span>
+        <GlyphIcon name="copy" :size="14" class="shrink-0 opacity-[0.55] group-hover:opacity-100" />
+      </div>
       <div class="modal-actions">
-        <BaseButton @click="uploadUrl = ''">{{ t("logWindow.close") }}</BaseButton>
-        <BaseButton variant="primary" @click="copyUrl">{{ t("logWindow.copyUrl") }}</BaseButton>
+        <BaseButton variant="primary" @click="uploadUrl = ''">{{ t("logWindow.close") }}</BaseButton>
       </div>
     </BaseModal>
 
@@ -906,6 +972,22 @@ onBeforeUnmount(() => {
 /* 外壳排版（.log-window / .bar / .head-log / .sw / .lbl / .pick / .launch-busy）
    已改到模板上的工具类，类名保留给主题与毛玻璃表。
    这里只剩工具类表达不了的部分：悬停切换与 keyframes。 */
+
+/* 过滤悬浮卡：固定在标题栏过滤按钮下方；层级与窗口内其它浮动卡一档（下拉 / 菜单 / 浮卡 20–40） */
+.log-filter-pop {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 300px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-solid, var(--bg-card));
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+}
 
 /* 启动中悬停换成「取消启动」：进度与动作叠在同一位置，只切透明度，按钮宽度不变 */
 .launch-busy .launch-in {
@@ -962,10 +1044,6 @@ onBeforeUnmount(() => {
   min-width: 140px;
 }
 
-.url {
-  width: 100%;
-  box-sizing: border-box;
-}
 
 /* 弹窗正文与按钮行用 styles/modal.css 的 .modal-text / .modal-actions，
    这里只留上传中图标转圈 —— 颜色跟随按钮文字，动画与其它按钮里的转圈同一档 */
