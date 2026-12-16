@@ -9,6 +9,7 @@ import { t } from "../../../lib/i18n";
 import { stripFormatting } from "../../../lib/formatting";
 import { deleteDatapack, toggleDatapack } from "../../../lib/api";
 import FormattedText from "../../../components/ui/FormattedText.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import ListSkeleton from "./ListSkeleton.vue";
 import ResourceRow from "./ResourceRow.vue";
 import RowMenu, { type RowMenuItem } from "../../../components/ui/RowMenu.vue";
@@ -226,48 +227,46 @@ function formatLabel(item: DataPackItemDto): string {
     </template>
   </Teleport>
 
-  <VirtualList class="item-list" :count="dpSave ? datapacks.length : 0" :row-gap="RESOURCE_ROW_GAP">
-    <!-- 存档下拉：选完之后选中项只显示存档名，前面补一个常驻的标签说明这是什么。
-         标签与下拉同一行，下拉吃满剩余宽度；固定在列表上方，不参与行虚拟化 -->
-    <template #header>
-      <div class="dp-save-row">
-        <span class="dp-label">{{ t("resource.saveLabel") }}</span>
-        <select v-model="dpSave" class="field-select dp-select">
-          <option value="" disabled>{{ t("resource.selectSave") }}</option>
-          <option v-for="s in saves" :key="s.dir" :value="s.dir">
-            {{ stripFormatting(s.levelName || s.dir) }}
-          </option>
-        </select>
-      </div>
-      <div v-if="!dpSave" class="empty-tip">{{ t("resource.selectSave") }}</div>
-    </template>
-
+  <!-- 存档下拉：选完之后选中项只显示存档名，前面补一个常驻的标签说明这是什么。
+       下拉固定在列表上方（不随列表滚动），列表加载 / 为空时也一直在 -->
+  <div class="dp-save-row">
+    <span class="dp-label">{{ t("resource.saveLabel") }}</span>
+    <select v-model="dpSave" class="field-select dp-select">
+      <option value="" disabled>{{ t("resource.selectSave") }}</option>
+      <option v-for="s in saves" :key="s.dir" :value="s.dir">
+        {{ stripFormatting(s.levelName || s.dir) }}
+      </option>
+    </select>
+  </div>
+  <div v-if="!dpSave" class="empty-tip">{{ t("resource.selectSave") }}</div>
+  <div v-else-if="loading" class="item-list">
+    <ListSkeleton />
+  </div>
+  <div v-else-if="!datapacks.length" class="cat-empty">
+    <EmptyState icon="package" :title="t('resource.datapacksEmptyTitle')" :hint="t('resource.datapacksEmptyHint')" />
+  </div>
+  <VirtualList v-else class="item-list" :count="datapacks.length" :row-gap="RESOURCE_ROW_GAP">
     <template #default="{ start, end }">
-      <!-- 加载中用骨架行占位：与其它分类同一套；这里只换行，存档下拉要一直留着 -->
-      <ListSkeleton v-if="loading" />
-      <template v-if="!loading">
-        <ResourceRow v-for="item in datapacks.slice(start, end)" :key="item.name" :name="name(item)" :class="{
-          'row-selected': isSelected(item),
-          'row-anchor': anchorKey === item.name,
-          'row-selecting': selected.size > 0,
-        }" @click="onRowClick({ event: $event, item })" @contextmenu.prevent="openMenu({ event: $event, item })">
-          <template #select>
-            <input type="checkbox" class="row-select" :checked="isSelected(item)" @pointerdown.stop
-              @change.stop="toggleSelect(item)" @click.stop />
-          </template>
-          <template #badges>
-            <span class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent" :class="item.enable === false ? 'badge-off' : 'badge-on'">
-              {{ state(item) }}
-            </span>
-          </template>
-          <template #sub>
-            <!-- 描述过格式码，数据包作者会用 `§a` 上色；包格式那句不过 -->
-            <FormattedText v-if="item.description" :text="item.description" />
-            <template v-if="item.description"> · </template>{{ formatLabel(item) }}
-          </template>
-        </ResourceRow>
-      </template>
-      <div v-if="!datapacks.length && !loading" class="empty-tip">{{ t("resource.empty") }}</div>
+      <ResourceRow v-for="item in datapacks.slice(start, end)" :key="item.name" :name="name(item)" :class="{
+        'row-selected': isSelected(item),
+        'row-anchor': anchorKey === item.name,
+        'row-selecting': selected.size > 0,
+      }" @click="onRowClick({ event: $event, item })" @contextmenu.prevent="openMenu({ event: $event, item })">
+        <template #select>
+          <input type="checkbox" class="row-select" :checked="isSelected(item)" @pointerdown.stop
+            @change.stop="toggleSelect(item)" @click.stop />
+        </template>
+        <template #badges>
+          <span class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent" :class="item.enable === false ? 'badge-off' : 'badge-on'">
+            {{ state(item) }}
+          </span>
+        </template>
+        <template #sub>
+          <!-- 描述过格式码，数据包作者会用 `§a` 上色；包格式那句不过 -->
+          <FormattedText v-if="item.description" :text="item.description" />
+          <template v-if="item.description"> · </template>{{ formatLabel(item) }}
+        </template>
+      </ResourceRow>
     </template>
   </VirtualList>
 

@@ -512,6 +512,32 @@ export const scenarios = [
   { id: "resource-schematics", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("schematics", { resource_list_schematics: schematics }) },
   { id: "resource-screenshots", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("screenshots") },
   { id: "resource-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods", { resource_list_mods: [] }) },
+  // 某个分组没有内容：已启用有模组、已禁用为空，空分组那块虚线占位也出一张
+  {
+    id: "resource-mods-group-empty",
+    kind: "resource",
+    label: "mml-resource-inst-1",
+    query: "uuid=inst-1",
+    // 只留两条：空分组（已禁用）要在窗口最小高度里看得到
+    commands: withView("mods", { resource_list_mods: mods.filter((m) => !m.disable).slice(0, 2) }),
+  },
+  { id: "resource-saves-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("saves", { resource_list_saves: [] }) },
+  { id: "resource-packs-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("resourcepacks", { resource_list_resourcepacks: [] }) },
+  { id: "resource-shaders-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("shaders", { resource_list_shaderpacks: [] }) },
+  { id: "resource-schematics-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("schematics", { resource_list_schematics: [] }) },
+  { id: "resource-servers-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("servers", { resource_list_servers: [] }) },
+  { id: "resource-screenshots-empty", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("screenshots", { resource_list_screenshots: [] }) },
+  {
+    id: "resource-datapacks-empty",
+    kind: "resource",
+    label: "mml-resource-inst-1",
+    query: "uuid=inst-1",
+    commands: withView("saves", { resource_list_saves: saves, resource_list_datapacks: [] }),
+    actions: [
+      { eval: clickText("数据包", ".seg-tabs"), after: 400 },
+      { eval: selectAt(".dp-select", 0, "世界一"), after: 500 },
+    ],
+  },
   {
     id: "resource-group-modal",
     kind: "resource",

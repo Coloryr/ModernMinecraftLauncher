@@ -140,6 +140,22 @@
   margin: auto;
 }
 
+/* 某个分类确实为空：内容区整块给 EmptyState 虚线卡（所有分类同一口径）。
+   .cat-content 吃到 -26 / -22，这里让回 26 / 22，与顶栏和列表的留白对齐 */
+.resource-layout .cat-empty {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding-right: 26px;
+  padding-bottom: 22px;
+}
+
+/* 截图分类的空状态在 .shot-list 里（那里已让出滚动槽与底部留白），只负责撑满剩余高度 */
+.resource-layout .shot-list>.cat-empty {
+  padding: 0;
+}
+
 /* 列表里没有行时行容器吃掉剩余高度，提示才在正中而不是顶在上沿。
    flex-basis 取 auto、不收缩：有行时它本来就被内容撑满，总高度与滚动位置都不变 */
 .resource-layout .item-list>.vlist-rows {

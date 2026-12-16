@@ -19,6 +19,7 @@ import { faviconOf } from "../../../lib/motd";
 import ContentHead from "./ContentHead.vue";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
 import ListSkeleton from "./ListSkeleton.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import ResourceRow from "./ResourceRow.vue";
 import RowMenu, { type RowMenuItem } from "../../../components/ui/RowMenu.vue";
 import ServerFormModal from "./ServerFormModal.vue";
@@ -368,6 +369,9 @@ function onMenuPick(id: string) {
 
   <div v-if="loading" class="item-list">
     <ListSkeleton />
+  </div>
+  <div v-else-if="!servers.length" class="cat-empty">
+    <EmptyState icon="server" :title="t('resource.serversEmptyTitle')" :hint="t('resource.serversEmptyHint')" />
   </div>
   <VirtualList v-else class="item-list" :count="servers.length" :row-gap="RESOURCE_ROW_GAP">
     <template #default="{ start, end }">

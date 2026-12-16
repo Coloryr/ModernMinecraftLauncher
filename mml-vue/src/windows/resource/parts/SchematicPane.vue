@@ -22,6 +22,7 @@ import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import ContentHead from "./ContentHead.vue";
 import FormattedText from "../../../components/ui/FormattedText.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import SearchBox from "../../../components/ui/SearchBox.vue";
 import { stripFormatting } from "../../../lib/formatting";
 import ListSkeleton from "./ListSkeleton.vue";
@@ -231,6 +232,9 @@ function metaLabel(item: SchematicItemDto): string {
 
   <div v-if="loading" class="item-list">
     <ListSkeleton />
+  </div>
+  <div v-else-if="!schematics.length" class="cat-empty">
+    <EmptyState icon="layers" :title="t('resource.schematicsEmptyTitle')" :hint="t('resource.schematicsEmptyHint')" />
   </div>
   <VirtualList v-else class="item-list" :count="filtered.length" :row-gap="RESOURCE_ROW_GAP">
     <template #default="{ start, end }">

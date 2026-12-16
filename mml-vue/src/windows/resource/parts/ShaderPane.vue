@@ -12,6 +12,7 @@ import SearchBox from "../../../components/ui/SearchBox.vue";
 import { stripFormatting } from "../../../lib/formatting";
 import ResourceRow from "./ResourceRow.vue";
 import FormattedText from "../../../components/ui/FormattedText.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import RowMenu, { type RowMenuItem } from "../../../components/ui/RowMenu.vue";
 import VirtualList from "../../../components/ui/VirtualList.vue";
 import { RESOURCE_ROW_GAP } from "../../../composables/useVirtualRows";
@@ -196,6 +197,9 @@ function sub(item: ShaderItemDto): string {
 
   <div v-if="loading" class="item-list">
     <ListSkeleton />
+  </div>
+  <div v-else-if="!shaders.length" class="cat-empty">
+    <EmptyState icon="sun" :title="t('resource.shadersEmptyTitle')" :hint="t('resource.shadersEmptyHint')" />
   </div>
   <VirtualList v-else class="item-list" :count="filtered.length" :row-gap="RESOURCE_ROW_GAP">
     <template #default="{ start, end }">

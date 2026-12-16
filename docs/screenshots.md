@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 358 个场景，按窗口分组。
+共 366 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -143,6 +143,14 @@ npm run shots -- --clean
 | `resource-schematics` | 资源管理 · 投影 | `resource` | 800×510 |
 | `resource-screenshots` | 资源管理 · 截图 | `resource` | 800×510 |
 | `resource-empty` | 资源管理 · 空状态 | `resource` | 800×510 |
+| `resource-mods-group-empty` | 资源管理 · 模组 · 分组 · 空状态 | `resource` | 800×510 |
+| `resource-saves-empty` | 资源管理 · 存档 · 空状态 | `resource` | 800×510 |
+| `resource-packs-empty` | 资源管理 · 资源包 · 空状态 | `resource` | 800×510 |
+| `resource-shaders-empty` | 资源管理 · 光影 · 空状态 | `resource` | 800×510 |
+| `resource-schematics-empty` | 资源管理 · 投影 · 空状态 | `resource` | 800×510 |
+| `resource-servers-empty` | 资源管理 · 服务器 · 空状态 | `resource` | 800×510 |
+| `resource-screenshots-empty` | 资源管理 · 截图 · 空状态 | `resource` | 800×510 |
+| `resource-datapacks-empty` | 资源管理 · datapacks · 空状态 | `resource` | 800×510 |
 | `resource-group-modal` | 资源管理 · 分组弹窗 | `resource` | 800×510 |
 | `resource-mod-note` | 资源管理 · 模组 · 备注 | `resource` | 800×510 |
 | `resource-auto-mark` | 资源管理 · 自动标记 | `resource` | 800×510 |

@@ -30,6 +30,7 @@ import ModUpdateModal from "./mod/ModUpdateModal.vue";
 import ModGroupMenu, { type GroupMenuAction } from "./mod/ModGroupMenu.vue";
 import ModToolbar from "./mod/ModToolbar.vue";
 import RowMenu, { type RowMenuItem } from "../../../components/ui/RowMenu.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import {
   api,
   deleteMod,
@@ -2145,6 +2146,10 @@ onBeforeUnmount(() => {
   -->
   <div v-if="loading" class="item-list">
     <ListSkeleton :done="modProgress.done" :total="modProgress.total" />
+  </div>
+  <!-- 一个模组都没有：整块内容区给一张空状态卡，不再画「已启用 / 已禁用」两个空分组 -->
+  <div v-else-if="!mods.length" class="cat-empty">
+    <EmptyState icon="cube" :title="t('resource.modsEmptyTitle')" :hint="t('resource.modsEmptyHint')" />
   </div>
   <div v-else-if="noMatch" class="empty-tip">{{ t("resource.searchEmpty") }}</div>
 

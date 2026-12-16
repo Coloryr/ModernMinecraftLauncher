@@ -26,6 +26,7 @@ import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseSwitch from "../../../components/ui/BaseSwitch.vue";
 import FormattedText from "../../../components/ui/FormattedText.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import ListSkeleton from "./ListSkeleton.vue";
 import ResourceRow from "./ResourceRow.vue";
 import SearchBox from "../../../components/ui/SearchBox.vue";
@@ -520,6 +521,9 @@ function saveTip(item: SaveItemDto): string {
 
   <div v-if="loading" class="item-list">
     <ListSkeleton />
+  </div>
+  <div v-else-if="!saves.length" class="cat-empty">
+    <EmptyState icon="archive" :title="t('resource.savesEmptyTitle')" :hint="t('resource.savesEmptyHint')" />
   </div>
   <VirtualList v-else class="item-list" :count="filtered.length" :row-gap="RESOURCE_ROW_GAP">
     <!-- 自动进入存档：整个实例只有一个目标，列表上方直接选；对应那行有「自动进入」徽标。

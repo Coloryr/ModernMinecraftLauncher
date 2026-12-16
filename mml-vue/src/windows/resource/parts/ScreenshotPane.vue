@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 import AsyncImage from "../../../components/ui/AsyncImage.vue";
 import ImagePreview from "../../../components/ui/ImagePreview.vue";
+import EmptyState from "../../../components/ui/EmptyState.vue";
 import { t } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { showError } from "../../../lib/errorDialog";
@@ -350,7 +351,9 @@ function onMenuPick(id: string) {
         <AsyncImage class="shot-img block w-full cursor-zoom-in object-cover [aspect-ratio:16/9]" :src="shotUrl(item)" :alt="item.name" :title="item.name" />
       </div>
     </div>
-    <div v-else-if="!loading" class="empty-tip">{{ t("resource.empty") }}</div>
+    <div v-else-if="!loading" class="cat-empty">
+      <EmptyState icon="image" :title="t('resource.screenshotsEmptyTitle')" :hint="t('resource.screenshotsEmptyHint')" />
+    </div>
   </div>
 
   <!-- 行右键菜单：单行与批量共用，菜单项见 itemMenuItems -->
