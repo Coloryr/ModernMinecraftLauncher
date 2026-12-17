@@ -2204,7 +2204,7 @@ export const scenarios = [
       custom_ui_status: { ...customUiStatus, pageInstalled: true, css: [{ id: "css-1", name: "暗色主题", enabled: true }] },
       custom_home_status: { ...customHomeStatus, installed: true, enabled: true },
     }),
-    actions: [{ eval: click(".instance-row:nth-child(2) input"), after: 600 }],
+    actions: [{ eval: clickIconTab("自定义内容"), after: 500 }],
   },
   // 内置 Java：与实例同一套多选，勾一个运行时（导出时才真正打进包）
   {
@@ -2214,6 +2214,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
+      { eval: clickIconTab("内置 Java"), after: 500 },
       {
         eval: "(() => { const card = [...document.querySelectorAll('.pack-card')].find((c) => c.textContent.includes('内置 Java')); const box = card && card.querySelector('.instance-row input'); if (!box) return false; box.click(); return true; })()",
         after: 500,

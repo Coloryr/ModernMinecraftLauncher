@@ -51,6 +51,9 @@ const myLabel = getCurrentWindow().label;
 /** 页签 id：模组 / 文件 / 整合包信息 */
 type ExportTab = "mods" | "files" | "meta";
 
+/** 服务器包的设置分组：启动器 / 配置 / 自定义内容 / 实例 / 内置 Java */
+type ServerPackTab = "launcher" | "config" | "custom" | "instances" | "java";
+
 const inTauri = isTauri();
 
 const instances = ref<InstanceInfoDto[]>([]);
@@ -177,6 +180,22 @@ const modKeyword = ref("");
 
 /** 当前选项卡：整合包信息 / 模组 / 文件 */
 const tab = ref<ExportTab>("meta");
+
+/** 服务器包设置页签，与普通导出的页签共用同一套 IconTabs；默认落在配置页 */
+const serverTab = ref<ServerPackTab>("config");
+const serverTabOptions = computed<Array<{ id: ServerPackTab; labelKey: string; icon: string }>>(() => {
+  const options: Array<{ id: ServerPackTab; labelKey: string; icon: string }> = [
+    { id: "launcher", labelKey: "winExport.serverLauncher", icon: "package" },
+    { id: "config", labelKey: "winExport.serverConfig", icon: "sliders" },
+    { id: "custom", labelKey: "winExport.serverCustom", icon: "palette" },
+    { id: "instances", labelKey: "winExport.serverInstance", icon: "layers" },
+    { id: "java", labelKey: "winExport.serverJava", icon: "coffee" },
+  ];
+  // 非 Windows 不能打包启动器本体，不画一个永远空着的页签
+  return info.value && !info.value.canBundleLauncher
+    ? options.filter((item) => item.id !== "launcher")
+    : options;
+});
 
 /** 模组页只给能写下载清单的格式：整包格式的模组随文件一起打进去，不需要单独挑 */
 const showModsTab = computed(() => pack.value === "curseforge" || pack.value === "modrinth");
@@ -950,10 +969,12 @@ onBeforeUnmount(() => {
 
     <div class="export-window flex min-h-0 flex-1 flex-col gap-3 overflow-y-scroll [scrollbar-gutter:stable]">
       <template v-if="info">
-        <!-- 服务器包：启动器 → 配置 → 自定义内容 → 实例 → 内置 Java -->
+        <!-- 服务器包：按设置分组切成页签，内容一多也不会把窗口撑长 -->
         <template v-if="serverPack">
-          <!-- 启动器本体：只有 Windows 能带，放在最上面 -->
-          <section v-if="info.canBundleLauncher"
+          <IconTabs v-model="serverTab" :tabs="serverTabOptions" :disabled="busy" />
+          <div class="tab-body">
+          <!-- 启动器本体：只有 Windows 能带 -->
+          <section v-if="info.canBundleLauncher && serverTab === 'launcher'"
             class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
             <header class="pack-card-head flex flex-wrap items-baseline gap-2">
               <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverLauncher") }}</span>
@@ -966,7 +987,8 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- 配置：跟包一起带走的启动器设置，不带就保留玩家原来的 -->
-          <section class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
+          <section v-if="serverTab === 'config'"
+            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
             <header class="pack-card-head flex flex-wrap items-baseline gap-2">
               <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverConfig") }}</span>
               <span class="pack-card-hint text-meta text-dim">{{ t("winExport.serverConfigHint") }}</span>
@@ -986,7 +1008,8 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- 自定义内容：依赖界面配置，没导入的置灰 -->
-          <section class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
+          <section v-if="serverTab === 'custom'"
+            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
             <header class="pack-card-head flex flex-wrap items-baseline gap-2">
               <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverCustom") }}</span>
               <span class="pack-card-hint text-meta text-dim">
@@ -1013,7 +1036,8 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- 实例：可多选，每个实例在包里各占一份 -->
-          <section class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
+          <section v-if="serverTab === 'instances'"
+            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
             <header class="pack-card-head flex flex-wrap items-baseline gap-2">
               <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverInstance") }}</span>
               <span class="pack-card-hint text-meta text-dim">
@@ -1035,7 +1059,8 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- 内置 Java：可多选，交互与实例列表一致；玩家没装对应版本也能直接启动 -->
-          <section class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
+          <section v-if="serverTab === 'java'"
+            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
             <header class="pack-card-head flex flex-wrap items-baseline gap-2">
               <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverJava") }}</span>
               <span class="pack-card-hint text-meta text-dim">
@@ -1053,6 +1078,7 @@ onBeforeUnmount(() => {
               </label>
             </div>
           </section>
+          </div>
 
           <div class="export-config">
             <div class="cfg-field">
