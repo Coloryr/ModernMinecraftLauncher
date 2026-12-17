@@ -27,6 +27,39 @@
   overflow: hidden;
 }
 
+/* 页面头右侧摘要区：标题 + 说明在左，模组 / 资源包的变化计数靠右；空槽不占位 */
+.si-page .page-head.si-page-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.si-page .si-page-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.si-page .si-page-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.si-page .si-page-count {
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.si-page .si-page-meta .si-head-changes {
+  gap: 10px;
+}
+
 /* 表单页的分组与节奏：与设置窗口的设置分组同一档 —— 分组之间 24px、块与块 16px */
 .si-section>.page-group {
   gap: 16px;
@@ -112,38 +145,107 @@
   min-width: 0;
 }
 
-/* 一次更新：一条一张卡，第一行是动作 / 路径 / 轮次 / 开关，第二行是内容来源或校验哈希 */
-.si-once-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-card);
+/* 一次更新：条目简化成只读表格行，动作 / 路径 / 内容摘要 / 轮次 / 状态 / 操作 */
+.si-once-list {
+  overflow-y: auto;
 }
 
-.si-once-head {
-  display: flex;
+.si-once-head-row {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
 }
 
-.si-once-action {
-  width: 110px;
-  flex-shrink: 0;
+.si-once-head-row,
+.si-once-row {
+  grid-template-columns: 76px minmax(140px, 1.5fr) minmax(110px, 1.2fr) 72px 64px 72px;
+}
+
+.si-once-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.si-once-row:last-child {
+  border-bottom: none;
+}
+
+.si-once-row:hover {
+  background: var(--bg-hover);
+}
+
+.si-once-action-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.si-once-action-tag.add {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+.si-once-action-tag.delete {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
 }
 
 .si-once-path {
-  flex: 1 1 200px;
-  min-width: 140px;
+  font-weight: 600;
 }
 
-.si-once-body {
+.si-once-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.si-once-gen {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.si-once-state {
+  color: var(--green);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.si-once-state.off {
+  color: var(--text-dim);
+}
+
+.si-once-ops {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.si-once-del:hover:not(:disabled) {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
 }
 
 .si-meta-label {
@@ -329,12 +431,32 @@
   color: var(--text-dim);
 }
 
-/* 配置页工具条右侧：搜索框 + 普通 / 分组切换 */
+/* 列表工具条右侧：搜索框 + 普通 / 分组切换；搜索框可收窄，给变化摘要与右侧按钮让位 */
 .si-head-tools {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
+}
+
+.si-search {
+  display: flex;
+  flex: 1 1 160px;
+  min-width: 110px;
+  max-width: 200px;
+}
+
+/* 变化摘要在页面头右上：新增 / 删除 / 修改三色计数，不占工具条也不单独占一行 */
+.si-head-changes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
 }
 
 /* 文件变化：新增绿、修改黄、删除红；分组行与普通树共用 */
@@ -450,29 +572,6 @@
   font-size: 11.5px;
 }
 
-/* 压缩包：解压目标与「先删旧目录」并排 */
-.si-once-unpack {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.si-once-unpack .field-input {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 本机文件：只读路径 + 重新选择按钮 */
-.si-once-local {
-  display: flex;
-  gap: 8px;
-}
-
-.si-once-local .field-input {
-  flex: 1;
-  min-width: 0;
-}
-
 /* 直接填写内容的输入框：多行，跟在来源切换下面 */
 .si-once-content {
   min-height: 76px;
@@ -480,21 +579,6 @@
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12.5px;
   line-height: 1.5;
-}
-
-/* 删除条目的校验哈希：两个输入框平分一行 */
-.si-once-hashes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.si-once-hash-field {
-  display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 200px;
 }
 
 /* 搜索结果左侧的状态点 */
@@ -542,7 +626,6 @@
   overflow: auto;
 }
 
-.si-mod-head,
 .si-table-head {
   position: sticky;
   top: 0;
@@ -558,12 +641,10 @@
   border-bottom: 1px solid var(--border);
 }
 
-.si-mod-row,
 .si-table-row {
   display: grid;
   align-items: center;
   gap: 8px;
-  /* 行高必须与 MOD_ROW_H 一致：虚拟化按下标估算位置 */
   height: 36px;
   padding: 0 10px;
   font-size: 12.5px;
@@ -599,21 +680,6 @@
 
 .si-mod-row.is-modified:hover {
   background: color-mix(in srgb, var(--yellow) 24%, transparent);
-}
-
-.si-changes {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border);
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 11.5px;
-}
-
-.si-changes-list {
-  flex-wrap: wrap;
-  gap: 4px 12px;
 }
 
 .si-change.add,
@@ -660,24 +726,56 @@
   white-space: nowrap;
 }
 
-/* 列宽各表不同，其余外观共用上面几条 */
-.si-mod-head,
-.si-mod-row {
-  grid-template-columns:
-    44px 44px minmax(150px, 1fr) minmax(160px, 1.2fr) 96px 120px 120px minmax(200px, 1.7fr) 170px;
-  /* 列宽总和超过窄窗口时让表头 / 行本身跟着变宽，横向滚动到底也有底色和下边框 */
-  min-width: 1188px;
+/* 模组 / 资源包主表：只留常用列，窗口内一屏放得下；项目 / 文件编号、下载地址与哈希收进右侧弹窗 */
+.si-mod-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
 }
 
+.si-mod-head,
+.si-mod-row {
+  grid-template-columns: 44px 44px minmax(150px, 1.7fr) minmax(120px, 1fr) 84px 44px;
+}
 
-.si-table-head,
-.si-table-row {
-  grid-template-columns: minmax(160px, 1fr) 160px 120px 40px;
+.si-mod-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  /* 行高必须与 MOD_ROW_H 一致：虚拟化按下标估算位置 */
+  height: 36px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--border);
+}
+
+.si-head-action,
+.si-cell-action {
+  text-align: center;
 }
 
 .si-cell-check {
   display: flex;
   align-items: center;
+}
+
+.si-cell-action {
+  display: flex;
+  justify-content: center;
+}
+
+.si-table-head,
+.si-table-row {
+  grid-template-columns: minmax(160px, 1fr) 160px 120px 40px;
 }
 
 .si-cell-name {
@@ -727,23 +825,10 @@ select.si-cell-control {
   min-height: 0;
 }
 
-.si-cell-id {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 11.5px;
-  color: var(--text-dim);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .si-id-input {
   flex: 1;
   min-width: 0;
-  font-family: inherit;
+  font-family: "Cascadia Code", Consolas, monospace;
   font-size: 11.5px;
 }
 
@@ -796,6 +881,11 @@ select.si-cell-control {
   font-size: 12.5px;
   line-height: 1.7;
   word-break: break-all;
+}
+
+/* 概要里的三色增减数字之间留一档间距，避免 +1-1·1 连在一起 */
+.si-line .si-change + .si-change {
+  margin-left: 10px;
 }
 
 .si-line.dim {

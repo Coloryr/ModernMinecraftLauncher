@@ -336,8 +336,11 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
         -->
         <ContentHead v-if="instance && category === 'saves'" :data="data">
           <SaveTabs :data="data" />
-          <!-- 子页的搜索框由 SavePane 传送进来：关键词归那一页，切子页时跟着卸载 -->
-          <div id="resource-saves-search" class="head-search-wrap"></div>
+          <!-- 子页的搜索框由 SavePane 传送进来：关键词归那一页，切子页时跟着卸载；
+               存档子页才显示，空槽留在原地给 Teleport 当落点，但不占顶栏位置 -->
+          <div id="resource-saves-search" class="head-search-wrap" v-show="saveTab === 'saves'"></div>
+          <!-- 数据包子页的存档选择由 DatapackPane 传送进来，与子页切换同一行 -->
+          <div id="resource-datapacks-save" class="head-dp-save" v-show="saveTab === 'datapacks'"></div>
           <template #actions>
             <div id="resource-saves-actions" class="head-pane-actions flex items-center gap-1.5"></div>
           </template>

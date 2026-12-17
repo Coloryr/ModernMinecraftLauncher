@@ -3,8 +3,11 @@
 //! 详情按项目编号拉一次，文件列表带版本号做缓存键；
 //! 返回的 DTO 是前端直接渲染的那一份。
 
+use std::collections::{HashMap, HashSet};
+
 use mml_game::curseforge;
-use mml_game::launcher::ModPackType;
+use mml_game::launcher::{FileType, ModPackType};
+use mml_link::info::ResourceType;
 use mml_net::curseforge_api::{self, CurseFogreArg};
 use mml_net::modrinth_api;
 
@@ -13,6 +16,51 @@ use crate::err_keys;
 
 use super::query::{ListQuery, check_version_download_now, parse_query};
 use crate::windows::add_resource::{CURSEFOGRE_FILE, CURSEFOGRE_INFO, MODRINTH_FILE};
+
+/// 文件类型对应的资源映射类型
+///
+/// - `file_type`: 资源类型
+///
+/// # 返回值
+///
+/// 模组 / 资源包返回对应类型，其余类型不支持资源映射，返回 `None`
+fn link_resource_type(file_type: FileType) -> Option<ResourceType> {
+    match file_type {
+        FileType::Mod => Some(ResourceType::Mod),
+        FileType::Resourcepack => Some(ResourceType::ResourcePack),
+        _ => None,
+    }
+}
+
+/// 公共下载目录里是否已有这份文件
+///
+/// 同一页里同一项目只查一次索引，结果按项目 ID 缓存；资源映射关闭时一律为 `false`。
+///
+/// - `resource`: 资源映射里的资源类型，不支持的类型为 `None`
+/// - `cache`: 按项目 ID 缓存的已下载文件 ID 集合
+/// - `pid`: 项目 ID
+/// - `fid`: 文件 ID
+///
+/// # 返回值
+///
+/// 开启资源映射且公共目录里文件还在时为 `true`
+fn is_downloaded_in_pool(
+    resource: Option<ResourceType>,
+    cache: &mut HashMap<String, HashSet<String>>,
+    pid: &str,
+    fid: &str,
+) -> bool {
+    let Some(resource) = resource else {
+        return false;
+    };
+    if !mml_link::is_enabled() {
+        return false;
+    }
+    cache
+        .entry(pid.to_string())
+        .or_insert_with(|| mml_link::downloaded_fids(resource, pid))
+        .contains(fid)
+}
 
 /// 获取项目详情：简介 + 正文 + 作者 + 标签 + 截图
 ///
@@ -94,6 +142,9 @@ pub async fn add_resource_file(
         mod_loader,
     } = parse_query(&game, &source, &file_type, loader.as_deref())?;
 
+    let link_resource = link_resource_type(file_type);
+    let mut downloaded_cache: HashMap<String, HashSet<String>> = HashMap::new();
+
     match source {
         ModPackType::CurseForge => {
             let data = curseforge_api::get_mod_info(&pid)
@@ -115,9 +166,10 @@ pub async fn add_resource_file(
             let list2 = lock.entry(pid.clone()).or_default();
 
             for item in list.data {
+                let fid = item.id.to_string();
                 let info = info.get(&item.mod_id.to_string());
                 let download = match info {
-                    Some(data) => data.fileid == item.id.to_string(),
+                    Some(data) => data.fileid == fid,
                     None => false,
                 };
 
@@ -125,9 +177,10 @@ pub async fn add_resource_file(
                     &item,
                     file_type,
                     download,
-                    check_version_download_now(uuid.as_ref(), &pid, &item.id.to_string()),
+                    check_version_download_now(uuid.as_ref(), &pid, &fid),
+                    is_downloaded_in_pool(link_resource, &mut downloaded_cache, &pid, &fid),
                 ));
-                list2.insert(item.id.to_string(), item);
+                list2.insert(fid, item);
             }
 
             drop(lock);
@@ -168,6 +221,7 @@ pub async fn add_resource_file(
                     file_type,
                     download,
                     check_version_download_now(uuid.as_ref(), &pid, &item.id),
+                    is_downloaded_in_pool(link_resource, &mut downloaded_cache, &pid, &item.id),
                 ) {
                     list1.push(dto);
                 }

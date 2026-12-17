@@ -134,6 +134,7 @@ pub async fn add_modpack_file(
                         FileType::Modpack,
                         installed.contains(&key),
                         running.contains(&key),
+                        false,
                     ));
                     list2.insert(fid, item);
                 }
@@ -189,6 +190,7 @@ pub async fn add_modpack_file(
                         FileType::Modpack,
                         installed.contains(&key),
                         running.contains(&key),
+                        false,
                     ) {
                         list1.push(dto);
                     }

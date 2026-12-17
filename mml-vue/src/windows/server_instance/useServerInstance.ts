@@ -94,7 +94,7 @@ export interface ConfigRow {
   root: string;
 }
 
-/** 模组表格的行高，单位 px；必须与样式里的 .si-mod-row 一致 */
+/** 模组 / 资源包表格的行高，单位 px；必须与样式里的 .si-mod-row 一致 */
 export const MOD_ROW_H = 36;
 
 
@@ -465,6 +465,27 @@ const modsShown = computed(() => {
   return mods.value.filter((item) => item.path.toLowerCase().includes(query));
 });
 
+/** 资源包搜索词 */
+const packQuery = ref("");
+/** 搜索过滤后的资源包列表，表格显示用 */
+const packsShown = computed(() => {
+  const query = packQuery.value.trim().toLowerCase();
+  if (!query) return packs.value;
+  return packs.value.filter((item) => item.path.toLowerCase().includes(query));
+});
+/** 资源包页视图：normal 表格 / group 按变化分三组 */
+const packView = ref<"normal" | "group">("normal");
+
+/** 分组视图：新增 / 修改 / 删除；删除的资源包已经不在当前列表里 */
+const packGroups = computed(() => {
+  const rows = (paths: string[]) => paths.map((path) => ({ path, name: baseName(path) }));
+  return [
+    { key: "add" as const, rows: rows([...addedPacks.value]) },
+    { key: "mod" as const, rows: rows([...modifiedPacks.value]) },
+    { key: "del" as const, rows: rows([...removedPacks.value]) },
+  ];
+});
+
 /** 分组视图：新增 / 修改 / 删除；删除的模组已经不在当前列表里 */
 const modGroups = computed(() => {
   const rows = (paths: string[]) => paths.map((path) => ({ path, name: baseName(path) }));
@@ -544,18 +565,28 @@ function isCustomType(path: string, fallbackCustom: boolean): boolean {
   return modIdTypeOf(path, fallbackCustom) === "custom";
 }
 
-/** 改模组的编号类型 */
-function setModIdType(path: string, event: Event) {
-  const value = (event.target as HTMLSelectElement).value as IdType;
+/**
+ * 改模组的编号类型
+ *
+ * - `path`: 模组路径
+ * - `input`: 表格下拉的 change 事件，或弹窗直接给的新值
+ */
+function setModIdType(path: string, input: Event | IdType) {
+  const value = typeof input === "string" ? input : ((input.target as HTMLSelectElement).value as IdType);
   const next = new Map(modIdTypes.value);
   next.set(path, value);
   modIdTypes.value = next;
   modIdTypeEdits.value = new Set([...modIdTypeEdits.value, path]);
 }
 
-/** 改某一行的下载地址 */
-function setModUrl(path: string, event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+/**
+ * 改某一行的下载地址
+ *
+ * - `path`: 模组路径
+ * - `input`: 输入框事件，或弹窗直接给的新值
+ */
+function setModUrl(path: string, input: Event | string) {
+  const value = typeof input === "string" ? input : (input.target as HTMLInputElement).value;
   const next = new Map(modUrls.value);
   next.set(path, value);
   modUrls.value = next;
@@ -597,9 +628,15 @@ function setModText(path: string, event: Event) {
   modTexts.value = next;
 }
 
-/** 改模组的项目编号 / 文件编号；记下改过，生成时优先用这份值 */
-function setModId(path: string, field: "pid" | "fid", event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+/**
+ * 改模组的项目编号 / 文件编号；记下改过，生成时优先用这份值
+ *
+ * - `path`: 模组路径
+ * - `field`: pid 项目编号或 fid 文件编号
+ * - `input`: 输入框事件，或弹窗直接给的新值
+ */
+function setModId(path: string, field: "pid" | "fid", input: Event | string) {
+  const value = typeof input === "string" ? input : (input.target as HTMLInputElement).value;
   const target = field === "pid" ? modPids : modFids;
   const next = new Map(target.value);
   next.set(path, value);
@@ -633,26 +670,42 @@ function isPackCustomType(path: string, fallbackCustom: boolean): boolean {
   return packIdTypeOf(path, fallbackCustom) === "custom";
 }
 
-/** 改资源包的编号类型 */
-function setPackIdType(path: string, event: Event) {
-  const value = (event.target as HTMLSelectElement).value as IdType;
+/**
+ * 改资源包的编号类型
+ *
+ * - `path`: 资源包路径
+ * - `input`: 表格下拉的 change 事件，或弹窗直接给的新值
+ */
+function setPackIdType(path: string, input: Event | IdType) {
+  const value = typeof input === "string" ? input : ((input.target as HTMLSelectElement).value as IdType);
   const next = new Map(packIdTypes.value);
   next.set(path, value);
   packIdTypes.value = next;
   packIdTypeEdits.value = new Set([...packIdTypeEdits.value, path]);
 }
 
-/** 改资源包的下载地址 */
-function setPackUrl(path: string, event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+/**
+ * 改资源包的下载地址
+ *
+ * - `path`: 资源包路径
+ * - `input`: 输入框事件，或弹窗直接给的新值
+ */
+function setPackUrl(path: string, input: Event | string) {
+  const value = typeof input === "string" ? input : (input.target as HTMLInputElement).value;
   const next = new Map(packUrls.value);
   next.set(path, value);
   packUrls.value = next;
 }
 
-/** 改资源包的编号；生成时优先用这份值 */
-function setPackId(path: string, field: "pid" | "fid", event: Event) {
-  const value = (event.target as HTMLInputElement).value;
+/**
+ * 改资源包的编号；生成时优先用这份值
+ *
+ * - `path`: 资源包路径
+ * - `field`: pid 项目编号或 fid 文件编号
+ * - `input`: 输入框事件，或弹窗直接给的新值
+ */
+function setPackId(path: string, field: "pid" | "fid", input: Event | string) {
+  const value = typeof input === "string" ? input : (input.target as HTMLInputElement).value;
   const target = field === "pid" ? packPids : packFids;
   const next = new Map(target.value);
   next.set(path, value);
@@ -1668,6 +1721,8 @@ function clearInstance() {
   configDeleted.value = new Set();
   modTexts.value = new Map();
   modQuery.value = "";
+  packQuery.value = "";
+  packView.value = "normal";
   modView.value = "normal";
   configDiff.value = null;
   configsRestored.value = false;
@@ -2060,7 +2115,7 @@ onBeforeUnmount(() => {
     optionalMods, optionalOf, toggleModOptional,
     optionalPacks, optionalPackOf, togglePackOptional,
     urlOf, setModUrl, modTextOf, setModText, lockedProjectIds, changedPaths,
-    packs, pickedPacks, pickAllPacks, packPidOf, packFidOf, packUrlOf,
+    packs, packsShown, packQuery, packView, packGroups, pickedPacks, pickAllPacks, packPidOf, packFidOf, packUrlOf,
     setPackId, setPackUrl, packIdTypeOf, isPackCustomType, setPackIdType,
     configDirs, configModes, configRows, configCount, configModeOf, configAncestorLock,
     configDiff, configView, configQuery, configRowChange, configSearchRows, configGroups,

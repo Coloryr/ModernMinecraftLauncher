@@ -25,6 +25,32 @@ provide(ServerInstanceKey, instance);
 
 const { instances, currentUuid, busy, loading, section, sections, pickInstance, openGuide } = instance;
 
+/**
+ * 当前页右上角摘要：已选数量与增减统计
+ *
+ * 只有模组 / 资源包两页有；其他页返回 null，摘要区不占位。没生成过且没有快照时只显示数量。
+ */
+const pageMeta = computed(() => {
+  if (section.value !== "mods" && section.value !== "packs") return null;
+  const isMods = section.value === "mods";
+  const changes = isMods ? instance.modChanges.value : instance.packChanges.value;
+  const count = isMods
+    ? `${instance.pickedMods.value.size} / ${instance.mods.value.length}`
+    : `${instance.pickedPacks.value.size} / ${instance.packs.value.length}`;
+  if (!changes) return { count, changes: [] };
+  const added = isMods ? instance.addedMods.value.size : instance.addedPacks.value.size;
+  const removed = isMods ? instance.removedMods.value.size : instance.removedPacks.value.size;
+  const modified = isMods ? instance.modifiedMods.value.size : instance.modifiedPacks.value.size;
+  return {
+    count,
+    changes: [
+      { key: "add", sign: "+", count: added, title: changes.added.join("\n") },
+      { key: "del", sign: "-", count: removed, title: changes.removed.join("\n") },
+      { key: "mod", sign: "·", count: modified, title: changes.modified.join("\n") },
+    ],
+  };
+});
+
 /** 左侧分页条目：文案由本窗口翻译好再交给标签栏 */
 const railItems = computed(() =>
   sections.value.map((item) => ({
@@ -38,7 +64,7 @@ const railItems = computed(() =>
 );
 
 /** 整屏高的分页：表 / 列表自己滚，页面本身不滚，大标题因此固定在顶部 */
-const STRETCH_SECTIONS = new Set(["base", "mods", "packs", "configs"]);
+const STRETCH_SECTIONS = new Set(["base", "mods", "packs", "configs", "once"]);
 const stretchPage = computed(() => STRETCH_SECTIONS.has(section.value));
 
 /** 内容区滚动容器：换页回到顶部，否则从长页切到整屏高的表格页会停在半截 */
@@ -75,17 +101,36 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".si-section > *"
         <div ref="contentEl" class="si-scroll min-h-0 flex-1">
           <Transition :css="false" mode="out-in" @enter="enterPage" @leave="leavePage">
             <div v-if="!instances.length" key="__empty" class="page-scope si-page flex flex-col">
-              <header class="page-head mb-2.5">
-                <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
-                <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+              <header class="page-head si-page-head mb-2.5">
+                <div class="si-page-head-text">
+                  <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
+                  <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+                </div>
+                <!-- 页面头右侧摘要区：模组 / 资源包页给已选数量与增减统计 -->
+                <div v-if="pageMeta" class="si-page-meta">
+                  <span class="si-page-count">{{ pageMeta.count }}</span>
+                  <span v-if="pageMeta.changes.length" class="si-head-changes">
+                    <span v-for="item in pageMeta.changes" :key="item.key" class="si-change" :class="item.key"
+                      :title="item.title">{{ item.sign }}{{ item.count }}</span>
+                  </span>
+                </div>
               </header>
               <p class="empty-tip">{{ t("serverInstance.noInstance") }}</p>
             </div>
             <div v-else :key="section" class="page-scope si-page flex flex-col"
               :class="{ stretch: stretchPage }">
-              <header class="page-head mb-2.5">
-                <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
-                <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+              <header class="page-head si-page-head mb-2.5">
+                <div class="si-page-head-text">
+                  <h2 class="page-title">{{ t(`serverInstance.tab.${section}`) }}</h2>
+                  <p class="page-sub">{{ t(`serverInstance.tabDesc.${section}`) }}</p>
+                </div>
+                <div v-if="pageMeta" class="si-page-meta">
+                  <span class="si-page-count">{{ pageMeta.count }}</span>
+                  <span v-if="pageMeta.changes.length" class="si-head-changes">
+                    <span v-for="item in pageMeta.changes" :key="item.key" class="si-change" :class="item.key"
+                      :title="item.title">{{ item.sign }}{{ item.count }}</span>
+                  </span>
+                </div>
               </header>
               <GeneralPanel v-if="section === 'general'" />
               <BasePanel v-else-if="section === 'base'" />

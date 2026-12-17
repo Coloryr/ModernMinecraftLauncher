@@ -113,11 +113,11 @@ pub(crate) const EXPORT_MIN_WIDTH: f64 = 800.0;
 /// 实例导出窗口最小高度
 pub(crate) const EXPORT_MIN_HEIGHT: f64 = 640.0;
 
-/// 服务器包导出窗口最小宽度：一张实例下拉加几行说明
-pub(crate) const SERVER_PACK_MIN_WIDTH: f64 = 640.0;
+/// 服务器包导出窗口最小宽度：几张选项卡片加底部主操作，再宽一档留出呼吸空间
+pub(crate) const SERVER_PACK_MIN_WIDTH: f64 = 760.0;
 
 /// 服务器包导出窗口最小高度
-pub(crate) const SERVER_PACK_MIN_HEIGHT: f64 = 420.0;
+pub(crate) const SERVER_PACK_MIN_HEIGHT: f64 = 520.0;
 
 /// 服务器实例生成窗口最小宽度：模组页是一张六列表格，窄了要横向滚
 pub(crate) const SERVER_INSTANCE_MIN_WIDTH: f64 = 860.0;

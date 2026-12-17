@@ -41,7 +41,8 @@ const named = [
   ...args.filter((a) => !a.startsWith("--")),
 ].map((s) => s.trim()).filter(Boolean);
 const clean = flag("clean");
-// 默认把滚动条藏掉（截图里滚动条位置无法代表真实观感）；要看滚动条就从启动参数里去掉那条
+// 默认把滚动条藏掉（截图里滚动条位置无法代表真实观感）；--scrollbars 全部保留，
+// 单个场景也可以标 scrollbars: true 单独出一张带滚动条的图，走 Emulation.setScrollbarsHidden
 const showScrollbars = flag("scrollbars");
 const listMode = value("list", flag("list") ? "ids" : "");
 const OUT_DIR = resolve(ROOT, value("out", "target/screens"));
@@ -331,6 +332,9 @@ async function shoot(cdp, browser, scenario, index, bgUrl) {
     await cdp.send("Page.enable", {}, sessionId);
     await cdp.send("Runtime.enable", {}, sessionId);
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
+    // 滚动条逐场景控制：全局 --scrollbars 或场景自己的 scrollbars: true 才保留
+    const scrollbarsVisible = showScrollbars || scenario.scrollbars === true;
+    await cdp.send("Emulation.setScrollbarsHidden", { hidden: !scrollbarsVisible }, sessionId);
     await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: scenarioSource(scenario, bgUrl) }, sessionId);
     const query = scenario.query ? "&" + scenario.query.replace(/^\?/, "") : "";
     // 普通场景按 ?window=<kind> 载入窗口；控件预览这类独立页面直接给 path
@@ -339,6 +343,7 @@ async function shoot(cdp, browser, scenario, index, bgUrl) {
       : "http://127.0.0.1:" + PORT + "/?window=" + scenario.kind + query;
     await cdp.send("Page.navigate", { url }, sessionId);
     await waitReady(cdp, sessionId, scenario);
+    await cdp.send("Emulation.setScrollbarsHidden", { hidden: !scrollbarsVisible }, sessionId);
 
     for (const action of scenario.actions || []) {
       if (typeof action === "string") await evalIn(cdp, sessionId, action);
@@ -389,7 +394,7 @@ async function shoot(cdp, browser, scenario, index, bgUrl) {
   }
 }
 
-async function launchEdge(port, profile, scrollbars = false) {
+async function launchEdge(port, profile) {
   if (existsSync(profile)) rmSync(profile, { recursive: true, force: true });
   mkdirSync(profile, { recursive: true });
   const child = spawn(
@@ -397,7 +402,7 @@ async function launchEdge(port, profile, scrollbars = false) {
     [
       "--headless=new",
       "--disable-gpu",
-      ...(scrollbars ? [] : ["--hide-scrollbars"]),
+      // 滚动条不再交给启动参数藏，改由每个场景的 Emulation.setScrollbarsHidden 控制
       "--no-first-run",
       "--no-default-browser-check",
       "--disable-background-networking",
@@ -639,7 +644,7 @@ async function main() {
   let edge = null;
   const bg = await startBgServer();
   try {
-    edge = await launchEdge(port, profile, showScrollbars);
+    edge = await launchEdge(port, profile);
     const cdp = new Cdp(edge.wsUrl);
     await cdp.open();
     for (let i = 0; i < chosen.length; i += 1) {

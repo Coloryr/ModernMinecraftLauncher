@@ -2392,12 +2392,14 @@ onBeforeUnmount(() => {
             <div v-for="(p, i) in g.items" :key="`${p.modid}-${i}`" class="dep-row flex items-start gap-2.5">
               <div class="dep-body min-w-0">
                 <div class="dep-head flex flex-wrap items-baseline gap-x-2.5 gap-y-[3px]">
-                  <span class="dep-modid break-all text-body font-semibold text-fg">{{ p.modid }}</span>
-                  <span v-if="p.installed" class="dep-meta text-body text-dim">
-                    {{ t("resource.depInstalled", { version: p.installed }) }}
+                  <span class="dep-modid break-all text-body font-semibold text-accent">{{ p.modid }}</span>
+                  <span v-if="p.installed" class="dep-meta inline-flex items-baseline gap-1 text-body text-dim">
+                    {{ t("resource.depInstalledLabel") }}
+                    <span class="dep-ver text-green">{{ p.installed }}</span>
                   </span>
-                  <span v-if="p.required !== '*'" class="dep-meta text-body text-dim">
-                    {{ t("resource.depRequired", { range: p.required }) }}
+                  <span v-if="p.required !== '*'" class="dep-meta inline-flex items-baseline gap-1 text-body text-dim">
+                    {{ t("resource.depRequiredLabel") }}
+                    <span class="dep-ver text-yellow">{{ p.required }}</span>
                   </span>
                 </div>
                 <div v-if="p.requiredBy.length" class="dep-note break-all text-meta text-dim">

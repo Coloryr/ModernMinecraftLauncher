@@ -607,19 +607,13 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   padding: 8px 0 0;
 }
 
-/* 空分组：把「该分组没有模组」那行字放进一块虚线区里。
-   原先只有一行居中灰字孤零零挂在分组头下面，不像"一块能放东西的地方"（用户反馈
-   "没有边框看起来不合适"）。
-
-   只框**内容区**、不框整个分组：非空时是"分组头条 + 下面若干行卡片"，
-   整块再套一圈就成"框套框"了 —— 那正是 `.mod-group` 当初不画边框的原因。
-
-   边框保持中性虚线，不抢强调色 —— 强调色留给选中行与分组排序的插入线。
-   方角：这块是"占位区"而不是卡片，圆角会让人当成一张空卡片 */
+/* 空分组：保留虚线占位区，只把它从分组头下面往下挪出正常行间距，四角改成圆角。
+   只框内容区、不框整个分组；中性虚线不抢强调色，强调色留给选中行与分组排序的插入线 */
 .resource-layout .mod-group-empty .mod-group-body {
-  border: 1px dashed var(--border);
-  /* 上边距含与分组头之间的 6px；比一行卡片略高一点，看着像一块区域而不是一行说明文字 */
+  margin-top: 8px;
   padding: 20px 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
   background: var(--bg-side);
 }
 
@@ -645,6 +639,13 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   flex: 1 1 auto;
   min-width: 140px;
   max-width: var(--head-search-w);
+}
+
+/* 数据包子页的存档选择槽：占子页顶栏里的剩余宽度，上限与搜索框同档，窄窗口下让下拉先收窄 */
+.resource-layout .head-dp-save {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 320px;
 }
 
 /* 量宽度期间把搜索框按上限固定住：否则"放得下文字"是靠把搜索框挤窄换来的，
@@ -1302,6 +1303,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .resource-layout .dp-label {

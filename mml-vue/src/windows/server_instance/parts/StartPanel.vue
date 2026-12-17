@@ -31,10 +31,9 @@ const {
 </script>
 
 <template>
-  <!-- 与「总体设定」页同一套分组：先概要、再生成，块距交给 .page-group -->
+  <!-- 概要与生成合并成一组，不再画小分组标题 -->
   <section class="si-section flex flex-col">
     <section class="page-group">
-      <h3 class="page-group-title">{{ t("serverInstance.secSummary") }}</h3>
       <div class="si-summary">
         <div class="si-line">
           {{ t("serverInstance.summaryInstance") }}{{ t("common.detailSep") }}
@@ -77,10 +76,6 @@ const {
           <code>{{ folder || "—" }}</code>
         </div>
       </div>
-    </section>
-
-    <section class="page-group">
-      <h3 class="page-group-title">{{ t("serverInstance.secRun") }}</h3>
       <!-- 三个按钮同一行：左侧导出基础包 / 完整包，右侧生成服务器实例 -->
       <div class="si-actions">
         <BaseButton size="md" :disabled="busy || packing || !ready" @click="exportPack(false)">
@@ -124,7 +119,6 @@ const {
           <div class="si-line">{{ t("serverInstance.count", { n: result.count }) }}</div>
         </div>
       </template>
-
     </section>
   </section>
 </template>

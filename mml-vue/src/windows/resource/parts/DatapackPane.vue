@@ -227,17 +227,19 @@ function formatLabel(item: DataPackItemDto): string {
     </template>
   </Teleport>
 
-  <!-- 存档下拉：选完之后选中项只显示存档名，前面补一个常驻的标签说明这是什么。
-       下拉固定在列表上方（不随列表滚动），列表加载 / 为空时也一直在 -->
-  <div class="dp-save-row">
-    <span class="dp-label">{{ t("resource.saveLabel") }}</span>
-    <select v-model="dpSave" class="field-select dp-select">
-      <option value="" disabled>{{ t("resource.selectSave") }}</option>
-      <option v-for="s in saves" :key="s.dir" :value="s.dir">
-        {{ stripFormatting(s.levelName || s.dir) }}
-      </option>
-    </select>
-  </div>
+  <!-- 存档下拉：挂到窗口层那条子页切换栏上，与「存档 / 数据包」同一行；
+       选完之后只显示存档名，前面补一个常驻的标签说明这是什么，列表加载 / 为空时也一直在 -->
+  <Teleport to="#resource-datapacks-save">
+    <div class="dp-save-row">
+      <span class="dp-label">{{ t("resource.saveLabel") }}</span>
+      <select v-model="dpSave" class="field-select dp-select">
+        <option value="" disabled>{{ t("resource.selectSave") }}</option>
+        <option v-for="s in saves" :key="s.dir" :value="s.dir">
+          {{ stripFormatting(s.levelName || s.dir) }}
+        </option>
+      </select>
+    </div>
+  </Teleport>
   <div v-if="!dpSave" class="empty-tip">{{ t("resource.selectSave") }}</div>
   <div v-else-if="loading" class="item-list">
     <ListSkeleton />

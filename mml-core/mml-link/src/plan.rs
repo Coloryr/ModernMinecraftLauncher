@@ -2,6 +2,7 @@
 //!
 //! 查已有文件、算目标路径，决定这次下载是复用还是新下。
 use std::{
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -92,6 +93,43 @@ pub fn get_download_info(resource: ResourceType, pid: &str) -> Option<ResourceIn
         }
     };
     serde_json::from_slice(&payload).ok()
+}
+
+/// 公共下载目录里某个项目已经下载的文件 ID
+///
+/// 只认公共目录里文件还在的记录；资源映射关闭时一律返回空集合。
+///
+/// - `resource`: 资源类型
+/// - `pid`: 项目 ID
+///
+/// # 返回值
+///
+/// 已下载且公共文件还在的文件 ID 集合
+pub fn downloaded_fids(resource: ResourceType, pid: &str) -> HashSet<String> {
+    let mut out = HashSet::new();
+    if !is_enabled() {
+        return out;
+    }
+    let Some(store) = crate::index_store() else {
+        return out;
+    };
+    let rows = match store.project_records(resource.kind(), pid) {
+        Ok(rows) => rows,
+        Err(err) => {
+            log_index_error(err);
+            return out;
+        }
+    };
+    let dir = resource.download_dir();
+    for payload in rows {
+        let Ok(info) = serde_json::from_slice::<ResourceInfoObj>(&payload) else {
+            continue;
+        };
+        if !info.fid.is_empty() && dir.join(&info.file).is_file() {
+            out.insert(info.fid);
+        }
+    }
+    out
 }
 
 /// 公共存储中是否已有该 SHA1 的文件

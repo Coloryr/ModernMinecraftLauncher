@@ -127,6 +127,28 @@ impl Store {
         Ok(out)
     }
 
+    /// 读出某个项目下的全部记录
+    ///
+    /// - `kind`: 资源类型
+    /// - `pid`: 项目 ID
+    ///
+    /// # 返回值
+    ///
+    /// 该项目各版本的记录字节；没有记录时为空列表
+    pub fn project_records(&self, kind: IndexKind, pid: &str) -> Result<Vec<Vec<u8>>, String> {
+        self.commit_pending()?;
+        let mut prefix = kind.id().as_bytes().to_vec();
+        prefix.push(0);
+        prefix.extend_from_slice(pid.as_bytes());
+        prefix.push(0);
+        let mut out = Vec::new();
+        for guard in self.index.prefix(prefix) {
+            let (_, value) = guard.into_inner().map_err(|err| err.to_string())?;
+            out.push(value.to_vec());
+        }
+        Ok(out)
+    }
+
     /// 读出某一类资源已有的键
     ///
     /// 升级中途停下后再跑时用来跳过已导入的记录

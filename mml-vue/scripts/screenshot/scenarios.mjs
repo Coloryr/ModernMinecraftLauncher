@@ -9,7 +9,7 @@ import {
   addVersions, blockItems, collectItems, collectWithData, commonCommands, downloadStatus, groups, instances, javaDownloadList, lobbyView,
   lobbyLocalGames, lobbyFrpKeys, lobbyFrpTunnels, lobbyFrpNodes, lobbyFrpAccount, lobbyCustomEntries,
   statsSingleDay, customHomeStatus, customUiStatus, modpackDetail, modpackFiles, modpackItems, modpackStatus, modpackStatusDone, modpackStatusFailed,
-  resourceDeps, resourceFiles, resourceItems, resourceStatusRunning,
+  resourceDeps, resourceDepProblemsLong, resourceFiles, resourceItems, resourceStatusRunning,
   colorMcInfo, minecraftInfo,
   datapacks, javaList, resourceView, saves, schematics, servers, shaders, svgImage, mods, baseConfig,
   serverInstanceCommands, serverInstanceMeta,
@@ -544,7 +544,7 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click(".item-list .add-row-btn"), after: 450 }],
+    actions: [{ eval: click('[aria-label="添加分组"]'), after: 450 }],
   },
   {
     id: "resource-mod-note",
@@ -566,7 +566,10 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click('[aria-label="自动标记"]'), after: 450 }],
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("自动标记", ".row-ctx-menu"), after: 450 },
+    ],
   },
   {
     id: "resource-row-menu",
@@ -601,7 +604,10 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click('[aria-label="更新检查"]'), after: 900 }],
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("更新检查", ".row-ctx-menu"), after: 900 },
+    ],
   },
   {
     id: "resource-update-log",
@@ -609,7 +615,10 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click('[aria-label="更新记录"]'), after: 600 }],
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("更新记录", ".row-ctx-menu"), after: 600 },
+    ],
   },
   {
     id: "resource-dep-test",
@@ -617,7 +626,23 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click('[aria-label="依赖检测"]'), after: 900 }],
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("依赖检测", ".row-ctx-menu"), after: 900 },
+    ],
+  },
+  {
+    // 结果一屏放不下，弹窗里的列表滚起来；这张单独保留滚动条，看它落在哪
+    id: "resource-dep-test-scroll",
+    kind: "resource",
+    label: "mml-resource-inst-1",
+    query: "uuid=inst-1",
+    scrollbars: true,
+    commands: withView("mods", { resource_mods_dep_test: resourceDepProblemsLong }),
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("依赖检测", ".row-ctx-menu"), after: 900 },
+    ],
   },
   {
     id: "resource-dep-graph",
@@ -644,7 +669,10 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods"),
-    actions: [{ eval: click('[aria-label="导出模组列表"]'), after: 450 }],
+    actions: [
+      { eval: click('[aria-label="更多操作"]'), after: 350 },
+      { eval: clickText("导出模组列表", ".row-ctx-menu"), after: 450 },
+    ],
   },
 
   /* ---------------- 账户 ---------------- */
@@ -2029,12 +2057,48 @@ export const scenarios = [
     actions: [{ eval: clickText("模组", ".tab-rail"), after: 600 }],
   },
   {
+    // 模组页 · 分组模式：按新增 / 修改 / 删除回顾
+    id: "server-instance-mods-group",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("模组", ".tab-rail"), after: 600 },
+      { eval: clickText("分组", ".seg-tabs"), after: 500 },
+    ],
+  },
+  {
+    // 主表只留常用列，编号与下载地址在行尾的弹窗里
+    id: "server-instance-mod-meta",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("模组", ".tab-rail"), after: 600 },
+      { eval: click(".si-meta-btn"), after: 500 },
+    ],
+  },
+  {
     id: "server-instance-packs",
     kind: "server_instance",
     label: "mml-server_instance",
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("资源包", ".tab-rail"), after: 600 }],
+  },
+  {
+    // 资源包页 · 修改模式：按新增 / 修改 / 删除回顾
+    id: "server-instance-packs-group",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("资源包", ".tab-rail"), after: 600 },
+      { eval: clickText("修改", ".seg-tabs"), after: 500 },
+    ],
   },
   {
     // 配置页：展开 config 与 config/jei，能看到子目录、同步方式与变化着色
@@ -2056,6 +2120,30 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(serverInstanceCommands()),
     actions: [{ eval: clickText("一次更新", ".tab-rail"), after: 600 }],
+  },
+  {
+    // 一次更新：简化列表 + 编辑条目弹窗
+    id: "server-instance-once-edit",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("一次更新", ".tab-rail"), after: 600 },
+      { eval: click(".si-once-edit"), after: 500 },
+    ],
+  },
+  {
+    // 一次更新：添加条目弹窗
+    id: "server-instance-once-add",
+    kind: "server_instance",
+    label: "mml-server_instance",
+    query: "uuid=inst-1",
+    commands: base(serverInstanceCommands()),
+    actions: [
+      { eval: clickText("一次更新", ".tab-rail"), after: 600 },
+      { eval: clickText("添加条目", ".si-section-head"), after: 500 },
+    ],
   },
   {
     id: "server-instance-start",
@@ -2966,12 +3054,15 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods", {
+      // 68 条 = 两页；当前页同时有下载中 / 已使用 / 已下载三种状态，看角标配色与左下角翻页
       add_resource_file: {
         list: [
-          { name: "appliedenergistics2-15.3.0.jar", download: 2845173, size: 18874368, time: "2026-10-22T10:00:00Z", isDownload: false, downloadNow: false, source: "curseforge" },
-          { name: "appliedenergistics2-15.2.1.jar", download: 1902441, size: 18432000, time: "2026-09-30T08:30:00Z", isDownload: true, downloadNow: false, source: "curseforge" },
+          { name: "appliedenergistics2-15.3.0.jar", download: 2845173, size: 18874368, time: "2026-10-22T10:00:00Z", isDownload: false, downloadNow: false, isDownloaded: true, source: { fileType: "mod", source: "curseforge", pid: "238222", fid: "5822001" } },
+          { name: "appliedenergistics2-15.2.1.jar", download: 1902441, size: 18432000, time: "2026-09-30T08:30:00Z", isDownload: true, downloadNow: false, isDownloaded: true, source: { fileType: "mod", source: "curseforge", pid: "238222", fid: "5821001" } },
+          { name: "appliedenergistics2-15.2.0.jar", download: 1208404, size: 18407424, time: "2026-09-12T08:30:00Z", isDownload: false, downloadNow: true, isDownloaded: false, source: { fileType: "mod", source: "curseforge", pid: "238222", fid: "5820881" } },
+          { name: "appliedenergistics2-15.1.9.jar", download: 982311, size: 18374656, time: "2026-08-28T08:30:00Z", isDownload: false, downloadNow: false, isDownloaded: false, source: { fileType: "mod", source: "curseforge", pid: "238222", fid: "5819902" } },
         ],
-        count: 2,
+        count: 68,
         name: "Applied Energistics 2",
         maxPage: 1,
       },

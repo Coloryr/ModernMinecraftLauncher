@@ -1058,6 +1058,22 @@ export const resourceDeps = [
   },
 ];
 
+/** 依赖检测结果一屏放不下：`.dep-list` 会滚起来，带滚动条的渲染场景用它 */
+export const resourceDepProblemsLong = [
+  { modid: "ae2", kind: "missing", required: "geckolib", installed: "", requiredBy: ["Applied Energistics 2"] },
+  { modid: "create", kind: "missing", required: "flywheel", installed: "", requiredBy: ["Create"] },
+  { modid: "farmersdelight", kind: "missing", required: "jei", installed: "", requiredBy: ["Farmer's Delight"] },
+  { modid: "waystones", kind: "missing", required: "balm", installed: "", requiredBy: ["Waystones"] },
+  { modid: "sodium", kind: "disabled", required: "0.6.0", installed: "0.6.5", requiredBy: ["Iris Shaders"] },
+  { modid: "lithium", kind: "disabled", required: "0.14.0", installed: "0.14.3", requiredBy: ["Sodium Extra"] },
+  { modid: "ferritecore", kind: "disabled", required: "6.0.1", installed: "6.0.1", requiredBy: ["ModernFix"] },
+  { modid: "architectury", kind: "disabled", required: "13.0.0", installed: "13.0.8", requiredBy: ["Create", "Farmer's Delight"] },
+  { modid: "jei", kind: "mismatch", required: "19.20", installed: "19.21.0.247", requiredBy: ["Jade"] },
+  { modid: "geckolib", kind: "mismatch", required: "4.7", installed: "4.5.1", requiredBy: ["Applied Energistics 2"] },
+  { modid: "iris", kind: "mismatch", required: "1.8.8", installed: "1.8.5", requiredBy: ["Complementary Shaders"] },
+  { modid: "cloth_config", kind: "mismatch", required: "15.0.140", installed: "15.0.130", requiredBy: ["Sodium Extra", "Iris Shaders"] },
+];
+
 /** 下载中的资源任务：卡片上出「下载中」角标 */
 export const resourceStatusRunning = {
   windowOpen: true,

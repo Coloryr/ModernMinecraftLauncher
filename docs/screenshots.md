@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 366 个场景，按窗口分组。
+共 372 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -160,6 +160,7 @@ npm run shots -- --clean
 | `resource-update-check` | 资源管理 · 更新检查 | `resource` | 800×510 |
 | `resource-update-log` | 资源管理 · 更新记录 | `resource` | 800×510 |
 | `resource-dep-test` | 资源管理 · 依赖检测 | `resource` | 800×510 |
+| `resource-dep-test-scroll` | 资源管理 · 依赖检测 · 结果滚动（显示滚动条） | `resource` | 800×510 |
 | `resource-dep-graph` | 资源管理 · 依赖图 | `resource` | 800×510 |
 | `resource-server-add` | 资源管理 · 服务器 · 添加 | `resource` | 800×510 |
 | `resource-export-modal` | 资源管理 · 导出弹窗 | `resource` | 800×510 |
@@ -388,8 +389,8 @@ npm run shots -- --clean
 | `export-hmcl` | 导出实例 · HMCL | `export` | 800×640 |
 | `export-hmcl-files` | 导出实例 · HMCL · 文件 | `export` | 800×640 |
 | `export-progress` | 导出实例 · 进度 | `export` | 800×640 |
-| `export-lock-warn` | 服务器包 · 实例 / 登录未锁住的提醒 | `server_pack` | 640×420 |
-| `export-close-confirm` | 服务器包 · 导出中关窗确认 | `server_pack` | 640×420 |
+| `export-lock-warn` | 服务器包 · 实例 / 登录未锁住的提醒 | `server_pack` | 760×520 |
+| `export-close-confirm` | 服务器包 · 导出中关窗确认 | `server_pack` | 760×520 |
 | `export-bg` | 导出实例 · 背景图 | `export` | 800×640 |
 
 ### 联机大厅
@@ -436,9 +437,14 @@ npm run shots -- --clean
 | `server-instance-base` | 服务器实例 · 基础文件 | `server_instance` | 860×500 |
 | `server-instance-base-archive` | 服务器实例 · 基础文件 · 网络压缩包 | `server_instance` | 860×500 |
 | `server-instance-mods` | 服务器实例 · 模组 | `server_instance` | 860×500 |
+| `server-instance-mods-group` | 服务器实例 · 模组 · 分组 | `server_instance` | 860×500 |
+| `server-instance-mod-meta` | 服务器实例 · 模组 · 元数据 | `server_instance` | 860×500 |
 | `server-instance-packs` | 服务器实例 · 资源包 | `server_instance` | 860×500 |
+| `server-instance-packs-group` | 服务器实例 · 资源包 · 分组 | `server_instance` | 860×500 |
 | `server-instance-configs` | 服务器实例 · 配置 | `server_instance` | 860×500 |
 | `server-instance-once` | 服务器实例 · 一次更新 | `server_instance` | 860×500 |
+| `server-instance-once-edit` | 服务器实例 · 一次更新 · 编辑条目 | `server_instance` | 860×500 |
+| `server-instance-once-add` | 服务器实例 · 一次更新 · 添加条目 | `server_instance` | 860×500 |
 | `server-instance-start` | 服务器实例 · 启动 | `server_instance` | 860×500 |
 | `server-instance-result` | 服务器实例 · 生成完成 | `server_instance` | 860×500 |
 | `server-instance-progress` | 服务器实例 · 进度 | `server_instance` | 860×500 |
@@ -448,13 +454,13 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `server-pack` | 服务器包 | `server_pack` | 640×420 |
-| `server-pack-filled` | 服务器包 · 已填充 | `server_pack` | 640×420 |
-| `server-pack-java` | 服务器包 · Java | `server_pack` | 640×420 |
-| `server-pack-progress` | 服务器包 · 进度 | `server_pack` | 640×420 |
-| `server-pack-done` | 服务器包 · 完成 | `server_pack` | 640×420 |
-| `server-pack-error` | 服务器包 · 错误 | `server_pack` | 640×420 |
-| `server-pack-bg` | 服务器包 · 背景图 | `server_pack` | 640×420 |
+| `server-pack` | 服务器包 | `server_pack` | 760×520 |
+| `server-pack-filled` | 服务器包 · 已填充 | `server_pack` | 760×520 |
+| `server-pack-java` | 服务器包 · Java | `server_pack` | 760×520 |
+| `server-pack-progress` | 服务器包 · 进度 | `server_pack` | 760×520 |
+| `server-pack-done` | 服务器包 · 完成 | `server_pack` | 760×520 |
+| `server-pack-error` | 服务器包 · 错误 | `server_pack` | 760×520 |
+| `server-pack-bg` | 服务器包 · 背景图 | `server_pack` | 760×520 |
 
 ### 实例云同步
 

@@ -37,10 +37,12 @@ pub struct FileListItemDto {
     pub size: u64,
     /// 发布时间，源站返回的字符串，未做格式化
     pub time: String,
-    /// 是否已经下载
+    /// 实例当前正在使用的版本，界面上标「已使用」
     pub is_download: bool,
     /// 是否正在下载
     pub download_now: bool,
+    /// 公共下载目录里是否已有这份文件，仅在开启资源映射时生效
+    pub is_downloaded: bool,
     /// 下载源信息
     pub source: SourceTypeDto,
 }
@@ -50,8 +52,9 @@ impl FileListItemDto {
     ///
     /// - `data`: CurseForge 文件数据
     /// - `file_type`: 资源类型
-    /// - `is_download`: 是否已经下载
+    /// - `is_download`: 实例当前是否正在使用
     /// - `download_now`: 是否正在下载
+    /// - `is_downloaded`: 公共下载目录里是否已有这份文件
     ///
     /// # 返回值
     ///
@@ -61,6 +64,7 @@ impl FileListItemDto {
         file_type: FileType,
         is_download: bool,
         download_now: bool,
+        is_downloaded: bool,
     ) -> Self {
         Self {
             name: data.display_name.clone(),
@@ -69,6 +73,7 @@ impl FileListItemDto {
             is_download,
             time: data.file_date.clone(),
             download_now,
+            is_downloaded,
             source: SourceTypeDto {
                 file_type: file_type.to_string(),
                 source: ModPackType::CurseForge.to_string(),
@@ -82,8 +87,9 @@ impl FileListItemDto {
     ///
     /// - `data`: Modrinth 版本数据
     /// - `file_type`: 资源类型
-    /// - `is_download`: 是否已经下载
+    /// - `is_download`: 实例当前是否正在使用
     /// - `download_now`: 是否正在下载
+    /// - `is_downloaded`: 公共下载目录里是否已有这份文件
     ///
     /// # 返回值
     ///
@@ -93,6 +99,7 @@ impl FileListItemDto {
         file_type: FileType,
         is_download: bool,
         download_now: bool,
+        is_downloaded: bool,
     ) -> Option<Self> {
         // 取 primary 文件，没有 primary 退回第一个；一个文件都没有时返回 None
         // 原来是 first().unwrap()，Modrinth 返回空 files 会 panic，这种版本本来也没东西可下
@@ -108,6 +115,7 @@ impl FileListItemDto {
             time: data.date_published.clone(),
             is_download,
             download_now,
+            is_downloaded,
             source: SourceTypeDto {
                 file_type: file_type.to_string(),
                 source: ModPackType::Modrinth.to_string(),

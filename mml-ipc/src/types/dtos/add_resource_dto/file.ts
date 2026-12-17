@@ -16,6 +16,7 @@ export type FileListItemDto = {
   time: string,
   isDownload: boolean,
   downloadNow: boolean,
+  isDownloaded: boolean,
   source: SourceTypeDto,
 };
 
