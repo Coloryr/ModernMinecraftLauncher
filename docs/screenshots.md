@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 372 个场景，按窗口分组。
+共 373 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -456,6 +456,7 @@ npm run shots -- --clean
 | --- | --- | --- | --- |
 | `server-pack` | 服务器包 | `server_pack` | 760×520 |
 | `server-pack-filled` | 服务器包 · 已填充 | `server_pack` | 760×520 |
+| `server-pack-instances` | 服务器包 · 实例多选 | `server_pack` | 760×520 |
 | `server-pack-java` | 服务器包 · Java | `server_pack` | 760×520 |
 | `server-pack-progress` | 服务器包 · 进度 | `server_pack` | 760×520 |
 | `server-pack-done` | 服务器包 · 完成 | `server_pack` | 760×520 |

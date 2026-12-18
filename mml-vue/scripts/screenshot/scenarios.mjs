@@ -2204,7 +2204,21 @@ export const scenarios = [
       custom_ui_status: { ...customUiStatus, pageInstalled: true, css: [{ id: "css-1", name: "暗色主题", enabled: true }] },
       custom_home_status: { ...customHomeStatus, installed: true, enabled: true },
     }),
-    actions: [{ eval: clickIconTab("自定义内容"), after: 500 }],
+    actions: [
+      {
+        eval: "(() => { const boxes = [...document.querySelectorAll('.check-row-group input')]; if (!boxes.length) return false; boxes.forEach((b) => { if (!b.disabled && !b.checked) b.click(); }); return true; })()",
+        after: 500,
+      },
+    ],
+  },
+  // 实例：按设置式分组放在「实例」页签下
+  {
+    id: "server-pack-instances",
+    kind: "server_pack",
+    label: "mml-server_pack",
+    query: "uuid=inst-1",
+    commands: base(),
+    actions: [{ eval: clickTab("实例"), after: 500 }],
   },
   // 内置 Java：与实例同一套多选，勾一个运行时（导出时才真正打进包）
   {
@@ -2214,12 +2228,12 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      { eval: clickIconTab("内置 Java"), after: 500 },
+      { eval: clickTab("运行环境"), after: 500 },
       {
-        eval: "(() => { const card = [...document.querySelectorAll('.pack-card')].find((c) => c.textContent.includes('内置 Java')); const box = card && card.querySelector('.instance-row input'); if (!box) return false; box.click(); return true; })()",
+        eval: "(() => { const card = [...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置 Java')); const box = card && card.querySelector('.instance-row input'); if (!box) return false; box.click(); return true; })()",
         after: 500,
       },
-      { assert: "[...document.querySelectorAll('.pack-card')].find((c) => c.textContent.includes('内置 Java')).querySelectorAll('.instance-row.is-on').length === 1", label: "选中的运行时高亮" },
+      { assert: "[...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置 Java')).querySelectorAll('.instance-row.is-on').length === 1", label: "选中的运行时高亮" },
     ],
   },
   {
@@ -3253,12 +3267,11 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
-      // 等 info 与选项渲染出来再点
+      // 等 info 与选项渲染出来，切到实例页选一个（默认没选），再点标题栏导出
       { wait: 1200 },
-      // 选一个实例（默认没选）
+      { eval: clickTab("实例"), after: 500 },
       { eval: click(".instance-row input"), after: 400 },
-      // 勾上「界面配置」，导出时才会检查锁
-      { eval: click(".export-submit"), after: 800 },
+      { eval: click(".export-head-btn"), after: 800 },
     ],
   },
   // 导出中关窗：问是否取消导出
@@ -3269,6 +3282,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [
+      { eval: clickTab("实例"), after: 500 },
       { eval: click(".instance-row input"), after: 300 },
       { eval: emit("export-progress", { state: "running", now: 42, total: 100, text: "正在写入服务端文件", error: null, file: "" }), after: 500 },
       { eval: "window.__SHOT__.emit('close-blocked', 'mml-server_pack')", after: 600 },

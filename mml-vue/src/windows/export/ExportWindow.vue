@@ -13,6 +13,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import IconTabs from "../../components/ui/IconTabs.vue";
+import TabRail from "../../components/ui/TabRail.vue";
+import type { GlyphName } from "../../components/ui/glyphs";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -51,8 +53,8 @@ const myLabel = getCurrentWindow().label;
 /** 页签 id：模组 / 文件 / 整合包信息 */
 type ExportTab = "mods" | "files" | "meta";
 
-/** 服务器包的设置分组：启动器 / 配置 / 自定义内容 / 实例 / 内置 Java */
-type ServerPackTab = "launcher" | "config" | "custom" | "instances" | "java";
+/** 服务器包的设置分组：运行环境（启动器 + 内置 Java）/ 配置（配置 + 自定义内容）/ 实例 */
+type ServerPackTab = "runtime" | "config" | "instances";
 
 const inTauri = isTauri();
 
@@ -181,21 +183,42 @@ const modKeyword = ref("");
 /** 当前选项卡：整合包信息 / 模组 / 文件 */
 const tab = ref<ExportTab>("meta");
 
-/** 服务器包设置页签，与普通导出的页签共用同一套 IconTabs；默认落在配置页 */
+/** 服务器包设置页签：与设置窗口同一套左侧 TabRail，默认落在配置页 */
 const serverTab = ref<ServerPackTab>("config");
-const serverTabOptions = computed<Array<{ id: ServerPackTab; labelKey: string; icon: string }>>(() => {
-  const options: Array<{ id: ServerPackTab; labelKey: string; icon: string }> = [
-    { id: "launcher", labelKey: "winExport.serverLauncher", icon: "package" },
-    { id: "config", labelKey: "winExport.serverConfig", icon: "sliders" },
-    { id: "custom", labelKey: "winExport.serverCustom", icon: "palette" },
-    { id: "instances", labelKey: "winExport.serverInstance", icon: "layers" },
-    { id: "java", labelKey: "winExport.serverJava", icon: "coffee" },
-  ];
-  // 非 Windows 不能打包启动器本体，不画一个永远空着的页签
-  return info.value && !info.value.canBundleLauncher
-    ? options.filter((item) => item.id !== "launcher")
-    : options;
-});
+const serverTabItems = computed<Array<{
+  id: ServerPackTab;
+  icon: GlyphName;
+  label: string;
+  desc: string;
+  disabled?: boolean;
+}>>(() => [
+  {
+    id: "runtime",
+    icon: "package",
+    label: t("winExport.serverTabRuntime"),
+    desc: t("winExport.serverTabRuntimeDesc"),
+    disabled: busy.value,
+  },
+  {
+    id: "config",
+    icon: "sliders",
+    label: t("winExport.serverConfig"),
+    desc: t("winExport.serverTabConfigDesc"),
+    disabled: busy.value,
+  },
+  {
+    id: "instances",
+    icon: "layers",
+    label: t("winExport.serverInstance"),
+    desc: t("winExport.serverTabInstancesDesc"),
+    disabled: busy.value,
+  },
+]);
+
+/** 当前设置的标题与说明，供右侧设置式页面头使用 */
+const serverTabMeta = computed(() =>
+  serverTabItems.value.find((item) => item.id === serverTab.value) ?? serverTabItems.value[0],
+);
 
 /** 模组页只给能写下载清单的格式：整包格式的模组随文件一起打进去，不需要单独挑 */
 const showModsTab = computed(() => pack.value === "curseforge" || pack.value === "modrinth");
@@ -956,8 +979,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" body-fill class="export-frame" :title="t(serverPack ? 'winTitle.serverPack' : 'winExport.title')"
-    @close="askClose">
+  <WindowFrame enter=":scope > *" body-fill :body-flush="serverPack" class="export-frame"
+    :class="{ 'is-pack': serverPack }" :title="t(serverPack ? 'winTitle.serverPack' : 'winExport.title')" @close="askClose">
     <!-- 实例选择放进标题栏：不占内容区高度，也不随选项卡滚动 -->
     <template #head-right>
       <!-- 实例多时靠搜索 / 分组找，见 components/InstanceSelect：标题栏里位置窄，
@@ -965,21 +988,33 @@ onBeforeUnmount(() => {
       <InstanceSelect v-if="!serverPack" class="head-select" :instances="instances" :model-value="currentUuid"
         :placeholder="t('winExport.instance')" :disabled="busy" :menu-min-width="260"
         @update:model-value="currentUuid = $event" />
+      <!-- 服务器包的导出键放标题栏，正文整块留给设置页签 -->
+      <BaseButton v-if="serverPack" size="sm" variant="accent" class="icon-btn-head export-head-btn"
+        :disabled="busy || loadingInfo || !info || !filePicksReady" :aria-busy="loadingFilePicks"
+        v-tip="loadingFilePicks ? t('winExport.loadingFileSelection') : running ? t('winExport.exporting') : t('winExport.exportBtn')"
+        :aria-label="loadingFilePicks ? t('winExport.loadingFileSelection') : running ? t('winExport.exporting') : t('winExport.exportBtn')"
+        @click="startExport()">
+        <GlyphIcon :name="loadingFilePicks ? 'refresh' : 'export'" :class="{ 'animate-spin': loadingFilePicks }" :size="15" />
+      </BaseButton>
     </template>
 
-    <div class="export-window flex min-h-0 flex-1 flex-col gap-3 overflow-y-scroll [scrollbar-gutter:stable]">
+    <!-- 服务器包：按设置窗口的样式用左侧 TabRail 分组，右侧内容单独滚，导出键固定在右栏底部 -->
+    <TabRail v-if="serverPack" v-model="serverTab" :items="serverTabItems" />
+
+    <div class="export-window flex min-h-0 flex-1 flex-col gap-3 overflow-y-scroll [scrollbar-gutter:stable]"
+      :class="{ 'pack-window': serverPack }">
       <template v-if="info">
-        <!-- 服务器包：按设置分组切成页签，内容一多也不会把窗口撑长 -->
+        <!-- 服务器包：左侧设置式页签分组，右侧按设置窗口的页面头 + 分组样式排，不加卡片边框 -->
         <template v-if="serverPack">
-          <IconTabs v-model="serverTab" :tabs="serverTabOptions" :disabled="busy" />
-          <div class="tab-body">
-          <!-- 启动器本体：只有 Windows 能带 -->
-          <section v-if="info.canBundleLauncher && serverTab === 'launcher'"
-            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
-            <header class="pack-card-head flex flex-wrap items-baseline gap-2">
-              <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverLauncher") }}</span>
-              <span class="pack-card-hint text-meta text-dim">{{ t("winExport.serverLauncherHint") }}</span>
+          <div class="page-scope pack-page flex min-h-0 flex-1 flex-col">
+            <header class="page-head">
+              <h2 class="page-title">{{ serverTabMeta?.label }}</h2>
+              <p class="page-sub">{{ serverTabMeta?.desc }}</p>
             </header>
+          <!-- 启动器本体：只有 Windows 能带 -->
+          <section v-if="info.canBundleLauncher && serverTab === 'runtime'" class="page-group">
+            <h3 class="page-group-title">{{ t("winExport.serverLauncher") }}</h3>
+            <p class="page-hint">{{ t("winExport.serverLauncherHint") }}</p>
             <label class="check-row flex cursor-pointer items-center gap-2 text-body">
               <input v-model="includeLauncher" type="checkbox" :disabled="busy" />
               {{ t("winExport.includeLauncher") }}
@@ -987,12 +1022,9 @@ onBeforeUnmount(() => {
           </section>
 
           <!-- 配置：跟包一起带走的启动器设置，不带就保留玩家原来的 -->
-          <section v-if="serverTab === 'config'"
-            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
-            <header class="pack-card-head flex flex-wrap items-baseline gap-2">
-              <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverConfig") }}</span>
-              <span class="pack-card-hint text-meta text-dim">{{ t("winExport.serverConfigHint") }}</span>
-            </header>
+          <section v-if="serverTab === 'config'" class="page-group">
+            <h3 class="page-group-title">{{ t("winExport.serverBasicConfig") }}</h3>
+            <p class="page-hint">{{ t("winExport.serverConfigHint") }}</p>
             <label class="check-row flex cursor-pointer items-center gap-2 text-body">
               <input v-model="serverOptions.config" type="checkbox" :disabled="busy" />
               {{ t("winExport.serverConfigCore") }}
@@ -1005,17 +1037,24 @@ onBeforeUnmount(() => {
               <input v-model="serverOptions.bg" type="checkbox" :disabled="busy || !serverOptions.guiConfig" />
               {{ t("winExport.serverBg") }}
             </label>
+            <div class="export-config">
+              <div class="cfg-field">
+                <label class="field-label" for="export-zip" v-tip="t('winExport.zipLevelTip')">{{
+                  t("winExport.zipLevel") }}</label>
+                <select id="export-zip" class="field-select zip-select" :value="zipLevel" :disabled="busy"
+                  @change="onZipLevelChange(($event.target as HTMLSelectElement).value)">
+                  <option v-for="o in zipOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+              </div>
+            </div>
           </section>
 
-          <!-- 自定义内容：依赖界面配置，没导入的置灰 -->
-          <section v-if="serverTab === 'custom'"
-            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
-            <header class="pack-card-head flex flex-wrap items-baseline gap-2">
-              <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverCustom") }}</span>
-              <span class="pack-card-hint text-meta text-dim">
-                {{ serverOptions.guiConfig ? t("winExport.serverCustomHint") : t("winExport.serverCustomNeedsGui") }}
-              </span>
-            </header>
+          <!-- 自定义内容：依赖界面配置，没导入的置灰，与配置同属一页 -->
+          <section v-if="serverTab === 'config'" class="page-group">
+            <h3 class="page-group-title">{{ t("winExport.serverCustom") }}</h3>
+            <p class="page-hint">
+              {{ serverOptions.guiConfig ? t("winExport.serverCustomHint") : t("winExport.serverCustomNeedsGui") }}
+            </p>
             <div class="check-row-group flex flex-wrap gap-x-5 gap-y-2">
               <label class="check-row flex cursor-pointer items-center gap-2 text-body" :class="{ 'is-disabled': !serverOptions.guiConfig || !customUi?.pageInstalled }">
                 <input v-model="serverOptions.page" type="checkbox"
@@ -1035,16 +1074,11 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <!-- 实例：可多选，每个实例在包里各占一份 -->
-          <section v-if="serverTab === 'instances'"
-            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
-            <header class="pack-card-head flex flex-wrap items-baseline gap-2">
-              <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverInstance") }}</span>
-              <span class="pack-card-hint text-meta text-dim">
-                {{ t("winExport.serverInstanceHint", { count: serverPicked.length }) }}
-              </span>
-            </header>
-            <div class="instance-list -mx-1 flex max-h-[220px] flex-col gap-0.5 overflow-y-auto">
+          <!-- 实例：可多选，每个实例在包里各占一份；列表撑满页签剩余高度 -->
+          <section v-if="serverTab === 'instances'" class="page-group min-h-0 flex-1">
+            <h3 class="page-group-title">{{ t("winExport.serverInstanceList") }}</h3>
+            <p class="page-hint">{{ t("winExport.serverInstanceHint", { count: serverPicked.length }) }}</p>
+            <div class="instance-list -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
               <label v-for="i in instances" :key="i.uuid"
                 class="instance-row flex cursor-pointer items-center gap-2.5 rounded-ctl px-2 py-[5px]"
                 :class="{ 'is-on': serverPicked.includes(i.uuid) }"
@@ -1058,16 +1092,13 @@ onBeforeUnmount(() => {
             </div>
           </section>
 
-          <!-- 内置 Java：可多选，交互与实例列表一致；玩家没装对应版本也能直接启动 -->
-          <section v-if="serverTab === 'java'"
-            class="pack-card flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
-            <header class="pack-card-head flex flex-wrap items-baseline gap-2">
-              <span class="pack-card-title text-title font-semibold">{{ t("winExport.serverJava") }}</span>
-              <span class="pack-card-hint text-meta text-dim">
-                {{ javas.length ? t("winExport.serverJavaPicked", { count: javaPicked.length }) :
-                  t("winExport.serverJavaNone") }}
-              </span>
-            </header>
+          <!-- 内置 Java：可多选，交互与实例列表一致；与启动器同属「运行环境」页 -->
+          <section v-if="serverTab === 'runtime'" class="page-group">
+            <h3 class="page-group-title">{{ t("winExport.serverJava") }}</h3>
+            <p class="page-hint">
+              {{ javas.length ? t("winExport.serverJavaPicked", { count: javaPicked.length }) :
+                t("winExport.serverJavaNone") }}
+            </p>
             <div v-if="javas.length" class="instance-list -mx-1 flex max-h-[220px] flex-col gap-0.5 overflow-y-auto">
               <label v-for="j in javas" :key="j.name" class="instance-row flex cursor-pointer items-center gap-2.5 rounded-ctl px-2 py-[5px]"
                 :class="{ 'is-on': javaPicked.includes(j.name) }">
@@ -1078,17 +1109,6 @@ onBeforeUnmount(() => {
               </label>
             </div>
           </section>
-          </div>
-
-          <div class="export-config">
-            <div class="cfg-field">
-              <label class="field-label" for="export-zip" v-tip="t('winExport.zipLevelTip')">{{
-                t("winExport.zipLevel") }}</label>
-              <select id="export-zip" class="field-select zip-select" :value="zipLevel" :disabled="busy"
-                @change="onZipLevelChange(($event.target as HTMLSelectElement).value)">
-                <option v-for="o in zipOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-              </select>
-            </div>
           </div>
         </template>
 
@@ -1210,8 +1230,8 @@ onBeforeUnmount(() => {
       <div v-else class="hint-full">{{ t("winExport.pickInstance") }}</div>
     </div>
 
-    <!-- 底部操作条：生成实例信息在左，导出在右；固定在这一屏最下方，不随内容区滚动 -->
-    <div class="export-foot">
+    <!-- 底部操作条（实例导出）：生成实例信息在左，导出在右；固定在这一屏最下方，不随内容区滚动 -->
+    <div v-if="!serverPack" class="export-foot">
       <InfoExportButton v-if="!serverPack" :uuid="currentUuid" :name="info?.name ?? ''"
         :disabled="busy || loadingInfo || !info" />
       <div v-if="filePicksError !== null" class="flex min-w-0 items-center gap-2" role="alert">
@@ -1286,6 +1306,39 @@ onBeforeUnmount(() => {
 .export-window {
   margin-right: -26px;
   padding-right: 17px;
+}
+
+/* 服务器包：设置窗口式左侧 TabRail + 右侧独立滚动内容，导出键固定在右栏底部。
+   body-flush 去掉窗口外壳内边距后，.frame-body 用两列两行栅格：左栏跨两行，右边上内容下操作条 */
+.export-frame.is-pack :deep(.frame-body) {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.export-frame.is-pack :deep(.frame-body > .tab-rail) {
+  grid-column: 1;
+  grid-row: 1;
+  height: 100%;
+  min-height: 0;
+}
+
+/* 右栏内容的留白与设置窗口同口径：上 22、右 17 + 滚动槽、下 22、左 26 */
+.export-window.pack-window {
+  grid-column: 2;
+  grid-row: 1;
+  margin-right: 0;
+  padding: 22px 17px 22px 26px;
+}
+
+/* 服务器包内容与设置窗口同节奏：分组内部 16px，分组之间 24px，分组只画标题下的分隔线不套卡片 */
+.pack-page .page-group {
+  gap: 16px;
+}
+
+.pack-page > .page-group + .page-group {
+  margin-top: 24px;
 }
 
 /* 页签自带的下外边距是给「添加实例」窗口的表单留的，这一页用的是 flex gap，

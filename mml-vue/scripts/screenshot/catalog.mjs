@@ -266,6 +266,7 @@ const OVERRIDE = {
   "settings-gamepad-delete": "设置 · 手柄 · 删除配置",
   "resource-save-edit": "资源管理 · 编辑存档",
   "export-lock-warn": "服务器包 · 实例 / 登录未锁住的提醒",
+  "server-pack-instances": "服务器包 · 实例多选",
   "export-close-confirm": "服务器包 · 导出中关窗确认",
   "resource-schematic-detail": "资源管理 · 结构文件详情",
   "resource-save-restore": "资源管理 · 选择要还原的备份",
