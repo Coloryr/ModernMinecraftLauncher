@@ -1,10 +1,10 @@
 diff --git a/SDL/CMakeLists.txt b/SDL/CMakeLists.txt
-index f7c1528..5e78754 100644
+index eb286ca8c427861cbb29968a1e1b1fa4df68ab86..1afafbb8c7a28a197854ccde4fa099dfb1614b86 100644
 --- a/SDL/CMakeLists.txt
 +++ b/SDL/CMakeLists.txt
 @@ -7,6 +7,9 @@ endif()
  # See docs/release_checklist.md
- project(SDL3 LANGUAGES C VERSION "3.4.20")
+ project(SDL3 LANGUAGES C VERSION "3.4.22")
  
 +# MML: only the static library is needed
 +set(SDL_SHARED OFF CACHE BOOL "MML: static build only" FORCE)
@@ -12,7 +12,7 @@ index f7c1528..5e78754 100644
  if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
    set(SDL3_MAINPROJECT ON)
  else()
-@@ -943,15 +946,9 @@ if(SDL_ASSEMBLY)
+@@ -937,15 +940,9 @@ if(SDL_ASSEMBLY)
  
        if(COMPILER_SUPPORTS_LSX AND HAVE_LSXINTRIN_H)
          set_property(SOURCE
@@ -28,7 +28,7 @@ index f7c1528..5e78754 100644
              PROPERTY SKIP_PRECOMPILE_HEADERS 1)
          set(HAVE_LSX TRUE)
        endif()
-@@ -1237,10 +1234,6 @@ sdl_glob_sources(
+@@ -1231,10 +1228,6 @@ sdl_glob_sources(
    "${SDL3_SOURCE_DIR}/src/*.h"
    "${SDL3_SOURCE_DIR}/src/atomic/*.c"
    "${SDL3_SOURCE_DIR}/src/atomic/*.h"
@@ -39,7 +39,7 @@ index f7c1528..5e78754 100644
    "${SDL3_SOURCE_DIR}/src/core/*.c"
    "${SDL3_SOURCE_DIR}/src/core/*.h"
    "${SDL3_SOURCE_DIR}/src/cpuinfo/*.c"
-@@ -1255,12 +1248,8 @@ sdl_glob_sources(
+@@ -1249,12 +1242,8 @@ sdl_glob_sources(
    "${SDL3_SOURCE_DIR}/src/io/generic/*.h"
    "${SDL3_SOURCE_DIR}/src/filesystem/*.c"
    "${SDL3_SOURCE_DIR}/src/filesystem/*.h"
@@ -52,7 +52,7 @@ index f7c1528..5e78754 100644
    "${SDL3_SOURCE_DIR}/src/hidapi/*.c"
    "${SDL3_SOURCE_DIR}/src/hidapi/*.h"
    "${SDL3_SOURCE_DIR}/src/locale/*.c"
-@@ -1269,14 +1258,6 @@ sdl_glob_sources(
+@@ -1263,14 +1252,6 @@ sdl_glob_sources(
    "${SDL3_SOURCE_DIR}/src/main/*.h"
    "${SDL3_SOURCE_DIR}/src/misc/*.c"
    "${SDL3_SOURCE_DIR}/src/misc/*.h"
@@ -67,7 +67,7 @@ index f7c1528..5e78754 100644
    "${SDL3_SOURCE_DIR}/src/stdlib/*.c"
    "${SDL3_SOURCE_DIR}/src/stdlib/*.h"
    "${SDL3_SOURCE_DIR}/src/storage/*.c"
-@@ -1287,10 +1268,6 @@ sdl_glob_sources(
+@@ -1281,10 +1262,6 @@ sdl_glob_sources(
    "${SDL3_SOURCE_DIR}/src/time/*.h"
    "${SDL3_SOURCE_DIR}/src/timer/*.c"
    "${SDL3_SOURCE_DIR}/src/timer/*.h"
@@ -78,7 +78,7 @@ index f7c1528..5e78754 100644
  )
  
  file(GLOB SDL_UCLIBC_SOURCES "${SDL3_SOURCE_DIR}/src/libm/*.c")
-@@ -1335,8 +1312,6 @@ if(SDL_AUDIO)
+@@ -1329,8 +1306,6 @@ if(SDL_AUDIO)
    if(SDL_DUMMYAUDIO)
      set(SDL_AUDIO_DRIVER_DUMMY 1)
      sdl_glob_sources(
@@ -87,7 +87,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_DUMMYAUDIO TRUE)
      set(HAVE_SDL_AUDIO TRUE)
-@@ -1344,8 +1319,6 @@ if(SDL_AUDIO)
+@@ -1338,8 +1313,6 @@ if(SDL_AUDIO)
    if(SDL_DISKAUDIO)
      set(SDL_AUDIO_DRIVER_DISK 1)
      sdl_glob_sources(
@@ -96,7 +96,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_DISKAUDIO TRUE)
      set(HAVE_SDL_AUDIO TRUE)
-@@ -1357,8 +1330,6 @@ if(SDL_CAMERA)
+@@ -1351,8 +1324,6 @@ if(SDL_CAMERA)
    if(SDL_DUMMYCAMERA)
      set(SDL_CAMERA_DRIVER_DUMMY 1)
      sdl_glob_sources(
@@ -105,7 +105,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_DUMMYCAMERA TRUE)
      set(HAVE_SDL_CAMERA TRUE)
-@@ -1405,8 +1376,6 @@ if(SDL_VIDEO)
+@@ -1399,8 +1370,6 @@ if(SDL_VIDEO)
    if(SDL_DUMMYVIDEO)
      set(SDL_VIDEO_DRIVER_DUMMY 1)
      sdl_glob_sources(
@@ -114,7 +114,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_DUMMYVIDEO TRUE)
      set(HAVE_SDL_VIDEO TRUE)
-@@ -1444,16 +1413,12 @@ if(ANDROID)
+@@ -1438,16 +1407,12 @@ if(ANDROID)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_OPENSLES 1)
      sdl_glob_sources(
@@ -131,7 +131,7 @@ index f7c1528..5e78754 100644
      )
  
      set(HAVE_SDL_AUDIO TRUE)
-@@ -1473,8 +1438,6 @@ if(ANDROID)
+@@ -1467,8 +1432,6 @@ if(ANDROID)
    if(SDL_HAPTIC)
      set(SDL_HAPTIC_ANDROID 1)
      sdl_glob_sources(
@@ -140,7 +140,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_HAPTIC TRUE)
    endif()
-@@ -1500,8 +1463,6 @@ if(ANDROID)
+@@ -1494,8 +1457,6 @@ if(ANDROID)
    if(SDL_POWER)
      set(SDL_POWER_ANDROID 1)
      sdl_glob_sources(
@@ -149,7 +149,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_POWER TRUE)
    endif()
-@@ -1530,8 +1491,6 @@ if(ANDROID)
+@@ -1524,8 +1485,6 @@ if(ANDROID)
      set(SDL_SENSOR_ANDROID 1)
      set(HAVE_SDL_SENSORS TRUE)
      sdl_glob_sources(
@@ -158,7 +158,7 @@ index f7c1528..5e78754 100644
      )
    endif()
  
-@@ -1539,16 +1498,12 @@ if(ANDROID)
+@@ -1533,16 +1492,12 @@ if(ANDROID)
      set(SDL_CAMERA_DRIVER_ANDROID 1)
      set(HAVE_CAMERA TRUE)
      sdl_glob_sources(
@@ -175,7 +175,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
  
-@@ -1675,8 +1630,6 @@ elseif(EMSCRIPTEN)
+@@ -1669,8 +1624,6 @@ elseif(EMSCRIPTEN)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_EMSCRIPTEN 1)
      sdl_glob_sources(
@@ -184,7 +184,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -1696,8 +1649,6 @@ elseif(EMSCRIPTEN)
+@@ -1690,8 +1643,6 @@ elseif(EMSCRIPTEN)
      set(SDL_CAMERA_DRIVER_EMSCRIPTEN 1)
      set(HAVE_CAMERA TRUE)
      sdl_glob_sources(
@@ -193,7 +193,7 @@ index f7c1528..5e78754 100644
      )
    endif()
  
-@@ -1713,8 +1664,6 @@ elseif(EMSCRIPTEN)
+@@ -1707,8 +1658,6 @@ elseif(EMSCRIPTEN)
    if(SDL_POWER)
      set(SDL_POWER_EMSCRIPTEN 1)
      sdl_glob_sources(
@@ -202,7 +202,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_POWER TRUE)
    endif()
-@@ -1747,16 +1696,12 @@ elseif(EMSCRIPTEN)
+@@ -1741,16 +1690,12 @@ elseif(EMSCRIPTEN)
      set(SDL_SENSOR_EMSCRIPTEN 1)
      set(HAVE_SDL_SENSORS TRUE)
      sdl_glob_sources(
@@ -219,7 +219,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
  
-@@ -1812,15 +1757,11 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
+@@ -1806,15 +1751,11 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
      if(NETBSD)
          set(SDL_AUDIO_DRIVER_NETBSD 1)
          sdl_glob_sources(
@@ -235,7 +235,7 @@ index f7c1528..5e78754 100644
          )
          sdl_link_dependency(asound LIBS asound)
          set(HAVE_SDL_AUDIO TRUE)
-@@ -1916,8 +1857,6 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
+@@ -1910,8 +1851,6 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
        set(SDL_CAMERA_DRIVER_V4L2 1)
        set(HAVE_CAMERA TRUE)
        sdl_glob_sources(
@@ -244,7 +244,7 @@ index f7c1528..5e78754 100644
        )
      endif()
  
-@@ -1928,8 +1867,6 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
+@@ -1922,8 +1861,6 @@ elseif(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
      if(SDL_HAPTIC AND HAVE_LINUX_INPUT_H)
        set(SDL_HAPTIC_LINUX 1)
        sdl_glob_sources(
@@ -253,7 +253,7 @@ index f7c1528..5e78754 100644
        )
        set(HAVE_SDL_HAPTIC TRUE)
      endif()
-@@ -2307,8 +2244,6 @@ elseif(WINDOWS)
+@@ -2301,8 +2238,6 @@ elseif(WINDOWS)
      if(HAVE_DSOUND_H)
        set(SDL_AUDIO_DRIVER_DSOUND 1)
        sdl_glob_sources(
@@ -262,7 +262,7 @@ index f7c1528..5e78754 100644
        )
        set(HAVE_SDL_AUDIO TRUE)
      endif()
-@@ -2317,8 +2252,6 @@ elseif(WINDOWS)
+@@ -2311,8 +2246,6 @@ elseif(WINDOWS)
        set(SDL_AUDIO_DRIVER_WASAPI 1)
        set(HAVE_WASAPI TRUE)
        sdl_glob_sources(
@@ -271,7 +271,7 @@ index f7c1528..5e78754 100644
        )
        set(HAVE_SDL_AUDIO TRUE)
      endif()
-@@ -2327,9 +2260,6 @@ elseif(WINDOWS)
+@@ -2321,9 +2254,6 @@ elseif(WINDOWS)
    if(SDL_VIDEO)
      set(SDL_VIDEO_DRIVER_WINDOWS 1)
      sdl_glob_sources(
@@ -281,7 +281,7 @@ index f7c1528..5e78754 100644
      )
  
      CheckOpenVR()
-@@ -2371,8 +2301,6 @@ elseif(WINDOWS)
+@@ -2365,8 +2295,6 @@ elseif(WINDOWS)
      set(SDL_SENSOR_WINDOWS 1)
      set(HAVE_SDL_SENSORS TRUE)
      sdl_glob_sources(
@@ -290,7 +290,7 @@ index f7c1528..5e78754 100644
      )
    endif()
  
-@@ -2482,8 +2410,6 @@ elseif(WINDOWS)
+@@ -2476,8 +2404,6 @@ elseif(WINDOWS)
      if(SDL_HAPTIC)
        if(HAVE_DINPUT_H)
          sdl_glob_sources(
@@ -299,7 +299,7 @@ index f7c1528..5e78754 100644
          )
          set(SDL_HAPTIC_DINPUT 1)
          set(HAVE_SDL_HAPTIC TRUE)
-@@ -2547,8 +2473,6 @@ elseif(APPLE)
+@@ -2541,8 +2467,6 @@ elseif(APPLE)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_COREAUDIO 1)
      sdl_glob_sources(
@@ -308,7 +308,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
      set(SDL_FRAMEWORK_COREAUDIO 1)
-@@ -2617,8 +2541,6 @@ elseif(APPLE)
+@@ -2611,8 +2535,6 @@ elseif(APPLE)
        set(SDL_HAPTIC_DUMMY 1)
      else()
        sdl_glob_sources(
@@ -317,7 +317,7 @@ index f7c1528..5e78754 100644
        )
        set(SDL_HAPTIC_IOKIT 1)
        set(SDL_FRAMEWORK_IOKIT 1)
-@@ -2630,8 +2552,6 @@ elseif(APPLE)
+@@ -2624,8 +2546,6 @@ elseif(APPLE)
    if(SDL_POWER)
      if (IOS OR TVOS OR VISIONOS OR WATCHOS)
        sdl_glob_sources(
@@ -326,7 +326,7 @@ index f7c1528..5e78754 100644
        )
        set(SDL_POWER_UIKIT 1)
      else()
-@@ -2678,8 +2598,6 @@ elseif(APPLE)
+@@ -2672,8 +2592,6 @@ elseif(APPLE)
        set(SDL_SENSOR_COREMOTION 1)
        set(HAVE_SDL_SENSORS TRUE)
        sdl_glob_sources(
@@ -335,7 +335,7 @@ index f7c1528..5e78754 100644
        )
      endif()
    endif()
-@@ -2695,8 +2613,6 @@ elseif(APPLE)
+@@ -2689,8 +2607,6 @@ elseif(APPLE)
        set(SDL_IPHONE_LAUNCHSCREEN 1)
        set(SDL_FRAMEWORK_GAMECONTROLLER 1)
        sdl_glob_sources(
@@ -344,7 +344,7 @@ index f7c1528..5e78754 100644
        )
        set(HAVE_SDL_VIDEO TRUE)
      else()
-@@ -2748,8 +2664,6 @@ elseif(APPLE)
+@@ -2742,8 +2658,6 @@ elseif(APPLE)
          endif()
          if(SDL_RENDER_METAL)
            sdl_glob_sources(
@@ -353,7 +353,7 @@ index f7c1528..5e78754 100644
            )
            set(SDL_VIDEO_RENDER_METAL 1)
            set(HAVE_RENDER_METAL TRUE)
-@@ -2847,8 +2761,6 @@ elseif(HAIKU)
+@@ -2841,8 +2755,6 @@ elseif(HAIKU)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_HAIKU 1)
      sdl_glob_sources(
@@ -362,7 +362,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -2865,8 +2777,6 @@ elseif(HAIKU)
+@@ -2859,8 +2771,6 @@ elseif(HAIKU)
    if(SDL_VIDEO)
      set(SDL_VIDEO_DRIVER_HAIKU 1)
      sdl_glob_sources(
@@ -371,7 +371,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
  
-@@ -2920,8 +2830,6 @@ elseif(RISCOS)
+@@ -2914,8 +2824,6 @@ elseif(RISCOS)
    if(SDL_VIDEO)
      set(SDL_VIDEO_DRIVER_RISCOS 1)
      sdl_glob_sources(
@@ -380,7 +380,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
    endif()
-@@ -2970,8 +2878,6 @@ elseif(VITA)
+@@ -2964,8 +2872,6 @@ elseif(VITA)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_VITA 1)
      sdl_glob_sources(
@@ -389,7 +389,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -3026,8 +2932,6 @@ elseif(VITA)
+@@ -3020,8 +2926,6 @@ elseif(VITA)
      set(SDL_SENSOR_VITA 1)
      set(HAVE_SDL_SENSORS TRUE)
      sdl_glob_sources(
@@ -398,7 +398,7 @@ index f7c1528..5e78754 100644
      )
    endif()
  
-@@ -3040,8 +2944,6 @@ elseif(VITA)
+@@ -3034,8 +2938,6 @@ elseif(VITA)
    if(SDL_VIDEO)
      set(SDL_VIDEO_DRIVER_VITA 1)
      sdl_glob_sources(
@@ -407,7 +407,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
  
-@@ -3132,8 +3034,6 @@ elseif(PSP)
+@@ -3126,8 +3028,6 @@ elseif(PSP)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_PSP 1)
      sdl_glob_sources(
@@ -416,7 +416,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -3185,8 +3085,6 @@ elseif(PSP)
+@@ -3179,8 +3079,6 @@ elseif(PSP)
      set(SDL_VIDEO_DRIVER_PSP 1)
      set(SDL_VIDEO_RENDER_PSP 1)
      sdl_glob_sources(
@@ -425,7 +425,7 @@ index f7c1528..5e78754 100644
      )
      set(SDL_VIDEO_OPENGL 1)
      set(HAVE_SDL_VIDEO TRUE)
-@@ -3212,8 +3110,6 @@ elseif(PS2)
+@@ -3206,8 +3104,6 @@ elseif(PS2)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_PS2 1)
      sdl_glob_sources(
@@ -434,7 +434,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -3257,8 +3153,6 @@ elseif(PS2)
+@@ -3251,8 +3147,6 @@ elseif(PS2)
      set(SDL_VIDEO_DRIVER_PS2 1)
      set(SDL_VIDEO_RENDER_PS2 1)
      sdl_glob_sources(
@@ -443,7 +443,7 @@ index f7c1528..5e78754 100644
      )
      set(SDL_VIDEO_OPENGL 0)
      set(HAVE_SDL_VIDEO TRUE)
-@@ -3278,8 +3172,6 @@ elseif(N3DS)
+@@ -3272,8 +3166,6 @@ elseif(N3DS)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_N3DS 1)
      sdl_glob_sources(
@@ -452,7 +452,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -3337,8 +3229,6 @@ elseif(N3DS)
+@@ -3331,8 +3223,6 @@ elseif(N3DS)
    if(SDL_VIDEO)
      set(SDL_VIDEO_DRIVER_N3DS 1)
      sdl_glob_sources(
@@ -461,7 +461,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_VIDEO TRUE)
    endif()
-@@ -3370,10 +3260,6 @@ elseif(NGAGE)
+@@ -3364,10 +3254,6 @@ elseif(NGAGE)
    if(SDL_AUDIO)
      set(SDL_AUDIO_DRIVER_NGAGE 1)
      sdl_glob_sources(
@@ -472,7 +472,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_SDL_AUDIO TRUE)
    endif()
-@@ -3389,9 +3275,6 @@ elseif(NGAGE)
+@@ -3383,9 +3269,6 @@ elseif(NGAGE)
    if(SDL_RENDER)
      set(SDL_VIDEO_RENDER_NGAGE 1)
      sdl_glob_sources(
@@ -482,7 +482,7 @@ index f7c1528..5e78754 100644
      )
    endif()
  
-@@ -3399,8 +3282,6 @@ elseif(NGAGE)
+@@ -3393,8 +3276,6 @@ elseif(NGAGE)
    set(SDL_TIME_NGAGE 1)
  
    sdl_glob_sources(
@@ -491,7 +491,7 @@ index f7c1528..5e78754 100644
    )
    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/time/unix/*.c")
  
-@@ -3411,8 +3292,6 @@ elseif(NGAGE)
+@@ -3405,8 +3286,6 @@ elseif(NGAGE)
  
    set(SDL_VIDEO_DRIVER_NGAGE 1)
    sdl_glob_sources(
@@ -500,7 +500,7 @@ index f7c1528..5e78754 100644
    )
    set(HAVE_SDL_TIMERS TRUE)
  
-@@ -3540,8 +3419,6 @@ if(SDL_VIDEO)
+@@ -3534,8 +3413,6 @@ if(SDL_VIDEO)
    if(SDL_OFFSCREEN)
      set(SDL_VIDEO_DRIVER_OFFSCREEN 1)
      sdl_glob_sources(
@@ -509,7 +509,7 @@ index f7c1528..5e78754 100644
      )
      set(HAVE_OFFSCREEN TRUE)
      set(HAVE_SDL_VIDEO TRUE)
-@@ -3553,24 +3430,18 @@ sdl_glob_sources(${SDL3_SOURCE_DIR}/src/tray/*.c)
+@@ -3547,24 +3424,18 @@ sdl_glob_sources(${SDL3_SOURCE_DIR}/src/tray/*.c)
  if(SDL_GPU)
    if(HAVE_DXGI1_6_H)
      sdl_glob_sources(
@@ -534,7 +534,7 @@ index f7c1528..5e78754 100644
      )
      set(SDL_GPU_METAL 1)
      set(HAVE_SDL_GPU TRUE)
-@@ -3592,15 +3463,11 @@ endif()
+@@ -3586,15 +3457,11 @@ endif()
  if(NOT HAVE_SDL_AUDIO)
    set(SDL_AUDIO_DRIVER_DUMMY 1)
    sdl_glob_sources(
@@ -550,7 +550,7 @@ index f7c1528..5e78754 100644
    )
  endif()
  if(NOT HAVE_SDL_JOYSTICK)
-@@ -3613,15 +3480,11 @@ endif()
+@@ -3607,15 +3474,11 @@ endif()
  if(NOT HAVE_SDL_HAPTIC)
    set(SDL_HAPTIC_DUMMY 1)
    sdl_glob_sources(
@@ -566,7 +566,7 @@ index f7c1528..5e78754 100644
    )
  endif()
  if(NOT HAVE_SDL_LOADSO)
-@@ -3678,8 +3541,6 @@ endif()
+@@ -3672,8 +3535,6 @@ endif()
  if(NOT HAVE_CAMERA)
    set(SDL_CAMERA_DRIVER_DUMMY 1)
    sdl_glob_sources(
@@ -575,7 +575,7 @@ index f7c1528..5e78754 100644
    )
  endif()
  
-@@ -4390,3 +4251,11 @@ string(APPEND CMAKE_OBJC_FLAGS " ${CMAKE_C_FLAGS}")
+@@ -4384,3 +4245,11 @@ string(APPEND CMAKE_OBJC_FLAGS " ${CMAKE_C_FLAGS}")
  
  SDL_PrintSummary()
  debug_show_sdl_deps()
@@ -588,7 +588,7 @@ index f7c1528..5e78754 100644
 +  endif()
 +endforeach()
 diff --git a/SDL/src/dynapi/SDL_dynapi.h b/SDL/src/dynapi/SDL_dynapi.h
-index 786d86e..aa0b759 100644
+index 786d86ee473eb6756b746854812acb268cfb1b5a..aa0b7596d43db5b5868bbe58a0bb0572b5e761c4 100644
 --- a/SDL/src/dynapi/SDL_dynapi.h
 +++ b/SDL/src/dynapi/SDL_dynapi.h
 @@ -70,8 +70,9 @@
@@ -604,7 +604,7 @@ index 786d86e..aa0b759 100644
  #endif
 diff --git a/SDL/src/mml_stubs.c b/SDL/src/mml_stubs.c
 new file mode 100644
-index 0000000..4f86581
+index 0000000000000000000000000000000000000000..02334ddd8551ad6ac0574d407275a4add14fa99d
 --- /dev/null
 +++ b/SDL/src/mml_stubs.c
 @@ -0,0 +1,298 @@
