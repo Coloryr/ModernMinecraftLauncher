@@ -23,6 +23,7 @@
     "gen:nls": "node scripts/gen-monaco-nls.ts",
     "gen:icons": "node scripts/gen-icons.ts",
     "shots": "node scripts/screenshot/run.mjs",
+    "shots:sync": "node scripts/screenshot/sync-real.mjs",
     "shots:docs": "node scripts/screenshot/docs.mjs"
   },
   "dependencies": {

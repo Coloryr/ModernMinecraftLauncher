@@ -127,8 +127,8 @@ export interface ModViewProps {
   /**
    * 已选中的模组键集合（多选，供顶栏批量操作）
    *
-   * 与分组同一套键（SHA1 = 内容哈希）：启用 / 禁用只改文件名，
-   * uuid 会跟着变，SHA1 不变，所以刷新列表后选中状态还在。取键见 `modSelectKey`。
+   * 按归一后的相对路径取键：内容相同的副本各有各的路径，不会一起选中；
+   * 启用 / 禁用只改后缀，归一后键不变，刷新列表后选中状态还在。取键见 `modSelectKey`。
    */
   selectedKeys: Set<string>;
   /**
@@ -212,25 +212,43 @@ export function modSub(item: ModItemDto): string {
 /**
  * 模组行的渲染标识，给 v-for 当 key
  *
- * 内置模组 jar-in-jar 没有 sha1 也没有 uuid，退回 modid / 名字。
+ * 内容相同的副本 SHA1 会撞，不能拿 SHA1 当行标识；优先按归一后的路径区分。
+ * 内置模组 jar-in-jar 没有独立文件路径，退回 SHA1 / modid / 名字。
  * **分组用的是 `sha1`**，与 gui_setting.json 的 Groups 同一口径，这个只是行身份，两件事别混。
  *
  * - `item`: 模组条目
  *
  * # 返回值
  *
- * sha1、uuid、modid、名字里第一个非空的
+ * 归一后的路径（无路径时是文件名）、sha1、modid、名字里第一个非空的
  */
 export function modRowKey(item: ModItemDto): string {
-  return item.sha1 || item.uuid || item.modId || item.name;
+  return modFileKey(item) || item.sha1 || item.modId || item.name;
 }
 
 /**
- * 多选的键：**优先 SHA1，没有就退回 uuid**
+ * 模组文件键：去掉禁用后缀的路径，路径为空时退回文件名
  *
- * SHA1 是内容哈希，启用 / 禁用只改文件名，之后不变，所以正常情况下选中状态能扛住刷新；
- * 但**读取失败的 jar、手动放进 mods 的坏文件没有 SHA1**，内核哈希失败时 `sha1_of` 返回空串，
- * 一律用 uuid 兜底，否则这些行连勾选框都没有、整段选择也会把它们跳过，用户报过。
+ * 同一份内容可能被复制成多个不同文件名的 jar（modid 重复），SHA1 会撞；
+ * uuid 是路径的 v5，启用 / 禁用改后缀后又会变。归一后的路径既区分每个文件副本，
+ * 又在启用 / 禁用前后保持不变。
+ *
+ * - `item`: 模组条目
+ *
+ * # 返回值
+ *
+ * 去掉 `.disable` / `.disabled` 后缀的路径；内置模组没有独立路径时取归档内条目名
+ */
+export function modFileKey(item: ModItemDto): string {
+  return (item.path || item.file || "").replace(/\.disabled?$/i, "");
+}
+
+/**
+ * 多选的键：**按归一后的路径区分每一行**，没有路径的退回 uuid / SHA1
+ *
+ * 不能只按 SHA1：内容相同的两个副本 SHA1 一样，会一选选两个，整行渲染的 key 也会撞。
+ * 启用 / 禁用只加减文件名后缀，归一后路径不变，批量启用后选中状态仍能接着用。
+ * 读取失败的 jar 没有 SHA1，也有路径可用；只有内置模组没有独立文件路径。
  *
  * 注意：分组的键**只能是 SHA1**，内核 `Mod.Groups` 按内容哈希记，
  * 所以往分组里放之前要换成 SHA1 并丢掉换不出来的，见 ModPane 的 `batchMove`。
@@ -242,7 +260,7 @@ export function modRowKey(item: ModItemDto): string {
  * 该行的多选键
  */
 export function modSelectKey(item: ModItemDto): string {
-  return item.sha1 || item.uuid;
+  return modFileKey(item) || item.uuid || item.sha1;
 }
 
 /**

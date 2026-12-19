@@ -557,6 +557,19 @@ html.has-bg .window-frame .frame-body {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
+/* 背景图模式下左侧标签栏不再叠自己的 --bg-side：.frame-body 已经垫了一层窗口底，
+   再叠一层半透明会把背景图压成一块近乎不透明的色板，和右侧内容透出的图对不上。
+   设置 / 联机大厅 / 服务器实例 / 服务器包共用这一份 TabRail */
+html.has-bg .tab-rail {
+  background: transparent;
+}
+
+/* 主窗口左侧栏与右侧内容共用窗口底色层：右侧 .detail 已垫这层，左侧栏不能再叠自己的 --bg-side，
+   否则背景图上会压出一块更实的色板 */
+html.has-bg .sidebar {
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
+}
+
 /* 透明高斯模糊（设置 → 界面 → 背景图里的开关，html.bg-frosted 由 lib/appearance.ts 维护）：
    叠在背景图上的成块表面改用「半透明底 + 背景模糊」，文字不再被图上的细节干扰。
 
@@ -568,10 +581,10 @@ html.has-bg .window-frame .frame-body {
    弹窗内部的卡片不用加，弹窗底色不透明，模糊看不出来。
    数量不必太担心：列表都由虚拟列表撑着，同时参与合成的只有视口里那几行。 */
 html.has-bg.bg-frosted :is(
-  /* 外壳：标题栏、左侧栏、各类导航栏。这几条里只有本身**有底色**的才收 ——
+  /* 外壳：标题栏、侧栏、各类导航栏（设置式左栏 .tab-rail 不糊，保持透明）。这几条里只有本身**有底色**的才收 ——
      资源管理的 .cat-nav 与方块 / 收藏的 .cat-rail 只在背景图模式下补底色（见各自的
      CSS），所以跟着收；平时透明、悬停才出底的按钮见下面第二张表 */
-  .frame-head, .topbar, .sidebar, .boot-head, .tab-rail,
+  .frame-head, .topbar, .sidebar, .boot-head,
   .cat-rail, .cat-thumb,
   /* 资源管理的分类栏只在背景图模式下有底色（见 resource.css），整条跟着糊 */
   .resource-layout .cat-nav,

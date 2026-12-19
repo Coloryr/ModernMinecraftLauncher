@@ -1,7 +1,9 @@
-// 截图用的假数据：只覆盖界面真正会读到的字段。
-//
+// 截图场景的公共命令数据：只覆盖界面真正会读到的字段。
+// 新闻、整合包、模组、资源、收藏、Java 列表从 real-data.json 读真实公开列表快照；
+// 头像取自公开档案、方块图标取自实际运行目录缓存，其余窗口状态按界面需要构造。
 // 新增窗口 / 新状态时优先改这里，scenarios.mjs 只负责"用哪份数据 + 怎么点"。
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 
 /** 简单的 SVG 占位图，转成 data URI；避免截图时去请求外网图片 */
 export function svgImage(color, text = "") {
@@ -15,6 +17,33 @@ export function svgImage(color, text = "") {
     (label ? '<text x="64" y="78" font-size="44" text-anchor="middle" fill="#ffffff" font-family="sans-serif">' + label + "</text>" : "") +
     "</svg>";
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+// 真实列表快照由 sync-real.mjs 生成：Modrinth 项目 / 版本 / 依赖、Minecraft 官网新闻、Adoptium。
+// 这里的图片只从 assets/real 读，截图运行时不联网；刷新快照跑 npm run shots:sync。
+const real = JSON.parse(readFileSync(new URL("./real-data.json", import.meta.url), "utf8"));
+const REAL_MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
+
+/** 把 real-data.json 里的相对资源路径读成 data URI。 */
+export function realImage(rel) {
+  if (!rel) return "";
+  const ext = rel.slice(rel.lastIndexOf(".")).toLowerCase();
+  const bytes = readFileSync(new URL("./assets/real/" + rel, import.meta.url));
+  return "data:" + (REAL_MIME[ext] || "application/octet-stream") + ";base64," + bytes.toString("base64");
+}
+
+/** 把快照里图标 / 头像类字段的资源路径统一内嵌成 data URI。 */
+function embedReal(value) {
+  if (Array.isArray(value)) return value.map(embedReal);
+  if (!value || typeof value !== "object") return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    out[key] =
+      (key === "image" || key === "icon" || key === "logo") && typeof item === "string" && item
+        ? realImage(item)
+        : embedReal(item);
+  }
+  return out;
 }
 
 /** 主题 / 窗口 / 客户端设置：与 Rust GuiConfigDto 同形 */
@@ -126,13 +155,13 @@ export const addVersions = [
 export const accounts = {
   accounts: [
     {
-      userName: "Steve",
-      uuid: "acc-1",
+      userName: "jeb_",
+      uuid: "853c80ef3c3749fdaa49938b674adae6",
       authType: "microsoft",
-      loginTime: "2026-10-25 19:12:00",
-      avatarColor: "#4f8cff",
+      loginTime: "2026-12-19 10:42:00",
+      avatarColor: "#f59e0b",
       skin: "",
-      tokenStatus: "ok",
+      tokenStatus: "valid",
       avatar: null,
       server: null,
       ext1: null,
@@ -143,12 +172,12 @@ export const accounts = {
     },
     {
       userName: "Alex",
-      uuid: "acc-2",
+      uuid: "36532b5ec4423dbba24cc7e55d0f979a",
       authType: "offline",
-      loginTime: "2026-10-20 10:00:00",
+      loginTime: "2026-12-18 23:10:00",
       avatarColor: "#34d399",
       skin: "",
-      tokenStatus: "ok",
+      tokenStatus: "valid",
       avatar: null,
       server: null,
       ext1: null,
@@ -158,23 +187,23 @@ export const accounts = {
       canEdit: true,
     },
     {
-      userName: "LittleSkinUser",
-      uuid: "acc-3",
-      authType: "littleskin",
-      loginTime: "2026-09-30 08:30:00",
+      userName: "Dinnerbone",
+      uuid: "61699b2ed3274a019f1e0ea8c3f06bc6",
+      authType: "microsoft",
+      loginTime: "2026-12-15 20:30:00",
       avatarColor: "#fb923c",
       skin: "",
-      tokenStatus: "expired",
+      tokenStatus: "valid",
       avatar: null,
-      server: "https://littleskin.cn/api/yggdrasil",
+      server: null,
       ext1: null,
       ext2: null,
       canRefresh: true,
       canRelogin: true,
-      canEdit: true,
+      canEdit: false,
     },
   ],
-  currentUuid: "acc-1",
+  currentUuid: "853c80ef3c3749fdaa49938b674adae6",
   locked: false,
 };
 
@@ -204,32 +233,8 @@ export const minecraftInfo = {
   ],
 };
 
-export const news = [
-  {
-    id: 1,
-    title: "M²L 0.0.1 预发布：全新的实例管理与资源下载",
-    date: "2026-10-25",
-    tag: "更新",
-    image: svgImage("#4f8cff", "M"),
-    url: "https://example.com/news/1",
-  },
-  {
-    id: 2,
-    title: "CurseForge 整合包安装速度优化",
-    date: "2026-10-18",
-    tag: "公告",
-    image: svgImage("#a78bfa", "C"),
-    url: "https://example.com/news/2",
-  },
-  {
-    id: 3,
-    title: "联机房间与映射大厅测试中",
-    date: "2026-10-10",
-    tag: "联机",
-    image: svgImage("#34d399", "L"),
-    url: "https://example.com/news/3",
-  },
-];
+// 官网新闻：标题、副标题、分类、配图与链接均来自 Minecraft 官网当前列表。
+export const news = embedReal(real.news);
 
 export const instanceArgs = {
   memory: 4096,
@@ -300,7 +305,9 @@ export const customHomeStatus = {
   fileCount: 0,
 };
 
-export const buildInfo = { version: "0.0.1", channel: "prerelease" };
+// 当前版本从 docs/version 读，帮助窗口不再显示占位的 0.0.1。
+const appVersion = readFileSync(new URL("../../../docs/version", import.meta.url), "utf8").trim();
+export const buildInfo = { version: appVersion, channel: "prerelease" };
 
 /** 每个窗口启动时都会用到的公共命令：各场景都带上 */
 
@@ -353,75 +360,38 @@ export const settingsNetwork = {
   check: { core: true, lib: true, assets: true, gameMod: true, coreSha1: false, libSha1: false, assetsSha1: false, modSha1: false },
 };
 
-const mod = (uuid, file, modId, name, version, extra = {}) => ({
-  uuid,
-  sha1: "534fda8d43b95f5d1017d4362ec852a9eee27bc6",
-  file,
-  path: "mods\\" + file,
-  disable: false,
-  fail: false,
-  core: false,
-  coremod: false,
-  hardLink: false,
-  library: false,
-  modId,
-  name,
-  version,
-  author: "作者",
-  description: "这是一个用于界面截图的示例模组。",
-  loaders: ["neoforge"],
-  side: "both",
-  url: "https://modrinth.com/mod/" + modId,
-  source: "modrinth",
-  projectId: modId,
-  fileId: "fid-" + uuid,
-  note: "",
-  icon: "",
-  jarInJar: [],
-  mixins: [],
-  asm: [],
-  hasDependencies: false,
-  ...extra,
-});
-
-export const mods = [
-  mod("mod-1", "appliedenergistics2-15.2.1.jar", "ae2", "Applied Energistics 2", "15.2.1", { hasDependencies: true }),
-  mod("mod-2", "geckolib-4.7.jar", "geckolib", "GeckoLib 4", "4.7.0", { loaders: ["neoforge"] }),
-  mod("mod-3", "jei-1.21.4.jar", "jei", "Just Enough Items", "19.21.0.247"),
-  mod("mod-4", "jade-15.10.0.jar", "jade", "Jade", "15.10.0"),
-  mod("mod-5", "sodium-0.6.5.jar", "sodium", "Sodium", "0.6.5", { loaders: ["fabric"], disable: true }),
-  mod("mod-6", "iris-1.8.8.jar", "iris", "Iris Shaders", "1.8.8", { loaders: ["fabric"], disable: true }),
-  mod("mod-7", "create-6.0.4.jar", "create", "Create", "6.0.4"),
-  mod("mod-8", "farmers-delight.jar", "farmersdelight", "Farmer's Delight", "1.2.7"),
-];
+// 已安装模组取真实 Modrinth 列表：NeoForge 1.21.4 下载量最高的 8 个项目，版本 / 文件名 / 作者 / 图标都来自接口。
+export const mods = embedReal(real.mods);
 
 export const resourceView = { order: [], category: "mods", modView: "list", modColWidths: {} };
 export const modGroups = [];
-export const blockGroups = { order: ["custom-1"], groups: [{ uuid: "custom-1", name: "我的方块" }], members: { "custom-1": ["stone", "glass"] }, favorites: [] };
+export const blockGroups = { order: ["custom-1"], groups: [{ uuid: "custom-1", name: "我的方块" }], members: { "custom-1": ["minecraft:stone", "minecraft:glass"] }, favorites: [] };
+
+/** 方块图标来自真实运行目录的方块缓存（256×256 渲染图），名称取游戏语言表；没有 2D 缓存时 faces2d 为空。 */
+const blockItem = (id, name, catId, cat, file) => ({
+  id: "minecraft:" + id,
+  name,
+  cat,
+  catId,
+  catUuid: "cat-" + catId,
+  image: realImage("blocks/" + file),
+  faces2d: [],
+});
 export const blockItems = [
-  { id: "stone", name: "石头", cat: "建筑方块", catId: "building", catUuid: "cat-building", image: svgImage("#9ca3af", "石"),
-    faces2d: [
-      { faces: "top,bottom", image: svgImage("#b6bcc4", "顶") },
-      { faces: "side", image: svgImage("#9ca3af", "侧") },
-    ] },
-  { id: "oak-planks", name: "橡木木板", cat: "建筑方块", catId: "building", catUuid: "cat-building", image: svgImage("#c89b6a", "木"), faces2d: [] },
-  { id: "glass", name: "玻璃", cat: "建筑方块", catId: "building", catUuid: "cat-building", image: svgImage("#a5d8f3", "玻"), faces2d: [] },
-  { id: "grass", name: "草方块", cat: "建筑方块", catId: "building", catUuid: "cat-building", image: svgImage("#6fbf73", "草"),
-    faces2d: [
-      { faces: "top", image: svgImage("#6fbf73", "顶") },
-      { faces: "bottom", image: svgImage("#8a6a4a", "底") },
-      { faces: "side", image: svgImage("#7cc47f", "侧") },
-    ] },
-  { id: "lantern", name: "灯笼", cat: "装饰方块", catId: "decor", catUuid: "cat-decor", image: svgImage("#f6c453", "灯"), faces2d: [] },
-  { id: "bookshelf", name: "书架", cat: "装饰方块", catId: "decor", catUuid: "cat-decor", image: svgImage("#a97a4e", "书"), faces2d: [] },
-  { id: "chest", name: "箱子", cat: "功能方块", catId: "functional", catUuid: "cat-functional", image: svgImage("#b7793f", "箱"), faces2d: [] },
-  { id: "furnace", name: "熔炉", cat: "功能方块", catId: "functional", catUuid: "cat-functional", image: svgImage("#8f8f8f", "炉"), faces2d: [] },
+  blockItem("stone", "石头", "building", "建筑方块", "minecraft_stone.png"),
+  blockItem("oak_planks", "橡木木板", "building", "建筑方块", "minecraft_oak_planks.png"),
+  blockItem("glass", "玻璃", "colored", "彩色方块", "minecraft_glass.png"),
+  blockItem("grass_block", "草方块", "natural", "自然方块", "minecraft_grass_block.png"),
+  blockItem("jack_o_lantern", "南瓜灯", "natural", "自然方块", "minecraft_jack_o_lantern.png"),
+  blockItem("bookshelf", "书架", "functional", "功能方块", "minecraft_bookshelf.png"),
+  blockItem("crafting_table", "工作台", "functional", "功能方块", "minecraft_crafting_table.png"),
+  blockItem("furnace", "熔炉", "functional", "功能方块", "minecraft_furnace.png"),
 ];
 export const collectData = { items: [], groups: {}, groupOrder: [] };
 
 export const lobbyView = {
-  account: "Steve",
-  accountUuid: "acc-1",
+  account: "jeb_",
+  accountUuid: "853c80ef3c3749fdaa49938b674adae6",
   version: "1.21.4",
   sessionGeneration: 1,
   ready: true,
@@ -923,140 +893,25 @@ export const datapacks = [
   { name: "更好的合成", file: "better_recipes.zip", description: "增加一批实用合成配方", packFormat: 48, enable: true },
   { name: "平衡调整", file: "balance.zip", description: "调整部分原版数值", packFormat: 48, enable: false },
 ];
-export const collectItems = [
-  { uuid: "col-1", name: "Sodium", source: "modrinth", fileType: "mod", pid: "sodium", icon: null, url: "https://modrinth.com/mod/sodium", favTime: 1761390000000, loaders: ["fabric"], gameVersions: ["1.21.1"] },
-  { uuid: "col-2", name: "Iris Shaders", source: "modrinth", fileType: "shaderpack", pid: "iris", icon: null, url: "https://modrinth.com/mod/iris", favTime: 1761290000000, loaders: ["fabric"], gameVersions: ["1.21.1"] },
-  { uuid: "col-3", name: "Create", source: "curseforge", fileType: "mod", pid: "create", icon: null, url: "https://www.curseforge.com/minecraft/mc-mods/create", favTime: 1761190000000, loaders: ["forge"], gameVersions: ["1.20.1"] },
-];
+// 收藏：从 Modrinth 真实项目元数据取 Sodium、Complementary Reimagined、Create，图标用项目原始图标。
+export const collectItems = embedReal(real.collectItems);
 export const collectWithData = {
   items: collectItems,
   groups: { "我的分组": ["col-1"], "模组": ["col-1", "col-3"], "光影包": ["col-2"] },
   groupOrder: ["我的分组", "模组", "光影包"],
 };
 
-export const modpackItems = [
-  {
-    name: "Better MC [FORGE] 1.20.1",
-    summary: "面向 Forge 的轻量冒险整合包，包含优化、任务与大量结构。",
-    image: svgImage("#4f8cff", "B"),
-    authors: [{ name: "Luna", logo: null }],
-    tag: [{ name: "冒险", logo: null, svg: null }, { name: "优化", logo: null, svg: null }],
-    screenshots: [{ name: "主菜单", logo: svgImage("#4f8cff", "1"), description: "主菜单预览" }],
-    downloadCount: 1234567,
-    date: "2026-10-20T10:00:00Z",
-    download: false,
-    canStar: true,
-    isStar: false,
-    downloadNow: false,
-    url: "https://example.com/modpack/better-mc",
-    mcmod: null,
-    source: { fileType: "modpack", source: "curseforge", pid: "better-mc", fid: "" },
-  },
-  {
-    name: "Adrenaline",
-    summary: "专注性能的 Modrinth 整合包，适合低配机器。",
-    image: svgImage("#f59e0b", "A"),
-    authors: [{ name: "Mika", logo: null }],
-    tag: [{ name: "性能", logo: null, svg: null }],
-    screenshots: [],
-    downloadCount: 98765,
-    date: "2026-10-18T08:00:00Z",
-    download: false,
-    canStar: true,
-    isStar: true,
-    downloadNow: false,
-    url: "https://example.com/modpack/adrenaline",
-    mcmod: null,
-    source: { fileType: "modpack", source: "modrinth", pid: "adrenaline", fid: "" },
-  },
-];
+// 整合包搜索：Modrinth 当前下载量排序的真实列表（标题、简介、作者、分类、图标、下载量与日期均来自接口）。
+export const modpackItems = embedReal(real.modpacks.items);
 
-export const resourceItems = [
-  {
-    name: "Sodium",
-    summary: "现代渲染优化模组，显著提升帧数并修掉大量原版卡顿。",
-    image: svgImage("#22c55e", "S"),
-    authors: [{ name: "jellysquid3", logo: null }],
-    tag: [{ name: "优化", logo: null, svg: null }, { name: "Fabric", logo: null, svg: null }],
-    screenshots: [],
-    downloadCount: 45678901,
-    date: "2026-10-21T09:00:00Z",
-    download: false,
-    canStar: true,
-    isStar: false,
-    downloadNow: false,
-    url: "https://modrinth.com/mod/sodium",
-    mcmod: null,
-    source: { fileType: "mod", source: "modrinth", pid: "sodium", fid: "" },
-  },
-  {
-    name: "Iris Shaders",
-    summary: "兼容 OptiFine 光影包的现代光影加载器。",
-    image: svgImage("#a78bfa", "I"),
-    authors: [{ name: "coderbot", logo: null }],
-    tag: [{ name: "光影", logo: null, svg: null }],
-    screenshots: [],
-    downloadCount: 12345678,
-    date: "2026-10-19T12:00:00Z",
-    download: false,
-    canStar: true,
-    isStar: false,
-    downloadNow: false,
-    url: "https://modrinth.com/mod/iris",
-    mcmod: null,
-    source: { fileType: "mod", source: "modrinth", pid: "iris", fid: "" },
-  },
-  {
-    name: "Just Enough Items",
-    summary: "查看物品配方与用途，模组包必备。",
-    image: svgImage("#f59e0b", "J"),
-    authors: [{ name: "mezz", logo: null }],
-    tag: [{ name: "实用", logo: null, svg: null }],
-    screenshots: [],
-    downloadCount: 9876543,
-    date: "2026-10-15T08:00:00Z",
-    download: true,
-    canStar: true,
-    isStar: true,
-    downloadNow: false,
-    url: "https://modrinth.com/mod/jei",
-    mcmod: null,
-    source: { fileType: "mod", source: "curseforge", pid: "jei", fid: "" },
-  },
-];
+// 添加资源弹窗：NeoForge 1.21.4 的 Modrinth 真实模组搜索命中（含 Iris Shaders、Sodium 等）。
+export const resourceItems = embedReal(real.resourceItems);
 
-export const resourceFiles = {
-  list: [
-    { name: "Sodium 0.6.5", download: 1234567, size: 2097152, time: "2026-10-20T10:00:00Z", isDownload: false, downloadNow: false, source: { fileType: "mod", source: "modrinth", pid: "sodium", fid: "s-065" } },
-    { name: "Sodium 0.6.3", download: 987654, size: 2097152, time: "2026-10-01T10:00:00Z", isDownload: false, downloadNow: false, source: { fileType: "mod", source: "modrinth", pid: "sodium", fid: "s-063" } },
-  ],
-  count: 2,
-  name: "Sodium",
-  maxPage: 1,
-};
+// 资源详情里的版本列表：Iris Shaders 在 NeoForge 1.21.4 下的真实版本与文件大小。
+export const resourceFiles = embedReal(real.resourceFiles);
 
-/** 下载模组前的前置列表：一条必选 + 一条可选 */
-export const resourceDeps = [
-  {
-    pid: "fabric-api",
-    fid: "fa-1",
-    name: "Fabric API",
-    icon: svgImage("#f472b6", "F"),
-    optional: false,
-    files: [
-      { fid: "fa-1", name: "Fabric API 0.115.0", time: "2026-10-20T10:00:00Z" },
-      { fid: "fa-0", name: "Fabric API 0.114.1", time: "2026-10-10T10:00:00Z" },
-    ],
-  },
-  {
-    pid: "indium",
-    fid: "in-1",
-    name: "Indium",
-    icon: null,
-    optional: true,
-    files: [{ fid: "in-1", name: "Indium 1.0.36", time: "2026-10-18T10:00:00Z" }],
-  },
-];
+/** 下载资源前的前置列表：按 Iris Shaders 真实版本元数据（required Sodium）生成。 */
+export const resourceDeps = embedReal(real.resourceDeps);
 
 /** 依赖检测结果一屏放不下：`.dep-list` 会滚起来，带滚动条的渲染场景用它 */
 export const resourceDepProblemsLong = [
@@ -1078,80 +933,70 @@ export const resourceDepProblemsLong = [
 export const resourceStatusRunning = {
   windowOpen: true,
   tasks: [
-    { pid: "sodium", fid: "s-065", name: "Sodium", icon: "", progress: 32, done: false, failed: false, cancelled: false },
-    { pid: "iris", fid: "i-188", name: "Iris Shaders", icon: "", progress: 68, done: false, failed: false, cancelled: false },
+    { pid: real.mods[0].projectId, fid: real.mods[0].fileId, name: real.mods[0].name, icon: realImage(real.mods[0].icon), progress: 32, done: false, failed: false, cancelled: false },
+    { pid: real.mods[1].projectId, fid: real.mods[1].fileId, name: real.mods[1].name, icon: realImage(real.mods[1].icon), progress: 68, done: false, failed: false, cancelled: false },
   ],
 };
 
-export const modpackDetail = {
-  summary: "面向 Forge 的轻量冒险整合包，包含优化、任务与大量结构。",
-  body: "## Better MC\n\n这是一个用于截图测试的整合包手册。\n\n- 内置任务章节\n- 包含 200+ 模组\n- 适配 1.20.1\n\n### 安装说明\n\n1. 选择版本\n2. 点击安装\n3. 等待整合包任务完成\n",
-  authors: [{ name: "Luna", logo: null }],
-  tag: [{ name: "冒险", logo: null, svg: null }, { name: "优化", logo: null, svg: null }],
-  screenshots: [
-    { name: "主菜单", logo: svgImage("#4f8cff", "1"), description: "主菜单预览" },
-    { name: "任务书", logo: svgImage("#7bc4ff", "2"), description: "任务书预览" },
-  ],
-};
+// 整合包详情：Fabulously Optimized 的真实正文、团队成员、分类与三张实际画廊截图。
+export const modpackDetail = embedReal(real.modpacks.detail);
 
-export const modpackFiles = {
-  list: [
-    { name: "Better MC 1.20.1 v25.0.0", download: 456789, size: 734003200, time: "2026-10-20T10:00:00Z", isDownload: false, downloadNow: false, source: { fileType: "modpack", source: "curseforge", pid: "better-mc", fid: "f-25" } },
-    { name: "Better MC 1.20.1 v24.5.0", download: 123456, size: 728000000, time: "2026-10-12T10:00:00Z", isDownload: false, downloadNow: false, source: { fileType: "modpack", source: "curseforge", pid: "better-mc", fid: "f-24" } },
-    { name: "Better MC 1.20.1 v24.0.0", download: 98765, size: 720000000, time: "2026-10-01T10:00:00Z", isDownload: false, downloadNow: false, source: { fileType: "modpack", source: "curseforge", pid: "better-mc", fid: "f-24-0" } },
-  ],
-  count: 3,
-  name: "Better MC [FORGE] 1.20.1",
-  maxPage: 1,
-};
+// 资源搜索：Iris Shaders 的真实简介、成员、分类、三张画廊图；版本取自 NeoForge 1.21.4 的接口结果。
+export const resourceDetail = embedReal(real.resourceDetail);
+
+export const modpackFiles = embedReal(real.modpacks.files);
+
+// 任务条与失败 / 完成状态沿用真实整合包名、项目图标、版本号与该项目的实际文件名。
+const primaryPack = real.modpacks.items[0];
+const primaryPackIcon = realImage(primaryPack.image);
+const primaryPackFid = (real.modpacks.files.list[0] && real.modpacks.files.list[0].source.fid) || "";
+const primaryModFile = "mods/" + real.mods[0].file;
 
 export const modpackStatusFailed = {
   windowOpen: true,
   tasks: [
-    { uuid: "task-2", source: "curseforge", pid: "better-mc", fid: "f-24", name: "Better MC", icon: svgImage("#ef4444", "B"), kind: "install", state: "downloadFile", now: 18, total: 100, subText: "连接超时", subNow: 0, subTotal: 0, done: false, failed: true, cancelled: false, error: "网络超时", instanceUuid: null },
+    { uuid: "task-2", source: primaryPack.source.source, pid: primaryPack.source.pid, fid: primaryPackFid, name: primaryPack.name, icon: primaryPackIcon, kind: "install", state: "downloadFile", now: 18, total: 100, subText: "连接超时", subNow: 0, subTotal: 0, done: false, failed: true, cancelled: false, error: "网络超时", instanceUuid: null },
   ],
 };
 
 export const modpackStatus = {
   windowOpen: true,
   tasks: [
-    { uuid: "task-1", source: "curseforge", pid: "better-mc", fid: "f-25", name: "Better MC", icon: svgImage("#4f8cff", "B"), kind: "install", state: "downloadFile", now: 42, total: 100, subText: "mods/sodium-0.5.11.jar", subNow: 50, subTotal: 100, done: false, failed: false, cancelled: false, error: null, instanceUuid: null },
+    { uuid: "task-1", source: primaryPack.source.source, pid: primaryPack.source.pid, fid: primaryPackFid, name: primaryPack.name, icon: primaryPackIcon, kind: "install", state: "downloadFile", now: 42, total: 100, subText: primaryModFile, subNow: 50, subTotal: 100, done: false, failed: false, cancelled: false, error: null, instanceUuid: null },
   ],
 };
 
 export const modpackStatusDone = {
   windowOpen: true,
   tasks: [
-    { uuid: "task-3", source: "curseforge", pid: "better-mc", fid: "f-25", name: "Better MC", icon: svgImage("#34d399", "B"), kind: "install", state: "done", now: 100, total: 100, subText: "", subNow: 0, subTotal: 0, done: true, failed: false, cancelled: false, error: null, instanceUuid: "inst-new" },
+    { uuid: "task-3", source: primaryPack.source.source, pid: primaryPack.source.pid, fid: primaryPackFid, name: primaryPack.name, icon: primaryPackIcon, kind: "install", state: "done", now: 100, total: 100, subText: "", subNow: 0, subTotal: 0, done: true, failed: false, cancelled: false, error: null, instanceUuid: "inst-new" },
   ],
 };
 
+// 下载管理：文件用兼容 1.21.4 NeoForge 的真实模组文件名，大小、当前字节都按实际版本文件计算。
+const sodium = real.mods[0];
+const iris = real.mods[1];
+const sodiumNow = Math.round(sodium.size * 0.62);
+const irisNow = Math.round(iris.size * 0.31);
 export const downloadStatus = {
   tasks: [
-    { id: 1, total: 3, completed: 2, failed: 0, allBytes: 73400320, nowBytes: 52428800, elapsedMs: 42000, paused: false },
-    { id: 2, total: 1, completed: 1, failed: 0, allBytes: 1048576, nowBytes: 1048576, elapsedMs: 3000, paused: false },
+    { id: 1, total: 1, completed: 0, failed: 0, allBytes: sodium.size, nowBytes: sodiumNow, elapsedMs: 42000, paused: false },
+    { id: 2, total: 1, completed: 0, failed: 0, allBytes: iris.size, nowBytes: irisNow, elapsedMs: 42000, paused: false },
   ],
   threads: [
     // state 是内核的口径（winDownload.state.* 的后半段），不是翻译好的文案
-    { thread: 0, name: "sodium-0.6.5.jar", state: "download", progress: 62, nowBytes: 1048576, allBytes: 2097152, speed: 3145728 },
-    { thread: 1, name: "iris-1.8.8.jar", state: "download", progress: 31, nowBytes: 655360, allBytes: 2097152, speed: 2097152 },
+    { thread: 0, name: sodium.file, state: "download", progress: 62, nowBytes: sodiumNow, allBytes: sodium.size, speed: 3145728 },
+    { thread: 1, name: iris.file, state: "download", progress: 31, nowBytes: irisNow, allBytes: iris.size, speed: 2097152 },
   ],
   speed: 5242880,
   paused: false,
 };
-// 六条：两列三排，列表一屏装不下，滚动条才真的出来（边距对不对要看得到那条）
-export const javaDownloadList = [
-  { uuid: "jdk-21", name: "Temurin 21 (LTS)", javaVersion: "21.0.4", filename: "OpenJDK21U-jdk_x64_windows_hotspot_21.0.4_7.zip", size: 198180864 },
-  { uuid: "jdk-17", name: "Temurin 17 (LTS)", javaVersion: "17.0.12", filename: "OpenJDK17U-jdk_x64_windows_hotspot_17.0.12_7.zip", size: 190840832 },
-  { uuid: "jre-8", name: "Temurin 8 (LTS)", javaVersion: "1.8.0_422", filename: "OpenJDK8U-jre_x64_windows_hotspot_8u422b05.zip", size: 41943040 },
-  { uuid: "jdk-21-0-3", name: "Temurin 21.0.3 (LTS)", javaVersion: "21.0.3", filename: "OpenJDK21U-jdk_x64_windows_hotspot_21.0.3_9.zip", size: 197656576 },
-  { uuid: "jdk-17-0-11", name: "Temurin 17.0.11 (LTS)", javaVersion: "17.0.11", filename: "OpenJDK17U-jdk_x64_windows_hotspot_17.0.11_9.zip", size: 190316544 },
-  { uuid: "jdk-11", name: "Temurin 11.0.25 (LTS)", javaVersion: "11.0.25", filename: "OpenJDK11U-jdk_x64_windows_hotspot_11.0.25_9.zip", size: 188743680 },
-];
+// 真实 Adoptium 最新 LTS 列表（x64 Windows JDK，每个主版本一条）
+export const javaDownloadList = real.javaDownloadList;
 
 export const javaOptions = {
   types: ["adoptium", "zulu", "openj9", "foojay"],
-  majors: [8, 17, 21],
+  majors: [8, 11, 17, 21, 25],
   systems: ["windows", "linux", "mac"],
   archs: ["x64", "arm64"],
 };
@@ -1206,19 +1051,31 @@ export function moreCommands(extra = {}) {
       { modid: "jei", kind: "mismatch", required: "19.20", installed: "19.21.0.247", requiredBy: ["Jade"] },
       { modid: "sodium", kind: "disabled", required: "0.6.0", installed: "0.6.5", requiredBy: ["Iris Shaders"] },
     ],
-    resource_mods_dep_tree: {
-      nodes: [
-        { key: "ae2", label: "Applied Energistics 2", modId: "ae2", version: "15.2.1", icon: "", root: true, nested: false, virtual: false, installed: true, missing: false, disabled: false, mandatory: true, required: [], problem: null },
-        { key: "geckolib", label: "GeckoLib 4", modId: "geckolib", version: "4.7.0", icon: "", root: false, nested: false, virtual: false, installed: true, missing: false, disabled: false, mandatory: true, required: ["ae2"], problem: null },
-        { key: "jei", label: "Just Enough Items", modId: "jei", version: "19.21.0.247", icon: "", root: false, nested: false, virtual: false, installed: true, missing: false, disabled: false, mandatory: true, required: ["ae2"], problem: null },
-        { key: "missing", label: "Missing Dependency", modId: "missing", version: "1.0.0", icon: "", root: false, nested: false, virtual: true, installed: false, missing: true, disabled: false, mandatory: true, required: ["geckolib"], problem: "missing" },
-      ],
-      edges: [
-        { id: "e1", from: "ae2", to: "geckolib", optional: false, required: "4.7" },
-        { id: "e2", from: "ae2", to: "jei", optional: false, required: "19.20" },
-        { id: "e3", from: "geckolib", to: "missing", optional: false, required: "1.0.0" },
-      ],
-    },
+    // 依赖图取真实版本元数据：Iris Shaders 1.8.8 在 1.21.4 NeoForge 上必装 Sodium。
+    resource_mods_dep_tree: (() => {
+      const irisMod = mods.find((m) => m.modId === "iris");
+      const sodiumMod = mods.find((m) => m.modId === "sodium");
+      const node = (m, root) => ({
+        key: m.modId,
+        label: m.name,
+        modId: m.modId,
+        version: m.version,
+        icon: m.icon,
+        root,
+        nested: false,
+        virtual: false,
+        installed: true,
+        missing: false,
+        disabled: false,
+        mandatory: true,
+        required: root ? [] : [irisMod.modId],
+        problem: null,
+      });
+      return {
+        nodes: [node(irisMod, true), node(sodiumMod, false)],
+        edges: [{ id: "dep-" + irisMod.modId + "-" + sodiumMod.modId, from: irisMod.modId, to: sodiumMod.modId, optional: false, required: sodiumMod.version }],
+      };
+    })(),
     resource_view_set: null,
     resource_mod_groups_collapsed_set: null,
     add_get_version_types: ["release", "snapshot", "old_beta", "old_alpha"],
@@ -1228,7 +1085,7 @@ export function moreCommands(extra = {}) {
     add_create_new: "new-instance-uuid",
     window_ensure_model: null,
     window_drop_model: null,
-    add_modpack_last_source: "curseforge",
+    add_modpack_last_source: "modrinth",
     add_modpack_set_last_source: null,
     add_resource_set_last_source: null,
     add_resource_categories: { adventure: "冒险", tech: "科技" },
@@ -1246,7 +1103,7 @@ export function moreCommands(extra = {}) {
         { sha1: "cape-1", name: "Migrator", active: true },
       ],
     },
-    add_resource_last_source: "curseforge",
+    add_resource_last_source: "modrinth",
     add_resource_source_type: ["curseforge", "modrinth"],
     collect_get_data: collectData,
     collect_project_icon: null,
@@ -1304,7 +1161,7 @@ export function moreCommands(extra = {}) {
     config_open_nbt: { __byIndex: { null: configNbt, default: configNbt, "0": configChunkNbt } },
     config_get_nbt: configNbt,
     config_get_mca: configMca,
-    config_get_image: svgImage("#4f8cff", "图"),
+    config_get_image: realImage("blocks/minecraft_grass_block.png"),
     // 二进制视图：256 字节（16 行）× 16，凑一个看得出列对齐的十六进制块
   config_get_bytes_slice: {
     offset: 0,
@@ -1317,15 +1174,15 @@ export function moreCommands(extra = {}) {
     config_delete_file: null,
     config_close_nbt: null,
     config_get_file: {
-      text: "# 由截图脚本提供的示例配置\nmaxFps: 120\nrenderDistance: 12\nguiScale: 2\nlanguage: zh_cn\n",
-      sha1: "0123456789abcdef",
+      text: "{\n  \"version\": 1,\n  \"ingredientDedupe\": true,\n  \"entitySectionCME\": false,\n  \"debugItemStackModifications\": false,\n  \"scoreboardDebug\": false,\n  \"debugNativeImage\": false,\n  \"disableEternalStarlightProgress\": false,\n  \"skipTickingUnloadedFluxNetworks\": true\n}\n",
+      sha1: "2e9b17b40d77c3107b50327b4793041093e550cc",
     },
     resource_list_saves: saves,
     gamepad_get_actions: gamepadActions,
     gamepad_list: [],
     gamepad_get_profiles: gamepadProfiles,
     gamepad_get_config: gamepadConfig,
-    app_build_exe_info: { path: "C:\\Program Files\\M²L\\ModernMinecraftLauncher.exe", sha1: "a1b2c3d4e5f6" },
+    app_build_exe_info: { path: "E:\\code\\ModernMinecraftLauncher\\target\\prerelease\\mml-gui-x64.exe", sha1: "425d55ceb3f48a53637796b4afb6b66304e0900a" },
     stats_get_playtime: statsPlaytime,
     add_modpack_list: { items: modpackItems, count: modpackItems.length },
     add_modpack_detail: modpackDetail,
@@ -1370,6 +1227,7 @@ export function commonCommands(extra = {}) {
     custom_home_status: customHomeStatus,
     app_build_info: buildInfo,
     account_get_accounts: accounts,
+    account_refresh_account_token: true,
     main_get_java_list: javaList,
     main_get_running: [],
     main_get_news: news,
@@ -1385,6 +1243,7 @@ export function commonCommands(extra = {}) {
     add_modpack_status: { windowOpen: false, tasks: [] },
     add_resource_status: { windowOpen: false, tasks: [] },
     main_music_base_url: "",
+    // 账号头像由 run.mjs 用独立本地服务提供（assets/real/accounts），避免 Vite 把无扩展名文件当模块解析。
     main_image_base_url: "",
     main_take_start_arg: null,
     // 启动命令预览：null 表示不弹「确认命令」
@@ -1442,9 +1301,8 @@ export function commonCommands(extra = {}) {
     settings_cloud_test_servers: [],
     settings_cloud_server_statuses: [],
     lobby_background: null,
-    // 加载背景图：后端返回处理后的 dataURL，这里给一张 8×8 占位图
-    settings_set_bg:
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8z8Dwn4EIwESMolGFlCscVUiyQoYRrIBAYRg5CgEAPi0EAcHZ5fEAAAAASUVORK5CYII=",
+    // 加载背景图：用真实整合包画廊里的游戏截图，不再用 8×8 占位色块
+    settings_set_bg: realImage("gallery/1KVo5zza-0.webp"),
     // 复制进启动器目录：返回副本的相对路径（不写配置，随后由 settings_set_bg 生效）
     settings_bg_copy_source: "bg/bg_source.png",
     // 没设自定义程序图标：预览位是占位字形

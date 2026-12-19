@@ -11,7 +11,7 @@ import { showError } from "./lib/errorDialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "./lib/util";
-import { LoadDone } from "./lib/listens";
+import { LoadDone, TerrainBgChange } from "./lib/listens";
 import {
   closeWindow,
   closeDownloadPopup,
@@ -176,6 +176,8 @@ void watch(currentKind, (kind) => void loadTerrainBg(kind), { immediate: true })
 // load-done 之后补一次，主窗口不用等下次开窗
 if (isTauri()) {
   void listen(LoadDone, () => void loadTerrainBg(currentKind.value));
+  // 设置窗口开了 / 关了地形背景：后端已经补齐（或不必再要）贴图，各窗口重取自己的背景
+  void listen(TerrainBgChange, () => void loadTerrainBg(currentKind.value));
 }
 
 onMounted(async () => {

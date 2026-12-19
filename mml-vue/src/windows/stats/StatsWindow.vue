@@ -1338,7 +1338,7 @@ async function loadReportImages() {
   const base = await loadImageBase();
   const version = blockStatus.value?.version ?? "";
   const instances: Record<string, HTMLImageElement | null> = {};
-  // 底图走 Rust 的地形切片：报告每次都换一个随机世界，要现算几秒，期间在画布上提示
+  // 底图走 Rust 的地形切片：报告每次都换随机世界种子与切片坐标，要现算几秒，期间在画布上提示
   reportBackdropLoading.value = true;
   const backdrop = await commands.settings
     .terrainBg("report")

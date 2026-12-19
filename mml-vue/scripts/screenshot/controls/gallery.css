@@ -148,6 +148,77 @@ body {
   max-width: 100%;
 }
 
+.g-ph-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.g-ph-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+}
+
+.g-ph-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.g-ph-item-wide {
+  min-width: 140px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.g-ph-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: var(--bg-side);
+}
+
+.g-ph-box-app {
+  width: 76px;
+  height: 76px;
+  background: transparent;
+}
+
+.g-ph-box-app img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.g-ph-img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.g-ph-pixel {
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
 .g-tall {
   height: 110px;
 }

@@ -1,7 +1,7 @@
 //! 报告出图的图片源：把运行时里的真实图片通过本机 HTTP 交给渲染页
 //!
 //! 出图链路不复制文件，渲染页直接从后端取图：
-//! - `/backdrop.png`：报告底图，与 `settings_terrain_bg("report")` 同种子、同尺寸
+//! - `/backdrop.png`：报告底图，与 `settings_terrain_bg("report")` 同随机参数与尺寸
 //! - `/tex/<方块id>_top.png` / `_side.png`：block2d 的顶面与侧面（侧面缺图时回退顶面）
 //! - `/block/<方块id>.png`：预渲染的 3D 方块图（月柱顶上贴的那张）
 //! - `/launcher.png`：128px 启动器图标
@@ -16,7 +16,8 @@ use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 
 use mml_terrain_draw::{
-    BackSlice, RenderConfig, SliceConfig, TextureSource, WorldGenEngine, render_slice_stack,
+    BackSlice, RenderConfig, SliceConfig, TextureSource, WorldGenEngine, random_world_coord,
+    random_world_seed, render_slice_stack,
 };
 
 /// 报告画布宽，与前端 `REPORT_W` × 2 一致
@@ -194,25 +195,18 @@ fn block3d_dir(run_dir: &Path) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mml-tex-draw/tests/out/block")
 }
 
-/// 报告底图的随机种子：每次起服务换一个世界，与桌面壳的 `random_seed` 同一套取法
-fn random_seed() -> i64 {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_nanos())
-        .unwrap_or(0);
-    (nanos as u64 & 0x7fff_ffff_ffff_ffff) as i64
-}
-
 /// 渲染报告底图，参数与 `settings_terrain_bg("report")` 一致
 fn render_backdrop(jar: &Path, block2d: &Path) -> Result<Vec<u8>, String> {
     let engine = WorldGenEngine::from_jar(jar)?;
-    // 与桌面壳一致：报告底图每次换一个随机世界
-    let seed = random_seed();
-    println!("底图种子: {seed}");
+    // 与桌面壳一致：报告底图每次同时随机世界种子与切片原点
+    let seed = random_world_seed();
+    let start_x = random_world_coord();
+    let z = random_world_coord();
+    println!("底图种子: {seed}，切片坐标: X={start_x} Z={z}");
     let probe = engine.generate_slice(&SliceConfig {
         seed,
-        start_x: 0,
-        z: 0,
+        start_x,
+        z,
         width: 64,
         enable_ores: false,
         enable_trees: true,
@@ -224,8 +218,8 @@ fn render_backdrop(jar: &Path, block2d: &Path) -> Result<Vec<u8>, String> {
     let cols = ((REPORT_W / tile).max(24) as usize).min(512);
     let base = SliceConfig {
         seed,
-        start_x: 0,
-        z: 0,
+        start_x,
+        z,
         width: cols,
         enable_ores: true,
         enable_trees: true,
@@ -235,7 +229,10 @@ fn render_backdrop(jar: &Path, block2d: &Path) -> Result<Vec<u8>, String> {
     let mut back: Vec<BackSlice> = Vec::with_capacity(FILL_DEPTH as usize * 2);
     for n in 1..=FILL_DEPTH {
         for offset in [n, -n] {
-            let slice = engine.generate_slice(&SliceConfig { z: offset, ..base.clone() })?;
+            let slice = engine.generate_slice(&SliceConfig {
+                z: z + offset,
+                ..base.clone()
+            })?;
             back.push(BackSlice { z_offset: offset, slice });
         }
     }

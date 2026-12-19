@@ -12,6 +12,10 @@ import IconTabs from "../../../src/components/ui/IconTabs.vue";
 import NumberStepper from "../../../src/components/ui/NumberStepper.vue";
 import SearchBox from "../../../src/components/ui/SearchBox.vue";
 import SegmentedTabs from "../../../src/components/ui/SegmentedTabs.vue";
+import InstancePlaceholder from "../../../src/components/InstancePlaceholder.vue";
+import appIcon from "../../../src/assets/app-icon.svg";
+import steveHead from "../../../src/assets/steve-head-gray.png";
+import { IMAGE_FALLBACK_SRC } from "../../../src/lib/imageFallback";
 
 const section = new URLSearchParams(location.search).get("section") || "all";
 
@@ -31,6 +35,7 @@ const TITLES: Record<string, string> = {
   collapse: "折叠面板",
   tabs: "图标页签",
   icons: "图标",
+  placeholders: "占位符图标",
 };
 
 const title = computed(() => TITLES[section] ?? "全部控件");
@@ -73,6 +78,19 @@ const tabs = [
   { id: "archive", labelKey: "add.modeArchive", icon: "box" },
   { id: "folder", labelKey: "add.modeFolder", icon: "folder" },
   { id: "online", labelKey: "add.modeOnline", icon: "globe" },
+];
+
+/** 实例占位像素画：键与 InstancePlaceholder 的 loader 一一对应 */
+const placeholderLoaders = [
+  { id: "normal", label: "原版 · 草方块" },
+  { id: "forge", label: "Forge · 铁砧" },
+  { id: "fabric", label: "Fabric" },
+  { id: "quilt", label: "Quilt · 拼布" },
+  { id: "neoforge", label: "NeoForge" },
+  { id: "cleanroom", label: "Cleanroom" },
+  { id: "optifine", label: "OptiFine" },
+  { id: "liteloader", label: "LiteLoader" },
+  { id: "custom", label: "未识别 · 扳手" },
 ];
 
 const icons = [
@@ -413,6 +431,45 @@ const icons = [
       <div class="g-block">
         <div class="g-caption">整组禁用</div>
         <IconTabs v-model="tabDisabled" :tabs="tabs" disabled />
+      </div>
+    </section>
+
+    <section v-if="show('placeholders')" class="card">
+      <h2>占位符图标<code>placeholder icons</code></h2>
+      <p class="g-note">启动画面用的启动器图标、实例加载器像素占位图（9 枚），以及账号默认头像与图片加载失败兜底。</p>
+
+      <div class="g-block">
+        <div class="g-caption">启动画面 · 启动器图标（app-icon.svg）</div>
+        <div class="g-ph-row">
+          <div class="g-ph-item g-ph-item-wide">
+            <div class="g-ph-box g-ph-box-app"><img :src="appIcon" alt="" /></div>
+            <span>启动器图标</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-block">
+        <div class="g-caption">实例列表 · 加载器占位图（InstancePlaceholder）</div>
+        <div class="g-ph-grid">
+          <div v-for="row in placeholderLoaders" :key="row.id" class="g-ph-item">
+            <div class="g-ph-box"><InstancePlaceholder :loader="row.id" /></div>
+            <span>{{ row.label }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-block">
+        <div class="g-caption">账号与图片占位</div>
+        <div class="g-ph-row">
+          <div class="g-ph-item g-ph-item-wide">
+            <div class="g-ph-box"><img class="g-ph-img g-ph-pixel" :src="steveHead" alt="" /></div>
+            <span>无皮肤默认头像（Steve 去色）</span>
+          </div>
+          <div class="g-ph-item g-ph-item-wide">
+            <div class="g-ph-box"><img class="g-ph-img" :src="IMAGE_FALLBACK_SRC" alt="" /></div>
+            <span>图片加载失败兜底</span>
+          </div>
+        </div>
       </div>
     </section>
 

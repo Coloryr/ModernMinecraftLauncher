@@ -5,6 +5,7 @@
 # Windows 默认构建两种架构：x64 / arm64，安装包集中在 build_out/：
 #   mml-windows-x64-<版本>.msi / -setup.exe
 #   mml-windows-arm64-<版本>-setup.exe（arm64 只打 NSIS）
+# 原始 exe 另按架构存一份到 target\release\mml-gui-x64.exe / mml-gui-arm64.exe（同预发布）
 # 只需要一种时用 -Arch：-Arch x64 / -Arch arm64。
 #
 # 交叉编译前提：rustup target 里有对应三元组（脚本会自动 rustup target add），
@@ -96,6 +97,20 @@ try {
 }
 finally {
     Pop-Location
+}
+
+# 原始可执行文件按架构另存一份（与 build-prerelease.ps1 的产物目录、命名一致），
+# 原文件名留给 Tauri 打包和后续增量构建用；同时留在三元组 release 目录里，方便就地取用
+$releaseOut = Join-Path $root 'target\release'
+New-Item -ItemType Directory -Force -Path $releaseOut | Out-Null
+foreach ($t in $targets) {
+    $releaseDir = Join-Path $root "target\$($t['triple'])\release"
+    $srcExe = Join-Path $releaseDir 'mml-gui.exe'
+    if (-not (Test-Path $srcExe)) { throw "找不到可执行文件：$srcExe" }
+    $named = "mml-gui-$($t['arch']).exe"
+    Copy-Item $srcExe (Join-Path $releaseOut $named) -Force
+    Copy-Item $srcExe (Join-Path $releaseDir $named) -Force
+    Write-Host "可执行文件: $(Join-Path $releaseOut $named)"
 }
 
 # 把 Tauri 的安装包按版本重命名后集中到 build_out/

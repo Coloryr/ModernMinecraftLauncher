@@ -399,6 +399,7 @@ const OVERRIDE = {
   "control-collapse": "控件 · 折叠面板",
   "control-tabs": "控件 · 图标页签",
   "control-icons": "控件 · 图标",
+  "control-placeholders": "控件 · 占位符图标",
 };
 
 /** 场景分组：docs 里按这个顺序分节 */

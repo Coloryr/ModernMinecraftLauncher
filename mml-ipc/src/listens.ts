@@ -54,6 +54,7 @@ export const ServerInstanceProgress = "server-instance-progress"
 export const SettingsJavaProgress = "settings-java-progress"
 export const SkinConfigChange = "skin-config-change"
 export const StartArg = "start-arg"
+export const TerrainBgChange = "terrain-bg-change"
 export const UpgradeProgress = "upgrade-progress"
 export const WindowModeChange = "window-mode-change"
 
@@ -111,6 +112,7 @@ export interface EventPayloads {
   [SettingsJavaProgress]: JavaImportProgressDto;
   [SkinConfigChange]: void;
   [StartArg]: void;
+  [TerrainBgChange]: void;
   [UpgradeProgress]: UpgradeStatusDto;
   [WindowModeChange]: boolean;
 }
@@ -182,6 +184,7 @@ export function createEvents(on: EventOn) {
     onSettingsJavaProgress: (cb: (payload: JavaImportProgressDto) => void) => on(SettingsJavaProgress, cb),
     onSkinConfigChange: (cb: () => void) => on(SkinConfigChange, cb),
     onStartArg: (cb: () => void) => on(StartArg, cb),
+    onTerrainBgChange: (cb: () => void) => on(TerrainBgChange, cb),
     onUpgradeProgress: (cb: (payload: UpgradeStatusDto) => void) => on(UpgradeProgress, cb),
     onWindowModeChange: (cb: (payload: boolean) => void) => on(WindowModeChange, cb),
   };

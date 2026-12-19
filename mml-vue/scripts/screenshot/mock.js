@@ -82,6 +82,8 @@
   const internals = {
     invoke: async (cmd, args) => {
       calls.push({ cmd, args });
+      // 图片登记是透传：真实数据里的 data URI 图标直接能显示，不再替换成占位图。
+      if (cmd === "collect_image_url") return typeof args?.url === "string" ? args.url : "";
       if (Object.prototype.hasOwnProperty.call(data, cmd)) {
         const entry = data[cmd];
         // 场景可用 { __delay, value } / { __error } 模拟慢查询与失败

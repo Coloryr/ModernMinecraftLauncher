@@ -9,7 +9,7 @@ import {
   addVersions, blockItems, collectItems, collectWithData, commonCommands, downloadStatus, groups, instances, javaDownloadList, lobbyView,
   lobbyLocalGames, lobbyFrpKeys, lobbyFrpTunnels, lobbyFrpNodes, lobbyFrpAccount, lobbyCustomEntries,
   statsSingleDay, customHomeStatus, customUiStatus, modpackDetail, modpackFiles, modpackItems, modpackStatus, modpackStatusDone, modpackStatusFailed,
-  resourceDeps, resourceDepProblemsLong, resourceFiles, resourceItems, resourceStatusRunning,
+  resourceDeps, resourceDepProblemsLong, resourceDetail, resourceFiles, resourceItems, resourceStatusRunning,
   colorMcInfo, minecraftInfo,
   datapacks, javaList, resourceView, saves, schematics, servers, shaders, svgImage, mods, baseConfig,
   serverInstanceCommands, serverInstanceMeta,
@@ -65,7 +65,7 @@ const lobbyRoomState = {
   difficulty: "普通",
   exception: null,
   profiles: [
-    { id: "p1", name: "Steve", kind: "HOST", vendor: "" },
+    { id: "p1", name: "jeb_", kind: "HOST", vendor: "" },
     { id: "p2", name: "Alex", kind: "GUEST", vendor: "Terracotta" },
   ],
 };
@@ -651,7 +651,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: withView("mods"),
     actions: [
-      { eval: "(() => { const row = document.querySelector('.mod-rows > *'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 620, clientY: 320, button: 2 })); return true; })()", after: 300 },
+      { eval: "(() => { const row = [...document.querySelectorAll('.mod-rows > *')].find((el) => el.textContent.includes('Iris Shaders')); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 620, clientY: 320, button: 2 })); return true; })()", after: 300 },
       { eval: clickText("依赖图", ".row-ctx-menu"), after: 900 },
     ],
   },
@@ -750,7 +750,7 @@ export const scenarios = [
     label: "mml-account",
     commands: base(),
     actions: [{
-      eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('LittleSkinUser')); const bs = c?.querySelectorAll('.acc-actions button'); if (bs?.length) { bs[bs.length - 2].click(); return true; } return false; })()",
+      eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Dinnerbone')); const bs = c?.querySelectorAll('.acc-actions button'); if (bs?.length) { bs[bs.length - 2].click(); return true; } return false; })()",
       after: 450,
     }],
   },
@@ -825,7 +825,7 @@ export const scenarios = [
     label: "mml-account",
     commands: base(),
     actions: [{
-      eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('Steve')); const b = c?.querySelector('.acc-actions button'); if (b) { b.click(); return true; } return false; })()",
+      eval: "(() => { const c = [...document.querySelectorAll('.acc-card')].find((x) => x.textContent.includes('jeb_')); const b = c?.querySelector('.acc-actions button'); if (b) { b.click(); return true; } return false; })()",
       after: 900,
     }],
   },
@@ -2390,6 +2390,12 @@ export const scenarios = [
     path: "/scripts/screenshot/controls/index.html?section=icons",
     size: [1100, 580],
   },
+  {
+    id: "control-placeholders",
+    kind: "control",
+    path: "/scripts/screenshot/controls/index.html?section=placeholders",
+    size: [1000, 580],
+  },
 
   /* ---------------- 交互断言：点完之后确认命令真的发出去了 ---------------- */
   // 截图只能证明"画出来了"，这一组点下去再用 __SHOT__.callsOf 断言命令已发出
@@ -2575,7 +2581,7 @@ export const scenarios = [
     label: "mml-add_resource",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
-      add_resource_detail: modpackDetail,
+      add_resource_detail: resourceDetail,
       add_resource_file: resourceFiles,
     }),
     actions: [
@@ -2614,7 +2620,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
-      add_resource_detail: modpackDetail,
+      add_resource_detail: resourceDetail,
       add_resource_file: resourceFiles,
       add_resource_saves: saves,
     }),
@@ -2631,7 +2637,7 @@ export const scenarios = [
     label: "mml-add_resource",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
-      add_resource_detail: modpackDetail,
+      add_resource_detail: resourceDetail,
       add_resource_file: resourceFiles,
     }),
     actions: [
@@ -2647,7 +2653,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
-      add_resource_detail: modpackDetail,
+      add_resource_detail: resourceDetail,
       add_resource_file: resourceFiles,
       add_resource_dependencies: resourceDeps,
     }),
@@ -2665,7 +2671,7 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base({
       add_resource_list: { items: resourceItems, count: resourceItems.length },
-      add_resource_detail: modpackDetail,
+      add_resource_detail: resourceDetail,
       add_resource_file: resourceFiles,
       add_resource_dependencies: resourceDeps,
     }),
@@ -3111,20 +3117,18 @@ export const scenarios = [
             ...m,
             coremod: true,
             mixins: [
-              { config: "ae2.mixins.json", mixin: "appeng.mixins.LevelMixin", target: "net.minecraft.world.level.Level", method: "tickBlockEntities", kind: "inject" },
-              { config: "ae2.mixins.json", mixin: "appeng.mixins.PlayerMixin", target: "net.minecraft.world.entity.player.Player", method: "drop", kind: "redirect" },
-              { config: "ae2.mixins.json", mixin: "appeng.accessors.GridNodeAccessor", target: "appeng.api.networking.IGridNode", method: "", kind: "accessor" },
+              { config: "sodium-neoforge.mixins.json", mixin: "net.caffeinemc.mods.sodium.mixin.platform.neoforge.LevelSliceMixin", target: "net.minecraft.world.level.Level", method: "getChunk", kind: "inject" },
+              { config: "sodium-neoforge.mixins.json", mixin: "net.caffeinemc.mods.sodium.mixin.features.render.model.block.ModelBlockRendererMixin", target: "net.minecraft.client.renderer.block.ModelBlockRenderer", method: "renderModel", kind: "redirect" },
+              { config: "sodium-neoforge.mixins.json", mixin: "net.caffeinemc.mods.sodium.mixin.platform.neoforge.ChunkRenderTypeSetAccessor", target: "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher", method: "", kind: "accessor" },
             ],
-            asm: [
-              { source: "coremods.json", transformer: "appeng.coremod.AE2Transformer", target: "net.minecraft.client.gui.screens.Screen", method: "render" },
-            ],
+            asm: [],
           }
           : m,
       ),
     }),
     actions: [
       {
-        eval: "(() => { const row = [...document.querySelectorAll('.mod-rows > *')].find((el) => el.textContent.includes('Applied Energistics')); if (!row) return false; const caret = row.querySelector('.mod-tree-caret'); if (!caret) return false; caret.click(); return true; })()",
+        eval: "(() => { const row = [...document.querySelectorAll('.mod-rows > *')].find((el) => el.textContent.includes('Sodium')); if (!row) return false; const caret = row.querySelector('.mod-tree-caret'); if (!caret) return false; caret.click(); return true; })()",
         after: 700,
       },
     ],
@@ -3501,5 +3505,4 @@ for (const id of BG_SOURCES) {
   if (!source) throw new Error("背景图场景缺少母场景: " + id);
   scenarios.push({ ...source, id: id + "-bg", bg: true });
 }
-
 

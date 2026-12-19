@@ -4,6 +4,7 @@
 import { computed, onMounted } from "vue";
 import { t } from "../../../../lib/i18n";
 import { isSourceBuild } from "../../../../lib/buildInfo";
+import { terrainBgLoading } from "../../../../lib/appearance";
 import {
   attachMapping,
   mapping as mappingResources,
@@ -98,7 +99,7 @@ const mapState = computed(() =>
     <div class="switch-row">
       <div class="switch-text">
         <span class="switch-label">{{ t("winSettings.terrainBg") }}</span>
-        <span class="switch-state">{{ t("winSettings.terrainBgDesc") }}</span>
+        <span class="switch-state">{{ terrainBgLoading ? t("winSettings.terrainBgPreparing") : t("winSettings.terrainBgDesc") }}</span>
       </div>
       <BaseSwitch v-model="experimental.terrainBg" @update:model-value="applyExperimental" />
     </div>
@@ -151,5 +152,4 @@ const mapState = computed(() =>
     </div>
   </SettingsGroup>
 </template>
-
 

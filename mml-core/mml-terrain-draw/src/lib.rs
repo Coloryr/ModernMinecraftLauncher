@@ -11,7 +11,7 @@ pub mod worldgen;
 
 pub use self::render::{BackSlice, RenderConfig, RenderedSliceImage, render_slice, render_slice_stack};
 pub use self::texture::TextureSource;
-pub use self::worldgen::random::{parse_world_seed, random_world_seed};
+pub use self::worldgen::random::{parse_world_seed, random_world_coord, random_world_seed};
 pub use self::worldgen::{SliceConfig, TerrainSlice, WorldGenEngine};
 
 /// 一步完成切片生成与 PNG 字节渲染
@@ -79,6 +79,13 @@ mod tests {
         assert_ne!(a, b);
         assert_ne!(b, c);
         assert_ne!(SliceConfig::default().seed, SliceConfig::default().seed);
+    }
+
+    #[test]
+    fn random_world_coord_is_bounded_and_varies() {
+        let coords: Vec<i32> = (0..32).map(|_| random_world_coord()).collect();
+        assert!(coords.iter().all(|&v| v.abs() <= 29_000_000));
+        assert!(coords.iter().any(|&v| v != coords[0]));
     }
 
     #[test]

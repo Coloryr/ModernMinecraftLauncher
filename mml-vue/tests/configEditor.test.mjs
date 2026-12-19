@@ -18,6 +18,7 @@ function editor(overrides = {}) {
     selected: ref({ name: "first.json", fileType: "json" }),
     text: ref("edited"), origin: ref("original"), originSha1: ref("old-hash"),
     isText: ref(true), saving: ref(false), nbtSaving: ref(false), nbtDirty: ref(false), deleting: ref(false),
+    hexDirty: ref(false), hexRef: ref(null),
     pendingDiscard: ref(null), loading: ref(false), instanceUuid: ref("instance"),
     source: ref(""), expanded: ref(new Set()), query: ref(""), files: ref([]),
     treeScrollEl: ref(null), treeScrollTop: ref(0),

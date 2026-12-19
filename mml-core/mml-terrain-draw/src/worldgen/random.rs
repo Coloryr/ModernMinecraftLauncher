@@ -25,6 +25,15 @@ pub fn random_world_seed() -> i64 {
     mix_stafford13(hasher.finish() ^ seq.wrapping_mul(0x9e37_79b9_7f4a_7c15)) as i64
 }
 
+/// 随机世界坐标分量的半径，单位方块；留出切片宽度后仍在原版世界边界内
+const RANDOM_WORLD_COORD_RADIUS: u32 = 29_000_000;
+
+/// 在 ±29,000,000 方块内随机取一个世界坐标分量
+pub fn random_world_coord() -> i32 {
+    let span = u64::from(RANDOM_WORLD_COORD_RADIUS) * 2 + 1;
+    ((random_world_seed() as u64) % span) as i32 - RANDOM_WORLD_COORD_RADIUS as i32
+}
+
 /// Stafford13 混淆函数，把 64 位种子均匀散列
 pub fn mix_stafford13(mut z: u64) -> u64 {
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);

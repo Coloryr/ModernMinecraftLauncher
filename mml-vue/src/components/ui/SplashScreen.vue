@@ -4,6 +4,7 @@
 // 加载期间**主窗口顶栏照常渲染**，见 MainWindow 模板，所以这里不需要自己的关闭按钮：
 // 系统装饰在窗口一出现就被插件摘掉，关闭由顶栏那三个窗口按钮负责。
 import { t } from "../../lib/i18n";
+import appIcon from "../../assets/app-icon.svg";
 import BootErrorPage from "./BootErrorPage.vue";
 
 withDefaults(
@@ -28,7 +29,7 @@ const emit = defineEmits<{
 <template>
   <!-- 启动画面：初始化中，由 closeSplash() 关闭 -->
   <div v-if="splashVisible" class="splash">
-    <div class="splash-logo">MC</div>
+    <img class="splash-logo" :src="appIcon" :alt="t('app.name')" />
     <div class="splash-name">{{ t("app.name") }}</div>
     <div class="splash-spinner"></div>
     <div class="splash-text">{{ t("init.splash") }}</div>
@@ -50,17 +51,10 @@ const emit = defineEmits<{
 }
 
 .splash-logo {
+  display: block;
   width: 72px;
   height: 72px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, var(--splash-a), var(--splash-b));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 30px;
-  color: var(--on-accent);
-  box-shadow: 0 8px 24px var(--splash-glow);
+  object-fit: contain;
 }
 
 .splash-name {

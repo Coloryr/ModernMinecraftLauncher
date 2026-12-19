@@ -374,28 +374,41 @@ export function setBgFrosted(v: boolean) {
 /** 实验性：本窗口现算的地形背景图（dataURL）；空串表示没开、还没生成或生成失败 */
 export const terrainBg = ref("");
 
+/** 地形背景是否正在准备：下载客户端 jar、补齐缺失贴图或生成当前窗口的图 */
+export const terrainBgLoading = ref(false);
+
+/** 地形背景请求代号：连续切页 / 开关时只认最新一次，晚到的旧结果不落到界面上 */
+let terrainBgRequest = 0;
+
 /** 真正铺的那张：地形背景图优先，没有才用用户设的背景图 */
 export const activeBgImage = computed(() => terrainBg.value || bgImage.value);
 
 /**
  * 按窗口 kind 取一张地形背景图（实验性功能）
  *
- * 后端按 kind 现算一次并缓存，同一窗口再打开直接拿缓存；开关关着或没有客户端 jar 时
- * 静默退回用户设的背景图，不弹错误。
+ * 后端按 kind 现算一次并缓存，同一窗口再打开直接拿缓存；开关开着时后端会先补齐
+ * 客户端 jar 与缺失的方块贴图，再返回背景图。开关关着时静默退回用户设的背景图。
  *
  * - `kind`: 窗口 kind，与窗口注册表一致
  */
 export async function loadTerrainBg(kind: string) {
   if (!isTauri()) return;
+  const request = ++terrainBgRequest;
   const cfg = await loadGuiConfig();
+  if (request !== terrainBgRequest) return;
   if (!cfg?.experimental.terrainBg) {
     terrainBg.value = "";
+    terrainBgLoading.value = false;
     return;
   }
+  terrainBgLoading.value = true;
   try {
-    terrainBg.value = await commands.settings.terrainBg(kind);
+    const url = await commands.settings.terrainBg(kind);
+    if (request === terrainBgRequest) terrainBg.value = url;
   } catch {
-    terrainBg.value = "";
+    if (request === terrainBgRequest) terrainBg.value = "";
+  } finally {
+    if (request === terrainBgRequest) terrainBgLoading.value = false;
   }
 }
 

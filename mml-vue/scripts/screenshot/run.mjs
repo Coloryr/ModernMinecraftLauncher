@@ -14,7 +14,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, markdownTable } from "./catalog.mjs";
 import { scenarios } from "./scenarios.mjs";
@@ -251,7 +251,7 @@ function groupOf(scenario) {
  *
  * 先写 `window.__SHOT__`，再贴 mock.js
  */
-function scenarioSource(scenario, bgUrl) {
+function scenarioSource(scenario, bgUrl, accountImagesUrl) {
   const bgCommands =
     scenario.bg && bgUrl
       ? {
@@ -270,7 +270,12 @@ function scenarioSource(scenario, bgUrl) {
   const [width, height] = viewportOf(scenario);
   const payload = {
     // 背景图排最后：母场景的公共数据里也有 settings_get_bg（空的），这里要盖过它
-    commands: { ...(scenario.commands || {}), ...bgCommands },
+    commands: {
+      ...(scenario.commands || {}),
+      ...bgCommands,
+      // 账号头像来自快照下载的公开档案头像：由 run.mjs 的本地图片服务提供，不走 Vite 模块解析。
+      ...(accountImagesUrl ? { main_image_base_url: accountImagesUrl } : {}),
+    },
     label: scenario.label || "mml-" + scenario.kind,
     width,
     height,
@@ -311,7 +316,45 @@ function startBgServer() {
   });
 }
 
-async function shoot(cdp, browser, scenario, index, bgUrl) {
+/**
+ * 起本地账号图片服务：`/head/<类型>/<uuid>` 映射到 snapshot 下载的真实头像。
+ *
+ * 头像没有扩展名，Vite 会把未带扩展名的项目文件当模块解析，因此用独立端口静态返回。
+ *
+ * # 返回值
+ *
+ * `{ server, url }`，url 用作 `main_image_base_url`。
+ */
+function startAccountImageServer() {
+  const root = join(HERE, "assets", "real", "accounts");
+  const server = createServer((req, res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url || "/", "http://127.0.0.1").pathname);
+      const file = resolve(root, "." + pathname);
+      if ((file !== root && !file.startsWith(root + sep)) || !existsSync(file)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      const data = readFileSync(file);
+      const isPng = data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47;
+      res.setHeader("content-type", isPng ? "image/png" : "application/octet-stream");
+      res.setHeader("cache-control", "no-store");
+      res.end(data);
+    } catch {
+      res.statusCode = 404;
+      res.end();
+    }
+  });
+  return new Promise((resolveListen, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      resolveListen({ server, url: "http://127.0.0.1:" + server.address().port });
+    });
+  });
+}
+
+async function shoot(cdp, browser, scenario, index, bgUrl, accountImagesUrl) {
   const [width, height] = viewportOf(scenario);
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
@@ -335,7 +378,7 @@ async function shoot(cdp, browser, scenario, index, bgUrl) {
     // 滚动条逐场景控制：全局 --scrollbars 或场景自己的 scrollbars: true 才保留
     const scrollbarsVisible = showScrollbars || scenario.scrollbars === true;
     await cdp.send("Emulation.setScrollbarsHidden", { hidden: !scrollbarsVisible }, sessionId);
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: scenarioSource(scenario, bgUrl) }, sessionId);
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: scenarioSource(scenario, bgUrl, accountImagesUrl) }, sessionId);
     const query = scenario.query ? "&" + scenario.query.replace(/^\?/, "") : "";
     // 普通场景按 ?window=<kind> 载入窗口；控件预览这类独立页面直接给 path
     const url = scenario.path
@@ -643,6 +686,7 @@ async function main() {
   const report = [];
   let edge = null;
   const bg = await startBgServer();
+  const accountImages = await startAccountImageServer();
   try {
     edge = await launchEdge(port, profile);
     const cdp = new Cdp(edge.wsUrl);
@@ -651,7 +695,7 @@ async function main() {
       const scenario = chosen[i];
       process.stdout.write("[" + (i + 1) + "/" + chosen.length + "] " + scenario.id + " … ");
       try {
-        const item = await shoot(cdp, cdp, scenario, i, bg?.url ?? null);
+        const item = await shoot(cdp, cdp, scenario, i, bg?.url ?? null, accountImages.url);
         report.push(item);
         console.log("ok");
       } catch (e) {
@@ -670,6 +714,7 @@ async function main() {
     await removeProfile(profile);
     if (vite) killTree(vite);
     if (bg) bg.server.close();
+    if (accountImages) accountImages.server.close();
   }
   const failed = report.filter((r) => r.error || (r.unknown && r.unknown.length) || (r.consoleErrors && r.consoleErrors.length));
   const total = countShots(OUT_DIR);

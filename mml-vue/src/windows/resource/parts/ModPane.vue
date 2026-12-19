@@ -799,11 +799,11 @@ function pickByState(keys: string[], wantDisable: boolean): ModItemDto[] {
 // 选中逻辑在 useRowSelect，与存档列表共用一套；这里只接上模组自己的键与显示顺序。
 
 /**
- * 选中键取 `modSelectKey`，即 **SHA1 优先、uuid 兜底**
+ * 选中键取 `modSelectKey`，即**去掉禁用后缀的相对路径**
  *
- * 用 SHA1 而不是 uuid：启用 / 禁用只是给文件名加减后缀，uuid（文件路径的 v5）会跟着变，
- * 而 SHA1 是内容哈希、不变 —— 与分组表同一套键。所以"批量启用"之后选中状态仍然有效，
- * 可以接着"移到分组"；坏 jar 读不出内容哈希，`modSelectKey` 用 uuid 兜底。
+ * 不能按 SHA1 选：内容相同的两个文件副本 SHA1 一样，会一选选两个。
+ * 路径在启用 / 禁用只加减后缀，归一后不变，所以"批量启用"之后选中状态仍然有效，
+ * 可以接着"移到分组"。
  *
  * 整段选择按**当前看得见**的顺序：表格视图套"按列排序"的 `orderedMods`，
  * 列表视图套 `sortedMods`，与两个视图各自渲染出来的顺序一致；收起的分组不算进整段。
@@ -877,20 +877,25 @@ async function batchMove(group: string, keys: string[] = [...selected.value]) {
 /**
  * 把选中键换算成分组表认的 SHA1
  *
- * 分组的键**必须是 SHA1**，内核的 `Mod.Groups` 按内容哈希记；而选中键可能是 uuid
- * （没有 SHA1 的条目），这里换掉并把换不出来的过滤掉，别把 uuid 混进分组表里。
+ * 分组的键**必须是 SHA1**，内核的 `Mod.Groups` 按内容哈希记；选中键现在是路径，
+ * 调用方也可能直接传 SHA1 / uuid，这里都找到对应条目再换算并去重，换不出来的过滤掉。
  *
- * - `keys`: 选中键，SHA1 或 uuid
+ * - `keys`: 选中键（路径），或直接给的 SHA1 / uuid
  *
  * # 返回值
  *
  * 换算出来的 SHA1 列表；一个都换不出来时为空
  */
 function sha1Of(keys: string[]): string[] {
-  return keys
-    .map((key) => mods.value.find((item) => modSelectKey(item) === key))
+  const found = keys
+    .map((key) =>
+      mods.value.find(
+        (item) => modSelectKey(item) === key || item.sha1 === key || item.uuid === key,
+      ),
+    )
     .map((item) => item?.sha1)
     .filter((sha1): sha1 is string => !!sha1);
+  return [...new Set(found)];
 }
 
 /**
