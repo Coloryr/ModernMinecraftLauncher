@@ -142,15 +142,6 @@ async fn ensure_client_jar() -> Result<(), String> {
     Ok(())
 }
 
-/// 清掉窗口地形背景的全部缓存
-///
-/// 地形背景开关变化后清一次，让各窗口重新生成，别拿旧开关时的图。
-pub(crate) fn clear_cache() {
-    if let Ok(mut cache) = CACHE.lock() {
-        cache.clear();
-    }
-}
-
 /// 用途对应的世界种子：同一用途固定，不同窗口各不相同
 fn seed_of(kind: &str) -> i64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;

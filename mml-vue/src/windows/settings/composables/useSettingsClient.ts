@@ -17,6 +17,7 @@ import {
   type LaunchCheckConfig,
 } from "../../../lib/guiConfig";
 import { applyWindowAlpha, applyWindowMaterial } from "../../../lib/appearance";
+import { KEYS, readString, writeString } from "../../../lib/storage";
 import { typeLabelKey } from "../../../lib/accountStore";
 import { useSaveState } from "./useSaveState";
 import { useInstanceChange } from "../../../composables/useInstanceChange";
@@ -66,6 +67,8 @@ export function useSettingsClient() {
   const client = ref<ClientConfig>({ ...defaultConfig().client });
   /** 实验性功能开关：资源映射已接线，URI / 沙盒待实现 */
   const experimental = ref<ExperimentalConfig>({ ...defaultConfig().experimental });
+  /** .minecraft 兼容模式指定的 .minecraft / HMCL / PCL 文件夹；空串表示自动探测 */
+  const mcFolder = ref("");
   /** 启动前检查开关：加载器 / 内存 */
   const launchCheck = ref<LaunchCheckConfig>({ ...defaultConfig().launchCheck });
   const { state, track } = useSaveState();
@@ -78,6 +81,7 @@ export function useSettingsClient() {
     // 缺字段直接铺到界面就是开关拿到 undefined（BaseSwitch 的 modelValue 只收布尔）
     if (cfg?.client) client.value = { ...defaultConfig().client, ...cfg.client };
     if (cfg?.experimental) experimental.value = { ...defaultConfig().experimental, ...cfg.experimental };
+    mcFolder.value = cfg?.mcFolder ?? readString(KEYS.mcFolder);
     if (cfg?.launchCheck) launchCheck.value = { ...defaultConfig().launchCheck, ...cfg.launchCheck };
     await loadProgramIcon();
   }
@@ -139,6 +143,23 @@ export function useSettingsClient() {
     } catch (e) {
       showError(tErr(e));
     }
+  }
+
+  /** 选择 .minecraft 兼容文件夹：选 .minecraft、含它的 HMCL/PCL 文件夹，或直接选游戏根目录 */
+  async function pickMcFolder() {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const picked = await open({ directory: true, multiple: false });
+    if (typeof picked !== "string") return;
+    mcFolder.value = picked;
+    writeString(KEYS.mcFolder, picked);
+    await track(() => saveGuiConfig({ mcFolder: picked }));
+  }
+
+  /** 清空兼容文件夹设置，恢复自动探测 */
+  async function clearMcFolder() {
+    mcFolder.value = "";
+    writeString(KEYS.mcFolder, "");
+    await track(() => saveGuiConfig({ mcFolder: "" }));
   }
 
   /** 整份启动前检查开关提交 */
@@ -603,6 +624,9 @@ export function useSettingsClient() {
     applyWindowEffect,
     experimental,
     applyExperimental,
+    mcFolder,
+    pickMcFolder,
+    clearMcFolder,
     launchCheck,
     applyLaunchCheck,
     serverAddr,

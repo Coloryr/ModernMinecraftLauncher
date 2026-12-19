@@ -219,6 +219,7 @@ const SETTINGS_INDEX: IndexEntry[] = [
   { tab: "experimental", group: "experimental", labelKey: "winSettings.launcherAdmin", extra: ["admin", "管理员", "启动器"] },
   { tab: "experimental", group: "experimental", labelKey: "winSettings.instanceAdmin", extra: ["admin", "管理员", "实例"] },
   { tab: "experimental", group: "experimental", labelKey: "winSettings.resourceLink", extra: ["resource mapping", "hard link", "资源映射", "硬链接", "公共目录"] },
+  { tab: "experimental", group: "experimental", labelKey: "winSettings.minecraftFolderCompat", extra: ["minecraft", "pcl", "hmcl", "版本隔离", "兼容", "游戏文件夹"] },
 
   // ---- 本地文件 ----
   { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.cache", extra: ["cache", "cleanup", "disk", "缓存", "清理", "占用"] },

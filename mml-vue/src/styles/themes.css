@@ -533,22 +533,17 @@ html.has-bg[data-theme="Light"] {
   --bg-solid: #ffffff;
 }
 
-/* 标题栏随背景图转半透明：比普通表面略实，保证拖动区与按钮可读。
-   .frame-head 是子窗口的 WindowFrame 标题栏，.topbar 是主窗口顶栏（兼作标题栏） */
+/* 标题栏与内容区叠同一层窗口底色：颜色与不透明度由背景图设置里的「窗口底色」控制，
+   保证拖动区、按钮与底色外观一致。.frame-head 是子窗口标题栏，.topbar 是主窗口顶栏 */
 html.has-bg .frame-head,
 html.has-bg .topbar {
-  background: rgba(26, 29, 35, 0.8);
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
-/* 地形背景图直接铺满整窗：body 与窗口底色层让位，否则默认亮灰底色（90%）
-   再加 body 的半透明底会把现算的地形整片盖成白色；各控件表面仍按 has-bg 半透明 */
+/* 地形背景图直接铺满整窗：body 让位，否则叠加普通背景图的默认亮灰底色（90%）
+   会把现算的地形整片盖成白色；窗口底色统一由「窗口底色」设置控制 */
 html.has-terrain-bg body {
   background: transparent;
-}
-
-html.has-bg[data-theme="Light"] .frame-head,
-html.has-bg[data-theme="Light"] .topbar {
-  background: rgba(247, 248, 250, 0.6);
 }
 
 /* 子窗口根（WindowFrame）不再整窗压一层 --bg 底色：与主窗口一致，
@@ -559,7 +554,7 @@ html.has-bg .window-frame {
 
 /* 内容区整体垫底：所有子窗口的 .frame-body 都铺一层「窗口底色」，
    空白的部分也压得住背景图，不再逐窗口各写一条；标题栏与左侧栏保持原样 */
-html.has-bg:not(.has-terrain-bg) .window-frame .frame-body {
+html.has-bg .window-frame .frame-body {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
@@ -572,7 +567,7 @@ html.has-bg .tab-rail {
 
 /* 主窗口左侧栏与右侧内容共用窗口底色层：右侧 .detail 已垫这层，左侧栏不能再叠自己的 --bg-side，
    否则背景图上会压出一块更实的色板 */
-html.has-bg:not(.has-terrain-bg) .sidebar {
+html.has-bg .sidebar {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 

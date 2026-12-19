@@ -259,6 +259,7 @@ function scenarioSource(scenario, bgUrl, accountImagesUrl) {
     scenario.bg && bgUrl
       ? {
           settings_get_bg: {
+            mode: "Custom",
             source: BG,
             dataUrl: bgUrl,
             opacity: 100,

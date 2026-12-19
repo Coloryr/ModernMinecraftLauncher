@@ -357,6 +357,7 @@ export const scenarios = [
     label: "mml-settings",
     commands: base({
       settings_get_bg: {
+        mode: "Custom",
         source: "C:\\Users\\User\\Pictures\\bg.png",
         dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8z8Dwn4EIwESMolGFlCscVUiyQoYRrIBAYRg5CgEAPi0EAcHZ5fEAAAAASUVORK5CYII=",
         opacity: 100,
@@ -385,6 +386,7 @@ export const scenarios = [
     actions: [
       { eval: clickTab("界面"), after: 500 },
       { eval: "(() => { const el = [...document.querySelectorAll('.group-title')].find((x) => x.textContent.includes('背景图')); if (!el) return false; el.scrollIntoView({ block: 'start' }); return true; })()", after: 400 },
+      { eval: clickText("自定义背景图", "#set-bgImage"), after: 250 },
       { eval: setInput(".bg-url-input", "C:\\Users\\User\\Pictures\\bg.png"), after: 200 },
       { eval: clickText("加载"), after: 700 },
       { assert: "document.body.innerText.includes('复制背景图')", label: "弹窗询问是否复制" },
@@ -398,6 +400,7 @@ export const scenarios = [
     label: "mml-settings",
     commands: base({
       settings_get_bg: {
+        mode: "Custom",
         source: "bg/bg_source.png",
         dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR4nGP8z8Dwn4EIwESMolGFlCscVUiyQoYRrIBAYRg5CgEAPi0EAcHZ5fEAAAAASUVORK5CYII=",
         opacity: 100,
@@ -3505,4 +3508,3 @@ for (const id of BG_SOURCES) {
   if (!source) throw new Error("背景图场景缺少母场景: " + id);
   scenarios.push({ ...source, id: id + "-bg", bg: true });
 }
-

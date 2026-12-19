@@ -1,0 +1,15 @@
+[package]
+name = "mml-legacy"
+version = "0.1.0"
+edition = "2024"
+description = "Legacy official launcher .minecraft folder compatibility helpers"
+
+[dependencies]
+mml-game = { path = "../mml-game" }
+mml-names = { path = "../mml-names" }
+dirs.workspace = true
+uuid.workspace = true
+mml-base = { path = "../mml-base" }
+
+[dev-dependencies]
+mml-testutil = { path = "../mml-testutil" }

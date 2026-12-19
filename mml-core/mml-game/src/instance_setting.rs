@@ -97,6 +97,19 @@ impl InstanceSettingObj {
 
         self.dir = path_helper::replace_path_name(&self.name);
 
+        // 兼容模式强制版本隔离：新实例的游戏目录直接落在 .minecraft/versions/<dir>，
+        // 与 PCL / HMCL 共用同一份游戏数据；MML 的 game.json、备份等元数据仍在实例目录
+        if self.game_dir.is_none()
+            && let Some(root) = crate::launcher_path::legacy_game_root()
+        {
+            self.game_dir = Some(
+                root.join(names::VERSION_DIR)
+                    .join(&self.dir)
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+
         let dir = self.get_base_path();
         if dir.exists() {
             path_helper::move_to_trash(&dir)?
@@ -161,6 +174,7 @@ impl InstanceSettingObj {
             server_sources: self.server_sources.clone(),
             custom_loader: self.custom_loader.clone(),
             encoding: self.encoding,
+            game_dir: self.game_dir.clone(),
         }
     }
 

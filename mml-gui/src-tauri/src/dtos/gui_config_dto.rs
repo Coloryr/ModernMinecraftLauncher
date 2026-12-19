@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use mml_names::Lang;
 
 use crate::gui_config::{
-    CapeConfig, CapeDisplay, ClientConfig, CollectWindowConfig, CustomCssItemObj,
+    BgMode, CapeConfig, CapeDisplay, ClientConfig, CollectWindowConfig, CustomCssItemObj,
     CustomPageItemObj, ExperimentalConfig, GuiConfig, HeadConfig, HeadType, LaunchCheckConfig,
     LoginLockObj, MainWindowConfig, SidebarSide, SkinConfig, SkinDisplay, StartupPage, Theme,
     TopbarConfig, ViewMode, WindowMode,
@@ -446,8 +446,8 @@ pub struct ExperimentalConfigDto {
     pub uri_launch: bool,
     /// 在沙盒里启动实例
     pub sandbox_launch: bool,
-    /// 每个窗口用自己的地形切片图当背景
-    pub terrain_bg: bool,
+    /// .minecraft 文件夹兼容（尚未实现，预留配置）
+    pub minecraft_folder_compat: bool,
 }
 
 /// 启动前检查开关，wire 为 camelCase
@@ -494,12 +494,16 @@ pub struct GuiConfigDto {
     pub skin: SkinConfigDto,
     /// 披风显示设置：Cape2D / Cape3D / Elytra 与 3D 角度
     pub cape: CapeConfigDto,
-    /// 背景图来源，文件路径或网址，空串表示无背景图
+    /// 窗口背景来源：None / Terrain / Custom
+    pub bg_mode: BgMode,
+    /// .minecraft 兼容模式使用的目录（.minecraft 或包含它的启动器文件夹）；空串自动探测
+    pub mc_folder: String,
+    /// 背景图来源，文件路径或网址，空串表示无自定义背景图
     pub bg_source: String,
     /// 背景图不透明度，单位 %，取值 5–100
     pub bg_opacity: u32,
-    /// 背景图模糊，单位 px，取值 0–40
-    pub bg_blur: u32,
+    /// 背景图模糊，单位 px，取值 0–40，保留两位小数
+    pub bg_blur: f64,
     /// 背景图模式下的透明高斯模糊：叠在背景图上的表面用背景模糊代替单纯的半透明
     pub bg_frosted: bool,
     /// 背景图原始分辨率，单位 %，取值 10–100
@@ -598,7 +602,7 @@ impl From<GuiConfig> for GuiConfigDto {
                 resource_link: c.experimental.resource_link,
                 uri_launch: c.experimental.uri_launch,
                 sandbox_launch: c.experimental.sandbox_launch,
-                terrain_bg: c.experimental.terrain_bg,
+                minecraft_folder_compat: c.experimental.minecraft_folder_compat,
             },
             launch_check: LaunchCheckConfigDto {
                 check_loader: c.launch_check.check_loader,
@@ -615,6 +619,8 @@ impl From<GuiConfig> for GuiConfigDto {
                 pitch: c.cape.pitch,
                 yaw: c.cape.yaw,
             },
+            bg_mode: c.bg_mode.unwrap_or_default(),
+            mc_folder: c.mc_folder,
             bg_source: c.bg_source,
             bg_opacity: c.bg_opacity,
             bg_blur: c.bg_blur,
@@ -697,7 +703,8 @@ impl From<GuiConfigDto> for GuiConfig {
                 resource_link: d.experimental.resource_link,
                 uri_launch: d.experimental.uri_launch,
                 sandbox_launch: d.experimental.sandbox_launch,
-                terrain_bg: d.experimental.terrain_bg,
+                minecraft_folder_compat: d.experimental.minecraft_folder_compat,
+                legacy_terrain_bg: false,
             },
             launch_check: LaunchCheckConfig {
                 check_loader: d.launch_check.check_loader,
@@ -714,6 +721,8 @@ impl From<GuiConfigDto> for GuiConfig {
                 pitch: d.cape.pitch,
                 yaw: d.cape.yaw,
             },
+            bg_mode: Some(d.bg_mode),
+            mc_folder: d.mc_folder,
             bg_source: d.bg_source,
             bg_opacity: d.bg_opacity,
             bg_blur: d.bg_blur,

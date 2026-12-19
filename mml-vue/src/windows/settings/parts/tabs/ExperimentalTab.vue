@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// 设置窗口 · 实验性功能页：管理员启动与资源映射已接线；URI / 沙盒启动尚未实现，开关禁用。
+// 设置窗口 · 实验性功能页：管理员启动、资源映射与 .minecraft 文件夹兼容已接线；URI / 沙盒启动尚未实现，开关禁用。
 // 客户端设置被锁定时，开关同样隐藏，这一页只剩解锁入口。
 import { computed, onMounted } from "vue";
 import { t } from "../../../../lib/i18n";
 import { isSourceBuild } from "../../../../lib/buildInfo";
-import { terrainBgLoading } from "../../../../lib/appearance";
 import {
   attachMapping,
   mapping as mappingResources,
@@ -32,7 +31,7 @@ const emit = defineEmits<{
   (e: "unlock"): void;
 }>();
 
-const { client, experimental, applyExperimental } = props.settings;
+const { client, experimental, applyExperimental, mcFolder, pickMcFolder, clearMcFolder } = props.settings;
 
 /** 开关属于锁定范围：锁着且本次未解锁时整组隐藏，只留解锁入口 */
 const locked = computed(() => client.value.lockClient && !props.clientUnlocked);
@@ -96,13 +95,6 @@ const mapState = computed(() =>
       </div>
       <BaseSwitch v-model="experimental.resourceLink" @update:model-value="applyExperimental" />
     </div>
-    <div class="switch-row">
-      <div class="switch-text">
-        <span class="switch-label">{{ t("winSettings.terrainBg") }}</span>
-        <span class="switch-state">{{ terrainBgLoading ? t("winSettings.terrainBgPreparing") : t("winSettings.terrainBgDesc") }}</span>
-      </div>
-      <BaseSwitch v-model="experimental.terrainBg" @update:model-value="applyExperimental" />
-    </div>
     <template v-if="experimental.resourceLink">
       <div class="map-actions flex items-center flex-wrap gap-2">
         <BaseButton size="sm" variant="accent" :disabled="mappingResources" @click="startMapping">
@@ -119,6 +111,24 @@ const mapState = computed(() =>
         <span class="map-state text-meta text-dim">{{ mapProgressText }}</span>
       </div>
       <p class="field-desc">{{ t("winSettings.resourceLinkMapHint") }}</p>
+    </template>
+
+    <div class="switch-row">
+      <div class="switch-text">
+        <span class="switch-label">{{ t("winSettings.minecraftFolderCompat") }}</span>
+        <span class="switch-state">{{ t("winSettings.minecraftFolderCompatDesc") }}</span>
+      </div>
+      <BaseSwitch v-model="experimental.minecraftFolderCompat" @update:model-value="applyExperimental" />
+    </div>
+    <template v-if="experimental.minecraftFolderCompat">
+      <label class="field-label" for="set-mc-folder">{{ t("winSettings.minecraftFolderPath") }}</label>
+      <div class="path-row">
+        <input id="set-mc-folder" class="field-input flex-1 min-w-0" :value="mcFolder" readonly
+          :placeholder="t('winSettings.minecraftFolderAuto')" />
+        <BaseButton size="sm" @click="pickMcFolder">{{ t("winSettings.minecraftFolderPick") }}</BaseButton>
+        <BaseButton v-if="mcFolder" size="sm" @click="clearMcFolder">{{ t("winSettings.minecraftFolderClear") }}</BaseButton>
+      </div>
+      <p class="field-desc">{{ t("winSettings.minecraftFolderHint") }}</p>
     </template>
 
     <!-- 还没实现的开关：只在测试版露出，正式版不显示；保留配置字段等实现后直接接上 -->
@@ -152,4 +162,3 @@ const mapState = computed(() =>
     </div>
   </SettingsGroup>
 </template>
-

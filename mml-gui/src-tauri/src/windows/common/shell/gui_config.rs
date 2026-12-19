@@ -134,6 +134,7 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
             || old.bg_frosted != new_config.bg_frosted
             || old.bg_base_opacity != new_config.bg_base_opacity
             || old.bg_base_color != new_config.bg_base_color
+            || old.bg_mode != new_config.bg_mode
     };
     // 主题 / 强调色同理，而且它连 localStorage 都靠不住：多窗口模式下各窗口是不同 webview，
     // storage 事件在它们之间不发，只有设置窗口自己会变
@@ -164,8 +165,7 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
         != new_config.main_window.sidebar_side;
     let new_sidebar_side = new_config.main_window.sidebar_side;
     let locale_changed = crate::gui_config::get().locale != new_config.locale;
-    let terrain_bg_changed =
-        crate::gui_config::get().experimental.terrain_bg != new_config.experimental.terrain_bg;
+    let bg_mode_changed = crate::gui_config::get().bg_mode != new_config.bg_mode;
     let effect_before = crate::gui_config::get().client.window_effect;
     crate::gui_config::set(new_config);
     // 材质是建窗那一刻铺上去的：设置里换了就地重铺一遍，否则得等下次开窗才看得到
@@ -190,9 +190,8 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
     if bg_view_changed {
         crate::windows::settings::bg::emit_bg_change(&app);
     }
-    if terrain_bg_changed {
-        // 旧缓存可能还是贴图缺失时回退 jar 的图，重开时清掉；各窗口收到事件后会重取
-        crate::windows::common::terrain::clear_cache();
+    if bg_mode_changed {
+        // 模式切到地形 / 切离地形都通知各窗口重取或收起；缓存保留，来回切换不必重算
         emit_terrain_bg_change(&app);
     }
     if theme_changed {
@@ -224,7 +223,7 @@ fn emit_client_config_change(app: &AppHandle, config: crate::dtos::ClientConfigD
 
 /// 地形背景图开关变更事件，跨窗口同步
 ///
-/// 开关打开时各窗口会经 `settings_terrain_bg` 自动补齐客户端 jar 与贴图，再更新背景；
+/// 背景来源切到地形时各窗口会经 `settings_terrain_bg` 自动补齐客户端 jar 与贴图，再更新背景；
 /// 关掉时各窗口清掉自己的地形背景，回到用户设的背景图。
 ///
 /// - `app`: 应用句柄，广播用它

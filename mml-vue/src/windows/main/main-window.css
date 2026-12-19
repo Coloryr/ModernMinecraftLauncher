@@ -313,7 +313,7 @@ html:not(.has-bg.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
 
 /* 背景图 / 材质模式下右侧内容区垫一层底色，与设置窗口的 .tab-content 同一口径：
    小字与列表直接压在图上读不清。左侧栏自带 --bg-side，顶栏保持半透明 */
-html.has-bg:not(.has-terrain-bg) .detail {
+html.has-bg .detail {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 
@@ -323,8 +323,8 @@ html.has-material .detail {
 
 /* 列表模式的两种页面（实例列表 / 启动器主页）同样垫底色；自定义主页面是 iframe，
    底色交给页面自己，不在这里盖 —— 有的页面故意透出背景图 */
-html.has-bg:not(.has-terrain-bg) .list-mode,
-html.has-bg:not(.has-terrain-bg) .news-page {
+html.has-bg .list-mode,
+html.has-bg .news-page {
   background: color-mix(in srgb, var(--bg-base-color, var(--bg)) var(--bg-base-alpha, 100%), transparent);
 }
 

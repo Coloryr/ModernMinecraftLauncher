@@ -484,7 +484,8 @@ watch(
                   running: row.inst.running,
                 }" @mouseenter="activeIndex = start + index" @click="pick(row.inst)">
                   <!-- 实例图标：有自定义图就用它，没有就按加载器画草方块 / 加载器标志 -->
-                  <InstanceIcon :name="row.inst.name" :uuid="row.inst.uuid" :loader="row.inst.loader" :size="24" />
+                  <InstanceIcon :name="row.inst.name" :uuid="row.inst.uuid" :loader="row.inst.loader" :size="24"
+                    :running="!!row.inst.running" />
                   <span class="option-text">
                     <span class="option-name">{{ row.inst.name }}</span>
                     <span v-if="hasInstanceMeta(row.inst)" class="option-sub">

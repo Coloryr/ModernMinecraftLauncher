@@ -1824,7 +1824,7 @@ onBeforeUnmount(() => {
             class="stats-row grid h-12 grid-cols-[minmax(0,1fr)_88px_64px_104px_132px] items-center gap-4 px-4 text-body tabular-nums shadow-[inset_0_-1px_0_var(--border)]"
             :class="{ 'row-active': inst.uuid === selectedUuid }" role="row" @click="pickInstance(inst.uuid)">
             <div class="cell-inst inst-cell flex min-w-0 items-center gap-2.5 font-semibold" role="cell">
-              <InstanceIcon :name="inst.name" :uuid="inst.uuid" :size="30" />
+              <InstanceIcon :name="inst.name" :uuid="inst.uuid" :size="30" :running="inst.running" />
               <span class="inst-name overflow-hidden text-ellipsis whitespace-nowrap">{{ inst.name }}</span>
               <span v-if="inst.deleted" class="deleted-tag shrink-0 whitespace-nowrap rounded-pill border border-border px-1.5 py-0.5 text-caption font-semibold text-dim">{{ t("winStats.deleted") }}</span>
               <span v-else-if="inst.running" class="running-tag shrink-0 whitespace-nowrap rounded-pill border border-accent px-1.5 py-0.5 text-caption font-semibold text-accent">{{ t("winStats.running") }}</span>

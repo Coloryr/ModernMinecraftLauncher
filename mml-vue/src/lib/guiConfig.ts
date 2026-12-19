@@ -12,6 +12,8 @@ export type Theme = "Dark" | "Light" | "System";
 export type Locale = "zh_cn" | "en_us";
 /** 多窗口 / 单窗口 */
 export type WindowMode = "Multi" | "Single";
+/** 窗口背景来源：无 / 地形背景图 / 自定义背景图 */
+export type BgMode = "None" | "Terrain" | "Custom";
 /** 侧栏在左还是在右 */
 export type SidebarSide = "Left" | "Right";
 /** 实例列表显示模式：默认 list，用户改过后用用户的值 */
@@ -187,8 +189,8 @@ export interface ExperimentalConfig {
   uriLaunch: boolean;
   /** 在沙盒里启动实例 */
   sandboxLaunch: boolean;
-  /** 每个窗口用自己的地形切片图当背景 */
-  terrainBg: boolean;
+  /** .minecraft 文件夹兼容（尚未实现，预留配置） */
+  minecraftFolderCompat: boolean;
 }
 
 /** 一条已安装的自定义 CSS */
@@ -320,6 +322,10 @@ export interface GuiConfig {
   skin: SkinConfig;
   /** 披风显示设置：Cape2D / Cape3D / Elytra 与 3D 角度 */
   cape: CapeConfig;
+  /** 窗口背景来源：None / Terrain / Custom */
+  bgMode: BgMode;
+  /** .minecraft 兼容模式使用的目录（.minecraft 或包含它的 HMCL / PCL 文件夹）；空串自动探测 */
+  mcFolder: string;
   /** 背景图来源：文件路径或网址，空串表示无背景图 */
   bgSource: string;
   /** 背景图不透明度，单位 %，取值 5–100 */
@@ -407,6 +413,8 @@ export interface GuiConfigPatch {
   customAccent?: string;
   skin?: Partial<SkinConfig>;
   cape?: Partial<CapeConfig>;
+  bgMode?: BgMode;
+  mcFolder?: string;
   bgSource?: string;
   bgOpacity?: number;
   bgBlur?: number;
@@ -575,7 +583,7 @@ export function defaultConfig(): GuiConfig {
       resourceLink: false,
       uriLaunch: false,
       sandboxLaunch: false,
-      terrainBg: false,
+      minecraftFolderCompat: false,
     },
     launchCheck: {
       checkLoader: true,
@@ -595,6 +603,8 @@ export function defaultConfig(): GuiConfig {
       yaw: readNumber(KEYS.capeYaw, DEFAULT_CAPE_YAW),
     },
     bgSource: "",
+    bgMode: "None",
+    mcFolder: readString(KEYS.mcFolder),
     bgOpacity: readNumber(KEYS.bgOpacity, 100),
     bgBlur: readNumber(KEYS.bgBlur, 0),
     bgFrosted: readFlag(KEYS.bgFrosted, true),

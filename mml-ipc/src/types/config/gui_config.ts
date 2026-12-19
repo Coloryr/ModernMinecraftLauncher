@@ -4,6 +4,8 @@ export type Theme = "System" | "Light" | "Dark";
 
 export type WindowMode = "Multi" | "Single";
 
+export type BgMode = "None" | "Terrain" | "Custom";
+
 export type SidebarSide = "Left" | "Right";
 
 export type ViewMode = "list" | "group";

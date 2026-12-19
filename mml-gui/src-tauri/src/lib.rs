@@ -250,6 +250,18 @@ pub fn run() {
                     std::thread::spawn(move || notify::register_notification_identity(&identity));
                     windows::upgrade::run(handle.clone()).await;
                 }
+                // 兼容模式：把外部 .minecraft/versions 同步成 MML 实例元数据，
+                // 游戏数据通过 GameDir 直接落到各自 versions/<id>，不复制也不迁移
+                let cfg = gui_config::get();
+                if cfg.experimental.minecraft_folder_compat {
+                    let root = mml_legacy::resolve_root(&cfg.mc_folder)
+                        .or_else(mml_legacy::detect_root)
+                        .unwrap_or_else(|| {
+                            mml_base::get_base_dir().join(mml_names::names::GAME_DIR)
+                        });
+                    let instances = mml_game::launcher_path::instance_path::get_instance_dir();
+                    let _ = mml_legacy::sync_instances(&root, &instances);
+                }
                 match mml_core::load() {
                     Ok(()) => {
                         // 统计要在实例表加载完之后读：read() 会拿当前实例刷新名字快照

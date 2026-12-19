@@ -84,8 +84,11 @@ impl InstanceSettingObj {
     ///
     /// # 返回值
     ///
-    /// 实例目录下的绝对路径，不检查是否存在
+    /// 实例目录下的绝对路径，不检查是否存在；兼容模式设置了外部游戏目录时直接返回该目录
     pub fn get_game_path(&self) -> PathBuf {
+        if let Some(dir) = self.game_dir.as_deref().filter(|dir| !dir.is_empty()) {
+            return PathBuf::from(dir);
+        }
         BASE_DIR
             .get()
             .unwrap()
@@ -99,12 +102,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_screenshots_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_SCREENSHOTS_DIR)
+        self.get_game_path().join(names::GAME_SCREENSHOTS_DIR)
     }
 
     /// 获取资源包路径
@@ -113,12 +111,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_resourcepacks_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_RESOURCEPACKS_DIR)
+        self.get_game_path().join(names::GAME_RESOURCEPACKS_DIR)
     }
 
     /// 获取光影包路径
@@ -127,12 +120,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_shaderpacks_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_SHADERPACKS_DIR)
+        self.get_game_path().join(names::GAME_SHADERPACKS_DIR)
     }
 
     /// 获取模组路径
@@ -141,12 +129,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_mods_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_MODS_DIR)
+        self.get_game_path().join(names::GAME_MODS_DIR)
     }
 
     /// 获取存档路径
@@ -155,12 +138,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_saves_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_SAVES_DIR)
+        self.get_game_path().join(names::GAME_SAVES_DIR)
     }
 
     /// 获取结构文件路径
@@ -169,12 +147,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_schematics_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_SCHEMATICS_DIR)
+        self.get_game_path().join(names::GAME_SCHEMATICS_DIR)
     }
 
     /// 获取配置文件路径
@@ -183,12 +156,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_config_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_CONFIG_DIR)
+        self.get_game_path().join(names::GAME_CONFIG_DIR)
     }
 
     /// 获取日志路径
@@ -197,12 +165,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_logs_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_LOGS_DIR)
+        self.get_game_path().join(names::GAME_LOGS_DIR)
     }
 
     /// 获取崩溃日志路径
@@ -211,12 +174,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_crash_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_CRASH_DIR)
+        self.get_game_path().join(names::GAME_CRASH_DIR)
     }
 
     /// kubejs路径
@@ -225,12 +183,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_kubejs_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::KUBEJS_DIR)
+        self.get_game_path().join(names::KUBEJS_DIR)
     }
 
     /// local路径
@@ -239,12 +192,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_local_path(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::LOCAL_DIR)
+        self.get_game_path().join(names::LOCAL_DIR)
     }
 
     /// 获取储存文件

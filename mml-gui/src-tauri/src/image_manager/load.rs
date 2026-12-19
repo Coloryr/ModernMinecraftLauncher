@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use mml_sys::path_helper;
 
-use super::INSTANCE_IMAGE;
+use super::{INSTANCE_IMAGE, InstanceImageKey};
 use super::respond::{
     IconBytes, decode_as_png, read_as_png, send_bad, send_icon, send_png, sniff_mime,
 };
@@ -20,6 +20,7 @@ use super::respond::{
 ///
 /// 图标与「方块 ID」二选一，见 `InstanceSettingObj::get_icon_file`：
 /// 设了方块 ID 就按 ID 现渲染，方块贴图未渲染完时拿不到图，返回占位失败；
+/// 实例启动中或运行中时，有第二种形态的方块换成第二种形态的图标；
 /// 否则读 `icon.png`，上传的自定义图片与老实例都走这条。
 ///
 /// - `uri`: 协议路径片段，第 1 段是路由名 `instance`，第 2 段是实例 uuid
@@ -33,7 +34,14 @@ pub(super) fn load_instance_image(uri: &[&str], res: UriSchemeResponder) {
         send_bad(res);
         return;
     };
-    let image = INSTANCE_IMAGE.read().unwrap().get(&uuid).cloned();
+    // 启动中与运行中的界面把实例算作运行态，图标缓存也按这个口径分开存
+    let running = mml_game::is_running(&uuid)
+        || crate::windows::main::launch_gate::is_starting(uuid);
+    let image = INSTANCE_IMAGE
+        .read()
+        .unwrap()
+        .get(&InstanceImageKey { uuid, running })
+        .cloned();
     if let Some(data) = image {
         send_png(res, data);
         return;
@@ -54,9 +62,20 @@ pub(super) fn load_instance_image(uri: &[&str], res: UriSchemeResponder) {
     };
     if let Some(id) = block_id {
         // 设了 2D 面就取那个面的平面贴图，文件缺失时回落到 3D 图标
-        let file = block_face
-            .as_deref()
-            .and_then(|face| mml_tex_draw::get_block_path_2d_face(&id, face))
+        // 启动中或运行中时先试方块的第二形态；对应的图还没渲染出来就继续走原形态
+        let alternate = if running {
+            mml_tex_draw::block_special_form(&id)
+                .and_then(|form| mml_tex_draw::get_block_path_form(&id, form))
+                .filter(|file| file.is_file())
+        } else {
+            None
+        };
+        let file = alternate
+            .or_else(|| {
+                block_face
+                    .as_deref()
+                    .and_then(|face| mml_tex_draw::get_block_path_2d_face(&id, face))
+            })
             .or_else(|| mml_tex_draw::get_block_path(&id))
             .or_else(|| mml_tex_draw::get_item_path(&id));
         let Some(file) = file else {
@@ -68,7 +87,7 @@ pub(super) fn load_instance_image(uri: &[&str], res: UriSchemeResponder) {
             send_bad(res);
             return;
         };
-        cache_and_send(uuid, image, res);
+        cache_and_send(uuid, running, image, res);
         return;
     }
 
@@ -96,16 +115,25 @@ pub(super) fn load_instance_image(uri: &[&str], res: UriSchemeResponder) {
         return;
     };
 
-    cache_and_send(uuid, image, res);
+    cache_and_send(uuid, running, image, res);
 }
 
 /// 把实例图标写进内存缓存并回给请求方
 ///
 /// - `uuid`: 实例 uuid
+/// - `running`: 是否按启动中或运行中的状态取图
 /// - `image`: 已解码的 PNG 字节
 /// - `res`: 响应回写句柄
-pub(super) fn cache_and_send(uuid: Uuid, image: Vec<u8>, res: UriSchemeResponder) {
-    INSTANCE_IMAGE.write().unwrap().insert(uuid, image.clone());
+pub(super) fn cache_and_send(
+    uuid: Uuid,
+    running: bool,
+    image: Vec<u8>,
+    res: UriSchemeResponder,
+) {
+    INSTANCE_IMAGE
+        .write()
+        .unwrap()
+        .insert(InstanceImageKey { uuid, running }, image.clone());
     send_png(res, image);
 }
 

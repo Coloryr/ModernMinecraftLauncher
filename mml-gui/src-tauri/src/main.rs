@@ -88,6 +88,16 @@ fn main() {
     block_groups::init(&obj.path);
     mml_gui_lib::integrations::init(&obj.path);
 
+    // .minecraft 文件夹兼容：游戏文件（libraries / assets / versions）与实例游戏数据
+    // 全部指向同一份 .minecraft，PCL / HMCL 切回来仍使用相同的运行库与隔离目录
+    let gui_cfg = gui_config::get();
+    if gui_cfg.experimental.minecraft_folder_compat {
+        let root = mml_legacy::resolve_root(&gui_cfg.mc_folder)
+            .or_else(mml_legacy::detect_root)
+            .unwrap_or_else(|| obj.path.join(names::GAME_DIR));
+        mml_game::launcher_path::set_legacy_game_root(Some(root));
+    }
+
     // 手柄配置放在运行目录，内核初始化后日志才可用
     let run_path = obj.path.clone();
     if let Err(e) = mml_core::init(obj) {

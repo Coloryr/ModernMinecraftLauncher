@@ -5,7 +5,13 @@
 // 只是显示在这一页。这里只负责排版与分组（SettingsGroup）。
 import { computed, onMounted } from "vue";
 import { t } from "../../../../lib/i18n";
-import { BASE_COLORS } from "../../../../lib/appearance";
+import {
+  BASE_COLORS,
+  bgMode,
+  setBgMode,
+  terrainBgLoading,
+} from "../../../../lib/appearance";
+import type { BgMode } from "../../../../lib/guiConfig";
 import { detectOs } from "../../../../lib/titlebar";
 import { fontStack } from "../../../../lib/fonts";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
@@ -89,6 +95,18 @@ const supportsMaterial = detectOs() === "windows";
 const baseColorCustom = computed(
   () => !!bgBaseColor.value && !BASE_COLORS.some((c) => c.color === bgBaseColor.value),
 );
+
+/** 背景来源的三个选项：无 / 地形背景图 / 自定义背景图 */
+const bgModeOptions = computed(() => [
+  { value: "None", label: t("winSettings.bgModeNone") },
+  { value: "Terrain", label: t("winSettings.bgModeTerrain") },
+  { value: "Custom", label: t("winSettings.bgModeCustom") },
+]);
+
+/** 切换窗口背景来源：由 appearance 落盘并通知各窗口切换显示 */
+function onBgModeChange(v: string) {
+  setBgMode(v as BgMode);
+}
 
 /**
  * 点预设色块：选中即生效，点已选中的不重复写配置
@@ -209,8 +227,8 @@ function pageFileCount(id: string): number {
     </div>
 
     <!-- 窗口底色：内容区垫在背景图上的那层底。颜色只有亮灰 / 暗灰 / 黑 / 白与自定义，
-         默认亮灰；不透明度在同一块里调。没有背景图时这层底不渲染，整块不显示 -->
-    <template v-if="bgImage">
+         亮灰 / 暗灰随主题自动切换；不透明度在同一块里调。未选任何背景来源时不渲染 -->
+    <template v-if="bgMode !== 'None'">
       <span class="field-label">{{ t("winSettings.bgBaseColor") }}</span>
       <p class="field-desc">{{ t("winSettings.bgBaseColorHint") }}</p>
       <div class="accent-list flex flex-wrap gap-3">
@@ -253,25 +271,34 @@ function pageFileCount(id: string): number {
 
   <SettingsGroup v-if="!locked" id="bgImage" title-key="winSettings.bgImage" :flash="flashGroup === 'bgImage'">
     <p class="field-desc">{{ t("winSettings.bgImageDesc") }}</p>
-    <div class="bg-buttons flex items-stretch gap-2.5">
-      <!-- 图片地址：本地文件路径或网址 -->
-      <input v-model="bgSourceInput" class="field-input bg-url-input flex-1 min-w-0"
-        :placeholder="t('winSettings.bgUrlPlaceholder')" :aria-label="t('winSettings.bgImage')"
-        spellcheck="false" autocomplete="off" @keydown.enter="loadBgSource" />
-      <BaseButton size="sm" variant="accent" :disabled="bgLoading" @click="loadBgSource">
-        {{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgLoad") }}
-      </BaseButton>
-      <BaseButton v-if="bgImage" size="sm" variant="danger" :disabled="bgLoading" @click="setBgImage('')">
-        {{ t("winSettings.bgClear") }}
-      </BaseButton>
-      <BaseButton size="sm" variant="accent" :disabled="bgLoading" @click="pickBgImage">{{ t("winSettings.bgPick") }}
-      </BaseButton>
-    </div>
-    <input :ref="(el) => (bgFileInput = el as HTMLInputElement | null)" class="bg-file hidden" type="file"
-      accept="image/*"
-      @change="onBgFile" />
+    <span class="field-label">{{ t("winSettings.bgMode") }}</span>
+    <SegmentedTabs :model-value="bgMode" :options="bgModeOptions" @update:model-value="onBgModeChange" />
+    <p v-if="bgMode === 'Terrain'" class="field-desc">
+      {{ terrainBgLoading ? t("winSettings.terrainBgPreparing") : t("winSettings.terrainBgDesc") }}
+    </p>
 
-    <template v-if="bgImage">
+    <!-- 自定义背景图：来源输入、选择 / 清除图片；选「无」或地形时保留已导入的图，切回来直接恢复 -->
+    <template v-if="bgMode === 'Custom'">
+      <div class="bg-buttons flex items-stretch gap-2.5">
+        <!-- 图片地址：本地文件路径或网址 -->
+        <input v-model="bgSourceInput" class="field-input bg-url-input flex-1 min-w-0"
+          :placeholder="t('winSettings.bgUrlPlaceholder')" :aria-label="t('winSettings.bgImage')"
+          spellcheck="false" autocomplete="off" @keydown.enter="loadBgSource" />
+        <BaseButton size="sm" variant="accent" :disabled="bgLoading" @click="loadBgSource">
+          {{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgLoad") }}
+        </BaseButton>
+        <BaseButton v-if="bgImage" size="sm" variant="danger" :disabled="bgLoading" @click="setBgImage('')">
+          {{ t("winSettings.bgClear") }}
+        </BaseButton>
+        <BaseButton size="sm" variant="accent" :disabled="bgLoading" @click="pickBgImage">{{ t("winSettings.bgPick") }}
+        </BaseButton>
+      </div>
+      <input :ref="(el) => (bgFileInput = el as HTMLInputElement | null)" class="bg-file hidden" type="file"
+        accept="image/*"
+        @change="onBgFile" />
+    </template>
+
+    <template v-if="bgMode === 'Terrain' || (bgMode === 'Custom' && bgImage)">
       <div class="range-row row-card is-plain flex items-center gap-3">
         <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgOpacity") }}</span>
         <input class="range" type="range" min="5" max="100" :value="bgOpacity"
@@ -281,25 +308,27 @@ function pageFileCount(id: string): number {
       </div>
       <div class="range-row row-card is-plain flex items-center gap-3">
         <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgBlur") }}</span>
-        <input class="range" type="range" min="0" max="40" :value="bgBlur"
+        <input class="range" type="range" min="0" max="40" step="0.01" :value="bgBlur"
           :aria-label="t('winSettings.bgBlur')"
           @input="setBgBlur(Number(($event.target as HTMLInputElement).value))" />
-        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBlur }}px</span>
+        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgBlur.toFixed(2) }}px</span>
       </div>
-      <!-- 原始大小：后端把图片分辨率缩放到原图的百分之多少；点「应用」才生效，
-           且只改分辨率，不改变图在窗口里的显示大小 -->
-      <div class="range-row row-card is-plain flex items-center gap-3">
-        <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgNativeSize") }}</span>
-        <input class="range" type="range" min="10" max="100" :value="bgSizeDraft"
-          :aria-label="t('winSettings.bgNativeSize')"
-          @input="bgSizeDraft = Number(($event.target as HTMLInputElement).value)" />
-        <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgSizeDraft }}%</span>
-        <!-- 行内文字按钮：标准按钮 32px 会把这一行撑高，三条滑杆的 4px 行距就乱了 -->
-        <button type="button"
-          class="range-apply shrink-0 h-5 px-0.5 border-0 bg-transparent text-accent text-body [font-family:inherit] cursor-pointer transition-[color] duration-[120ms]"
-          :disabled="bgLoading || bgSizeDraft === bgNativeSize"
-          @click="applyBgSize">{{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgApply") }}</button>
-      </div>
+      <template v-if="bgMode === 'Custom' && bgImage">
+        <!-- 原始大小：后端把图片分辨率缩放到原图的百分之多少；点「应用」才生效，
+             且只改分辨率，不改变图在窗口里的显示大小 -->
+        <div class="range-row row-card is-plain flex items-center gap-3">
+          <span class="range-label w-[72px] shrink-0 text-body text-dim">{{ t("winSettings.bgNativeSize") }}</span>
+          <input class="range" type="range" min="10" max="100" :value="bgSizeDraft"
+            :aria-label="t('winSettings.bgNativeSize')"
+            @input="bgSizeDraft = Number(($event.target as HTMLInputElement).value)" />
+          <span class="range-value w-[52px] shrink-0 text-right text-[12px] [font-variant-numeric:tabular-nums] text-dim">{{ bgSizeDraft }}%</span>
+          <!-- 行内文字按钮：标准按钮 32px 会把这一行撑高，三条滑杆的 4px 行距就乱了 -->
+          <button type="button"
+            class="range-apply shrink-0 h-5 px-0.5 border-0 bg-transparent text-accent text-body [font-family:inherit] cursor-pointer transition-[color] duration-[120ms]"
+            :disabled="bgLoading || bgSizeDraft === bgNativeSize"
+            @click="applyBgSize">{{ bgLoading ? t("winSettings.bgLoading") : t("winSettings.bgApply") }}</button>
+        </div>
+      </template>
     </template>
   </SettingsGroup>
 

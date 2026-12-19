@@ -23,8 +23,10 @@ const props = withDefaults(
     loader?: string;
     /** 图标边长，单位 px */
     size?: number;
+    /** 是否处于启动中或运行中；切换时按运行态重新取方块图标的第二形态 */
+    running?: boolean;
   }>(),
-  { loader: "", size: 48 },
+  { loader: "", size: 48, running: false },
 );
 
 /** 容器尺寸与圆角；底色交给占位图 / 真图，自己不再铺渐变 */
@@ -44,8 +46,11 @@ const loaded = ref(loadedIconUuids.has(props.uuid));
 /** 缓存破坏参数（图标被更换后刷新） */
 const ver = ref(0);
 
+// 运行态切换也换 URL：后端按启动 / 运行状态挑第二种形态，浏览器的旧图缓存才会失效
 const url = computed(() =>
-  base.value ? base.value + "/instance/" + props.uuid + "?v=" + ver.value : "",
+  base.value
+    ? base.value + "/instance/" + props.uuid + "?v=" + ver.value + (props.running ? "&run=1" : "")
+    : "",
 );
 
 /** 当前实际给 <img> 的地址：优先用缓存下来的 Blob URL */
@@ -118,7 +123,7 @@ onUnmounted(() => {
 })();
 
 watch(
-  () => props.uuid,
+  [() => props.uuid, () => props.running],
   () => {
     failed.value = false;
     loaded.value = loadedIconUuids.has(props.uuid);

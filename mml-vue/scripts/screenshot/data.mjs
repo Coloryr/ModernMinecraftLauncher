@@ -107,6 +107,7 @@ export const baseConfig = {
   font: "",
   skin: { display: "Skin2DB", pitch: 15, yaw: 45 },
   cape: { display: "Cape2D", pitch: 0, yaw: 30 },
+  bgMode: "None",
   bgSource: "",
   bgOpacity: 100,
   bgBlur: 0,
@@ -1306,7 +1307,7 @@ export function commonCommands(extra = {}) {
       mods: [],
     },
     main_get_custom_json: [],
-    settings_get_bg: { source: "", dataUrl: "", opacity: 100, blur: 0, frosted: true, nativeSize: 0 },
+    settings_get_bg: { mode: "None", source: "", dataUrl: "", opacity: 100, blur: 0, frosted: true, nativeSize: 0 },
     // 云服务器测速与联机大厅背景：都在 App 级组件上，每个窗口挂载时就会问
     settings_cloud_servers: [],
     lobby_frp_keys: { natfrp: "", openfrp: "" },

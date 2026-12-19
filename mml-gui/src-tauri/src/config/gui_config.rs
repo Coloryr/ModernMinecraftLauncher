@@ -39,6 +39,18 @@ pub enum WindowMode {
     Single,
 }
 
+/// 窗口背景来源：无 / 地形背景图 / 自定义背景图；serde 按变体名序列化，与前端同名
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum BgMode {
+    /// 不显示背景图
+    #[default]
+    None,
+    /// 实验性现算地形背景图
+    Terrain,
+    /// 用户设置的本地或网址背景图
+    Custom,
+}
+
 /// 侧栏位置
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum SidebarSide {
@@ -432,7 +444,7 @@ impl Default for ClientConfig {
 
 /// 实验性功能开关
 ///
-/// `launcher_admin`、`instance_admin`、`resource_link` 与 `terrain_bg` 已接线；
+/// `launcher_admin`、`instance_admin` 与 `resource_link` 已接线；
 /// `uri_launch` 与 `sandbox_launch` 目前只保存用户的选择，生效要等各自的实现落地。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
@@ -447,8 +459,11 @@ pub struct ExperimentalConfig {
     pub uri_launch: bool,
     /// 在沙盒里启动实例
     pub sandbox_launch: bool,
-    /// 每个窗口用自己的地形切片图当背景
-    pub terrain_bg: bool,
+    /// .minecraft 文件夹兼容（尚未实现，预留配置）
+    pub minecraft_folder_compat: bool,
+    /// 旧版地形背景开关，仅用于读取旧配置迁移到 `bg_mode`，不再序列化或暴露给前端
+    #[serde(default, rename = "TerrainBg", skip_serializing)]
+    pub legacy_terrain_bg: bool,
 }
 
 /// 启动前检查开关
@@ -505,12 +520,16 @@ pub struct GuiConfig {
     pub skin: SkinConfig,
     /// 披风显示设置：Cape2D / Cape3D / Elytra 与 3D 角度
     pub cape: CapeConfig,
-    /// 背景图来源：文件路径或网址，空串表示无背景图
+    /// 背景来源：None / Terrain / Custom；None 仅兼容旧配置缺字段，init 时迁移成 Some
+    pub bg_mode: Option<BgMode>,
+    /// .minecraft 兼容模式使用的 .minecraft 目录或包含它的 HMCL / PCL 文件夹；空串表示自动探测
+    pub mc_folder: String,
+    /// 背景图来源：文件路径或网址，空串表示无自定义背景图
     pub bg_source: String,
     /// 背景图不透明度，单位百分比，取值 5 到 100
     pub bg_opacity: u32,
-    /// 背景图模糊半径，单位像素，取值 0 到 40
-    pub bg_blur: u32,
+    /// 背景图模糊半径，单位像素，取值 0 到 40，保留两位小数
+    pub bg_blur: f64,
     /// 背景图模式下的透明高斯模糊：叠在背景图上的表面用背景模糊代替单纯的半透明
     pub bg_frosted: bool,
     /// 背景图原始分辨率，单位百分比，取值 10 到 100；后端按此把源图缩放后落盘
@@ -545,9 +564,11 @@ impl Default for GuiConfig {
             font: String::new(),
             skin: Default::default(),
             cape: Default::default(),
+            bg_mode: Some(BgMode::None),
+            mc_folder: String::new(),
             bg_source: String::new(),
             bg_opacity: 100,
-            bg_blur: 0,
+            bg_blur: 0.0,
             bg_frosted: true,
             bg_native_size: 100,
             bg_base_opacity: 100,
@@ -615,6 +636,7 @@ pub fn init<P: AsRef<Path>>(path: P) {
         config
     };
     normalize_window_effect(&mut config);
+    normalize_bg_mode(&mut config);
     mml_link::set_enabled(config.experimental.resource_link);
     let _ = CONFIG.set(Arc::new(RwLock::new(config)));
 }
@@ -632,6 +654,23 @@ fn normalize_window_effect(config: &mut GuiConfig) {
         _ => "none",
     }
     .to_string();
+}
+
+/// 把旧配置里没有 BgMode 的情况迁移成明确模式
+///
+/// 旧版同时开着地形开关并留有自定义图时，界面实际显示的是自定义图（与当前优先级一致），迁成 Custom；
+/// 只开地形迁成 Terrain，两者都没有迁成 None；已有显式模式（含显式 None）原样保留。
+fn normalize_bg_mode(config: &mut GuiConfig) {
+    if config.bg_mode.is_some() {
+        return;
+    }
+    config.bg_mode = Some(if !config.bg_source.is_empty() {
+        BgMode::Custom
+    } else if config.experimental.legacy_terrain_bg {
+        BgMode::Terrain
+    } else {
+        BgMode::None
+    });
 }
 
 /// 系统语言：首次启动没有配置文件时按它选界面语言

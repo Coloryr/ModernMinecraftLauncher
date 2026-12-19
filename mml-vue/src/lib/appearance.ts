@@ -8,11 +8,12 @@ import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "./util";
 import { commands } from "./bindings";
 import type { ClientConfigDto } from "./bindings";
-import { loadGuiConfig, saveGuiConfig } from "./guiConfig";
+import { loadGuiConfig, saveGuiConfig, type BgMode } from "./guiConfig";
 import { KEYS, readFlag, readNumber, readString, writeFlag, writeString } from "./storage";
 import { BgChange, ClientConfigChange } from "./listens";
 import { t } from "./i18n";
 import { showError } from "./errorDialog";
+import { resolvedTheme, theme } from "./theme";
 
 
 // ---------------- 动画 ----------------
@@ -51,6 +52,9 @@ export const bgImage = ref(readString(KEYS.bgImage));
 /** 背景图来源：文件路径或网址，空串 = 无；与 gui_config.json 的 bgSource 一致 */
 export const bgSource = ref("");
 
+/** 窗口背景来源：None / Terrain / Custom，由 gui_config.json 的 bgMode 持久化 */
+export const bgMode = ref<BgMode>("None");
+
 /** 背景图层不透明度，单位 %：默认 100 即完整显示，越高图越显 */
 export const bgOpacity = ref(readNumber(KEYS.bgOpacity, 100));
 
@@ -66,8 +70,11 @@ export const bgNativeSize = ref(100);
 /** 窗口底色不透明度，单位 %：背景图模式下内容区垫的那层底，100 完全盖住图、0 不垫 */
 export const bgBaseOpacity = ref(readNumber(KEYS.bgBaseOpacity, 100));
 
-/** 窗口底色的默认值：亮灰，与之前用主题背景色时的亮色外观一致 */
+/** 亮色主题的默认窗口底色：亮灰，与之前用主题背景色时的亮色外观一致 */
 export const DEFAULT_BG_BASE_COLOR = "#eef1f5";
+
+/** 暗色主题的默认窗口底色：暗灰 */
+const DARK_BG_BASE_COLOR = "#22262e";
 
 /**
  * 亮灰 / 暗灰自带的不透明度
@@ -92,32 +99,58 @@ export interface BaseColorPreset {
 /** 窗口底色预设：亮灰 / 暗灰 / 黑 / 白，自定义另走取色器 */
 export const BASE_COLORS: BaseColorPreset[] = [
   { id: "lightGray", color: DEFAULT_BG_BASE_COLOR, alpha: GRAY_BASE_ALPHA, check: "#1d2229" },
-  { id: "darkGray", color: "#22262e", alpha: GRAY_BASE_ALPHA, check: "#fff" },
+  { id: "darkGray", color: DARK_BG_BASE_COLOR, alpha: GRAY_BASE_ALPHA, check: "#fff" },
   { id: "black", color: "#000000", alpha: 1, check: "#fff" },
   { id: "white", color: "#ffffff", alpha: 1, check: "#1d2229" },
 ];
 
 /**
- * 把任意值规范成窗口底色
+ * 是否为合法的 `#rrggbb` 显式窗口底色
  *
- * - `v`: 待规范的原始值
+ * - `v`: 配置或控件给的原值
  *
  * # 返回值
  *
- * 合法 `#rrggbb` 原样返回，其余（含空串）一律回落默认的亮灰
+ * 合法色值的小写形态；空串、非法值返回空串，表示跟随主题默认
  */
-function normalizeBaseColor(v: string): string {
-  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : DEFAULT_BG_BASE_COLOR;
+function normalizeExplicitBaseColor(v: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : "";
 }
 
-/** 窗口底色的颜色，`#rrggbb`；没设过时是默认的亮灰 */
-export const bgBaseColor = ref(normalizeBaseColor(readString(KEYS.bgBaseColor)));
+/** 亮灰 / 暗灰是随主题自动切换的一对默认底色，不记为手动选色 */
+function isThemeGray(color: string): boolean {
+  return color === DEFAULT_BG_BASE_COLOR || color === DARK_BG_BASE_COLOR;
+}
+
+/** 解析配置存储的选色：灰度预设（含旧版本存下的）统一归为跟随主题，黑 / 白 / 自定义保持手动固定 */
+function normalizeBaseColorPreference(v: string): string {
+  const color = normalizeExplicitBaseColor(v);
+  return isThemeGray(color) ? "" : color;
+}
+
+/** 当前主题下的默认窗口底色：亮色亮灰、暗色暗灰 */
+function defaultBaseColor(): string {
+  return resolvedTheme() === "Dark" ? DARK_BG_BASE_COLOR : DEFAULT_BG_BASE_COLOR;
+}
+
+/** 把配置原值解析成实际底色：显式选色优先，空串 / 非法值跟随主题默认 */
+function resolveBaseColor(v: string): string {
+  return normalizeBaseColorPreference(v) || defaultBaseColor();
+}
+
+/** 用户手动固定为黑 / 白 / 自定义的窗口底色；空串表示跟随主题自动切换灰度 */
+const explicitBaseColor = ref(normalizeBaseColorPreference(readString(KEYS.bgBaseColor)));
+
+/** 当前实际生效的窗口底色 `#rrggbb`；界面用它高亮选中的色块 */
+export const bgBaseColor = ref(resolveBaseColor(explicitBaseColor.value));
 
 /** 后端正在加载 / 处理背景图（加载提示与按钮禁用用） */
 export const bgLoading = ref(false);
 
 /** 后端返回的背景图状态 */
 interface BgInfo {
+  /** 当前背景来源：None / Terrain / Custom */
+  mode: BgMode;
   /** 来源：文件路径或网址，空串表示无 */
   source: string;
   /** 处理后的 dataURL，空串表示无 */
@@ -132,12 +165,13 @@ interface BgInfo {
   nativeSize: number;
   /** 窗口底色不透明度，单位 % */
   baseOpacity: number;
-  /** 窗口底色的颜色，`#rrggbb`；后端空串表示没设过，按默认的亮灰 */
+  /** 窗口底色的颜色，`#rrggbb`；空串表示没设过，按当前主题默认 */
   baseColor: string;
 }
 
 /** 用后端返回的信息更新本地状态，restoreBg 与 bg-change 共用 */
 function applyBgInfo(info: BgInfo) {
+  bgMode.value = normalizeBgMode(info.mode);
   bgSource.value = info.source;
   bgImage.value = info.dataUrl;
   bgOpacity.value = info.opacity;
@@ -147,9 +181,8 @@ function applyBgInfo(info: BgInfo) {
   // 旧后端没有这个字段：缺省按全不透明，与加入它之前的外观一致
   bgBaseOpacity.value = Number.isFinite(info.baseOpacity) ? info.baseOpacity : 100;
   applyBgBaseOpacity(bgBaseOpacity.value);
-  // 旧后端没有这个字段：缺省按默认的亮灰，与加入它之前的外观一致
-  bgBaseColor.value = normalizeBaseColor(typeof info.baseColor === "string" ? info.baseColor : "");
-  applyBgBaseColor(bgBaseColor.value);
+  // 旧后端没有这个字段：缺省空串，按当前主题默认色
+  applyBgBaseColor(typeof info.baseColor === "string" ? info.baseColor : "");
   // 缓存一份 dataURL：下次启动挂载时立即有背景，不闪底色。
   // dataURL 很大，配额写满时会静默失败，仅当次会话生效，见 storage.writeRaw
   writeString(KEYS.bgImage, info.dataUrl);
@@ -183,9 +216,11 @@ export async function setBgImage(v: string) {
   if (v) {
     // 直接给 dataURL（浏览器回退路径）
     bgImage.value = v;
+    bgMode.value = "Custom";
     writeString(KEYS.bgImage, v);
     return;
   }
+  bgMode.value = "None";
   clearLocalBg();
   if (isTauri()) {
     try {
@@ -219,6 +254,7 @@ export async function setBgImageFromOriginal(source: string): Promise<boolean> {
     const dataUrl = await commands.settings.setBg(source, bgNativeSize.value);
     bgSource.value = source;
     bgImage.value = dataUrl;
+    bgMode.value = "Custom";
     // 与 applyBgInfo 一样缓存一份：下次启动首帧就有背景，不用等后端
     writeString(KEYS.bgImage, dataUrl);
     return true;
@@ -318,12 +354,15 @@ export function setBgBaseOpacity(v: number) {
 }
 
 /**
- * 把窗口底色的颜色落到 CSS 变量上
+ * 把窗口底色落到 CSS 变量与界面状态上
  *
- * - `v`: `#rrggbb`；空串或非法值按默认的亮灰
+ * - `v`: 手动固定色（黑 / 白 / 自定义）；空串、非法值或亮灰 / 暗灰都按当前主题自动（亮色亮灰 / 暗色暗灰）
  */
 export function applyBgBaseColor(v: string) {
-  const color = normalizeBaseColor(v);
+  const explicit = normalizeBaseColorPreference(v);
+  explicitBaseColor.value = explicit;
+  const color = explicit || defaultBaseColor();
+  bgBaseColor.value = color;
   // 灰底色自带一点透：交给 color-mix 与滑杆值相乘，滑杆拉满也还是半透
   const preset = BASE_COLORS.find((c) => c.color === color);
   document.documentElement.style.setProperty(
@@ -350,11 +389,10 @@ function rgbaOf(hex: string, alpha: number): string {
 /**
  * 设置窗口底色的颜色
  *
- * - `v`: `#rrggbb`；空串或非法值按默认的亮灰
+ * - `v`: 黑 / 白 / 自定义记为手动固定；空串、非法值或亮灰 / 暗灰恢复跟随主题
  */
 export function setBgBaseColor(v: string) {
-  const value = normalizeBaseColor(v);
-  bgBaseColor.value = value;
+  const value = normalizeBaseColorPreference(v);
   applyBgBaseColor(value);
   writeString(KEYS.bgBaseColor, value);
   void saveGuiConfig({ bgBaseColor: value });
@@ -371,7 +409,7 @@ export function setBgFrosted(v: boolean) {
   void saveGuiConfig({ bgFrosted: v });
 }
 
-/** 实验性：本窗口现算的地形背景图（dataURL）；空串表示没开、还没生成或生成失败 */
+/** 实验性：本窗口现算的地形背景图（dataURL）；空串表示未选地形、还没生成或生成失败 */
 export const terrainBg = ref("");
 
 /** 地形背景是否正在准备：下载客户端 jar、补齐缺失贴图或生成当前窗口的图 */
@@ -380,14 +418,47 @@ export const terrainBgLoading = ref(false);
 /** 地形背景请求代号：连续切页 / 开关时只认最新一次，晚到的旧结果不落到界面上 */
 let terrainBgRequest = 0;
 
-/** 真正铺的那张：地形背景图优先，没有才用用户设的背景图 */
-export const activeBgImage = computed(() => terrainBg.value || bgImage.value);
+/**
+ * 规范化背景来源，未知值回落「无」
+ *
+ * - `v`: 配置或后端事件里的模式值
+ *
+ * # 返回值
+ *
+ * `None` / `Terrain` / `Custom`
+ */
+function normalizeBgMode(v: unknown): BgMode {
+  return v === "Terrain" || v === "Custom" ? v : "None";
+}
+
+/** 把背景来源落到界面状态；普通背景图与地形图各自保留，切换模式不丢来源与缓存 */
+export function applyBgMode(v: BgMode | string | null | undefined) {
+  bgMode.value = normalizeBgMode(v);
+}
+
+/**
+ * 切换窗口背景来源并落盘
+ *
+ * - `mode`: None / Terrain / Custom
+ */
+export function setBgMode(mode: BgMode) {
+  const next = normalizeBgMode(mode);
+  bgMode.value = next;
+  void saveGuiConfig({ bgMode: next });
+}
+
+/** 真正铺的那张：按所选来源取自定义背景图或地形背景图，无背景时为空 */
+export const activeBgImage = computed(() => {
+  if (bgMode.value === "Custom") return bgImage.value;
+  if (bgMode.value === "Terrain") return terrainBg.value;
+  return "";
+});
 
 /**
  * 按窗口 kind 取一张地形背景图（实验性功能）
  *
- * 后端按 kind 现算一次并缓存，同一窗口再打开直接拿缓存；开关开着时后端会先补齐
- * 客户端 jar 与缺失的方块贴图，再返回背景图。开关关着时静默退回用户设的背景图。
+ * 后端按 kind 现算一次并缓存，同一窗口再打开直接拿缓存；背景来源为地形时后端会先补齐
+ * 客户端 jar 与缺失的方块贴图，再返回背景图；背景来源不是地形时清空本地地形图。
  *
  * - `kind`: 窗口 kind，与窗口注册表一致
  */
@@ -396,7 +467,7 @@ export async function loadTerrainBg(kind: string) {
   const request = ++terrainBgRequest;
   const cfg = await loadGuiConfig();
   if (request !== terrainBgRequest) return;
-  if (!cfg?.experimental.terrainBg) {
+  if (cfg?.bgMode !== "Terrain") {
     terrainBg.value = "";
     terrainBgLoading.value = false;
     return;
@@ -432,15 +503,27 @@ export const bgLayerStyle = computed(() => {
 function applyBgClasses() {
   const has = !!activeBgImage.value;
   document.documentElement.classList.toggle("has-bg", has);
-  document.documentElement.classList.toggle("has-terrain-bg", !!terrainBg.value);
+  document.documentElement.classList.toggle("has-terrain-bg", bgMode.value === "Terrain" && !!terrainBg.value);
   document.documentElement.classList.toggle("bg-frosted", bgFrosted.value);
 }
 
-watch([bgImage, terrainBg, bgFrosted], applyBgClasses, { immediate: true });
+watch([bgImage, terrainBg, bgFrosted, bgMode], applyBgClasses, { immediate: true });
+
+// 主题切换时，未显式选色的窗口底色跟着在亮灰 / 暗灰之间自动切换
+watch(
+  theme,
+  () => {
+    if (!explicitBaseColor.value) applyBgBaseColor("");
+  },
+  { flush: "sync" },
+);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (!explicitBaseColor.value && theme.value === "System") applyBgBaseColor("");
+});
 
 // 底色不透明度与颜色先按本地缓存落一次：后端返回前首帧就按上次的值画，不闪一帧全不透明
 applyBgBaseOpacity(bgBaseOpacity.value);
-applyBgBaseColor(bgBaseColor.value);
+applyBgBaseColor(explicitBaseColor.value);
 
 // 背景图变更（设置窗口改动 / 清除）时所有窗口统一向后端取最新状态
 if (isTauri()) {

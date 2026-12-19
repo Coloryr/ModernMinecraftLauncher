@@ -51,8 +51,16 @@ use self::skin::{load_skin_image, load_skinraw_image};
 // 「另存为本地文件」要取原始贴图字节，跨模块用，走 crate 可见
 pub(crate) use self::skin::raw_skin_bytes;
 
-/// 实例图标内存缓存
-pub(super) static INSTANCE_IMAGE: LazyLock<RwLock<HashMap<Uuid, Vec<u8>>>> =
+/// 实例图标内存缓存的键
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct InstanceImageKey {
+    /// 实例 uuid
+    pub(super) uuid: Uuid,
+    /// 是否处于启动中或运行中，决定方块图标用原形态还是第二形态
+    pub(super) running: bool,
+}
+/// 实例图标内存缓存，同一实例的原形态与第二形态各存一份
+pub(super) static INSTANCE_IMAGE: LazyLock<RwLock<HashMap<InstanceImageKey, Vec<u8>>>> =
     LazyLock::new(|| RwLock::new(HashMap::new()));
 /// 渲染图缓存的键：皮肤内容 sha1 加渲染配置
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -144,7 +152,7 @@ pub fn init() {
 ///
 /// - `uuid`: 实例 uuid
 pub fn clear_instance_image(uuid: &Uuid) {
-    INSTANCE_IMAGE.write().unwrap().remove(uuid);
+    INSTANCE_IMAGE.write().unwrap().retain(|key, _| key.uuid != *uuid);
 }
 
 /// 清空全部纹理类内存缓存，供账户列表"刷新皮肤"用

@@ -133,12 +133,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_option_file(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::OPTION_FILE)
+        self.get_game_path().join(names::OPTION_FILE)
     }
 
     /// 获取服务器储存文件
@@ -147,12 +142,7 @@ impl InstanceSettingObj {
     ///
     /// 实例目录下的绝对路径，不检查是否存在
     pub fn get_servers_file(&self) -> PathBuf {
-        BASE_DIR
-            .get()
-            .unwrap()
-            .join(&self.dir)
-            .join(names::GAME_DIR)
-            .join(names::GAME_SERVER_FILE)
+        self.get_game_path().join(names::GAME_SERVER_FILE)
     }
 
     /// 读取在线文件信息

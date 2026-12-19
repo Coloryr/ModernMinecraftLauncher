@@ -9,6 +9,7 @@ use mml_config::config_obj::WindowSettingObj;
 use super::launch::RunArgSettingDto;
 use super::network::NetworkSettingDto;
 use crate::dtos::JavaInfoDto;
+use crate::gui_config::BgMode;
 
 /// 设置项的出厂默认值，供「恢复默认」使用
 ///
@@ -98,14 +99,16 @@ pub struct LaunchSettingDto {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct BgInfoDto {
+    /// 当前背景来源：None / Terrain / Custom
+    pub mode: BgMode,
     /// 背景图来源，文件路径或网址
     pub source: String,
     /// 处理后的背景图，dataURL
     pub data_url: String,
     /// 不透明度，百分比
     pub opacity: u32,
-    /// 模糊，单位 px
-    pub blur: u32,
+    /// 模糊，单位 px，保留两位小数
+    pub blur: f64,
     /// 是否使用透明高斯模糊
     pub frosted: bool,
     /// 原始分辨率，百分比

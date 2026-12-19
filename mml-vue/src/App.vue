@@ -266,7 +266,7 @@ const closeAskButton = computed(() =>
   <CustomUiPage v-else-if="customPage" :url="customUiPageUrl" />
 
   <template v-else>
-    <!-- 背景图层：实验性地形背景图优先，否则用设置里选的本地图片 -->
+    <!-- 背景图层：按设置里的背景来源显示（无 / 地形背景图 / 自定义背景图） -->
     <div v-if="activeBgImage" class="app-bg" :style="bgLayerStyle" />
     <!-- 单窗口模式的页面切换动画：多窗口模式下每个窗口是独立 webview、组件不会变，
        这里平时不动。动画只作用在内容区（base.css 的 .win-page-*），标题栏与窗口按钮

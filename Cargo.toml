@@ -25,6 +25,7 @@ members = [
     "mml-core/mml-analysis",
     "mml-core/mml-cloud",
     "mml-core/mml-link",
+    "mml-core/mml-legacy",
     "mml-core/mml-upgrade",
     "mml-gui/src-tauri",
     "mml-theme-studio/src-tauri",
@@ -201,6 +202,9 @@ opt-level = "z"
 opt-level = "z"
 
 [profile.release.package.mml-link]
+opt-level = "z"
+
+[profile.release.package.mml-legacy]
 opt-level = "z"
 
 [profile.release.package.mml-log]

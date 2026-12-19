@@ -3554,6 +3554,7 @@ dependencies = [
  "mml-gamepad",
  "mml-ipc",
  "mml-jvms",
+ "mml-legacy",
  "mml-link",
  "mml-log",
  "mml-names",
@@ -3618,6 +3619,18 @@ dependencies = [
  "mml-sys",
  "mml-testutil",
  "tokio",
+]
+
+[[package]]
+name = "mml-legacy"
+version = "0.1.0"
+dependencies = [
+ "dirs 7.0.0",
+ "mml-base",
+ "mml-game",
+ "mml-names",
+ "mml-testutil",
+ "uuid",
 ]
 
 [[package]]

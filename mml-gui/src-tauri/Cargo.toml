@@ -64,6 +64,8 @@ mml-ipc = { path = "../../mml-core/mml-ipc" }
 mml-downloader = { path = "../../mml-core/mml-downloader" }
 # 资源映射：公共目录与实例之间的硬链接
 mml-link = { path = "../../mml-core/mml-link" }
+# 旧版 .minecraft 文件夹兼容：布局识别与版本探测
+mml-legacy = { path = "../../mml-core/mml-legacy" }
 # 启动时把旧 JSON 下载索引导进新库
 mml-upgrade = { path = "../../mml-core/mml-upgrade" }
 mml-sys = { path = "../../mml-core/mml-sys" }

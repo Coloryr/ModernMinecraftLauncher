@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::dtos::BgInfoDto;
 use crate::err_keys;
+use crate::gui_config::BgMode;
 use crate::listens;
 use crate::log_text::LogText;
 
@@ -289,6 +290,7 @@ pub(super) async fn store_bg(
     let mut config = crate::gui_config::get();
     config.bg_source = source;
     config.bg_native_size = percent;
+    config.bg_mode = Some(BgMode::Custom);
     crate::gui_config::set(config);
 
     emit_bg_change(app);
@@ -453,6 +455,7 @@ pub async fn settings_clear_bg(app: AppHandle) -> Result<(), String> {
     remove_copies();
     let mut config = crate::gui_config::get();
     config.bg_source = String::new();
+    config.bg_mode = Some(BgMode::None);
     crate::gui_config::set(config);
     emit_bg_change(&app);
     Ok(())
@@ -469,26 +472,31 @@ pub fn settings_get_bg() -> Result<Option<BgInfoDto>, String> {
     use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 
     let config = crate::gui_config::get();
-    if config.bg_source.is_empty() {
-        return Ok(None);
-    }
-    let Some(dir) = crate::gui_config::dir() else {
-        return Ok(None);
+    let mode = config.bg_mode.unwrap_or_default();
+    // 没有自定义来源时也返回一份信息：各窗口靠 mode 同步「无 / 地形 / 自定义」选择，
+    // 自定义图文件保留在磁盘上，切到「无」再切回来不必重新导入
+    let data_url = if config.bg_source.is_empty() {
+        String::new()
+    } else if let Some(dir) = crate::gui_config::dir() {
+        let bytes = std::fs::read(dir.join("bg_image"))
+            .inspect_err(|err| {
+                mml_log::error(
+                    LogText::BgReadFailed {
+                        error: err.to_string(),
+                    }
+                    .text(),
+                )
+            })
+            .map_err(|err| err.to_string())?;
+        let mime = sniff_bg_mime(&bytes);
+        format!("data:{mime};base64,{}", BASE64.encode(&bytes))
+    } else {
+        String::new()
     };
-    let bytes = std::fs::read(dir.join("bg_image"))
-        .inspect_err(|err| {
-            mml_log::error(
-                LogText::BgReadFailed {
-                    error: err.to_string(),
-                }
-                .text(),
-            )
-        })
-        .map_err(|err| err.to_string())?;
-    let mime = sniff_bg_mime(&bytes);
     Ok(Some(BgInfoDto {
+        mode,
         source: config.bg_source,
-        data_url: format!("data:{mime};base64,{}", BASE64.encode(bytes)),
+        data_url,
         opacity: config.bg_opacity,
         blur: config.bg_blur,
         frosted: config.bg_frosted,

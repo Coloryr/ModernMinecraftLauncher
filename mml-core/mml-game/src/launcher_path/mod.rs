@@ -11,6 +11,7 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::RwLock,
     sync::LazyLock,
 };
 
@@ -22,6 +23,30 @@ pub mod assets_path;
 pub mod instance_path;
 pub mod libraries_path;
 pub mod version_path;
+
+/// 兼容模式的游戏文件根目录（外部 `.minecraft`）；未设置时游戏文件留在内部 `minecraft/`。
+///
+/// MML 自己的实例元数据始终存内部 `minecraft/instances`，只有 libraries / assets /
+/// versions 与实例游戏数据切到这个根目录，才能和 PCL / HMCL 共用同一份游戏文件。
+static LEGACY_ROOT: LazyLock<RwLock<Option<PathBuf>>> = LazyLock::new(|| RwLock::new(None));
+
+/// 设置 `.minecraft` 兼容模式的游戏文件根目录。
+///
+/// 必须在 `mml_game::init` 之前调用；传 `None` 清除设置。
+///
+/// - `root`: 外部 `.minecraft` 根目录；`None` 表示使用默认的内部游戏目录
+pub fn set_legacy_game_root(root: Option<PathBuf>) {
+    *LEGACY_ROOT.write().unwrap() = root;
+}
+
+/// 当前兼容模式的游戏文件根目录。
+///
+/// # 返回值
+///
+/// 已设置的外部 `.minecraft` 根目录；未启用兼容模式时为 `None`
+pub(crate) fn legacy_game_root() -> Option<PathBuf> {
+    LEGACY_ROOT.read().unwrap().clone()
+}
 
 /// 内置的 ColorASM jar 数据
 const COLORASM_FILE: &[u8] = include_bytes!("../../assets/ColorASM-1.4.7-all.jar");
@@ -76,15 +101,21 @@ static OPTIFINE_WRAPPER: LazyLock<PathBuf> = LazyLock::new(|| {
 ///
 /// 成功返回 `Ok(())`；创建目录失败返回对应错误
 pub(crate) fn init<P: AsRef<Path>>(dir: P) -> CoreResult<()> {
-    let dir = dir.as_ref().join(names::MINECRAFT_DIR);
-    if !dir.exists() {
-        path_helper::create_dir_all(&dir)?;
+    let internal = dir.as_ref().join(names::MINECRAFT_DIR);
+    if !internal.exists() {
+        path_helper::create_dir_all(&internal)?;
     }
 
-    assets_path::init(&dir)?;
-    version_path::init(&dir)?;
-    instance_path::init(&dir)?;
-    libraries_path::init(&dir)?;
+    // 兼容模式下游戏文件（资源、运行库、版本）与实例游戏数据放外部 .minecraft；
+    // MML 实例元数据与备份仍留在内部实例目录，不污染其他启动器的版本目录
+    let game = legacy_game_root().unwrap_or_else(|| internal.clone());
+    if !game.exists() {
+        path_helper::create_dir_all(&game)?;
+    }
+    assets_path::init(&game)?;
+    version_path::init(&game)?;
+    libraries_path::init(&game)?;
+    instance_path::init(&internal)?;
 
     Ok(())
 }

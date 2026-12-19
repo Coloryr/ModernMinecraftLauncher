@@ -23,6 +23,7 @@ import {
 } from "./lib/settings";
 import {
   applyAnimations,
+  applyBgMode,
   applyBgBaseColor,
   applyBgBaseOpacity,
   applyWindowAlpha,
@@ -178,6 +179,7 @@ async function bootstrap() {
     // 窗口底色也先从配置落一次：背景图 dataURL 要等 IPC，等 restoreBg 再设会先闪一帧全不透明
     applyBgBaseOpacity(cfg.bgBaseOpacity);
     applyBgBaseColor(cfg.bgBaseColor);
+    applyBgMode(cfg.bgMode);
     restoreAccent(cfg.accent, cfg.customAccent);
     locale.value = cfg.locale;
     sidebarSide.value = cfg.mainWindow.sidebarSide;

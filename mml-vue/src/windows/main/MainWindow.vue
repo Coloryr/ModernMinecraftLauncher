@@ -2921,7 +2921,7 @@ onMounted(async () => {
             <section v-else key="list" class="list-mode">
               <!-- 实例图标：悬停压暗并露出改图标入口；方块列表渲染过时多给一个"用方块"的入口 -->
               <InstanceIcon :name="selected?.name ?? '—'" :uuid="selected?.uuid ?? '0'"
-                :loader="selected?.loader ?? ''" :size="120"
+                :loader="selected?.loader ?? ''" :size="120" :running="selected?.running ?? false"
                 @mouseenter="onIconHover">
                 <div v-if="selected" class="icon-edit-overlay">
                   <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
@@ -3079,6 +3079,7 @@ onMounted(async () => {
                     <div class="detail-top flex items-start gap-[18px]">
                       <!-- 实例图标：悬停压暗并露出改图标入口，与列表模式同一套 -->
                       <InstanceIcon :name="selected.name" :uuid="selected.uuid" :loader="selected.loader" :size="84"
+                        :running="selected.running"
                         @mouseenter="onIconHover">
                         <div class="icon-edit-overlay">
                           <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"

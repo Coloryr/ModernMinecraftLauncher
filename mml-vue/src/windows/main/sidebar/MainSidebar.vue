@@ -775,7 +775,8 @@ defineExpose({ scrollToInstance });
               :style="rowStyle(row)">
               <div class="drop-ghost-row">
                 <InstanceIcon :name="dragActive?.instance?.name ?? ''" :uuid="dragActive?.instance?.uuid ?? '0'"
-                  :loader="dragActive?.instance?.loader ?? ''" :size="38" />
+                  :loader="dragActive?.instance?.loader ?? ''" :size="38"
+                  :running="dragActive?.instance?.running ?? false" />
                 <span class="inst-name">{{ dragActive?.instance?.name ?? "" }}</span>
               </div>
             </div>
@@ -809,7 +810,7 @@ defineExpose({ scrollToInstance });
                       <GlyphIcon name="check" :size="12" />
                     </span>
                     <InstanceIcon :name="cell.inst.name" :uuid="cell.inst.uuid" :loader="cell.inst.loader"
-                      :size="38" />
+                      :size="38" :running="cell.inst.running" />
                     <span v-if="cell.inst.loader !== 'normal'" class="loader-text"
                       :class="`loader-${cell.inst.loader}`">{{ t(`add.loader.${cell.inst.loader}`) }}</span>
                     <span class="inst-name">
@@ -832,7 +833,8 @@ defineExpose({ scrollToInstance });
                 <span v-if="multiSelect" class="row-check" :class="{ on: selectedIds.has(row.inst.uuid) }">
                   <GlyphIcon name="check" :size="12" />
                 </span>
-                <InstanceIcon :name="row.inst.name" :uuid="row.inst.uuid" :loader="row.inst.loader" :size="38" />
+                <InstanceIcon :name="row.inst.name" :uuid="row.inst.uuid" :loader="row.inst.loader" :size="38"
+                  :running="row.inst.running" />
                 <span v-if="row.inst.loader !== 'normal'" class="loader-text" :class="`loader-${row.inst.loader}`">{{
                   t(`add.loader.${row.inst.loader}`) }}</span>
                 <span class="inst-name">
@@ -875,7 +877,8 @@ defineExpose({ scrollToInstance });
     <DragGhost v-if="ghost" :x="ghost.item.kind === 'group' ? groupGhostX : ghost.x"
       :y="ghost.y" :width="ghost.item.kind === 'group' ? contentWidth || 300 : undefined">
       <InstanceIcon v-if="ghost.item.kind === 'instance'" :name="ghost.item.instance?.name ?? ''"
-        :uuid="ghost.item.instance?.uuid ?? '0'" :loader="ghost.item.instance?.loader ?? ''" :size="32" />
+        :uuid="ghost.item.instance?.uuid ?? '0'" :loader="ghost.item.instance?.loader ?? ''" :size="32"
+        :running="ghost.item.instance?.running ?? false" />
       <GlyphIcon v-else name="folder" :size="16" />
       <span>
         {{ ghost.item.kind === "instance" ? (ghost.item.instance?.name ?? "") : (ghost.item.groupName ?? "") }}

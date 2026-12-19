@@ -37,6 +37,8 @@ export const KEYS = {
   accentCustom: "mml.accentCustom",
   /** 界面字体族名（空串 = 默认字体栈） */
   font: "mml.font",
+  /** .minecraft 兼容模式选择的 .minecraft 或 HMCL / PCL 文件夹（浏览器回退用） */
+  mcFolder: "mml.mcFolder",
   /** 动画开关（"0" = 关） */
   animations: "mml.animations",
   /** 背景图 dataURL：浏览器回退用，Tauri 下以后端落盘的图为准 */

@@ -153,7 +153,7 @@ function onLobby() {
          右端贴一个下拉箭头出启动方式菜单 -->
     <div v-if="currentInstance" class="last-card">
       <InstanceIcon :name="currentInstance.name" :uuid="currentInstance.uuid" :loader="currentInstance.loader"
-        :size="52" />
+        :size="52" :running="running" />
       <span class="last-name">{{ currentInstance.name }}</span>
       <div class="last-launch">
         <button class="last-play" :class="{ running: busy }" :disabled="playDisabled"
