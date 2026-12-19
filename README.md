@@ -4,6 +4,10 @@
 
 # ModernMinecraftLauncher (M²L)
 
+<p align="center">
+  <strong>简体中文</strong> | <a href="README_EN.md">English</a>
+</p>
+
 **现代化Minecraft启动器，一个启动器就够用了**
 
 M²L 是 [ColorMC](https://github.com/Coloryr/ColorMC) 的迭代产品，界面已完全重写，但实例、模组、下载、账户和联机等都保留并进行了迭代。
