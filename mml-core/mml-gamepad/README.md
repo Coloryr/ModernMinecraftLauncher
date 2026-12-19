@@ -1,75 +1,37 @@
 # 手柄输入与测试
 
-通过 SDL3 读取设备，使用现有映射配置生成 M²L 游戏 IPC 消息。
-不向操作系统注入键盘或鼠标事件。
-SDL3 使用 bundled + static-link 从源码静态构建，需要 CMake 和 C/C++ 编译器，运行时无需额外的 SDL3 DLL。
-读取线程不创建窗口，并允许后台事件；原有映射的轴方向与扳机按钮保持不变。
+M²L 通过 SDL3 读取手柄，再按映射配置向游戏发送 M²L IPC 输入。不会向系统注入键盘或鼠标事件，只在游戏内生效。
 
-入口是「设置 → 手柄」；主窗口标题栏检测到手柄时也会出现手柄键，
-可以直接选设备、挑配置、开关游戏内输入。保留上游的多配置、
-按钮和轴绑定、修饰组合键及摇杆参数；配置保存在运行目录的 `gamepad/` 下，
-保存后由同一套内核采样和转发线程生效。
+## 使用
 
-配置窗口增加实时测试面板：选择设备后查看两个摇杆与按下的按钮。
-测试面板只读取已有采样快照，不另开驱动，也不发送游戏输入；
-已经生效的映射仍会向游戏转发输入。测试设备选择不改变实际转发设备。
-转发用配置里选中的设备，没选或那台没插时回落到第一个已连接的手柄；
-多开时优先选已抓取鼠标的游戏实例。
+入口在「设置 → 手柄」；主窗口标题栏检测到手柄时也会显示快捷入口。
 
-切换目标、设备或鼠标抓取模式时，先释放旧按键。切换时仍按住的按钮
-须先松开再触发，避免在菜单或另一个实例中误点。方向轴可立即恢复移动。
-手柄断开时释放已发出的按键，游戏连接断开后重置转发状态。
+- 支持多套配置、按钮与轴绑定、修饰组合键、连发、轴区间和摇杆参数，配置保存在运行目录的 gamepad/。
+- 实时测试面板显示两个摇杆和已按按钮，只读取当前采样快照，不另开驱动，也不发送游戏输入。
+- 转发默认使用配置里选中的设备；未选择或设备未连接时使用第一个已连接手柄。
+- 切换目标、设备或鼠标抓取模式时会先释放旧按键。切换期间一直按住的按钮需要松开再按；方向轴可立即恢复移动。
+- 鼠标模式与游戏内模式可分别使用一套按钮绑定。SeparateCursor 默认开启，鼠标模式使用 CursorButtons；没有该项时两种模式共用 Buttons，旧配置行为不变。关闭后两模式共用 Buttons，轴绑定和摇杆设置始终共用。
 
-鼠标模式（未抓取鼠标，翻背包、开菜单）与游戏内模式（已抓取鼠标）可以各用一套按钮绑定。
-配置项 `SeparateCursor` 默认打开，`CursorButtons` 存鼠标模式那套，缺省表示与 `Buttons` 相同 ——
-老配置读进来两套内容一致，行为与升级前一样；关掉 `SeparateCursor` 后两种模式共用 `Buttons`。
-轴绑定与摇杆参数两边共用，只有按钮按模式分开。
+手柄由 SDL3 静态构建，需要 CMake 和 C/C++ 编译器，运行时不依赖额外 SDL3 DLL。读取线程不创建窗口。
 
-自动测试：
+## 测试
 
-```sh
+```bash
 cargo test -p mml-gamepad --lib
+cargo run -p mml-gamepad --example probe -- 10
+cargo run -p mml-gamepad --example gamepad_demo
 ```
 
-映射与采样单测覆盖配置解析、规则范围、组合键、方向轴、滚轮和状态快照。
-`tcp_relay_releases_on_mode_device_target_changes_and_reconnect` 使用真实本机 TCP
-通道和可控设备快照，验证按键、位移、滚轮编码，重复抑制，切模式、设备断开、
-游戏断线重连、目标切换时的按键释放与实例隔离。测试使用实际转发逻辑，
-不依赖物理手柄，不模拟系统输入。
+单测覆盖配置解析、组合键、方向轴、滚轮和采样快照。tcp_relay 测试使用本机 TCP 和可控设备快照，验证按键、重复抑制、模式切换、设备断开、游戏重连、目标切换与实例隔离。它不依赖物理手柄，也不模拟系统输入。
 
-设备探测：
+自动测试不能代替真实手柄验收。接上手柄后仍需手动确认热插拔、摇杆方向、死区、按钮、菜单切换和游戏内手感。
 
-```sh
-cargo run -p mml-gamepad --example probe          # 只枚举
-cargo run -p mml-gamepad --example probe -- 10    # 枚举后采集 10 秒输入
-```
-
-macOS 的 GameController 要进程跑 run loop 才会返回已连接手柄，示例在枚举与采集期间会驱动一下；
-Windows / Linux 直接读 SDL 事件。
-
-物理验收仍需连接手柄后检查热插拔、摇杆方向与死区、各按钮、游戏和菜单切换。
-自动测试不能替代驱动和实际手感验证；接上手柄后跑 `cargo run -p mml-gamepad --example gamepad_demo`
-做手感验收。
+macOS 的 GameController 需要 run loop 才返回已连接手柄，probe 和 demo 会在枚举与采集期间驱动 run loop。
 
 ## English
 
-Open Settings → Gamepad. A gamepad button also shows up in the main window title bar while a
-controller is connected, for picking the device, the profile and the in-game switch. Existing
-profiles, button and axis bindings, modifier combinations and stick settings remain in the
-upstream `gamepad/` configuration.
-The live test panel reads the existing device snapshots. It does not open another driver or send
-input; active game mappings continue running. Selecting a test device does not change the device
-used for forwarding. Forwarding uses the device picked in the profile and falls back to the first
-connected one; with several games running it prefers the one that captured the mouse.
+Open Settings → Gamepad, or use the title-bar shortcut shown when a controller is connected. Profiles and mappings live under the launcher run directory's gamepad/. The live test panel reads existing snapshots and does not open a second driver or change the forwarding device.
 
-Target, device and capture-mode changes release held actions. Buttons held during a transition
-must be released before they trigger again; directional axes can resume immediately.
+Target, device and capture-mode changes release held actions. Directional axes can resume immediately. SeparateCursor is on by default; CursorButtons holds mouse-mode buttons and falls back to Buttons when absent. Axis bindings and stick settings remain shared.
 
-Mouse mode (cursor free: inventories, menus) and in-game mode (cursor captured) can keep separate
-button bindings. `SeparateCursor` is on by default and `CursorButtons` holds the mouse-mode set;
-when it is absent the two modes share `Buttons`, so existing profiles behave exactly as before.
-Axis bindings and stick settings stay shared; only buttons are split.
-Tests exercise the actual relay over localhost TCP, including repeat suppression, mode changes,
-device loss, game reconnection, target changes and isolation between game instances.
-Hardware acceptance still requires an actual controller for hotplug, directions, deadzones,
-buttons and menu transitions. The upstream hardware-only manual test remains ignored by default.
+Tests run against the real local relay over TCP. Hardware hotplug, dead zones and menu transitions still require a physical controller.

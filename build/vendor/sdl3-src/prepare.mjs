@@ -20,6 +20,8 @@ import { execFileSync } from "node:child_process";
 const selfDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(selfDir, "..", "..", "..");
 const patchDir = path.join(selfDir, "patches");
+/** 固定的 SDL 源码版本；升级时要连同两个 Cargo.toml 的精确版本一起显式修改。 */
+const PINNED_VERSION = "3.4.22";
 
 const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
 const entry = lock.match(/name = "sdl3-src"\s*\nversion = "([^"]+)"(?:\s*\nsource = "[^"]+"\s*\nchecksum = "([0-9a-f]+)")?/);
@@ -28,6 +30,16 @@ if (!entry) {
   process.exit(1);
 }
 const version = entry[1];
+if (version !== PINNED_VERSION) {
+  console.error(
+    "sdl vendor: Cargo.lock 里是 sdl3-src " +
+      version +
+      "，本仓库固定 " +
+      PINNED_VERSION +
+      "；升级 SDL 请同时修改 Cargo.toml、mml-gamepad/Cargo.toml 和 prepare.mjs",
+  );
+  process.exit(1);
+}
 const checksum = entry[2] || "";
 
 const patches = fs.readdirSync(patchDir).filter((f) => f.endsWith(".patch")).sort();

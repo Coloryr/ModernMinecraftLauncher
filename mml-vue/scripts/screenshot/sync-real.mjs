@@ -1,16 +1,29 @@
 /* eslint-disable no-console */
 // 把公开列表里的真实内容抓成截图夹具：Modrinth 项目 / 版本 / 依赖、Minecraft 官网新闻、
-// Adoptium Java 列表。产物写到同目录 real-data.json 与 assets/real/，截图本身不联网。
+// Adoptium Java 列表。产物只写到已忽略的 target/temp/screenshot-real（不进仓库），截图本身不联网。
 //
-// 用法（在 mml-vue 下）：npm run shots:sync
+// 用法（在 mml-vue 下，需要明确允许联网）：
+//   npm run shots:sync -- --allow-network
+// 或设置环境变量 MML_SHOTS_ALLOW_NETWORK=1。没有允许时脚本不会发任何请求。
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ASSET_ROOT = path.join(HERE, "assets", "real");
-const DATA_FILE = path.join(HERE, "real-data.json");
+const ROOT = path.resolve(HERE, "../../..");
+const CACHE_ROOT = process.env.MML_SCREENSHOT_REAL_DIR
+  ? path.resolve(process.env.MML_SCREENSHOT_REAL_DIR)
+  : path.join(ROOT, "target", "temp", "screenshot-real");
+const ASSET_ROOT = path.join(CACHE_ROOT, "assets");
+const DATA_FILE = path.join(CACHE_ROOT, "real-data.json");
+const NETWORK_ALLOWED = process.argv.includes("--allow-network") || process.env.MML_SHOTS_ALLOW_NETWORK === "1";
+if (!NETWORK_ALLOWED) {
+  console.error("截图真实数据需要联网抓取。确认允许后运行：npm run shots:sync -- --allow-network");
+  console.error("产物只会写到 " + CACHE_ROOT + "，不会进入版本库。");
+  process.exit(2);
+}
 const UA = "ModernMinecraftLauncher-docs/0.1.16";
 const API = "https://api.modrinth.com/v2";
 const NEWS_URL = "https://www.minecraft.net/content/minecraftnet/language-masters/zh-hans/jcr:content/root/container/image_grid_a_copy_64.articles.page-1.json";
@@ -67,10 +80,10 @@ async function getJson(url) {
 const downloaded = new Map();
 
 /**
- * 下载一张真实图片到 assets/real/ 下。
+ * 下载一张真实图片到缓存目录的 assets/ 下（target/temp/screenshot-real，不进仓库）。
  *
  * - url: 图片原始地址
- * - name: 相对 assets/real/ 的文件名（不带后缀，按 Content-Type 补）
+ * - name: 相对缓存 assets/ 的文件名（不带后缀，按文件头补扩展名）
  * # 返回值: 写回 real-data.json 的相对路径
  */
 function imageExt(data) {
@@ -448,6 +461,7 @@ async function main() {
     javaDownloadList,
   };
   writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + "\n", "utf8");
+  console.log("real fixture: 已写入忽略目录 " + CACHE_ROOT + "（未写入版本库）");
   console.log(
     "real fixture: " +
       news.length +

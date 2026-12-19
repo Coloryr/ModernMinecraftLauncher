@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 373 个场景，按窗口分组。
+共 374 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -530,3 +530,4 @@ npm run shots -- --clean
 | `control-collapse` | 控件 · 折叠面板 | `control` | 1000×380 |
 | `control-tabs` | 控件 · 图标页签 | `control` | 1000×400 |
 | `control-icons` | 控件 · 图标 | `control` | 1100×580 |
+| `control-placeholders` | 控件 · 占位符图标 | `control` | 1000×580 |

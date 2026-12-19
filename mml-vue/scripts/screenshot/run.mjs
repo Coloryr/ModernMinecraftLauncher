@@ -23,6 +23,9 @@ import { viewportOf } from "./windowSizes.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VUE_DIR = resolve(HERE, "../..");
 const ROOT = resolve(VUE_DIR, "..");
+const REAL_CACHE_DIR = process.env.MML_SCREENSHOT_REAL_DIR
+  ? resolve(process.env.MML_SCREENSHOT_REAL_DIR)
+  : join(ROOT, "target", "temp", "screenshot-real");
 const MOCK = readFileSync(join(HERE, "mock.js"), "utf8");
 
 const args = process.argv.slice(2);
@@ -317,7 +320,7 @@ function startBgServer() {
 }
 
 /**
- * 起本地账号图片服务：`/head/<类型>/<uuid>` 映射到 snapshot 下载的真实头像。
+ * 起本地账号图片服务：`/head/<类型>/<uuid>` 映射到 target/temp/screenshot-real 里的真实头像。
  *
  * 头像没有扩展名，Vite 会把未带扩展名的项目文件当模块解析，因此用独立端口静态返回。
  *
@@ -326,7 +329,7 @@ function startBgServer() {
  * `{ server, url }`，url 用作 `main_image_base_url`。
  */
 function startAccountImageServer() {
-  const root = join(HERE, "assets", "real", "accounts");
+  const root = join(REAL_CACHE_DIR, "assets", "accounts");
   const server = createServer((req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url || "/", "http://127.0.0.1").pathname);

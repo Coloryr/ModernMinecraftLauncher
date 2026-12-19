@@ -3,7 +3,10 @@
 // 头像取自公开档案、方块图标取自实际运行目录缓存，其余窗口状态按界面需要构造。
 // 新增窗口 / 新状态时优先改这里，scenarios.mjs 只负责"用哪份数据 + 怎么点"。
 import { Buffer } from "node:buffer";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 /** 简单的 SVG 占位图，转成 data URI；避免截图时去请求外网图片 */
 export function svgImage(color, text = "") {
@@ -19,16 +22,25 @@ export function svgImage(color, text = "") {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
-// 真实列表快照由 sync-real.mjs 生成：Modrinth 项目 / 版本 / 依赖、Minecraft 官网新闻、Adoptium。
-// 这里的图片只从 assets/real 读，截图运行时不联网；刷新快照跑 npm run shots:sync。
-const real = JSON.parse(readFileSync(new URL("./real-data.json", import.meta.url), "utf8"));
+// 真实列表快照由 sync-real.mjs 经允许后生成到已忽略的 target/temp/screenshot-real（不进仓库）。
+// 这里的图片只从该缓存读，截图运行时不联网；刷新快照跑 npm run shots:sync -- --allow-network。
+const SCREENSHOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REAL_CACHE = process.env.MML_SCREENSHOT_REAL_DIR
+  ? path.resolve(process.env.MML_SCREENSHOT_REAL_DIR)
+  : path.resolve(SCREENSHOT_DIR, "../../../target/temp/screenshot-real");
+const REAL_ASSET_ROOT = path.join(REAL_CACHE, "assets");
+const REAL_DATA_FILE = path.join(REAL_CACHE, "real-data.json");
+if (!existsSync(REAL_DATA_FILE)) {
+  throw new Error("缺少截图真实数据缓存：" + REAL_DATA_FILE + "；请先确认允许访问网络后运行 npm run shots:sync -- --allow-network");
+}
+const real = JSON.parse(readFileSync(REAL_DATA_FILE, "utf8"));
 const REAL_MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
 /** 把 real-data.json 里的相对资源路径读成 data URI。 */
 export function realImage(rel) {
   if (!rel) return "";
   const ext = rel.slice(rel.lastIndexOf(".")).toLowerCase();
-  const bytes = readFileSync(new URL("./assets/real/" + rel, import.meta.url));
+  const bytes = readFileSync(path.join(REAL_ASSET_ROOT, rel));
   return "data:" + (REAL_MIME[ext] || "application/octet-stream") + ";base64," + bytes.toString("base64");
 }
 
@@ -1243,7 +1255,7 @@ export function commonCommands(extra = {}) {
     add_modpack_status: { windowOpen: false, tasks: [] },
     add_resource_status: { windowOpen: false, tasks: [] },
     main_music_base_url: "",
-    // 账号头像由 run.mjs 用独立本地服务提供（assets/real/accounts），避免 Vite 把无扩展名文件当模块解析。
+    // 账号头像由 run.mjs 用独立本地服务提供（target/temp/screenshot-real/assets/accounts），避免 Vite 把无扩展名文件当模块解析。
     main_image_base_url: "",
     main_take_start_arg: null,
     // 启动命令预览：null 表示不弹「确认命令」

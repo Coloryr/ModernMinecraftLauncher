@@ -124,7 +124,8 @@ wgpu = { version = "~30.0.1", default-features = false, features = [
 ] }
 pollster = "~1.0.1"
 bytemuck = { version = "~1.25.2", features = ["derive"] }
-sdl3 = { version = "~0.23.0", features = ["build-from-source", "static-link"] }
+# SDL 固定版本：sdl3 0.23.0 对应 sdl3-sys 0.7.4+SDL-3.4.22；不要改回 ~ / ^ 浮动范围。
+sdl3 = { version = "=0.23.0", features = ["build-from-source", "static-link"] }
 tauri-plugin-dialog = "~2.8.4"
 window-vibrancy = "~0.8.1"
 font-kit = "~0.14.3"
