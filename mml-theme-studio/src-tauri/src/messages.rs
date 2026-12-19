@@ -33,6 +33,10 @@ impl Locale {
     }
 
     /// 落盘与前端使用的语言标识
+    ///
+    /// # 返回值
+    ///
+    /// 落盘与前端使用的语言标识，`zh-CN` 或 `en-US`
     pub fn as_str(self) -> &'static str {
         match self {
             Self::ZhCn => "zh-CN",
@@ -128,6 +132,12 @@ pub struct StudioError {
 
 impl StudioError {
     /// 只有文案键的错误
+    ///
+    /// - `key`: 文案键
+    ///
+    /// # 返回值
+    ///
+    /// 只带文案键的错误对象
     pub fn new(key: MessageKey) -> Self {
         Self {
             key: Some(key),
@@ -137,6 +147,14 @@ impl StudioError {
     }
 
     /// 文案键加一个占位符取值
+    ///
+    /// - `key`: 文案键
+    /// - `name`: 占位符名
+    /// - `value`: 占位符取值
+    ///
+    /// # 返回值
+    ///
+    /// 带一个占位符取值的错误对象
     pub fn value(key: MessageKey, name: &'static str, value: impl Into<String>) -> Self {
         Self {
             key: Some(key),
@@ -146,12 +164,25 @@ impl StudioError {
     }
 
     /// 再补一个占位符取值
+    ///
+    /// - `name`: 占位符名
+    /// - `value`: 占位符取值
+    ///
+    /// # 返回值
+    ///
+    /// 追加后返回自身，便于链式构造
     pub fn with(mut self, name: &'static str, value: impl Into<String>) -> Self {
         self.values.push((name, value.into()));
         self
     }
 
     /// 原样透传的错误（IO 异常、子进程启动失败等）
+    ///
+    /// - `message`: 原始错误文案
+    ///
+    /// # 返回值
+    ///
+    /// 原样透传该文案的错误对象
     pub fn raw(message: impl Into<String>) -> Self {
         Self {
             key: None,

@@ -14,7 +14,7 @@ export interface McSkyOptions {
   rows: number;
 }
 
-/** 太阳：格子坐标与边长（单位格） */
+/** 太阳：格子坐标与边长，单位格 */
 export interface McSun {
   /** 左上角所在列 */
   col: number;
@@ -68,7 +68,9 @@ function cloudShape(rand: () => number): string[] {
  * 白天：天顶是正蓝、往地平线越浅（原版也是这么过渡的）；
  * 太阳放在右上，云按种子散在天空里，避开太阳那一块。
  *
- * - `options`: 见 [`McSkyOptions`]
+ * - `seed`: 随机种子；同一个种子永远同一片天空
+ * - `cols`: 宽，单位格
+ * - `rows`: 高，单位格
  *
  * # 返回值
  *

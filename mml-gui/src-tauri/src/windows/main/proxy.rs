@@ -13,8 +13,8 @@ const TIMEOUT: Duration = Duration::from_millis(3000);
 
 /// 测一次代理地址能不能连上
 ///
-/// - \`ip\`: 代理主机名或 IP
-/// - \`port\`: 代理端口
+/// - `ip`: 代理主机名或 IP
+/// - `port`: 代理端口
 ///
 /// # 返回值
 ///

@@ -2383,8 +2383,13 @@ export function onCloseBlocked(cb: (label: string) => void): Promise<UnlistenFn>
  * - `uuid`: 实例 uuid
  * - `source`: 来源，空串为实例本身，否则是存档目录名
  * - `kind`: `Entities` 或 `block_entities`
- * - `x` / `z`: 区块绝对坐标，与列表上显示的一致
+ * - `x`: 方块坐标 X，可为 null；与 `z` 都为 null 时扫整份存档
+ * - `z`: 方块坐标 Z，可为 null
  * - `name`: id 片段，空串表示只定位区块
+ *
+ * # 返回值
+ *
+ * 命中的区域文件、区块表项下标与节点路径；没命中时 `file` 与 `path` 为空
  */
 export function findConfigChunk(
   uuid: string,
@@ -2410,7 +2415,13 @@ export function openConfigFileDir(game: string, source: string, file: string): P
   return commands.config.openFileDir(game, source, file);
 }
 
-/** 配置文件窗口左栏的宽度，单位像素 */
+/**
+ * 配置文件窗口左栏的宽度，单位像素
+ *
+ * # 返回值
+ *
+ * 后端保存的宽度，单位像素
+ */
 export function getConfigTreeWidth(): Promise<number> {
   return commands.config.treeWidth();
 }
@@ -2438,7 +2449,13 @@ export function deleteConfigFile(game: string, source: string, file: string): Pr
 // ---------- 上次选的下载源 ----------
 // 用户偏好，落 gui_config.json，见 §7.1：不进 localStorage
 
-/** 下载整合包窗口上次选的下载源；空串表示没选过 */
+/**
+ * 下载整合包窗口上次选的下载源；空串表示没选过
+ *
+ * # 返回值
+ *
+ * 下载源 ID；空串表示没选过
+ */
 export function getAddModpackSource(): Promise<string> {
   return commands.addModpack.lastSource();
 }
@@ -2452,7 +2469,13 @@ export function setAddModpackSource(source: string): Promise<void> {
   return commands.addModpack.setLastSource(source);
 }
 
-/** 添加资源窗口上次选的下载源；空串表示没选过 */
+/**
+ * 添加资源窗口上次选的下载源；空串表示没选过
+ *
+ * # 返回值
+ *
+ * 下载源 ID；空串表示没选过
+ */
 export function getAddResourceSource(): Promise<string> {
   return commands.addResource.lastSource();
 }
@@ -2538,6 +2561,17 @@ export function onJavaInstallStatus(cb: (tasks: JavaInstallTaskDto[]) => void): 
   return listen<JavaInstallTaskDto[]>(JavaInstallStatus, (e) => cb(e.payload));
 }
 
+/**
+ * 整合包安装任务总览
+ *
+ * - `cb`: 任务变化时回调
+ *
+ * # 返回值
+ *
+ * 取消监听的函数
+ *
+ * 给多任务进度条用，下载整合包窗口与主窗口共用
+ */
 export function onAddModpackStatus(cb: (e: ModPackStatusDto) => void): Promise<UnlistenFn> {
   return listen<ModPackStatusDto>(AddModpackStatus, (e) => cb(e.payload));
 }
@@ -2675,6 +2709,7 @@ export function blockRenderCancel(): Promise<boolean> {
  *
  * - `uuid`: 实例 uuid
  * - `id`: 方块或物品 id，形如 `minecraft:stone`
+ * - `face`: 取哪个 2D 面；空串表示 3D 图标，可省略
  *
  * # 返回值
  *
@@ -2804,7 +2839,7 @@ export function modsDepTree(uuid: string, modUuid: string): Promise<ModDepTreeDt
  *
  * - `uuid`: 实例 uuid
  * - `mods`: 这次要改的模组 uuid
- * - `disable`: true = 禁用（找"谁还需要它"），false = 启用（找"它要的强制前置里被禁用着的"）
+ * - `disable`: true 表示禁用，找还需要它的条目；false 表示启用，找它被禁用的强制前置
  *
  * # 返回值
  *
@@ -3749,6 +3784,7 @@ export function writeConfigFile(
  * - `uuid`: 实例 uuid
  * - `source`: 来源，空串为实例本身，否则是存档目录名
  * - `file`: 来源内的相对路径
+ * - `chunk`: 区域文件里的区块表项下标，0–1023；普通 NBT 文件可省略
  *
  * # 返回值
  *
@@ -3772,6 +3808,7 @@ export function openConfigNbt(
  * - `uuid`: 实例 uuid
  * - `source`: 来源，空串为实例本身，否则是存档目录名
  * - `file`: 来源内的相对路径
+ * - `chunk`: 区域文件里的区块表项下标，0–1023；普通 NBT 文件可省略
  */
 export function closeConfigNbt(
   uuid: string,
@@ -3790,6 +3827,7 @@ export function closeConfigNbt(
  * - `uuid`: 实例 uuid
  * - `source`: 来源，空串为实例本身，否则是存档目录名
  * - `file`: 来源内的相对路径
+ * - `chunk`: 区域文件里的区块表项下标，0–1023；普通 NBT 文件传 `undefined`
  * - `baseSha1`: 打开时那一份文件字节的 SHA1，见 `openConfigNbt`
  * - `edits`: 要改的标量，路径相对根标签
  *

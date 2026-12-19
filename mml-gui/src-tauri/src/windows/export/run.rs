@@ -152,9 +152,9 @@ pub(super) struct ExportProgressGui {
 /// 发起导出：后台任务，进度经 export-progress 事件上报
 ///
 /// 勾选条目的去向按格式分：
-/// - CurseForge：正整数项目号与文件号写进 manifest，其余整份进 overrides。
+/// - `CurseForge`：正整数项目号与文件号写进 manifest，其余整份进 overrides。
 ///   它的清单格式里没有下载地址，所以前端填的 URL 在这个格式下用不上
-/// - Modrinth：填了下载地址的写进 index 的 files，有在线来源的再补上项目号；
+/// - `Modrinth`：填了下载地址的写进 index 的 files，有在线来源的再补上项目号；
 ///   没填地址的和目录展开出来的文件一并进 overrides
 ///
 /// - `app`: 应用句柄，事件与后台任务都用它

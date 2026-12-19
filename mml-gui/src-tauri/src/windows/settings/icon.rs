@@ -232,6 +232,10 @@ pub fn settings_get_program_icon() -> Option<String> {
 /// 清除自定义程序图标：删文件、清配置并换回内置图标
 ///
 /// - `app`: 应用句柄，清完换回内置图标
+///
+/// # 返回值
+///
+/// 固定返回 `Ok(())`；图标文件删除失败也忽略，不会报错
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub async fn settings_clear_program_icon(app: AppHandle) -> Result<(), String> {

@@ -9,6 +9,13 @@ use crate::launcher_path::instance_path::{self};
 
 use crate::*;
 
+/// 删除实例记录与文件，文件移入回收站
+///
+/// - `uuid`: 实例 UUID
+///
+/// # 返回值
+///
+/// 删除成功返回 `Ok(())`；实例不存在或删除失败返回错误
 pub fn delete_instance(uuid: &Uuid) -> CoreResult<()> {
     let instance = get_instance(uuid).ok_or(ErrorType::ArgEmpty(ArgEmptyData::UUID))?;
 

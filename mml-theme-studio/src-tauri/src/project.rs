@@ -38,6 +38,12 @@ pub enum Template {
 
 impl Template {
     /// 解析模板标识
+    ///
+    /// - `value`: 模板标识，`css` / `page` / `home` / `html` / `home-html` 之一
+    ///
+    /// # 返回值
+    ///
+    /// 对应的模板；无法识别时返回 `None`
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "css" => Some(Self::Css),
@@ -50,6 +56,10 @@ impl Template {
     }
 
     /// 模板标识
+    ///
+    /// # 返回值
+    ///
+    /// 落盘与前端使用的模板标识
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Css => "css",
@@ -61,6 +71,10 @@ impl Template {
     }
 
     /// 官方仓库里的 demo 目录名
+    ///
+    /// # 返回值
+    ///
+    /// 官方仓库 `custom/` 下的 demo 目录名
     pub fn dir(self) -> &'static str {
         match self {
             Self::Css => "custom-ui-css-demo",
@@ -115,6 +129,10 @@ pub struct CreateProjectInput {
 /// 校验项目目录名
 ///
 /// - `name`: 用户输入的项目名
+///
+/// # 返回值
+///
+/// 合法时返回 `Ok(())`；为空、超长、含非法字符、以点或空格结尾或为 Windows 保留名时返回 InvalidName 错误
 pub fn validate_name(name: &str) -> Result<(), StudioError> {
     let invalid = name.trim().is_empty()
         || name.chars().count() > 80
@@ -137,6 +155,10 @@ pub fn validate_name(name: &str) -> Result<(), StudioError> {
 /// - `cache`: 下载与暂存目录
 /// - `cancel`: 取消信号
 /// - `log`: 命令输出去向
+///
+/// # 返回值
+///
+/// 成功返回创建并识别出的项目；名称或模板非法、目标已存在、下载 / 复制失败或被取消时返回错误
 pub async fn create_project(
     input: CreateProjectInput,
     cache: &Path,
@@ -353,6 +375,10 @@ async fn template_of(root: &Path, kind: &str) -> Option<Template> {
 /// 最近项目条目的展示信息，目录已经不在时照样给出路径与目录名
 ///
 /// - `path`: 配置里记的项目根目录
+///
+/// # 返回值
+///
+/// 最近项目条目；`theme.json` 读不到或没有 name 时显示名用目录名，识别不出模板时为空
 pub async fn recent_project(path: &str) -> RecentProject {
     let root = Path::new(path);
     let manifest = read_json(&root.join("src/theme.json")).await.ok();
@@ -383,6 +409,12 @@ pub async fn recent_project(path: &str) -> RecentProject {
 }
 
 /// 打开项目并识别模板
+///
+/// - `root`: 项目根目录
+///
+/// # 返回值
+///
+/// 成功返回识别出的项目；目录无法访问、缺少 `package.json` 或 `src/theme.json`、没有 build 脚本或模板无法识别时返回错误
 pub async fn open_project(root: &Path) -> Result<Project, StudioError> {
     let invalid = || StudioError::new(MessageKey::InvalidProject);
     let root = clean_path(tokio::fs::canonicalize(root).await?);
@@ -433,6 +465,14 @@ pub async fn open_project(root: &Path) -> Result<Project, StudioError> {
 }
 
 /// 安装项目依赖
+///
+/// - `project`: 要安装依赖的项目
+/// - `cancel`: 取消信号
+/// - `log`: 命令输出去向
+///
+/// # 返回值
+///
+/// 安装成功返回 `Ok(())`；环境缺失、准备契约包或 npm install 失败或被取消时返回错误
 pub async fn install_project(
     project: &Project,
     cancel: &CancellationToken,
@@ -483,6 +523,14 @@ pub async fn install_project(
 }
 
 /// 构建项目，返回本次新生成的 ZIP
+///
+/// - `project`: 要构建的项目
+/// - `cancel`: 取消信号
+/// - `log`: 命令输出去向
+///
+/// # 返回值
+///
+/// 成功返回本次新生成的 ZIP 路径列表；环境缺失、构建失败、被取消或没有新 ZIP 时返回错误
 pub async fn build_project(
     project: &Project,
     cancel: &CancellationToken,

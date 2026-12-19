@@ -63,11 +63,23 @@ pub fn reload_if_changed() {
 }
 
 /// 当前生效的映射
+///
+/// # 返回值
+///
+/// 当前生效映射的副本
 pub fn current() -> CompiledMap {
     MAP.read().unwrap().clone()
 }
 
 /// 轴值是否落在区间内，起点大于终点时自动交换
+///
+/// - `value`: 要判断的轴值
+/// - `from`: 区间一端
+/// - `to`: 区间另一端，大小顺序不限
+///
+/// # 返回值
+///
+/// 轴值落在区间内（含端点）时返回 true，否则返回 false
 pub fn in_range(value: f32, from: f32, to: f32) -> bool {
     let (low, high) = if from <= to { (from, to) } else { (to, from) };
     value >= low && value <= high

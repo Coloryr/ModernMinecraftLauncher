@@ -502,6 +502,10 @@ pub fn resource_cloud_checked(uuid: String) -> Result<Option<Vec<String>>, Strin
 ///
 /// - `uuid`: 本地实例 UUID
 /// - `paths`: 勾选的相对路径
+///
+/// # 返回值
+///
+/// 保存成功返回空结果；实例不存在或清单写入失败时返回错误
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub fn resource_cloud_set_checked(uuid: String, paths: Vec<String>) -> Result<(), String> {
@@ -539,6 +543,10 @@ pub fn resource_cloud_sync_mode(uuid: String) -> Result<bool, String> {
 ///
 /// - `uuid`: 本地实例 UUID
 /// - `packed`: true 整包上传，false 逐文件
+///
+/// # 返回值
+///
+/// 设置成功返回空结果；实例不存在或清单写入失败时返回错误
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub fn resource_cloud_set_sync_mode(uuid: String, packed: bool) -> Result<(), String> {
@@ -552,6 +560,7 @@ pub fn resource_cloud_set_sync_mode(uuid: String, packed: bool) -> Result<(), St
 
 /// 上传选中的配置文件和模组。
 ///
+/// - `app`: 用于回报上传进度的应用句柄
 /// - `uuid`: 本地实例 UUID
 /// - `config`: 界面已确认的连接快照
 /// - `paths`: 选中的相对路径，来自配置文件列表

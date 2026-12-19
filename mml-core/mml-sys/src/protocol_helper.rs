@@ -41,7 +41,7 @@ pub fn registered_exe(id: &str) -> Option<PathBuf> {
 
 /// 非 Windows 平台没有协议注册表
 ///
-/// - `id`: 协议名，此处未使用
+/// - `_id`: 协议名，此处未使用
 ///
 /// # 返回值
 ///

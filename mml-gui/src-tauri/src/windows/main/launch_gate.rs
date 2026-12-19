@@ -178,7 +178,7 @@ pub(super) fn begin_launch(uuid: Uuid) -> Result<LaunchGuard<'static>, String> {
 ///
 /// 文件操作按它判断占用；界面显示用 is_starting，进程起来后就不再显示启动中。
 ///
-/// - uuid: 实例 uuid
+/// - `uuid`: 实例 uuid
 ///
 /// # 返回值
 ///
@@ -192,7 +192,7 @@ pub(crate) fn is_launching(uuid: Uuid) -> bool {
 /// 进程已经拉起，或启动线程已经跑了 End / Post 时返回 false。
 /// 界面按钮、实例列表用它，避免启动后命令还没跑完时一直卡在启动中。
 ///
-/// - uuid: 实例 uuid
+/// - `uuid`: 实例 uuid
 ///
 /// # 返回值
 ///
@@ -205,7 +205,7 @@ pub(crate) fn is_starting(uuid: Uuid) -> bool {
 ///
 /// 启动线程还要继续跑启动后命令，文件占用不释放，但界面可以切到"运行中"。
 ///
-/// - uuid: 实例 uuid
+/// - `uuid`: 实例 uuid
 pub(crate) fn mark_started(uuid: Uuid) {
     GATE.mark_started(uuid);
 }

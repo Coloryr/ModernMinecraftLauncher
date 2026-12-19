@@ -98,7 +98,7 @@ export function applyOps(lines, ops) {
 /**
  * 把差异渲染成人看的样子，落成 `.diff.txt`
  *
- * 行号按 1 起、相对"改之前"；每段给出删掉的行（`-`）与换上的行（`+`）。
+ * 行号从 1 起，相对"改之前"；每段给出删掉的行 `-` 与换上的行 `+`。
  */
 export function renderDiff(hunks, before) {
   const out = [`# 差异 ${hunks.length} 段；行号相对"改之前"，从 1 起`, ""];

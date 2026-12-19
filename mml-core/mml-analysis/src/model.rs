@@ -17,6 +17,10 @@ pub enum LogKind {
 
 impl LogKind {
     /// 稳定 id，供前端取文案
+    ///
+    /// # 返回值
+    ///
+    /// `crash_report` / `jvm_fatal` / `game_log` / `unknown` 之一
     pub fn as_str(&self) -> &'static str {
         match self {
             LogKind::CrashReport => "crash_report",
@@ -42,6 +46,10 @@ pub enum LoaderKind {
 
 impl LoaderKind {
     /// 稳定 id，与启动器里的加载器 id 一致
+    ///
+    /// # 返回值
+    ///
+    /// `forge` / `neoforge` / `fabric` / `quilt` 之一
     pub fn as_str(&self) -> &'static str {
         match self {
             LoaderKind::Forge => "forge",
@@ -133,6 +141,10 @@ pub struct ExceptionFrame {
 
 impl ExceptionFrame {
     /// 类名加消息的一行文本
+    ///
+    /// # 返回值
+    ///
+    /// `类名: 消息`；消息为空时只有类名
     pub fn line(&self) -> String {
         if self.message.is_empty() {
             self.class.clone()
@@ -180,6 +192,10 @@ impl CrashReport {
     }
 
     /// 原始文本
+    ///
+    /// # 返回值
+    ///
+    /// 解析时传入的日志全文
     pub fn raw(&self) -> &str {
         &self.raw
     }
@@ -209,6 +225,10 @@ pub enum Severity {
 
 impl Severity {
     /// 稳定 id
+    ///
+    /// # 返回值
+    ///
+    /// `info` / `warning` / `error` / `fatal` 之一
     pub fn as_str(&self) -> &'static str {
         match self {
             Severity::Info => "info",
@@ -232,6 +252,10 @@ pub enum Confidence {
 
 impl Confidence {
     /// 稳定 id
+    ///
+    /// # 返回值
+    ///
+    /// `low` / `medium` / `high` 之一
     pub fn as_str(&self) -> &'static str {
         match self {
             Confidence::Low => "low",
@@ -324,6 +348,10 @@ pub enum FindingId {
 
 impl FindingId {
     /// 稳定 id，供前端取文案
+    ///
+    /// # 返回值
+    ///
+    /// 与问题类型对应的 snake_case 稳定 id
     pub fn as_str(&self) -> &'static str {
         match self {
             FindingId::JvmFatal => "jvm_fatal",

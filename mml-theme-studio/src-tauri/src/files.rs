@@ -61,6 +61,12 @@ pub struct SaveInput {
 /// 去掉 Windows canonicalize 加的 verbatim 前缀
 ///
 /// 带 \\?\ 的路径显示给用户很难看，前端拼 Monaco 路径时也不该出现。
+///
+/// - `path`: 要清理的路径
+///
+/// # 返回值
+///
+/// 去掉 verbatim 前缀后的路径；非 Windows 原样返回
 pub fn clean_path(path: PathBuf) -> PathBuf {
     #[cfg(windows)]
     {
@@ -76,6 +82,13 @@ pub fn clean_path(path: PathBuf) -> PathBuf {
 }
 
 /// 路径是否位于根目录内
+///
+/// - `root`: 项目根目录
+/// - `path`: 待检查路径
+///
+/// # 返回值
+///
+/// `true` 表示 `path` 以 `root` 为路径前缀
 pub fn inside(root: &Path, path: &Path) -> bool {
     path.starts_with(root)
 }
@@ -89,6 +102,8 @@ pub fn inside(root: &Path, path: &Path) -> bool {
 /// # 返回值
 ///
 /// 确认过每一层都不是符号链接、且没越界的绝对路径
+///
+/// 路径非法或越界、遇到符号链接、路径不存在且不允许创建，或 IO 失败时返回错误
 pub async fn safe_path(root: &Path, name: &str, create: bool) -> Result<PathBuf, StudioError> {
     validate_relative(name)?;
     let base = clean_path(tokio::fs::canonicalize(root).await?);
@@ -122,6 +137,12 @@ pub async fn safe_path(root: &Path, name: &str, create: bool) -> Result<PathBuf,
 }
 
 /// 列出项目内可编辑的文本文件，按路径排序
+///
+/// - `root`: 项目根目录
+///
+/// # 返回值
+///
+/// 可编辑文件的相对路径列表，已按路径排序；读取失败或文件超过 5000 个时返回错误
 pub async fn list_files(root: &Path) -> Result<Vec<String>, StudioError> {
     let mut result = Vec::new();
     let mut stack = vec![(root.to_path_buf(), String::new())];
@@ -156,6 +177,10 @@ pub async fn list_files(root: &Path) -> Result<Vec<String>, StudioError> {
 ///
 /// - `root`: 项目根目录
 /// - `name`: 相对路径
+///
+/// # 返回值
+///
+/// 成功返回文件文本、相对路径与内容 hash；路径非法或越界、不是可编辑文本文件、超过 2 MiB、含 NUL 字节或读取失败时返回错误
 pub async fn read_text(root: &Path, name: &str) -> Result<SourceFile, StudioError> {
     let target = safe_path(root, name, false).await?;
     if !is_text(name) {
@@ -180,6 +205,10 @@ pub async fn read_text(root: &Path, name: &str) -> Result<SourceFile, StudioErro
 ///
 /// - `root`: 项目根目录
 /// - `input`: 路径、文本与打开时的 hash
+///
+/// # 返回值
+///
+/// 成功返回写回后的文件文本与 hash；路径非法、不是可编辑文本、超过 2 MiB、文件被外部修改、新建时目标已存在或写入失败时返回错误
 pub async fn save_text(root: &Path, input: SaveInput) -> Result<SourceFile, StudioError> {
     if input.text.len() as u64 > LIMIT || !is_text(&input.path) {
         return Err(StudioError::value(
@@ -225,6 +254,13 @@ pub async fn save_text(root: &Path, input: SaveInput) -> Result<SourceFile, Stud
 }
 
 /// 写 JSON 文件，UTF-8 无 BOM
+///
+/// - `path`: 要写入的文件路径
+/// - `value`: 要序列化的 JSON 值
+///
+/// # 返回值
+///
+/// 写入成功返回 `Ok(())`；创建父目录、序列化或写入失败时返回错误
 pub async fn write_json(path: &Path, value: &serde_json::Value) -> Result<(), StudioError> {
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent).await?;
@@ -236,6 +272,12 @@ pub async fn write_json(path: &Path, value: &serde_json::Value) -> Result<(), St
 }
 
 /// 内容的 SHA-256 十六进制串
+///
+/// - `data`: 要计算哈希的字节
+///
+/// # 返回值
+///
+/// SHA-256 的小写十六进制串
 pub fn hash(data: &[u8]) -> String {
     let digest = Sha256::digest(data);
     let mut text = String::with_capacity(digest.len() * 2);

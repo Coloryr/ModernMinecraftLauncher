@@ -119,8 +119,8 @@ export interface MmlApi {
   /**
    * 调用启动器命令
    *
-   * - cmd: 命令名，即 Rust 函数名，如 main_get_instances
-   * - args: 参数对象，键名与 Rust 参数一致（camelCase）
+   * - `cmd`: 命令名，即 Rust 函数名，如 main_get_instances
+   * - `args`: 参数对象，键名与 Rust 参数一致（camelCase）
    *
    * # 返回值
    *
@@ -131,8 +131,8 @@ export interface MmlApi {
   /**
    * 订阅白名单事件，返回取消订阅函数
    *
-   * - event: 事件名，取 listens.ts 的常量或 MmlHomeEventName
-   * - cb: 收到 payload 时回调
+   * - `event`: 事件名，取 listens.ts 的常量或 MmlHomeEventName
+   * - `cb`: 收到 payload 时回调
    *
    * # 返回值
    *

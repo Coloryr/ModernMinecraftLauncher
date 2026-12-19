@@ -432,6 +432,7 @@ export const bgLayerStyle = computed(() => {
 function applyBgClasses() {
   const has = !!activeBgImage.value;
   document.documentElement.classList.toggle("has-bg", has);
+  document.documentElement.classList.toggle("has-terrain-bg", !!terrainBg.value);
   document.documentElement.classList.toggle("bg-frosted", bgFrosted.value);
 }
 

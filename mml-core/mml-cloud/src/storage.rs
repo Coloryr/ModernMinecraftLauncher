@@ -26,6 +26,10 @@ pub const SYNC_ROOT: &str = "/mml/sync";
 /// 实例身份文件：始终参与同步，界面不给取消勾选
 ///
 /// 少了它们，另一台电脑拿到的只是一个没有版本、没有加载器、没有图标的空壳。
+///
+/// # 返回值
+///
+/// 按 `game.json`、`gui_setting.json`、`icon.png` 的顺序返回三个始终同步的实例身份文件名
 pub fn identity_paths() -> [&'static str; 3] {
     ["game.json", "gui_setting.json", "icon.png"]
 }
@@ -33,6 +37,10 @@ pub fn identity_paths() -> [&'static str; 3] {
 /// 实例同步覆盖的文件与目录，相对实例根目录
 ///
 /// 只收配置与模组；存档由 `saves/` 单独同步。
+///
+/// # 返回值
+///
+/// 要同步的相对路径列表；实例身份文件在前，随后是游戏目录下的配置、模组等目录与加载器目录
 pub fn config_paths() -> Vec<String> {
     let game = mml_names::names::GAME_DIR;
     // 实例身份文件排在最前：换电脑后要按它们重建版本、加载器、界面设置与图标
@@ -308,6 +316,10 @@ impl SyncStore {
     ///
     /// - `client`: 已登录的 OpenList 客户端
     /// - `remote`: 云端实例 UUID，作为网盘目录名
+    ///
+    /// # 返回值
+    ///
+    /// 绑定到该 OpenList 实例目录的同步存储
     pub fn openlist(client: Client, remote: &str) -> Self {
         Self::new(Backend::Openlist(client), remote)
     }
@@ -316,6 +328,10 @@ impl SyncStore {
     ///
     /// - `client`: 已登录的 OneDrive 客户端
     /// - `remote`: 云端实例 UUID，作为网盘目录名
+    ///
+    /// # 返回值
+    ///
+    /// 绑定到该 OneDrive 实例目录的同步存储
     pub fn onedrive(client: onedrive::Client, remote: &str) -> Self {
         Self::new(Backend::Onedrive(client), remote)
     }
@@ -331,6 +347,10 @@ impl SyncStore {
     /// 读取同步状态与云端文件列表
     ///
     /// 根目录、`saves`、容量三个请求并发发出：网盘一次往返几百毫秒，串行会拖到几秒。
+    ///
+    /// # 返回值
+    ///
+    /// 当前实例的启用状态、已用容量、配置与存档列表；目录、配置索引或存档列表读取失败时返回错误，容量读取失败按 0 处理
     pub async fn status(&self) -> Result<Status> {
         let (root, quota, index) = tokio::join!(
             self.backend.list(&self.root),
@@ -389,6 +409,10 @@ impl SyncStore {
 
 
     /// 网盘上是否已经有这份实例的目录
+    ///
+    /// # 返回值
+    ///
+    /// 目录存在返回 true，不存在返回 false；其它查询失败返回错误
     pub async fn exists(&self) -> Result<bool> {
         match self.backend.list(&self.root).await {
             Ok(_) => Ok(true),
@@ -400,6 +424,10 @@ impl SyncStore {
     /// 上传模组 / 资源包的在线信息
     ///
     /// - `bytes`: 实例在线信息文件的原始内容
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；建目录或写入失败时返回错误
     pub async fn put_modinfo(&self, bytes: Vec<u8>) -> Result<()> {
         self.backend.ensure_dir(&self.root).await?;
         self.backend
@@ -421,6 +449,10 @@ impl SyncStore {
     /// 上传文件清单
     ///
     /// - `files`: 模组与资源包的来源清单
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；清单序列化、建目录或写入失败时返回错误
     pub async fn put_files(&self, files: &crate::files::CloudFiles) -> Result<()> {
         self.backend.ensure_dir(&self.root).await?;
         self.backend
@@ -431,6 +463,10 @@ impl SyncStore {
     /// 删掉逐文件模式留下的清单。
     ///
     /// 打包上传后模组与资源包都在整包里，旧清单不再更新，留着只会让「模组」页显示过期的条目。
+    ///
+    /// # 返回值
+    ///
+    /// 始终返回空结果，清单删除失败也忽略
     pub async fn remove_files(&self) -> Result<()> {
         let _ = self.backend.remove(&format!("{}/manifest.json", self.root)).await;
         Ok(())
@@ -456,6 +492,10 @@ impl SyncStore {
     ///
     /// - `relative`: 相对实例根目录的路径
     /// - `data`: 文件内容
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；路径非法、建目录或写入失败时返回错误
     pub async fn put_stored_file(&self, relative: &str, data: Vec<u8>) -> Result<()> {
         archive::relative_path(relative)?;
         let parent = relative.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
@@ -490,6 +530,10 @@ impl SyncStore {
     /// 建立实例目录并写入元数据
     ///
     /// - `name`: 实例名，写进 `meta.json`
+    ///
+    /// # 返回值
+    ///
+    /// 创建成功返回空结果；建目录或写入元数据失败时返回错误
     pub async fn create(&self, name: &str) -> Result<()> {
         self.backend.ensure_dir(&self.root).await?;
         self.backend
@@ -601,6 +645,10 @@ impl SyncStore {
     /// - `root`: 本地实例根目录
     /// - `paths`: 需要同步的相对路径，可以是目录或单个文件
     /// - `name`: 实例名，写进 meta.json
+    ///
+    /// # 返回值
+    ///
+    /// 是否有文件新增、变化或被删除；扫描结果为空返回 `err.cloudMissing`，本地读写或网盘请求失败时返回错误
     pub async fn upload_config(&self, root: &Path, paths: &[&str], name: &str) -> Result<bool> {
         let manifest = archive::scan_paths(root, paths)?;
         if manifest.is_empty() {
@@ -653,6 +701,10 @@ impl SyncStore {
     /// - `root`: 本地实例根目录
     /// - `paths`: 选中的相对路径
     /// - `name`: 实例名，写进 meta.json
+    ///
+    /// # 返回值
+    ///
+    /// 是否有文件上传；未选路径返回 false，扫描结果为空返回 `err.cloudMissing`，本地读写或网盘请求失败时返回错误
     pub async fn upload_config_selected(
         &self,
         root: &Path,
@@ -671,6 +723,10 @@ impl SyncStore {
     /// - `paths`: 选中的相对路径
     /// - `name`: 实例名，写进 meta.json
     /// - `progress`: 进度回调，参数是已完成、总数、当前文件
+    ///
+    /// # 返回值
+    ///
+    /// 是否有文件上传；未选路径返回 false，扫描结果为空返回 `err.cloudMissing`，本地读写或网盘请求失败时返回错误
     pub async fn upload_config_selected_with(
         &self,
         root: &Path,
@@ -817,6 +873,10 @@ impl SyncStore {
     ///
     /// - `root`: 本地实例根目录
     /// - `backup`: 被覆盖文件的备份父目录
+    ///
+    /// # 返回值
+    ///
+    /// 是否覆盖或删除了本地文件；云端没有配置索引返回 `err.cloudMissing`，网盘读取或本地写入失败时返回错误
     pub async fn download_config(&self, root: &Path, backup: &Path) -> Result<bool> {
         let index = self.read_config_index().await?;
         if index.files.is_empty() {
@@ -1175,6 +1235,10 @@ impl SyncStore {
     ///
     /// - `save`: 存档 UUID
     /// - `note`: 用户备注，空串表示不写
+    ///
+    /// # 返回值
+    ///
+    /// 新建的历史备份信息；云端没有完整包返回 `err.cloudMissing`，参数非法或网盘读写失败时返回错误
     pub async fn put_save_backup_copy(&self, save: &str, note: &str) -> Result<RemoteBackup> {
         archive::validate_name(save)?;
         let bytes = self
@@ -1190,6 +1254,10 @@ impl SyncStore {
     /// - `save`: 存档 UUID
     /// - `bytes`: ZIP 内容
     /// - `note`: 用户备注，空串表示不写
+    ///
+    /// # 返回值
+    ///
+    /// 新建的历史备份信息；参数非法或网盘读写失败时返回错误
     pub async fn put_save_backup(
         &self,
         save: &str,
@@ -1240,6 +1308,10 @@ impl SyncStore {
     ///
     /// - `save`: 存档 UUID
     /// - `name`: 备份文件名
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回空结果；名称非法或备份删除失败时返回错误，旁注删除失败会被忽略
     pub async fn delete_save_backup(&self, save: &str, name: &str) -> Result<()> {
         archive::validate_name(save)?;
         let stamp = name.trim_end_matches(".zip");
@@ -1257,6 +1329,10 @@ impl SyncStore {
     /// 删除一个云端存档
     ///
     /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回空结果；完整包删除或读取元数据失败时返回错误，增量包、元数据与历史备份删除失败会被忽略
     pub async fn delete_save(&self, save: &str) -> Result<()> {
         self.backend
             .remove(&format!("{}/base.zip", self.save_dir(save)))
@@ -1289,6 +1365,10 @@ impl SyncStore {
     /// 删除整个实例的同步目录
     ///
     /// 目录不存在时按成功处理：用户重复点删除不该报错。
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回空结果，目录不存在也按成功处理；其它删除失败时返回错误
     pub async fn delete_instance(&self) -> Result<()> {
         match self.backend.remove(&self.root).await {
             Ok(()) => Ok(()),
@@ -1298,6 +1378,10 @@ impl SyncStore {
     }
 
     /// 列出网盘上已有的实例目录
+    ///
+    /// # 返回值
+    ///
+    /// 按实例名排序的实例列表，`/mml/sync` 不存在时为空列表；根目录列表请求失败时返回错误，元数据读取失败时用目录名作实例名
     pub async fn list_instances(&self) -> Result<Vec<RemoteInstance>> {
         let listing = match self.backend.list(SYNC_ROOT).await {
             Ok(list) => list,

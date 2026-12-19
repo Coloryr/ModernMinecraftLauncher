@@ -192,6 +192,12 @@ fn normalize_path(path: &str) -> String {
 }
 
 /// 是否是可交给添加实例导入的压缩包。
+///
+/// - `name`: 文件名或路径
+///
+/// # 返回值
+///
+/// 扩展名是 zip、mrpack、7z、rar、tar、gz、xz 或 zst（不分大小写）时返回 true，否则返回 false
 pub fn is_archive(name: &str) -> bool {
     matches!(
         Path::new(name)
@@ -215,7 +221,7 @@ pub struct Client {
 impl Client {
     /// 校验服务器地址并创建客户端。
     ///
-    /// - `mut server`: 服务器参数，地址会被去掉尾部斜杠
+    /// - `server`: 服务器参数，地址会被去掉尾部斜杠
     ///
     /// # 返回值
     ///

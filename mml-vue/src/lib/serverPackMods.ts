@@ -9,7 +9,7 @@ import type { ServerPackModDto } from "./bindings";
 export const serverPackModsOpen = ref(false);
 /** 这次会变的可选模组；关闭时清空 */
 export const serverPackModsList = ref<ServerPackModDto[]>([]);
-/** 这次是首次导入（true）还是更新（false）：两边的标题与说明不同 */
+/** 首次导入为 true，更新为 false；两者的标题与说明不同 */
 export const serverPackModsInstall = ref(false);
 
 /** 等待回答的 promise 回调 */

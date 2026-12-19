@@ -49,7 +49,7 @@ pub(crate) fn forge_of_mc(all: &[String], mc: &str) -> Vec<String> {
 /// - 旧方案：`21.1.77` → `1.21.1`，即 `1.` 加前两段
 /// - 新方案，主版本 ≥ 26：`26.2.0.0-beta` → `26.2`，`26.1.1.x` → `26.1.1`，
 ///   带 `+snapshot-x` 的映射到对应快照版本
-/// - 以 `0` 开头的愚人节版本返回 `None`，如 `0.25w14craftmine.3-beta`
+/// - 以 `0` 开头的特殊版本返回 `None`，如 `0.25w14craftmine.3-beta`
 ///
 /// - `version`: NeoForge 版本号
 ///

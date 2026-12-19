@@ -19,6 +19,12 @@ pub enum Theme {
 
 impl Theme {
     /// 解析配置 / 前端传来的取值
+    ///
+    /// - `value`: 配色取值，`Dark` 或 `Light`
+    ///
+    /// # 返回值
+    ///
+    /// `Dark` 或 `Light` 对应的配色；无法识别时返回 `None`
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "Dark" => Some(Self::Dark),
@@ -28,6 +34,10 @@ impl Theme {
     }
 
     /// 落盘与前端使用的取值
+    ///
+    /// # 返回值
+    ///
+    /// 落盘与前端使用的配色文本，`Dark` 或 `Light`
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Dark => "Dark",
@@ -36,6 +46,10 @@ impl Theme {
     }
 
     /// 对应 Tauri 的原生窗口主题
+    ///
+    /// # 返回值
+    ///
+    /// 对应的 Tauri 原生窗口主题
     pub fn native(self) -> tauri::Theme {
         match self {
             Self::Dark => tauri::Theme::Dark,
@@ -44,6 +58,10 @@ impl Theme {
     }
 
     /// 窗口底色，避免加载前端前闪一下白底
+    ///
+    /// # 返回值
+    ///
+    /// 该配色对应的窗口底色
     pub fn color(self) -> tauri::window::Color {
         match self {
             Self::Dark => tauri::window::Color(20, 22, 26, 255),
@@ -76,6 +94,10 @@ impl Default for Config {
 /// 读取配置；文件不存在或内容非法时全部用默认值
 ///
 /// - `path`: studio.json 路径
+///
+/// # 返回值
+///
+/// 解析出的配置；文件不存在或 JSON 非法时全用默认值，单个字段不合法时该字段用默认值
 pub fn load(path: &Path) -> Config {
     let mut config = Config::default();
     let Ok(text) = std::fs::read_to_string(path) else {
@@ -112,6 +134,10 @@ pub fn load(path: &Path) -> Config {
 ///
 /// - `path`: studio.json 路径
 /// - `config`: 要写入的配置
+///
+/// # 返回值
+///
+/// 写入成功返回 `Ok(())`；创建父目录、序列化或写入失败时返回错误
 pub async fn save(path: &Path, config: &Config) -> Result<(), StudioError> {
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent).await?;

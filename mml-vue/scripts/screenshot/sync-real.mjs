@@ -82,8 +82,8 @@ const downloaded = new Map();
 /**
  * 下载一张真实图片到缓存目录的 assets/ 下（target/temp/screenshot-real，不进仓库）。
  *
- * - url: 图片原始地址
- * - name: 相对缓存 assets/ 的文件名（不带后缀，按文件头补扩展名）
+ * - `url`: 图片原始地址
+ * - `name`: 相对缓存 assets/ 的文件名（不带后缀，按文件头补扩展名）
  * # 返回值: 写回 real-data.json 的相对路径
  */
 function imageExt(data) {

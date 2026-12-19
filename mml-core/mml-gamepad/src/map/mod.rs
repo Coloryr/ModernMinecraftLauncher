@@ -345,11 +345,19 @@ pub struct Combo {
 
 impl Combo {
     /// 按下顺序
+    ///
+    /// # 返回值
+    ///
+    /// 按绑定组合的按下顺序逐个产出动作的迭代器
     pub fn press(&self) -> impl Iterator<Item = Action> + '_ {
         self.steps.iter().copied()
     }
 
     /// 松开顺序：按下顺序反过来
+    ///
+    /// # 返回值
+    ///
+    /// 按绑定组合的按下顺序反序产出动作的迭代器
     pub fn release(&self) -> impl Iterator<Item = Action> + '_ {
         self.steps.iter().rev().copied()
     }
@@ -411,6 +419,10 @@ impl Default for GamepadConfig {
 
 impl GamepadConfig {
     /// 鼠标模式实际用的按钮绑定：没单独配过时就是游戏内那套
+    ///
+    /// # 返回值
+    ///
+    /// 鼠标模式使用的按钮规则；没单独配置时借用游戏内按钮规则
     pub fn cursor_rules(&self) -> &[ButtonRule] {
         match self.cursor_buttons.as_deref() {
             Some(rules) => rules,
@@ -426,6 +438,10 @@ impl GamepadConfig {
     }
 
     /// 校验并编译成转发线程用的规则表
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回转发线程使用的规则表；按钮、轴、修饰键或动作无法解析、轴区间非法、速度为负或死区越界时返回中文错误说明
     pub fn compile(&self) -> Result<CompiledMap, String> {
         let buttons = compile_buttons(&self.buttons, 0)?;
 
@@ -513,6 +529,12 @@ fn compile_buttons(rules: &[ButtonRule], base: usize) -> Result<Vec<ButtonRuleCo
 
 impl CompiledMap {
     /// 这一帧该用哪套按钮绑定：抓到鼠标时用游戏内那套，否则用鼠标模式那套
+    ///
+    /// - `grabbed`: 这一帧是否抓到了鼠标
+    ///
+    /// # 返回值
+    ///
+    /// 抓到鼠标或未分离光标模式时返回游戏内按钮规则，否则返回鼠标模式按钮规则
     pub fn buttons_for(&self, grabbed: bool) -> &[ButtonRuleCompiled] {
         if grabbed || !self.separate_cursor {
             &self.buttons

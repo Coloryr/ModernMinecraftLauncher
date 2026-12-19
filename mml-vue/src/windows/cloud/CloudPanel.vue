@@ -633,10 +633,10 @@ async function bindExisting() {
 /**
  * 记住待确认的操作
  *
- * - name: 本地存档目录名
- * - kind: 操作类型
- * - id: 备份 id，只有备份相关操作用
- * - remote: 云端存档 uuid，本机没绑定过这份存档时要靠它定位
+ * - `name`: 本地存档目录名
+ * - `kind`: 操作类型
+ * - `id`: 备份 id，只有备份相关操作用
+ * - `remote`: 云端存档 uuid，本机没绑定过这份存档时要靠它定位
  */
 function request(name: string, kind: PendingKind, id?: string, remote?: string) {
   pending.value = { kind, name, id, remote };

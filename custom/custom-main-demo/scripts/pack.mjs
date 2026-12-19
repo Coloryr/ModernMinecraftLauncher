@@ -1,6 +1,6 @@
 // 把 dist-theme/ 打成可导入启动器的自定义主页包
 //
-// 只包含组件入口：custom.js（IIFE）+ custom.css（限定在 .mml-home 的样式）。
+// 只包含组件入口：custom.js 用 IIFE，custom.css 限定在 .mml-home 的样式。
 // 没有 index.html，启动器走 window.__mmlHomePages 回调，不再使用 iframe。
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";

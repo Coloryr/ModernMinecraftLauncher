@@ -22,8 +22,8 @@ const MAX_PARTS: usize = 4096;
 
 /// 生成一批下载的计划：候选地址 + 分片
 ///
-/// - pack: 本轮清单
-/// - urls: 本批要下载的地址，通常是 FileItemObj 里的 url
+/// - `pack`: 本轮清单
+/// - `urls`: 本批要下载的地址，通常是 FileItemObj 里的 url
 ///
 /// # 返回值
 ///
@@ -68,9 +68,9 @@ pub fn plan_for<'a>(
 ///
 /// 按每个命中的 DownloadSource 换基址，最后一项永远是原地址。
 ///
-/// - url: 文件地址
-/// - sources: 清单里的下载镜像
-/// - manifest_base: 清单所在目录，From 缺省时用它
+/// - `url`: 文件地址
+/// - `sources`: 清单里的下载镜像
+/// - `manifest_base`: 清单所在目录，From 缺省时用它
 ///
 /// # 返回值
 ///
@@ -117,7 +117,7 @@ pub fn source_candidates(
 
 /// 把清单里的分片描述校验成可用方案
 ///
-/// - entry: 清单里的分片描述
+/// - `entry`: 清单里的分片描述
 ///
 /// # 返回值
 ///
@@ -173,9 +173,9 @@ pub fn chunk_of(entry: &ServerChunkFileObj) -> Option<ChunkPlan> {
 /// - 包版本与上次同步的不同：换版本后重新生效一次；
 /// - 轮次比本地旧清单大：同一版本内手动重发。
 ///
-/// - old: 本地旧清单，没有时按轮次 0 处理
-/// - new: 本轮清单
-/// - previous_version: 上次成功同步时记下的包版本；没有时传空串
+/// - `old`: 本地旧清单，没有时按轮次 0 处理
+/// - `new`: 本轮清单
+/// - `previous_version`: 上次成功同步时记下的包版本；没有时传空串
 ///
 /// # 返回值
 ///
@@ -217,7 +217,7 @@ pub fn pending_update_once<'a>(
 
 /// 本地旧清单里每个路径的最大轮次
 ///
-/// - old: 本地旧清单
+/// - `old`: 本地旧清单
 ///
 /// # 返回值
 ///
@@ -242,7 +242,7 @@ pub fn applied_generations(old: Option<&ServerPackObj>) -> HashMap<String, i64> 
 ///
 /// 这些路径不在 Files 里，删除比对不能因为旧有新无把它们删掉。
 ///
-/// - packs: 旧清单与本轮清单
+/// - `packs`: 旧清单与本轮清单
 ///
 /// # 返回值
 ///
@@ -262,7 +262,7 @@ pub fn update_once_paths(packs: &[&ServerPackObj]) -> HashSet<String> {
 
 /// 分片条目是否合法
 ///
-/// - rule: 清单条目
+/// - `rule`: 清单条目
 fn rule_valid(rule: &ServerUpdateOnceObj) -> bool {
     if rule.file.trim().is_empty() || rule.generation < 1 {
         return false;
@@ -291,8 +291,8 @@ fn is_hex64(value: &str) -> bool {
 
 /// 基址补尾斜杠；空值用 fallback
 ///
-/// - value: 原始基址
-/// - fallback: 为空时改用它的值
+/// - `value`: 原始基址
+/// - `fallback`: 为空时改用它的值
 fn normalize_base(value: &str, fallback: &str) -> String {
     let text = if value.trim().is_empty() {
         fallback.trim()
@@ -310,6 +310,12 @@ fn normalize_base(value: &str, fallback: &str) -> String {
 }
 
 /// 从资源地址推出发布根，供测试与调用方复用
+///
+/// - `url`: 文件地址
+///
+/// # 返回值
+///
+/// 发布根（保留尾斜杠）；地址里没有 `/files/` 时为空串
 pub fn chunk_publish_base(url: &str) -> String {
     publish_base(url)
 }

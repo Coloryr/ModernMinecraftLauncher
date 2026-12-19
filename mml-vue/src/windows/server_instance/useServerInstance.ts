@@ -131,6 +131,36 @@ const GUIDE_URL =
   "https://github.com/Coloryr/ModernMinecraftLauncher/blob/master/docs/server-instance.md";
 
 
+/**
+ * 服务器实例生成窗口的数据与状态
+ *
+ * 管理总体设定、基础文件、模组 / 资源包勾选、同步配置树、一次更新与生成进度；
+ * 目标实例按窗口参数 → server-instance-focus 事件 → 标题栏下拉的优先级确定。
+ *
+ * # 返回值
+ *
+ * - `instances` / `currentUuid` / `current` / `section` / `sections` / `busy` / `loading` / `ready`: 实例列表、当前目标、左侧分页、忙态 / 加载态与必填项是否齐全
+ * - `name` / `version` / `text` / `url` / `folder` / `pickFolder`: 总体设定字段与目录选择
+ * - `sources` / `mirrors` / `chunkOn` / `chunkThreshold` / `chunkSize` / `updateOnce`: 发布与同步字段、一次更新条目
+ * - `pickOnceFile` / `pickOnceLocalFile` / `addOnceEntry` / `removeOnceEntry`: 从实例游戏目录或本机选一次更新文件、增删条目
+ * - `baseEntries` / `pickedBase` / `baseArchive` / `baseArchiveType` / `baseMode` / `pickAllBase` / `toggleBase` / `refreshBase`: 基础文件列表、勾选与网络压缩包方式
+ * - `mods` / `modsShown` / `modQuery` / `modView` / `modGroups` / `pickedMods` / `pickAllMods` / `toggled` / `refreshMods`: 模组列表、搜索 / 分组视图、勾选切换与重拉；`baseName` 取路径里的文件名
+ * - `modPidOf` / `modFidOf` / `setModId` / `modIdTypeOf` / `isCustomType` / `setModIdType` / `urlOf` / `setModUrl` / `modTextOf` / `setModText`: 模组编号、类型、下载地址与说明
+ * - `optionalMods` / `optionalOf` / `toggleModOptional`: 模组的可选标记
+ * - `optionalPacks` / `optionalPackOf` / `togglePackOptional`: 资源包的可选标记
+ * - `lockedProjectIds` / `changedPaths`: 生成后锁定的项目编号路径、相对上次生成有变化的路径
+ * - `packs` / `packsShown` / `packQuery` / `packView` / `packGroups` / `pickedPacks` / `pickAllPacks` / `refreshPacks`: 资源包列表、搜索 / 分组视图、勾选与重拉
+ * - `packPidOf` / `packFidOf` / `packUrlOf` / `setPackId` / `setPackUrl` / `packIdTypeOf` / `isPackCustomType` / `setPackIdType`: 资源包编号、类型与下载地址
+ * - `configDirs` / `configModes` / `configRows` / `configCount` / `configModeOf` / `configAncestorLock`: 可同步目录、同步方式与配置树可见行
+ * - `configDiff` / `configView` / `configQuery` / `configRowChange` / `configSearchRows` / `configGroups`: 配置变化、搜索与分组视图
+ * - `configDeleteLocked` / `configFileState` / `setConfigFile` / `setConfigFileAction` / `toggleConfigFile`: 文件处理方式与锁定
+ * - `configDirOn` / `configDirEditable` / `setConfigDir` / `configDeleteOldOf` / `setConfigDeleteOld` / `configArchiveOwner` / `configRowDeleteOld` / `configUnderRecursive` / `configModeSelect` / `setAllConfigs` / `setConfigMode`: 目录勾选、删旧口径与同步方式选择
+ * - `toggleConfigExpand` / `isConfigOpen` / `isConfigLoading` / `refreshConfigs`: 配置目录展开、加载态与重拉
+ * - `pickInstance` / `openGuide`: 切换目标实例与打开操作指导
+ * - `pickedCount` / `generate` / `exportPack` / `packing` / `percent` / `progress` / `result`: 已选条目数、生成 / 导出操作与打包 / 进度 / 结果
+ * - `modChanges` / `addedMods` / `removedMods` / `modifiedMods`: 模组相对上次生成的新增 / 删除 / 修改
+ * - `packChanges` / `addedPacks` / `removedPacks` / `modifiedPacks`: 资源包相对上次生成的新增 / 删除 / 修改
+ */
 export function useServerInstance() {
 const instances = ref<InstanceInfoDto[]>([]);
 const currentUuid = ref("");

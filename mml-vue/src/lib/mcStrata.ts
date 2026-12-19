@@ -75,7 +75,8 @@ const ORES: { kind: McOreKind; tries: number; min: number; max: number; from: nu
  * 每列只有一个分界行：上面是石头、下面是深板岩，交界是连着起伏的一片。
  *
  * - `strata`: 见 [`McStrata`]
- * - `col` / `row`: 格子坐标
+ * - `col`: 格子所在列
+ * - `row`: 格子所在行
  *
  * # 返回值
  *
@@ -85,7 +86,16 @@ export function deepslateAt(strata: McStrata, col: number, row: number): boolean
   return row >= strata.deepslate[col];
 }
 
-/** 洞穴的键 */
+/**
+ * 洞穴的键
+ *
+ * - `col`: 格子所在列
+ * - `row`: 格子所在行
+ *
+ * # 返回值
+ *
+ * `列:行` 形式的字符串键
+ */
 export function cellKey(col: number, row: number): string {
   return col + ":" + row;
 }

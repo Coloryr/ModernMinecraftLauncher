@@ -386,7 +386,7 @@ impl ScannedEvent {
 /// 发出去的值，如 emit_load_done 收 Option<String> 却发 LoadState。解析不出的给 unknown，
 /// 不猜。
 ///
-/// - text: 源码全文
+/// - `text`: 源码全文
 ///
 /// # 返回值
 ///
@@ -433,10 +433,10 @@ pub fn events_in(text: &str) -> Vec<ScannedEvent> {
 ///
 /// 裸文本匹配，不处理字符串 / 注释里的括号；事件函数体都很短，够用。
 ///
-/// - text: 源码片段
-/// - open: 左括号所在字节位置
-/// - open_ch: 左括号字节，如 b'('
-/// - close_ch: 右括号字节，如 b')'
+/// - `text`: 源码片段
+/// - `open`: 左括号所在字节位置
+/// - `open_ch`: 左括号字节，如 b'('
+/// - `close_ch`: 右括号字节，如 b')'
 ///
 /// # 返回值
 ///
@@ -462,7 +462,7 @@ fn matching_delim(text: &str, open: usize, open_ch: u8, close_ch: u8) -> Option<
 
 /// 函数参数原文 -> (参数名, 类型原文) 表
 ///
-/// - params: 函数签名括号内的参数原文
+/// - `params`: 函数签名括号内的参数原文
 ///
 /// # 返回值
 ///
@@ -483,7 +483,7 @@ fn param_pairs(params: &str) -> Vec<(String, String)> {
 
 /// 去掉类型原文里的路径限定，如 crate::dtos::FileDropDto -> FileDropDto
 ///
-/// - ty: 类型原文
+/// - `ty`: 类型原文
 ///
 /// # 返回值
 ///
@@ -514,8 +514,8 @@ pub fn strip_path_qualifiers(ty: &str) -> String {
 
 /// 从一个事件函数体里取 emit / emit_to 发出去的值对应的类型
 ///
-/// - body: 函数体原文，不含两侧花括号
-/// - params: 函数参数表，见 param_pairs
+/// - `body`: 函数体原文，不含两侧花括号
+/// - `params`: 函数参数表，见 param_pairs
 ///
 /// # 返回值
 ///
@@ -536,9 +536,9 @@ fn event_payload(body: &str, params: &[(String, String)]) -> Option<String> {
 
 /// 解析发射实参：() 无 payload；结构体字面量取类型名；标识符查参数表，其次按局部变量猜
 ///
-/// - expr: emit 调用里 payload 那个实参
-/// - params: 函数参数表
-/// - body: 函数体，用于识别 let x = ....to_string() 这类局部值
+/// - `expr`: emit 调用里 payload 那个实参
+/// - `params`: 函数参数表
+/// - `body`: 函数体，用于识别 let x = ....to_string() 这类局部值
 ///
 /// # 返回值
 ///

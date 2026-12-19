@@ -76,6 +76,12 @@ pub struct ImprovedNoise {
 
 impl ImprovedNoise {
     /// 按原版规则从 Xoroshiro 随机源初始化偏移与 256 项置换表
+    ///
+    /// - `rng`: 随机源，会被消耗用于生成偏移与打乱置换表
+    ///
+    /// # 返回值
+    ///
+    /// 初始化好偏移与置换表的单倍频噪声
     pub fn new(rng: &mut XoroshiroRandomSource) -> Self {
         let xo = rng.next_double() * 256.0;
         let yo = rng.next_double() * 256.0;
@@ -97,12 +103,30 @@ impl ImprovedNoise {
     }
 
     /// 采样 3D 噪声，返回约 `[-1.0, 1.0]`
+    ///
+    /// - `x`: 采样 X 坐标
+    /// - `y`: 采样 Y 坐标
+    /// - `z`: 采样 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 约在 `[-1.0, 1.0]` 内的 3D 噪声值
     #[inline]
     pub fn noise(&self, x: f64, y: f64, z: f64) -> f64 {
         self.noise_with_y_scale(x, y, z, 0.0, 0.0)
     }
 
     /// 带原版 `yScale` / `yMax` 偏移的 3D 噪声采样
+    ///
+    /// - `x`: 采样 X 坐标
+    /// - `y`: 采样 Y 坐标
+    /// - `z`: 采样 Z 坐标
+    /// - `y_scale`: Y 方向偏移的平滑尺度，为 0 时不偏移
+    /// - `y_max`: Y 方向偏移上限，负值时不封顶
+    ///
+    /// # 返回值
+    ///
+    /// 插值后的 3D 噪声值
     pub fn noise_with_y_scale(&self, x: f64, y: f64, z: f64, y_scale: f64, y_max: f64) -> f64 {
         let xx = x + self.xo;
         let yy = y + self.yo;
@@ -152,6 +176,12 @@ impl ImprovedNoise {
 }
 
 /// 坐标折返，避免远距离浮点精度退化，对应 `PerlinNoise.wrap`
+///
+/// - `v`: 原始坐标值
+///
+/// # 返回值
+///
+/// 折返到 `[-16_777_216, 16_777_216)` 的坐标值
 #[inline]
 pub fn wrap_coord(v: f64) -> f64 {
     v - (v / 33_554_432.0 + 0.5).floor() * 33_554_432.0
@@ -176,6 +206,14 @@ pub struct PerlinNoise {
 
 impl PerlinNoise {
     /// 按原版 `PerlinNoise.create(RandomSource, int firstOctave, DoubleList amplitudes)` 构造
+    ///
+    /// - `rng`: 随机源，用于派生各倍频层
+    /// - `first_octave`: 起始倍频
+    /// - `amplitudes`: 各倍频层的振幅列表
+    ///
+    /// # 返回值
+    ///
+    /// 构建好的多倍频 Perlin 噪声
     pub fn create(rng: &mut XoroshiroRandomSource, first_octave: i32, amplitudes: Vec<f64>) -> Self {
         let len = amplitudes.len();
         let zero_idx = -first_octave;
@@ -214,6 +252,14 @@ impl PerlinNoise {
     }
 
     /// 用于 `BlendedNoise` 的连续倍频构造，直接从给定随机工厂按 `octave_i` 派生
+    ///
+    /// - `factory`: 位置随机工厂
+    /// - `first_octave`: 起始倍频
+    /// - `amplitudes`: 各倍频层的振幅列表
+    ///
+    /// # 返回值
+    ///
+    /// 构建好的多倍频 Perlin 噪声
     pub fn create_from_factory(
         factory: &XoroshiroPositionalRandomFactory,
         first_octave: i32,
@@ -249,16 +295,41 @@ impl PerlinNoise {
     }
 
     /// 取指定倍频层
+    ///
+    /// - `index`: 倍频层下标
+    ///
+    /// # 返回值
+    ///
+    /// 对应的倍频层；越界或该层振幅为 0 时为 `None`
     pub fn get_octave_noise(&self, index: usize) -> Option<&ImprovedNoise> {
         self.noise_levels.get(index).and_then(|o| o.as_ref())
     }
 
     /// 标准 3D 采样
+    ///
+    /// - `x`: 采样 X 坐标
+    /// - `y`: 采样 Y 坐标
+    /// - `z`: 采样 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 各倍频加权求和后的噪声值
     pub fn get_value(&self, x: f64, y: f64, z: f64) -> f64 {
         self.get_value_with_y_scale(x, y, z, 0.0, 0.0, false)
     }
 
     /// 带可选 `yScale` / `useFixY` 的 3D 采样
+    ///
+    /// - `x`: 采样 X 坐标
+    /// - `y`: 采样 Y 坐标
+    /// - `z`: 采样 Z 坐标
+    /// - `y_scale`: Y 方向偏移的平滑尺度
+    /// - `y_max`: Y 方向偏移上限
+    /// - `use_fix_y`: 为真时用该层噪声的反向偏移代替 Y 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 各倍频加权求和后的噪声值
     pub fn get_value_with_y_scale(
         &self,
         x: f64,
@@ -313,6 +384,14 @@ impl NormalNoise {
     const INPUT_FACTOR: f64 = 1.018_126_888_217_522_7;
 
     /// 从随机源与噪声参数（`firstOctave`, `amplitudes`）构造
+    ///
+    /// - `rng`: 随机源
+    /// - `first_octave`: 起始倍频
+    /// - `amplitudes`: 各倍频层的振幅列表
+    ///
+    /// # 返回值
+    ///
+    /// 构建好的归一化噪声
     pub fn create(rng: &mut XoroshiroRandomSource, first_octave: i32, amplitudes: &[f64]) -> Self {
         let first = PerlinNoise::create(rng, first_octave, amplitudes.to_vec());
         let second = PerlinNoise::create(rng, first_octave, amplitudes.to_vec());
@@ -343,6 +422,14 @@ impl NormalNoise {
     }
 
     /// 采样归一化噪声值
+    ///
+    /// - `x`: 采样 X 坐标
+    /// - `y`: 采样 Y 坐标
+    /// - `z`: 采样 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 两组 Perlin 噪声求和后再乘归一化因子的噪声值
     #[inline]
     pub fn get_value(&self, x: f64, y: f64, z: f64) -> f64 {
         let x2 = x * Self::INPUT_FACTOR;
@@ -367,6 +454,17 @@ pub struct BlendedNoise {
 
 impl BlendedNoise {
     /// 按随机源与 JSON 参数构造（固定 16/16/8 个全 1 振幅倍频）
+    ///
+    /// - `rng`: 随机源
+    /// - `xz_scale`: 水平方向的坐标缩放
+    /// - `y_scale`: 垂直方向的坐标缩放
+    /// - `xz_factor`: 水平采样坐标的除数
+    /// - `y_factor`: 垂直采样坐标的除数
+    /// - `smear_scale_multiplier`: Y 方向涂抹尺度的倍率
+    ///
+    /// # 返回值
+    ///
+    /// 构建好的混合噪声
     pub fn new(
         rng: &mut XoroshiroRandomSource,
         xz_scale: f64,
@@ -391,6 +489,14 @@ impl BlendedNoise {
     }
 
     /// 计算给定坐标的混合 3D 噪声值
+    ///
+    /// - `x`: 方块 X 坐标
+    /// - `y`: 方块 Y 坐标
+    /// - `z`: 方块 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 经主噪声与上下限噪声混合、归一化后的噪声值
     pub fn compute(&self, x: i32, y: i32, z: i32) -> f64 {
         let fx = (x as f64) * self.xz_multiplier;
         let fy = (y as f64) * self.y_multiplier;

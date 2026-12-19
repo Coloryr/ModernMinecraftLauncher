@@ -28,12 +28,12 @@ pub async fn get_loader_versions(loader: &LoaderType, mc: &str) -> CoreResult<Ve
 /// 查询指定游戏版本支持的加载器 ID 列表，选中版本后调用
 ///
 /// 原版 / 自定义恒可用，其余按各加载器的支持数据判断：
-/// - Forge：官方源为全量元数据；BMCLAPI 源按版本查询结果非空
+/// - `Forge`：官方源为全量元数据；BMCLAPI 源按版本查询结果非空
 /// - Fabric / Quilt：meta 的 `game` 数组里有没有这个版本
-/// - NeoForge：官方源要求 1.20.1+；BMCLAPI 源按版本查询结果非空
-/// - OptiFine：官方支持版本表，见 [`mml_net::optifine_api::get_support_version`]
-/// - LiteLoader：meta 的版本键前缀匹配
-/// - Cleanroom：只支持 1.12.2，官方 maven 元数据非空即支持
+/// - `NeoForge`：官方源要求 1.20.1+；BMCLAPI 源按版本查询结果非空
+/// - `OptiFine`：官方支持版本表，见 [`mml_net::optifine_api::get_support_version`]
+/// - `LiteLoader`：meta 的版本键前缀匹配
+/// - `Cleanroom`：只支持 1.12.2，官方 maven 元数据非空即支持
 ///
 /// 各加载器的数据源失败时跳过该项而非整体报错，保证网络异常时仍返回
 /// 原版 + 自定义兜底。

@@ -390,6 +390,10 @@ impl Client {
     /// 读取一份云端实例的总览：配额、配置信息与存档列表。
     ///
     /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 当前客户端配额、实例启用状态、配置信息与存档列表；未启用时配置为空且存档列表为空，云端没有配置时配置为 `None`，网络、协议或数据解析失败时返回错误
     pub async fn snapshot(&self, uuid: &str) -> Result<Snapshot> {
         // 状态页一次要问服务端好几件事，并发的部分别串行等
         let (storage, state) = tokio::join!(self.storage(), self.state(uuid));
@@ -421,6 +425,10 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `root`: 本地实例根目录
+    ///
+    /// # 返回值
+    ///
+    /// 是否上传了差异；内容一致时返回 false，扫描本地或上传失败时返回错误
     pub async fn upload_instance(&self, uuid: &str, root: &Path) -> Result<bool> {
         let paths = crate::storage::config_paths();
         let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
@@ -433,6 +441,10 @@ impl Client {
     /// - `uuid`: 云端实例 UUID
     /// - `root`: 本地实例根目录
     /// - `backups`: 被覆盖文件的备份父目录
+    ///
+    /// # 返回值
+    ///
+    /// 是否应用了差异；内容一致时返回 false，扫描本地、下载或应用失败时返回错误
     pub async fn download_instance(&self, uuid: &str, root: &Path, backups: &Path) -> Result<bool> {
         let paths = crate::storage::config_paths();
         let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
@@ -655,6 +667,10 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `bytes`: 实例在线信息文件的原始内容
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；网络、协议或服务端返回失败时返回错误
     pub async fn put_modinfo(&self, uuid: &str, bytes: Vec<u8>) -> Result<()> {
         Self::response(
             self.request("putmodinfo", uuid, "")
@@ -684,6 +700,10 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `files`: 模组与资源包的来源清单，在线来源的文件不会真的上传
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn put_files(&self, uuid: &str, files: &crate::files::CloudFiles) -> Result<()> {
         Self::response(self.request("putfiles", uuid, "").json(files)).await?;
         Ok(())
@@ -709,6 +729,10 @@ impl Client {
     /// - `uuid`: 云端实例 UUID
     /// - `path`: 相对实例根目录的路径
     /// - `data`: 文件内容
+    ///
+    /// # 返回值
+    ///
+    /// 上传成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn put_file(&self, uuid: &str, path: &str, data: Vec<u8>) -> Result<()> {
         let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
         Self::response(
@@ -742,6 +766,10 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `path`: 相对实例根目录的路径
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn delete_file(&self, uuid: &str, path: &str) -> Result<()> {
         let encoded: String = url::form_urlencoded::byte_serialize(path.as_bytes()).collect();
         Self::response(self.request("deletefile", uuid, "").header("path", encoded)).await?;
@@ -799,10 +827,10 @@ impl Client {
     ///
     /// 几 GB 的大存档走这里：单个请求有体积上限，按文件把差异切成多个包依次上传。
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - name: 存档显示名
-    /// - root: 本地存档目录
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 存档显示名
+    /// - `root`: 本地存档目录
     ///
     /// # 返回值
     ///
@@ -833,9 +861,9 @@ impl Client {
 
     /// 按文件清单逐份下载存档，只取变化的文件。
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - root: 本地存档目录
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `root`: 本地存档目录
     ///
     /// # 返回值
     ///
@@ -912,10 +940,10 @@ impl Client {
 
     /// 用已有的 ZIP 文件上传一份存档的完整包
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - name: 存档显示名
-    /// - path: 已经打好的 ZIP
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 存档显示名
+    /// - `path`: 已经打好的 ZIP
     ///
     /// # 返回值
     ///
@@ -939,9 +967,9 @@ impl Client {
 
     /// 用已有的 ZIP 文件上传一份存档的增量包
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - path: 已经打好的 ZIP
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `path`: 已经打好的 ZIP
     ///
     /// # 返回值
     ///
@@ -959,11 +987,11 @@ impl Client {
 
     /// 用已有的 ZIP 文件追加一份历史备份
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - name: 存档目录名，云端还没这份存档时服务端用它建记录
-    /// - path: 已经打好的 ZIP
-    /// - note: 备注，空串表示不写
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 存档目录名，云端还没这份存档时服务端用它建记录
+    /// - `path`: 已经打好的 ZIP
+    /// - `note`: 备注，空串表示不写
     ///
     /// # 返回值
     ///
@@ -995,10 +1023,10 @@ impl Client {
 
     /// 流式下载一份历史备份到本地文件
     ///
-    /// - uuid: 云端实例 UUID
-    /// - save: 存档 UUID
-    /// - name: 备份文件名，形如「时间戳.zip」
-    /// - target: 目标文件
+    /// - `uuid`: 云端实例 UUID
+    /// - `save`: 存档 UUID
+    /// - `name`: 备份文件名，形如「时间戳.zip」
+    /// - `target`: 目标文件
     ///
     /// # 返回值
     ///
@@ -1023,9 +1051,9 @@ impl Client {
 
     /// 流式下载一个文件到本地路径
     ///
-    /// - uuid: 云端实例 UUID
-    /// - path: 相对实例根目录的路径
-    /// - target: 目标文件
+    /// - `uuid`: 云端实例 UUID
+    /// - `path`: 相对实例根目录的路径
+    /// - `target`: 目标文件
     ///
     /// # 返回值
     ///
@@ -1060,6 +1088,8 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `save`: 存档 UUID
+    /// - `name`: 存档目录名，云端还没这份存档时服务端用它建记录
+    /// - `note`: 备注，空串表示不写
     ///
     /// # 返回值
     ///
@@ -1160,6 +1190,10 @@ impl Client {
     /// - `uuid`: 云端实例 UUID
     /// - `save`: 存档 UUID
     /// - `name`: 备份文件名
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn delete_save_backup(&self, uuid: &str, save: &str, name: &str) -> Result<()> {
         Self::response(
             self.request("deletebackup", uuid, "")
@@ -1174,6 +1208,10 @@ impl Client {
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `save`: 存档 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn delete_save(&self, uuid: &str, save: &str) -> Result<()> {
         Self::response(self.request("deletesave", uuid, "").header("save", save)).await?;
         Ok(())
@@ -1182,6 +1220,10 @@ impl Client {
     /// 删除整个云端实例：服务端会清掉它的配置、文件、存档与备份。
     ///
     /// - `uuid`: 云端实例 UUID
+    ///
+    /// # 返回值
+    ///
+    /// 删除成功返回空结果；请求发送或服务端返回失败时返回错误
     pub async fn delete_instance(&self, uuid: &str) -> Result<()> {
         Self::response(self.request("deleteinstance", uuid, "")).await?;
         Ok(())

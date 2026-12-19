@@ -284,8 +284,8 @@ fn main() {
 ///
 /// 要求陆地为主、水面整段落在画面中间、起伏不超过 7 格；
 /// 评分偏向树多、水面宽，返回 (种子, 得分)。
-/// - engine: 已加载的生成引擎
-/// - cols: 切片横向格数，与自动适配后的列数保持一致
+/// - `engine`: 已加载的生成引擎
+/// - `cols`: 切片横向格数，与自动适配后的列数保持一致
 fn pick_scenic_seed(engine: &WorldGenEngine, cols: usize) -> Option<(i64, f64)> {
     let mut best: Option<(i64, f64)> = None;
     for seed in 1..=200i64 {

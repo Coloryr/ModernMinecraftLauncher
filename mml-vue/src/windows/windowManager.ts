@@ -137,7 +137,7 @@ export interface WindowOpenParams {
   logBottom?: boolean;
   /** 要直接打开的类别 id，资源管理窗口用；"右键实例 → 查看模组"靠它落到模组页 */
   category?: string;
-  /** 打开后要做的一次性动作；账户窗口用：add（打开添加表单）/ relogin（重新登录当前账户） */
+  /** 打开后要做的一次性动作，账户窗口用：add 打开添加表单，relogin 重新登录当前账户 */
   action?: "add" | "relogin";
   /** Java 下载窗口要预选的主版本，如 17；启动缺 Java 时从提示弹窗带过去 */
   javaMajor?: number;
@@ -685,13 +685,6 @@ export function projectFromUrl(): WindowProjectParam | null {
 }
 
 /**
- * 从 URL 读取拖拽导入的路径，供主窗口拖拽时开的目标窗口用
- *
- * # 返回值
- *
- * 没有路径参数或 `kind` 不合法时为 null
- */
-/**
  * 从 URL 读取一次性动作参数
  *
  * # 返回值
@@ -716,6 +709,13 @@ export function javaMajorFromUrl(): number | null {
   return Number.isInteger(value) && value > 0 ? value : null;
 }
 
+/**
+ * 从 URL 读取拖拽导入的路径，供主窗口拖拽时开的目标窗口用
+ *
+ * # 返回值
+ *
+ * 没有路径参数或 `kind` 不合法时为 null
+ */
 export function dropFromUrl(): WindowDropParam | null {
   const q = new URLSearchParams(window.location.search);
   const path = q.get(DROP_PARAMS.path);

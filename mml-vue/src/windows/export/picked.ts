@@ -44,6 +44,20 @@ function parentPaths(paths: Iterable<string>, ignored?: ReadonlySet<string>): Se
   return parents;
 }
 
+/**
+ * 算文件树里每个条目的三态勾选状态
+ *
+ * 勾选沿目录向下继承，同路径上取消勾选优先于勾选；有子项的已加载目录按子项归并，
+ * 子项还没加载的目录若有子孙勾选 / 取消痕迹则显示成 `mixed`。
+ *
+ * - `children`: 目录路径 → 直接子项；根目录的子项挂在 `""` 键下
+ * - `picked`: 已勾选条目的表，按路径查键，值不参与判断
+ * - `unpicked`: 明确取消勾选的路径集合
+ *
+ * # 返回值
+ *
+ * 路径 → 三态勾选状态；只包含树里列出的条目，根目录 `""` 不在结果里
+ */
 export function fileCheckStates(
   children: ReadonlyMap<string, readonly ExportEntryDto[]>,
   picked: ReadonlyMap<string, unknown>,

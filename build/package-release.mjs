@@ -48,7 +48,7 @@ const os = process.platform === "win32"
 /**
  * 从 target 下的目录名判断产物架构
  *
- * - triple: target/ 下的目录名，宿主直接构建时是 release
+ * - `triple`: target/ 下的目录名，宿主直接构建时是 release
  *
  * # 返回值
  *
@@ -95,7 +95,7 @@ function bundleDirs() {
 /**
  * 递归列出目录下的文件
  *
- * - dir: 要遍历的目录
+ * - `dir`: 要遍历的目录
  *
  * # 返回值
  *
@@ -163,8 +163,8 @@ function zipApp(app, dest) {
 /**
  * 按系统、架构与扩展名给出发布包文件名
  *
- * - file: Tauri 产出的文件路径
- * - arch: 该产物所属架构
+ * - `file`: Tauri 产出的文件路径
+ * - `arch`: 该产物所属架构
  *
  * # 返回值
  *

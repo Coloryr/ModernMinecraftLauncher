@@ -103,7 +103,13 @@ fn cache_path(url: &str) -> PathBuf {
 
 /// 下载 URL 到缓存目录并返回本地路径
 ///
-/// 已有缓存直接复用，不重新下载；下载失败返回 `None`，由调用方决定跳过
+/// 已有缓存直接复用，不重新下载。
+///
+/// - `url`: 资源地址
+///
+/// # 返回值
+///
+/// 缓存文件的本地路径；下载失败或响应为空时返回 `None`，由调用方决定跳过
 pub fn download(url: &str) -> Option<PathBuf> {
     let path = cache_path(url);
     if path.exists() {
@@ -144,6 +150,10 @@ pub fn resolve_project_version(project: &str, version: &str) -> Option<ProjectFi
 ///
 /// 版本号是硬编码的：解析测试断言依赖该版本的具体字段与文件数，
 /// 若跟随最新版本，字段会随上游变动而失效
+///
+/// # 返回值
+///
+/// 缓存里的整合包路径；解析或下载失败时返回 `None`
 pub fn download_mrpack() -> Option<PathBuf> {
     let file = resolve_project_version("fabulously-optimized", "14.0.0-beta.3")?;
     download(&file.url)
@@ -275,6 +285,13 @@ pub struct ZipEntry<'a> {
 }
 
 /// 造 [`ZipEntry`]，供各造包函数把 `&[(&str, &[u8])]` 换成 `&[entry("a", b"x")]`
+///
+/// - `name`: 压缩包内的条目路径
+/// - `data`: 条目的原始字节
+///
+/// # 返回值
+///
+/// 新建的 [`ZipEntry`]
 pub fn entry<'a>(name: &'a str, data: &'a [u8]) -> ZipEntry<'a> {
     ZipEntry { name, data }
 }
@@ -288,6 +305,13 @@ pub struct TextEntry<'a> {
 }
 
 /// 造 [`TextEntry`]，用途同 [`entry`]
+///
+/// - `name`: 压缩包内的条目路径
+/// - `text`: 条目的文本内容
+///
+/// # 返回值
+///
+/// 新建的 [`TextEntry`]
 pub fn text_entry<'a>(name: &'a str, text: &'a str) -> TextEntry<'a> {
     TextEntry { name, text }
 }
@@ -313,11 +337,21 @@ pub struct PrintDownloader {
 
 impl PrintDownloader {
     /// 新建回调，进度走 `println!`
+    ///
+    /// # 返回值
+    ///
+    /// 进度打印到控制台的下载回调
     pub fn new() -> Self {
         Self::with_opt(None)
     }
 
     /// 新建回调，进度交给指定落点
+    ///
+    /// - `sink`: 接收整行进度文本的函数
+    ///
+    /// # 返回值
+    ///
+    /// 进度交给 `sink` 的下载回调
     pub fn with_sink(sink: ProgressSink) -> Self {
         Self::with_opt(Some(sink))
     }

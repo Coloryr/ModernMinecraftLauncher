@@ -61,7 +61,7 @@ fn load() -> Store {
 
 /// 把条目写回磁盘
 ///
-/// - store: 要保存的条目
+/// - `store`: 要保存的条目
 ///
 /// # 返回值
 ///
@@ -72,7 +72,7 @@ fn save(store: &Store) -> Result<(), String> {
 
 /// 与前端交互用的那份条目
 ///
-/// - entry: 内存里的条目
+/// - `entry`: 内存里的条目
 ///
 /// # 返回值
 ///
@@ -92,7 +92,7 @@ fn dto_of(entry: &Entry) -> LobbyCustomFrpDto {
 ///
 /// 名称留空时用服务器地址；端口 0 说明没填，直接拒绝。
 ///
-/// - form: 前端提交的内容
+/// - `form`: 前端提交的内容
 ///
 /// # 返回值
 ///
@@ -119,7 +119,7 @@ fn validate(form: &LobbyCustomFrpDto) -> Result<Entry, String> {
 
 /// TOML 字符串转义
 ///
-/// - value: 原值
+/// - `value`: 原值
 ///
 /// # 返回值
 ///
@@ -130,8 +130,8 @@ fn escape(value: &str) -> String {
 
 /// 按条目生成 frpc 配置
 ///
-/// - entry: 条目
-/// - local_port: 映射到的本地端口；None 用 25565
+/// - `entry`: 条目
+/// - `local_port`: 映射到的本地端口；None 用 25565
 ///
 /// # 返回值
 ///
@@ -165,7 +165,7 @@ pub(super) fn list() -> Vec<LobbyCustomFrpDto> {
 
 /// 新增或更新一条
 ///
-/// - form: 前端提交的条目；id 为空表示新增
+/// - `form`: 前端提交的条目；id 为空表示新增
 ///
 /// # 返回值
 ///
@@ -190,7 +190,7 @@ pub(super) fn upsert(form: LobbyCustomFrpDto) -> Result<Vec<LobbyCustomFrpDto>, 
 
 /// 删除一条
 ///
-/// - id: 条目 id
+/// - `id`: 条目 id
 ///
 /// # 返回值
 ///
@@ -208,8 +208,8 @@ pub(super) fn remove(id: &str) -> Result<Vec<LobbyCustomFrpDto>, String> {
 
 /// 取某个条目生成的 frpc 配置
 ///
-/// - id: 条目 id
-/// - local_port: 映射到的本地端口；None 用 25565
+/// - `id`: 条目 id
+/// - `local_port`: 映射到的本地端口；None 用 25565
 ///
 /// # 返回值
 ///

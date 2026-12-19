@@ -63,7 +63,7 @@ const command = (action: string) => 'studio_' + action.replace(/[A-Z]/g, (letter
  * 调用主进程动作
  *
  * - `action`: 动作名，与 Rust 命令一一对应
- * - `input`: 动作参数，无参数时省略
+ * - `args`: 传给主进程的动作参数，第一项作为 `input`；无参数时省略
  *
  * # 返回值
  *

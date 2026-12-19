@@ -28,7 +28,7 @@ pub struct RenderConfig {
     pub cave_lighting: bool,
     /// 自动裁切顶部过高的纯天空，并在最高地形/树冠上方保留的方块数
     pub auto_crop_sky: bool,
-    /// 最高地形上方额外保留的天空行数（单位：方块）
+    /// 最高地形上方额外保留的天空行数，单位方块
     pub sky_top_margin: u32,
 }
 
@@ -63,6 +63,10 @@ pub struct RenderedSliceImage {
 
 impl RenderedSliceImage {
     /// 编码为 PNG 字节
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 PNG 字节；写 PNG 头或像素失败时返回错误说明
     pub fn to_png_bytes(&self) -> Result<Vec<u8>, String> {
         let mut cursor = Cursor::new(Vec::new());
         {
@@ -80,6 +84,12 @@ impl RenderedSliceImage {
     }
 
     /// 直接写入 PNG 文件到磁盘
+    ///
+    /// - `path`: 输出 PNG 路径，父目录不存在时会自动创建
+    ///
+    /// # 返回值
+    ///
+    /// 写入成功返回 `Ok(())`；编码 PNG、创建目录或写文件失败时返回错误说明
     pub fn save_png<P: AsRef<Path>>(&self, path: P) -> Result<(), String> {
         let bytes = self.to_png_bytes()?;
         if let Some(parent) = path.as_ref().parent() {
@@ -92,6 +102,14 @@ impl RenderedSliceImage {
 /// 将 `TerrainSlice` 渲染为带天空和原版贴图的 RGBA 位图
 ///
 /// 洞穴与地下镂空铺一层极暗的岩壁底纹，不做跨层补全。
+///
+/// - `slice`: 要渲染的地形切片
+/// - `tex_source`: 贴图来源
+/// - `config`: 渲染配置
+///
+/// # 返回值
+///
+/// 成功返回渲染好的位图；贴图源初始化失败时返回错误说明
 pub fn render_slice(
     slice: &TerrainSlice,
     tex_source: TextureSource,
@@ -114,6 +132,12 @@ pub struct BackSlice {
 /// 补不到时继续用极暗的岩壁底纹。
 /// - `front`: 主切面
 /// - `back`: 邻层，按 `z_offset` 绝对值由近到远排列
+/// - `tex_source`: 贴图来源
+/// - `config`: 渲染配置
+///
+/// # 返回值
+///
+/// 成功返回合成的位图；贴图源初始化失败时返回错误说明
 pub fn render_slice_stack(
     front: &TerrainSlice,
     back: &[BackSlice],
@@ -587,7 +611,7 @@ fn sun_geometry(w: u32, sky_h: u32, tile_size: u32) -> (i32, i32, i32, i32) {
 /// 原版云是 4 格厚、由 12 格见方的云块拼起来的。天空里只排两条云带、留足空档：
 /// 云多了会压着整片天空，看着比原版还挤。
 ///
-/// - sky_h: 天空带像素高度
+/// - `sky_h`: 天空带像素高度
 fn paint_mc_clouds(
     rgba: &mut [u8],
     w: u32,
@@ -760,7 +784,7 @@ fn blit_tile_soft(
     }
 }
 
-/// 可分离盒式模糊，参数是半径（单位格子）
+/// 可分离盒式模糊，参数是半径，单位格子
 fn blur_shade(shade: &mut [f32], width: usize, rows: usize, radius: usize) {
     if radius == 0 || width == 0 || rows == 0 {
         return;

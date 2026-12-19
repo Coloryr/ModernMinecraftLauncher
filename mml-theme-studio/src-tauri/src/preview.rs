@@ -59,6 +59,12 @@ pub const WINDOW_KINDS: &[&str] = &[
 ///
 /// 数值与 mml-gui/src-tauri/src/windows/common/registry/spec.rs 保持一致；
 /// 单测会直接读那份源码校验，改了启动器尺寸这里会失败。
+///
+/// - `kind`: 预览窗口的 kind
+///
+/// # 返回值
+///
+/// 对应的最小客户区尺寸；未知 kind 用启动器通用下限
 pub fn min_size_of_kind(kind: &str) -> WindowMinSize {
     match kind {
         "lobby" => WindowMinSize::new(780.0, 600.0),
@@ -89,6 +95,10 @@ pub fn min_size_of_kind(kind: &str) -> WindowMinSize {
 }
 
 /// 预览可选窗口的最小尺寸表
+///
+/// # 返回值
+///
+/// 每个预览窗口 kind 对应的最小客户区尺寸表
 pub fn min_sizes() -> BTreeMap<String, WindowMinSize> {
     WINDOW_KINDS
         .iter()

@@ -6,7 +6,7 @@
 //
 // 顺序（含三个**状态分组**）存在同一个文件的 `Mod.GroupOrder`：`Groups` 是 HashMap、
 // 没有"建立顺序"，而用户要能拖动状态分组，所以顺序只能单独存一份。
-// 顺序的规范化在后端 `resource.rs::group_order_of`（丢弃已删的分组、补上没记的），
+// 顺序的规范化在后端 `windows/resource/groups/state.rs` 的 `group_order_of`，丢弃已删的分组、补上没记的，
 // 前端只负责把拖出来的那一串原样交过去。
 import { computed, ref } from "vue";
 import { tErr } from "../../../lib/i18n";
@@ -29,7 +29,7 @@ import type { useResourceData } from "./useResourceData";
 /**
  * 三个**状态分组**的固定 uuid
  *
- * 与后端 `resource.rs` 的 `STATE_GROUP_FAIL` / `_ON` / `_OFF` 一一对应，改要一起改。
+ * 与后端 `windows/resource/groups/state.rs` 的 `STATE_GROUP_FAIL` / `_ON` / `_OFF` 一一对应，改要一起改。
  * 它们不是用户数据，不进 `Mod.Groups`，但同样参与排序与折叠，所以需要稳定的键 ——
  * 现在与自建分组同一套形状（都是 uuid），前端不必再维护"两套键"的映射。
  *

@@ -59,6 +59,12 @@ pub struct Error {
 
 impl Error {
     /// 创建没有额外异常文本的协议错误。
+    ///
+    /// - `key`: 界面语言表键
+    ///
+    /// # 返回值
+    ///
+    /// 错误键为 `key`、原始异常为空的错误
     pub fn new(key: &'static str) -> Self {
         Self {
             key,
@@ -73,6 +79,10 @@ impl Error {
     ///
     /// - `value`: 服务端返回的 JSON
     /// - `code`: 其中的 res 码
+    ///
+    /// # 返回值
+    ///
+    /// 带服务端 `detail` 的错误；`key` 为已知错误键时沿用（`err.cloudLimit` 归为 `err.cloudQuota`），否则按 res 码映射
     pub fn from_response(value: &serde_json::Value, code: i64) -> Self {
         let key = value["key"].as_str().unwrap_or_default();
         let known = match key {
@@ -102,6 +112,10 @@ impl Error {
     ///
     /// 形如 `err.cloudProtocol` 或 `err.cloudProtocol|细节`：界面的 tErr 按 `|` 拆开，
     /// 前半段翻译、后半段原样附在后面。
+    ///
+    /// # 返回值
+    ///
+    /// 没有 detail 时是错误键，否则是 `错误键|原始细节`
     pub fn text(&self) -> String {
         if self.detail.is_empty() {
             self.key.to_string()
@@ -111,6 +125,12 @@ impl Error {
     }
 
     /// 把 ColorMC 返回码转换成界面错误。
+    ///
+    /// - `code`: 服务端 res 返回码
+    ///
+    /// # 返回值
+    ///
+    /// 按返回码映射的错误；未知码归为 `err.cloudProtocol`
     pub fn protocol(code: i64) -> Self {
         Self::new(match code {
             101 => "err.cloudNotEnabled",

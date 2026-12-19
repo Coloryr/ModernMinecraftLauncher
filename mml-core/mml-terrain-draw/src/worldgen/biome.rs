@@ -4,6 +4,17 @@
 //! `(temperature, humidity, continentalness, erosion, weirdness, depth)`。
 
 /// 根据原版六维气候噪声值分类主世界群系 ID
+///
+/// - `temperature`: 温度噪声值
+/// - `humidity`: 湿度噪声值
+/// - `continentalness`: 大陆性噪声值
+/// - `erosion`: 侵蚀度噪声值
+/// - `weirdness`: 奇异性噪声值
+/// - `depth`: 深度噪声值
+///
+/// # 返回值
+///
+/// 分类得到的主世界群系 ID，如 `minecraft:plains`
 pub fn classify_overworld_biome(
     temperature: f64,
     humidity: f64,
@@ -295,6 +306,12 @@ fn pick_middle_biome(t: usize, h: usize, weirdness: f64) -> &'static str {
 }
 
 /// 返回群系基础温度，用于原版地表 `minecraft:temperature` 条件与草/叶染色
+///
+/// - `biome_id`: 群系 ID
+///
+/// # 返回值
+///
+/// 群系基础温度；未知群系为 0.5
 pub fn biome_base_temperature(biome_id: &str) -> f32 {
     match biome_id {
         "minecraft:snowy_plains"
@@ -338,6 +355,13 @@ pub fn biome_base_temperature(biome_id: &str) -> f32 {
 }
 
 /// 判定给定群系与 Y 高度是否满足原版降雪寒冷条件（`adjustedTemperature < 0.15`）
+///
+/// - `biome_id`: 群系 ID
+/// - `y`: 方块 Y 坐标
+///
+/// # 返回值
+///
+/// `true` 表示按高度修正后的群系温度低于 0.15，满足降雪条件
 pub fn is_cold_enough_to_snow(biome_id: &str, y: i32) -> bool {
     let base = biome_base_temperature(biome_id);
     let adjusted = if y > 80 {

@@ -76,12 +76,12 @@ pub fn java_download_get_types() -> Vec<JavaTypes> {
 /// 获取指定搜索源的 Java 下载可选项，即四个下拉框的候选列表
 ///
 /// 各源候选来源不同：
-/// - Foojay：/parameters 接口，四组候选齐全
-/// - Adoptium：主版本动态拉取，类型 / 系统 / 架构为其支持的固定集合
-/// - Zulu：从包列表提取，只取 GA 版本，bundle_type 区分 jdk / jre，主版本取 java_version 首段
-/// - OpenJ9：页面抓取结果自带 arch / os / 主版本候选
+/// - `Foojay`：/parameters 接口，四组候选齐全
+/// - `Adoptium`：主版本动态拉取，类型 / 系统 / 架构为其支持的固定集合
+/// - `Zulu`：从包列表提取，只取 GA 版本，bundle_type 区分 jdk / jre，主版本取 java_version 首段
+/// - `OpenJ9`：页面抓取结果自带 arch / os / 主版本候选
 ///
-/// - source: 搜索源
+/// - `source`: 搜索源
 ///
 /// # 返回值
 ///
@@ -211,8 +211,8 @@ pub async fn java_download_get_options(
 ///
 /// java_download_start 里做反向映射即可还原回 arch + bitness 过滤条件。
 ///
-/// - arch: Zulu 列表里的架构名，如 x86 / arm / ppc
-/// - bitness: 位宽字符串，如 64 / 32
+/// - `arch`: Zulu 列表里的架构名，如 x86 / arm / ppc
+/// - `bitness`: 位宽字符串，如 64 / 32
 ///
 /// # 返回值
 ///
@@ -228,7 +228,7 @@ fn zulu_arch(arch: &str, bitness: &str) -> String {
 
 /// 取列表缓存里的下载项
 ///
-/// - uuid: 列表项 id
+/// - `uuid`: 列表项 id
 ///
 /// # 返回值
 ///
@@ -240,8 +240,8 @@ fn cached_item(uuid: &str) -> Option<FileItemObj> {
 
 /// 开始安装：登记任务后立刻返回，下载 / 解压 / 注册在后台跑，进度走 java-install-status
 ///
-/// - app: 应用句柄，广播进度与失败原因用
-/// - uuid: 列表项 id，取自 java_download_get_list 返回的 uuid 字段
+/// - `app`: 应用句柄，广播进度与失败原因用
+/// - `uuid`: 列表项 id，取自 java_download_get_list 返回的 uuid 字段
 ///
 /// # 返回值
 ///
@@ -292,7 +292,7 @@ pub async fn java_download_start(app: AppHandle, uuid: String) -> Result<(), Str
 
 /// 取消一条正在安装的任务
 ///
-/// - uuid: 列表项 id
+/// - `uuid`: 列表项 id
 ///
 /// # 返回值
 ///
@@ -317,7 +317,7 @@ pub fn java_download_status() -> Vec<JavaInstallTaskDto> {
 
 /// 清掉已经结束的安装任务
 ///
-/// - app: 应用句柄
+/// - `app`: 应用句柄
 ///
 /// # 返回值
 ///
@@ -333,9 +333,9 @@ pub fn java_download_clear(app: AppHandle) -> Vec<JavaInstallTaskDto> {
 /// 与 java_download_start 走同一套安装流程；任务表只负责把进度转成事件，
 /// 集成测试与将来的无界面调用可以直接用这里。
 ///
-/// - uuid: 列表项 id
-/// - cancel: 取消令牌
-/// - report: 阶段与进度回调
+/// - `uuid`: 列表项 id
+/// - `cancel`: 取消令牌
+/// - `report`: 阶段与进度回调
 ///
 /// # 返回值
 ///
@@ -356,10 +356,10 @@ pub async fn install_cached(
 
 /// 安装主体：下载 zip → 解压 → 识别注册
 ///
-/// - id: 稳定包 id，解压目录按它命名
-/// - item: 下载信息
-/// - cancel: 取消令牌，下载与解压都会看它
-/// - report: 阶段与进度回调
+/// - `id`: 稳定包 id，解压目录按它命名
+/// - `item`: 下载信息
+/// - `cancel`: 取消令牌，下载与解压都会看它
+/// - `report`: 阶段与进度回调
 ///
 /// # 返回值
 ///
@@ -448,8 +448,8 @@ where
 
 /// 解压目录名：显示名截短后接稳定 id，同一个包重下仍是同一目录
 ///
-/// - item: 下载信息，取它的显示名做可读前缀
-/// - id: 稳定包 id
+/// - `item`: 下载信息，取它的显示名做可读前缀
+/// - `id`: 稳定包 id
 ///
 /// # 返回值
 ///
@@ -497,8 +497,8 @@ where
 {
     /// 建一个解压进度回调
     ///
-    /// - report: 进度回调
-    /// - cancel: 取消令牌
+    /// - `report`: 进度回调
+    /// - `cancel`: 取消令牌
     ///
     /// # 返回值
     ///

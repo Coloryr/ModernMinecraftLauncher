@@ -22,12 +22,28 @@ export interface LineHunk {
   lines: string[];
 }
 
-/** 文本按 `\n` 切行；与后端同一口径 */
+/**
+ * 文本按 `\n` 切行；与后端同一口径
+ *
+ * - `text`: 要切的文本
+ *
+ * # 返回值
+ *
+ * 切出的行列表；末尾的 `\n` 会多切出一个空串
+ */
 export function splitLines(text: string): string[] {
   return text.split("\n");
 }
 
-/** 行列表按 `\n` 拼回文本；与 [`splitLines`] 互为逆运算 */
+/**
+ * 行列表按 `\n` 拼回文本；与 [`splitLines`] 互为逆运算
+ *
+ * - `lines`: 要拼的行列表
+ *
+ * # 返回值
+ *
+ * 拼回的文本；末尾不补换行
+ */
 export function joinLines(lines: string[]): string {
   return lines.join("\n");
 }

@@ -78,13 +78,13 @@ impl Default for GameLogSettingObj {
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct GameModGroupObj {
-    /// 分组名，用户可见；可重名检查在 `resource.rs` 里做
+    /// 分组名，用户可见；可重名检查在 `windows/resource/groups/cmds.rs` 里做
     #[serde(rename = "Name")]
     pub name: String,
     /// 该组的模组 **SHA1** 列表
     ///
     /// 用内容哈希而不是文件名 / uuid：启用 / 禁用只改文件名，SHA1 不变，
-    /// 详见 `resource.rs` 的说明。
+    /// 详见 `windows/resource/groups/mod.rs` 的说明。
     #[serde(rename = "Mods")]
     pub mods: HashSet<String>,
 }
@@ -99,14 +99,14 @@ pub struct GameModGroupObj {
 /// 注意 `#[serde(default)]` 的语义：整个 `Mod` 字段缺失时用 [`Default`]，
 /// 而**单个**字段缺失时用该字段类型的默认值，`Vec::default()` 就是空表。
 /// 所以"已启用默认收起"不能只写在 [`Default`] 里 —— 老文件有 `Mod` 但没有
-/// `GroupCollapsed`，那个分支会给出空表。缺字段的兜底见 `resource.rs` 的读取处。
+/// `GroupCollapsed`，那个分支会给出空表。缺字段的兜底见 `windows/resource/groups/cmds.rs` 的读取处。
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct GameModSettingObj {
     /// 模组自定义分组：**分组 uuid → 分组**，分组含名字与模组 SHA1 列表
     ///
     /// 状态分组即已启用 / 已禁用 / 识别失败这三块，**不在这一列**：它们不是用户数据，
-    /// 由 `resource.rs` 用固定 uuid 现拼，见那里的 `STATE_GROUP_*`。
+    /// 由 `windows/resource/groups/state.rs` 用固定 uuid 现拼，见那里的 `STATE_GROUP_*`。
     #[serde(rename = "Groups")]
     pub groups: HashMap<String, GameModGroupObj>,
     /// 备注：模组SHA1 → 用户写的说明

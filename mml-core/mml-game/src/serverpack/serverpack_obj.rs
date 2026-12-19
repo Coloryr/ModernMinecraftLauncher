@@ -114,6 +114,10 @@ impl ServerPackObj {
     }
 
     /// 下载镜像；顶层为空时回落到旧包的 `Sync` 段
+    ///
+    /// # 返回值
+    ///
+    /// 顶层下载镜像，为空时返回旧包 `Sync` 段的镜像；两处都没有时为空切片
     pub fn sync_download_sources(&self) -> &[ServerDownloadSourceObj] {
         if !self.download_sources.is_empty() {
             return &self.download_sources;
@@ -125,6 +129,10 @@ impl ServerPackObj {
     }
 
     /// 分片索引；顶层没有时回落到旧包的 `Sync` 段
+    ///
+    /// # 返回值
+    ///
+    /// 顶层分片索引，没有时返回旧包 `Sync` 段的分片索引；都没有时为 `None`
     pub fn sync_chunks(&self) -> Option<&ServerChunkIndexObj> {
         self.chunks
             .as_ref()
@@ -132,6 +140,10 @@ impl ServerPackObj {
     }
 
     /// 一次更新规则；顶层为空时回落到旧包的 `Sync` 段
+    ///
+    /// # 返回值
+    ///
+    /// 顶层一次更新规则，为空时返回旧包 `Sync` 段的规则；都没有时为空切片
     pub fn sync_update_once(&self) -> &[ServerUpdateOnceObj] {
         if !self.update_once.is_empty() {
             return &self.update_once;
@@ -261,6 +273,10 @@ pub enum ServerUpdateOnceAction {
 
 impl ServerUpdateOnceAction {
     /// 是否为添加；只有删除条目才需要写 `Action`
+    ///
+    /// # 返回值
+    ///
+    /// 动作是添加时返回 true，删除时返回 false
     pub fn is_add(&self) -> bool {
         matches!(self, Self::Add)
     }
@@ -338,6 +354,10 @@ pub struct ServerInfoObj {
 
 impl ServerInfoObj {
     /// 清单 SHA-1；不是 40 位十六进制时返回 `None`
+    ///
+    /// # 返回值
+    ///
+    /// 去掉首尾空白后的 SHA-1；不是 40 位十六进制时返回 `None`
     pub fn valid_sha1(&self) -> Option<&str> {
         let value = self.sha1.trim();
         (value.len() == 40 && value.bytes().all(|b| b.is_ascii_hexdigit())).then_some(value)
@@ -405,6 +425,10 @@ impl ServerArchiveAction {
     /// 是否为删除条目
     ///
     /// 删除条目不下载压缩包，只处理 `Path` 指向的目标。
+    ///
+    /// # 返回值
+    ///
+    /// 删除目录或删除文件时返回 true，解压时为 false
     pub fn is_delete(self) -> bool {
         matches!(self, Self::DeletePath | Self::DeleteFile)
     }

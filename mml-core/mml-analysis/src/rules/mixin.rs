@@ -67,8 +67,8 @@ pub(super) fn check_mixin(report: &CrashReport, scan: &Scan, out: &mut Vec<Findi
 ///
 /// 依据依次是显式的 from mod、Mixin 配置名、栈帧包名与报错里出现的模组 id。
 ///
-/// - report: 解析结果，模组列表用来把配置名 / 包名对回模组 id
-/// - raw: 原文
+/// - `report`: 解析结果，模组列表用来把配置名 / 包名对回模组 id
+/// - `raw`: 原文
 ///
 /// # 返回值
 ///
@@ -230,7 +230,7 @@ pub(super) fn mixin_configs(scan: &Scan, limit: usize) -> Vec<String> {
 /// 支持 modid.mixins.json、modid.client.mixins.json、mixins.modid.json
 /// 与 modid.mixin.json 这几种命名。
 ///
-/// - name: 配置文件名
+/// - `name`: 配置文件名
 ///
 /// # 返回值
 ///

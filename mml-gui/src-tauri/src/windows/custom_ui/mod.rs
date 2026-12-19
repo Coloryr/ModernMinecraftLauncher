@@ -5,7 +5,7 @@
 //! 2. 自定义 CSS：可装多份，产物 `custom_ui/css/<id>.zip`，包根要有 `custom.css`，
 //!    可选 `custom.js` 入口脚本，开关 `client.custom_css_on`；
 //! 3. 完全自定义界面：可装多份，产物 `custom_ui/pages/<id>.zip`，包根要有 `index.html`
-//!    或 `custom.js`（窗口页面组件回调），可选 `custom.css`（回调页面样式），
+//!    或 `custom.js` 窗口页面组件回调，可选 `custom.css` 回调页面样式，
 //!    `client.custom_page_id` 选中一份，开关 `client.custom_page_on`。
 //!
 //! 2 与 3 的设置都在「设置 → 界面」，1 在「设置 → 客户端设置」。条目列表与开关都存

@@ -308,6 +308,10 @@ export const SEARCH_FIELDS: { value: ModSearchField; labelKey: string }[] = [
  * 存下来的搜索字段是否合法；不认识的取值退回「全部」
  *
  * - `value`: 实例里存的原样字符串
+ *
+ * # 返回值
+ *
+ * 是已知搜索字段时为 `true`
  */
 export function isModSearchField(value: unknown): value is ModSearchField {
   return SEARCH_FIELDS.some((field) => field.value === value);

@@ -51,6 +51,8 @@ pub fn emit_resource_map_progress(app: &AppHandle, dto: ResourceMapProgressDto) 
 ///
 /// 只处理实例里实际存在、带 SHA1 的文件；禁用的文件和缺失的文件跳过。
 ///
+/// - `app`: 应用句柄，进度事件经它推给界面
+///
 /// # 返回值
 ///
 /// 见 ResourceMapResultDto；资源映射未开启或已有任务在跑时返回错误键

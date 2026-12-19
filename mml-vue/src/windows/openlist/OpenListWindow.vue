@@ -187,7 +187,7 @@ function childPath(name: string) {
   return `${base}/${name}`;
 }
 
-/** 名字弹窗：新建文件夹（mkdir）与重命名（rename）共用，null = 没开 */
+/** 名字弹窗：新建文件夹 mkdir 与重命名 rename 共用，null = 没开 */
 const nameAsk = ref<"mkdir" | "rename" | null>(null);
 /** 重命名针对的那一项 */
 const renameNode = ref<OpenListNodeDto | null>(null);
@@ -324,7 +324,7 @@ function openRowMenu(event: MouseEvent, node: OpenListNodeDto) {
   rowMenu.value = { x: event.clientX, y: event.clientY, node };
 }
 
-/** 行菜单项：下载（文件）/ 重命名、删除（可写时） */
+/** 行菜单项：下载文件；可写时还有重命名与删除 */
 const rowMenuItems = computed<RowMenuItem[]>(() => {
   const node = rowMenu.value?.node;
   if (!node) return [];
@@ -534,7 +534,7 @@ onMounted(async () => {
       </template>
     </div>
 
-    <!-- 行右键菜单：下载（文件）/ 重命名、删除（可写目录） -->
+    <!-- 行右键菜单：文件可下载；可写目录还能重命名与删除 -->
     <RowMenu v-if="rowMenu" :x="rowMenu.x" :y="rowMenu.y" :items="rowMenuItems" @pick="onRowPick"
       @close="rowMenu = null" />
 

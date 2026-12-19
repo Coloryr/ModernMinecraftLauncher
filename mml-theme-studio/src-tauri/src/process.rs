@@ -24,6 +24,10 @@ const OUTPUT_LIMIT: usize = 200_000;
 pub type LogFn = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// 不记录输出的日志回调
+///
+/// # 返回值
+///
+/// 丢掉全部输出的空日志回调
 pub fn no_log() -> LogFn {
     Arc::new(|_| {})
 }
@@ -37,12 +41,18 @@ pub struct ProcessRegistry {
 static REGISTRY: LazyLock<ProcessRegistry> = LazyLock::new(ProcessRegistry::default);
 
 /// 全局进程表
+///
+/// # 返回值
+///
+/// 全局进程表的引用
 pub fn registry() -> &'static ProcessRegistry {
     &REGISTRY
 }
 
 impl ProcessRegistry {
     /// 登记一个刚启动的子进程
+    ///
+    /// - `pid`: 要登记的进程 ID
     pub fn add(&self, pid: u32) {
         if let Ok(mut pids) = self.pids.lock() {
             pids.insert(pid);
@@ -50,6 +60,8 @@ impl ProcessRegistry {
     }
 
     /// 子进程已回收
+    ///
+    /// - `pid`: 要移除的进程 ID
     pub fn remove(&self, pid: u32) {
         if let Ok(mut pids) = self.pids.lock() {
             pids.remove(&pid);
@@ -171,9 +183,9 @@ pub async fn environment() -> Result<Environment, StudioError> {
 
 /// 执行命令并收集输出
 ///
-/// - program: 可执行文件
-/// - args: 参数数组，不经过 shell
-/// - options: 工作目录 / 输出去向 / 取消信号
+/// - `program`: 可执行文件
+/// - `args`: 参数数组，不经过 shell
+/// - `options`: 工作目录 / 输出去向 / 取消信号
 ///
 /// # 返回值
 ///
@@ -264,6 +276,8 @@ pub async fn run(
 }
 
 /// 回收进程树
+///
+/// - `pid`: 进程 ID，0 表示无需处理
 pub async fn kill_tree(pid: u32) {
     if pid == 0 {
         return;
@@ -289,6 +303,8 @@ pub async fn kill_tree(pid: u32) {
 }
 
 /// 同步回收进程树，只能用在退出清理里
+///
+/// - `pid`: 进程 ID，0 表示无需处理
 pub fn kill_tree_sync(pid: u32) {
     if pid == 0 {
         return;
@@ -316,6 +332,10 @@ pub fn kill_tree_sync(pid: u32) {
 }
 
 /// 预览 worker 逐行读取输出
+///
+/// - `reader`: 逐行读取的输出源
+/// - `log`: 普通输出行的日志回调
+/// - `tx`: 解析出的 worker 事件通道
 pub fn spawn_line_reader<R>(reader: R, log: LogFn, tx: mpsc::Sender<crate::preview::WorkerEvent>)
 where
     R: AsyncRead + Unpin + Send + 'static,
@@ -344,6 +364,8 @@ where
 }
 
 /// 给子进程设置平台相关参数：隐藏控制台、非 Windows 独立进程组
+///
+/// - `command`: 要设置平台参数的子进程命令
 pub fn configure(command: &mut Command) {
     #[cfg(windows)]
     {
@@ -412,6 +434,10 @@ pub async fn which(program: &str) -> Option<PathBuf> {
 ///
 /// - `program`: 可执行文件
 /// - `args`: 命令行参数
+///
+/// # 返回值
+///
+/// 启动成功返回 `Ok(())`；启动失败返回 IO 错误，不等待子进程退出
 pub fn spawn_detached(program: &str, args: &[String]) -> std::io::Result<()> {
     let mut command = std::process::Command::new(program);
     command

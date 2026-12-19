@@ -96,6 +96,10 @@ impl Studio {
     /// - `config_path`: studio.json 路径
     /// - `config`: 启动时读到的配置
     /// - `cache`: 下载与预览临时目录
+    ///
+    /// # 返回值
+    ///
+    /// 共享状态实例，初始没有项目、任务与预览，各标志均为 false
     pub fn new(app: AppHandle, config_path: PathBuf, config: Config, cache: PathBuf) -> Arc<Self> {
         Arc::new(Self {
             app,
@@ -114,46 +118,74 @@ impl Studio {
     }
 
     /// 是否有未保存修改
+    ///
+    /// # 返回值
+    ///
+    /// `true` 表示有尚未保存的修改
     pub fn dirty(&self) -> bool {
         self.dirty.load(Ordering::SeqCst)
     }
 
     /// 是否有长任务在跑
+    ///
+    /// # 返回值
+    ///
+    /// `true` 表示有长任务在运行
     pub fn busy(&self) -> bool {
         self.busy.load(Ordering::SeqCst)
     }
 
     /// 是否允许关闭窗口
+    ///
+    /// # 返回值
+    ///
+    /// `true` 表示已允许关闭窗口
     pub fn allow_close(&self) -> bool {
         self.allow_close.load(Ordering::SeqCst)
     }
 
     /// 是否已经在弹关闭确认
+    ///
+    /// # 返回值
+    ///
+    /// `true` 表示正在弹关闭确认
     pub fn asking_close(&self) -> bool {
         self.asking_close.load(Ordering::SeqCst)
     }
 
     /// 设置关闭确认状态
+    ///
+    /// - `value`: 是否正在弹关闭确认
     pub fn set_asking_close(&self, value: bool) {
         self.asking_close.store(value, Ordering::SeqCst);
     }
 
     /// 放行关闭
+    ///
+    /// - `value`: 是否允许关闭窗口
     pub fn set_allow_close(&self, value: bool) {
         self.allow_close.store(value, Ordering::SeqCst);
     }
 
     /// 标记未保存修改
+    ///
+    /// - `value`: 是否有未保存修改
     pub fn set_dirty(&self, value: bool) {
         self.dirty.store(value, Ordering::SeqCst);
     }
 
     /// 当前语言
+    ///
+    /// # 返回值
+    ///
+    /// 当前界面语言
     pub async fn locale(&self) -> Locale {
         self.config.lock().await.locale
     }
 
     /// 写一行原始输出
+    ///
+    /// - `text`: 原样写入输出面板的文本
     pub fn log_raw(&self, text: &str) {
         let _ = self.app.emit("studio-log", text);
     }
@@ -199,6 +231,8 @@ impl Studio {
     /// # 返回值
     ///
     /// 本次任务的取消令牌
+    ///
+    /// 已有长任务时返回 Busy 错误
     pub async fn begin_task(&self) -> Result<CancellationToken, StudioError> {
         let mut task = self.task.lock().await;
         if task.is_some() {
@@ -241,6 +275,10 @@ impl Studio {
     }
 
     /// 当前项目
+    ///
+    /// # 返回值
+    ///
+    /// 当前项目；尚未打开时为 `None`
     pub async fn project(&self) -> Option<Project> {
         self.project.lock().await.clone()
     }
@@ -253,6 +291,12 @@ impl Studio {
     }
 
     /// 切换项目并记入最近列表
+    ///
+    /// - `project`: 要切换到的项目
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 `Ok(())`；保存配置失败时返回错误，内存中已完成切换
     pub async fn select_project(&self, project: Project) -> Result<(), StudioError> {
         self.stop_preview().await;
         *self.project.lock().await = Some(project.clone());
@@ -272,6 +316,10 @@ impl Studio {
     }
 
     /// 启动状态
+    ///
+    /// # 返回值
+    ///
+    /// 当前项目、语言、配色、最近项目、外部环境与预览窗口信息的快照；外部环境探测失败时 `error` 字段带本地化文案
     pub async fn state(&self) -> StudioState {
         let config = self.config.lock().await.clone();
         let project = self.project().await;
@@ -315,6 +363,10 @@ impl Studio {
     /// 选择目录
     ///
     /// - `kind`: source / parent / project
+    ///
+    /// # 返回值
+    ///
+    /// 所选目录清理后的路径；用户取消时为 `None`，对话框失败时返回错误
     pub async fn pick(&self, kind: String) -> Result<Option<String>, StudioError> {
         let locale = self.locale().await;
         let key = match kind.as_str() {
@@ -339,6 +391,13 @@ impl Studio {
     }
 
     /// 创建项目
+    ///
+    /// - `input`: 新建项目请求
+    /// - `cancel`: 取消信号
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回新建并选中的项目；下载、复制或保存配置失败时返回错误
     pub async fn create(
         &self,
         input: CreateProjectInput,
@@ -353,6 +412,12 @@ impl Studio {
     }
 
     /// 打开项目
+    ///
+    /// - `root`: 项目根目录
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回打开并选中的项目；有长任务在跑或目录不是合法项目时返回错误
     pub async fn open(&self, root: &str) -> Result<Project, StudioError> {
         if self.busy() {
             return Err(StudioError::new(MessageKey::Busy));
@@ -363,18 +428,34 @@ impl Studio {
     }
 
     /// 文件树
+    ///
+    /// # 返回值
+    ///
+    /// 可编辑文件的相对路径列表，已按路径排序；没有项目或读取失败时返回错误
     pub async fn files(&self) -> Result<Vec<String>, StudioError> {
         let project = self.require_project().await?;
         files::list_files(Path::new(&project.root)).await
     }
 
     /// 读文件
+    ///
+    /// - `path`: 相对项目根目录的文件路径
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回文件文本与 hash；没有项目、路径非法或不是可编辑文本文件时返回错误
     pub async fn read(&self, path: &str) -> Result<SourceFile, StudioError> {
         let project = self.require_project().await?;
         files::read_text(Path::new(&project.root), path).await
     }
 
     /// 保存文件
+    ///
+    /// - `input`: 保存请求
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回写回后的文件文本与 hash；没有项目、校验失败或文件被外部修改时返回错误
     pub async fn save(&self, input: SaveInput) -> Result<SourceFile, StudioError> {
         let project = self.require_project().await?;
         let path = input.path.clone();
@@ -384,6 +465,12 @@ impl Studio {
     }
 
     /// 安装依赖
+    ///
+    /// - `cancel`: 取消信号
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 `Ok(())`；没有项目、环境缺失或 npm 失败时返回错误
     pub async fn install(&self, cancel: &CancellationToken) -> Result<(), StudioError> {
         self.stop_preview().await;
         self.step(MessageKey::Installing).await;
@@ -394,6 +481,12 @@ impl Studio {
     }
 
     /// 构建 ZIP
+    ///
+    /// - `cancel`: 取消信号
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回本次新生成的 ZIP 路径列表；没有项目、构建失败或没有产出 ZIP 时返回错误
     pub async fn build(&self, cancel: &CancellationToken) -> Result<Vec<String>, StudioError> {
         self.step(MessageKey::Building).await;
         let project = self.require_project().await?;
@@ -406,6 +499,10 @@ impl Studio {
     }
 
     /// 读取项目 SDK 里的控件与变量清单
+    ///
+    /// # 返回值
+    ///
+    /// 控件与变量清单的 JSON；HTML 模板返回空清单，超时或缺少开发契约时返回错误
     pub async fn catalog(&self) -> Result<Value, StudioError> {
         let project = self.require_project().await?;
         // 两个 HTML 模板没有 SDK，也没有可列的控件清单
@@ -437,6 +534,10 @@ impl Studio {
     }
 
     /// 在文件管理器里打开项目目录
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回空串；没有项目时返回错误，启动文件管理器失败不报错
     pub async fn reveal(&self) -> Result<String, StudioError> {
         let project = self.require_project().await?;
         let path = Path::new(&project.root);
@@ -462,6 +563,8 @@ impl Studio {
     /// # 返回值
     ///
     /// 实际使用的编辑器名；退回文件管理器时是 `folder`
+    ///
+    /// 没有项目或启动编辑器失败时返回错误
     pub async fn open_editor(&self) -> Result<String, StudioError> {
         let project = self.require_project().await?;
         let root = Path::new(&project.root);
@@ -480,6 +583,12 @@ impl Studio {
     }
 
     /// 切换界面语言
+    ///
+    /// - `value`: 界面语言，`zh-CN` 或 `en-US`
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回实际生效的语言；取值非法或写入配置失败时返回错误
     pub async fn set_locale(&self, value: &str) -> Result<Locale, StudioError> {
         let locale =
             Locale::parse(value).ok_or_else(|| StudioError::new(MessageKey::InvalidProject))?;
@@ -492,6 +601,12 @@ impl Studio {
     }
 
     /// 切换界面配色，同时改原生标题栏
+    ///
+    /// - `value`: 界面配色，`Dark` 或 `Light`
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回实际生效的配色；取值非法或写入配置失败时返回错误
     pub async fn set_theme(&self, value: &str) -> Result<Theme, StudioError> {
         let theme =
             Theme::parse(value).ok_or_else(|| StudioError::new(MessageKey::InvalidTheme))?;
@@ -506,6 +621,12 @@ impl Studio {
     }
 
     /// 启动预览
+    ///
+    /// - `cancel`: 取消信号
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回预览访问地址；启动失败、等待就绪超时或任务被取消时返回错误
     pub async fn start_preview(
         self: &Arc<Self>,
         cancel: &CancellationToken,

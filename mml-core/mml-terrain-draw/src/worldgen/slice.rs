@@ -42,6 +42,12 @@ impl Default for SliceConfig {
 
 impl SliceConfig {
     /// 按指定世界种子构建默认切片参数
+    ///
+    /// - `seed`: 64 位世界种子
+    ///
+    /// # 返回值
+    ///
+    /// 起始 X 与 Z 为 0、宽 256、矿脉/树木/含水层全开的切片参数
     pub fn with_seed(seed: i64) -> Self {
         Self {
             seed,
@@ -86,6 +92,13 @@ pub struct TerrainSlice {
 
 impl TerrainSlice {
     /// 构造调色板与坐标查表，返回 `(y, col)` 处方块 ID
+    ///
+    /// - `col`: 列下标
+    /// - `y`: 世界 Y 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 该处方块 ID；列或高度越界时为 `minecraft:air`
     #[inline]
     pub fn block_at(&self, col: usize, y: i32) -> &str {
         if col >= self.width || y < self.min_y || y >= self.min_y + self.height as i32 {
@@ -122,6 +135,12 @@ pub struct WorldGenEngine {
 
 impl WorldGenEngine {
     /// 从客户端 jar 文件路径初始化引擎
+    ///
+    /// - `jar_path`: 客户端 jar 文件路径
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回加载好 worldgen 配置的引擎；打开 jar 或加载数据包失败时返回错误说明
     pub fn from_jar<P: AsRef<Path>>(jar_path: P) -> Result<Self, String> {
         let archive = BaseArchive::open_readonly(jar_path.as_ref())
             .map_err(|e| format!("打开客户端 jar 失败: {e:?}"))?;
@@ -129,17 +148,33 @@ impl WorldGenEngine {
     }
 
     /// 从已打开的客户端 jar 归档初始化引擎
+    ///
+    /// - `archive`: 已打开的客户端 jar 归档
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回加载好 worldgen 配置的引擎；加载数据包失败时返回错误说明
     pub fn from_archive(archive: &BaseArchive) -> Result<Self, String> {
         let pack = WorldgenDataPack::load_from_archive(archive)?;
         Ok(Self { pack })
     }
 
     /// 获取已加载的原始配置包引用
+    ///
+    /// # 返回值
+    ///
+    /// 已加载配置包的共享引用
     pub fn data_pack(&self) -> &WorldgenDataPack {
         &self.pack
     }
 
     /// 生成一张 2D 原版主世界地形切片
+    ///
+    /// - `config`: 切片范围与功能开关，横向宽度限制在 `16..=4096`
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回生成的 `TerrainSlice`；编译噪声路由或地表规则失败时返回错误说明
     pub fn generate_slice(&self, config: &SliceConfig) -> Result<TerrainSlice, String> {
         let t0 = std::time::Instant::now();
         let width = config.width.clamp(16, 4096);

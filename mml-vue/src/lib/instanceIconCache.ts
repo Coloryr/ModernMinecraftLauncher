@@ -36,12 +36,24 @@ function adoptLink(uuid: string, link: string) {
   loadedIconUrls.delete(previous);
 }
 
-/** 取当前缓存的前缀；没取过为 null */
+/**
+ * 取当前缓存的前缀；没取过为 null
+ *
+ * # 返回值
+ *
+ * mml-image 前缀；还没取过时为 null，取不到时为空串
+ */
 export function cachedImageBase(): string | null {
   return base;
 }
 
-/** 取 mml-image 前缀；成功后缓存，重建组件不再等 IPC */
+/**
+ * 取 mml-image 前缀；成功后缓存，重建组件不再等 IPC
+ *
+ * # 返回值
+ *
+ * mml-image 前缀；取不到时为空串，之后不再请求
+ */
 export function loadImageBase(): Promise<string> {
   if (base !== null) return Promise.resolve(base);
   basePromise ??= getImageBaseUrl()

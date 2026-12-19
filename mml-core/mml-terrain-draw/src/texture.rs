@@ -43,6 +43,13 @@ pub struct TileCache {
 
 impl TileCache {
     /// 按瓦片边长与图片来源创建贴图缓存
+    ///
+    /// - `tile_size`: 瓦片边长，单位像素，至少按 1 处理
+    /// - `source`: 贴图来源配置
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回空贴图缓存；来源需要客户端 jar 且打开失败时返回错误说明
     pub fn new(tile_size: u32, source: TextureSource) -> Result<Self, String> {
         let archive = match &source {
             TextureSource::ClientJar(p)
@@ -62,6 +69,12 @@ impl TileCache {
     }
 
     /// 取指定方块 ID 的 `tile_size × tile_size` RGBA 像素；空气类返回 `None`
+    ///
+    /// - `block_id`: 方块 ID
+    ///
+    /// # 返回值
+    ///
+    /// straight-alpha RGBA 像素切片；`minecraft:air` 或 `minecraft:cave_air` 返回 `None`
     pub fn get_tile(&mut self, block_id: &str) -> Option<&[u8]> {
         if block_id == "minecraft:air" || block_id == "minecraft:cave_air" {
             return None;

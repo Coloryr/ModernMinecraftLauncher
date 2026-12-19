@@ -58,7 +58,7 @@ pub fn archive_save(dir: &Path, target: &Path) -> Result<()> {
 ///
 /// - `zip`: 备份包路径
 /// - `dir`: 目标存档目录
-/// - `backup_root`: 还原前把旧目录放哪儿，传实例的备份根目录
+/// - `_backup_root`: 还原前把旧目录放哪儿，传实例的备份根目录
 ///
 /// # 返回值
 ///

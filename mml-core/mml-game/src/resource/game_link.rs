@@ -36,10 +36,10 @@ pub fn is_server_pack(game: &GameInstance) -> bool {
 
 /// 解析在线信息对应的实例内路径与资源类型
 ///
-/// - game_path: 实例的 .minecraft 目录
-/// - mods: 实例 mods 目录
-/// - resourcepacks: 实例 resourcepacks 目录
-/// - info: 在线信息
+/// - `game_path`: 实例的 .minecraft 目录
+/// - `mods`: 实例 mods 目录
+/// - `resourcepacks`: 实例 resourcepacks 目录
+/// - `info`: 在线信息
 ///
 /// # 返回值
 ///
@@ -74,7 +74,7 @@ fn target_of(
 
 /// 实例里是否有该文件的禁用副本
 ///
-/// - target: 正常文件名路径
+/// - `target`: 正常文件名路径
 ///
 /// # 返回值
 ///
@@ -92,8 +92,8 @@ fn disabled_exists(target: &Path) -> bool {
 ///
 /// 整合包升级移除文件时调用，避免启动检查按旧记录把文件重新链回来。
 ///
-/// - game: 实例句柄
-/// - target: 已删除的实例内文件
+/// - `game`: 实例句柄
+/// - `target`: 已删除的实例内文件
 pub(crate) fn forget_link(game: &GameInstance, target: &Path) {
     let (uuid, base) = {
         let game = game.read().unwrap();
@@ -107,8 +107,8 @@ pub(crate) fn forget_link(game: &GameInstance, target: &Path) {
 /// 公共目录已有同一份文件时直接链接并把这些项从下载列表移除；没有时只改下载目标，
 /// 下载完由 finish_downloads 补链。服务器实例与资源映射关闭时不改下载列表。
 ///
-/// - game: 实例句柄
-/// - items: 下载列表，会被原地修改
+/// - `game`: 实例句柄
+/// - `items`: 下载列表，会被原地修改
 ///
 /// # 返回值
 ///
@@ -192,7 +192,7 @@ pub(crate) fn prepare_downloads(
 ///
 /// 下载成功就直接链接；下载失败但实例里已有同哈希文件时，把它复制回公共目录再链接。
 ///
-/// - plans: prepare_downloads 返回的计划
+/// - `plans`: prepare_downloads 返回的计划
 pub(crate) fn finish_downloads(plans: Vec<LinkPlan>) {
     for plan in plans {
         let result = if plan.source.is_file() {
@@ -224,7 +224,7 @@ pub struct MapResourceCount {
 /// 与 map_instance_resources_with 的遍历口径一致，供批量处理进度条使用。
 /// 服务器实例与资源映射关闭时返回 0。
 ///
-/// - game: 实例句柄
+/// - `game`: 实例句柄
 ///
 /// # 返回值
 ///
@@ -255,7 +255,7 @@ pub fn count_instance_resources(game: &GameInstance) -> u32 {
 /// 只处理实例里实际存在的文件；禁用文件、缺少 SHA1 的条目跳过。
 /// 服务器实例与资源映射关闭时返回空计数。
 ///
-/// - game: 实例句柄
+/// - `game`: 实例句柄
 ///
 /// # 返回值
 ///
@@ -268,8 +268,8 @@ pub fn map_instance_resources(game: &GameInstance) -> MapResourceCount {
 ///
 /// 服务器实例与资源映射关闭时不调用回调，返回空计数。
 ///
-/// - game: 实例句柄
-/// - on_item: 每处理完一个在线资源条目调用一次，供批量命令刷新进度并写日志
+/// - `game`: 实例句柄
+/// - `on_item`: 每处理完一个在线资源条目调用一次，供批量命令刷新进度并写日志
 ///
 /// # 返回值
 ///
@@ -357,8 +357,8 @@ mod tests;
 /// 重新下载；下载失败时若实例里已有同哈希文件，复制回公共目录兜底。
 /// 服务器实例与资源映射关闭时直接返回成功。
 ///
-/// - game: 实例句柄
-/// - cancel: 启动取消令牌
+/// - `game`: 实例句柄
+/// - `cancel`: 启动取消令牌
 ///
 /// # 返回值
 ///

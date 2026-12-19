@@ -1,6 +1,6 @@
 // 文本行级差异的回归测试：`node --test` 直接跑（Node 能抹掉 TS 类型，所以能直接 import 源码）
 //
-// 这一侧负责**算**差异（Monaco 的 LcsDiff），后端负责**套**差异（`mml-sys::text_diff`），
+// 这一侧负责**算**差异，用 Monaco 的 LcsDiff；后端负责**套**差异，见 `mml-sys::text_diff`。
 // 两边各有大文本用例，比的都是**逐字符**一致：几 MB 的输入上用 assert.equal，
 // 失败信息会把整份内容糊出来，等于什么也没说。
 //

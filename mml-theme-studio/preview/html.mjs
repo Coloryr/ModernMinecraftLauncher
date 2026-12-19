@@ -16,8 +16,8 @@ const MOCKS_BODY = MOCKS.replace(/^export\s+/gm, '');
  * 页面没进启动器的组件宿主，只能拿到这份纯 classic script 的假实现：
  * 命令进 createPreviewMocks，事件在本地分发，主题跟着编辑器下发的 theme-tokens 走。
  *
- * - template: demo 类型，只影响 Client.Topbar 的默认值
- * - locale: 文案语言，未识别命令的报错用
+ * - `template`: demo 类型，只影响 Client.Topbar 的默认值
+ * - `locale`: 文案语言，未识别命令的报错用
  *
  * # 返回值
  *
@@ -93,9 +93,9 @@ function bridgeScript(template, locale) {
 /**
  * 起 HTML 预览服务
  *
- * - root: 项目根目录，页面从 root/src 取
- * - template: demo 类型
- * - locale: 文案语言
+ * - `root`: 项目根目录，页面从 root/src 取
+ * - `template`: demo 类型
+ * - `locale`: 文案语言
  *
  * # 返回值
  *

@@ -33,6 +33,10 @@ impl TsParam {
     /// - `name`: TS 参数名
     /// - `ty`: TS 类型
     /// - `optional`: 是否可缺省
+    ///
+    /// # 返回值
+    ///
+    /// 带指定名称、类型与可缺省标记的 TS 参数
     pub fn new(name: &str, ty: &str, optional: bool) -> Self {
         Self {
             name: name.into(),

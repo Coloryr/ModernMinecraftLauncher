@@ -1,6 +1,6 @@
 // 把 dist-theme/ 打成可导入启动器的整页包
 //
-// 只包含窗口组件回调：custom.js（IIFE）+ custom.css（它的样式）。没有 index.html，
+// 只包含窗口组件回调：custom.js 用 IIFE，custom.css 只带它的样式。没有 index.html，
 // 启动器会走 window.__mmlWindowPages 回调，不再用 iframe。
 //
 // 打包手段（零依赖，哪个可用用哪个）：

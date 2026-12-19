@@ -62,7 +62,7 @@ pub fn get_instance_langs(uuid: &Uuid) -> Vec<InstanceLangObj> {
 
 /// 资源索引里的一条语言
 struct LangEntry {
-    /// 游戏认的语言代码，旧版大写（`zh_CN`），新版小写（`zh_cn`）
+    /// 游戏认的语言代码；旧版大写如 `zh_CN`，新版小写如 `zh_cn`
     code: String,
     /// 语言文件的资源哈希
     hash: String,

@@ -77,8 +77,8 @@ pub fn get_instance_link_data(uuid: Uuid, instance_base: &Path) -> Vec<LinkInfoO
 ///
 /// 同一项目可能记着多个版本，取最后写入的那条。
 ///
-/// - resource: 资源类型
-/// - pid: 项目 ID
+/// - `resource`: 资源类型
+/// - `pid`: 项目 ID
 ///
 /// # 返回值
 ///
@@ -217,12 +217,12 @@ pub fn download_path(resource: ResourceType, hash: &str, name: &str) -> Option<P
 /// 公共目录已有该文件时直接链接到实例并把目标从下载列表里去掉；没有时返回一份
 /// 下载计划，调用方把下载目标改成 plan.source，下载完成后调用 finish_plan。
 ///
-/// - resource: 资源类型
-/// - instance: 实例 uuid
-/// - instance_base: 实例根目录
-/// - target: 实例内目标文件
+/// - `resource`: 资源类型
+/// - `instance`: 实例 uuid
+/// - `instance_base`: 实例根目录
+/// - `target`: 实例内目标文件
 /// - pid / fid / name / hash / url: 资源元数据
-/// - verify_target: 目标已存在时是否核对哈希；启动前检查可传 false，避免每次启动重算全部文件
+/// - `verify_target`: 目标已存在时是否核对哈希；启动前检查可传 false，避免每次启动重算全部文件
 ///
 /// # 返回值
 ///

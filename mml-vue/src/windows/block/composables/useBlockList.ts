@@ -73,6 +73,8 @@ function readPref(): Partial<ViewPref> {
 /**
  * 方块列表窗口的数据与状态
  *
+ * - `hooks`: 外部分组 / 收藏接入点；省略时没有自建分组与收藏
+ *
  * # 返回值
  *
  * - `status` / `blocks` / `rendered` / `running` / `preparing` / `percent` / `cancelling`: 渲染状态与列表

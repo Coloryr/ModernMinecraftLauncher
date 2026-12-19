@@ -78,6 +78,10 @@ fn server_dto(server: &Server) -> OpenListServerDto {
 }
 
 /// 列出已添加的 OpenList 服务器。
+///
+/// # 返回值
+///
+/// 已添加的 OpenList 服务器列表；密码与 token 只返回是否已设置
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_openlist_servers() -> Vec<OpenListServerDto> {
@@ -95,6 +99,7 @@ pub fn settings_openlist_servers() -> Vec<OpenListServerDto> {
 /// - `server`: 服务器根地址
 /// - `username`: 用户名；空串表示 guest
 /// - `password`: 密码；guest 时为空
+/// - `token`: 直接使用的 Authorization 值，非空时优先于账号密码
 ///
 /// # 返回值
 ///
@@ -274,6 +279,7 @@ pub async fn openlist_list(
 
 /// 下载一个文件到本机临时目录。
 ///
+/// - `app`: 用于回报下载进度的应用句柄
 /// - `server_id`: 服务器 id
 /// - `path`: 以 `/` 开头的文件路径
 /// - `password`: 路径密码，没有时为空串

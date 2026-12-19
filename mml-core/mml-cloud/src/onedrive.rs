@@ -160,7 +160,7 @@ pub async fn begin_login() -> Result<LoginStart> {
 
 /// 轮询一次设备码登录。
 ///
-/// - flow: begin_login 返回的流程 id
+/// - `flow`: begin_login 返回的流程 id
 ///
 /// # 返回值
 ///
@@ -283,6 +283,12 @@ pub struct Client {
 
 impl Client {
     /// 创建客户端。
+    ///
+    /// - `account`: 已登录的 OneDrive 账户，包含刷新令牌
+    ///
+    /// # 返回值
+    ///
+    /// 可发起 Graph 请求的客户端；HTTP 客户端构建失败时返回网络错误
     pub fn new(account: Account) -> Result<Self> {
         Ok(Self {
             account,
@@ -371,6 +377,10 @@ impl Client {
     }
 
     /// 确保根目录有 /mml 文件夹。
+    ///
+    /// # 返回值
+    ///
+    /// 已存在或创建成功时返回 true，创建请求返回其它非成功状态时返回 false；列目录、请求或响应解析失败时返回错误
     pub async fn ensure_mml_root(&self) -> Result<bool> {
         let children: Value = self
             .request(Method::GET, "/me/drive/root/children", None)
@@ -397,6 +407,12 @@ impl Client {
     }
 
     /// 读取目录。
+    ///
+    /// - `path`: 以 `/` 开头的目录路径
+    ///
+    /// # 返回值
+    ///
+    /// 目录条目，目录在前、同级按名称不分大小写排序；目录不存在返回 `err.onedriveMissing`，请求或响应解析失败时返回错误
     pub async fn list(&self, path: &str) -> Result<Listing> {
         let path = normalize(path);
         let target = if path == "/" {
@@ -486,6 +502,10 @@ impl Client {
     /// - `path`: 以 `/` 开头的文件路径
     /// - `root`: 保存根目录，实际落在 `root/<uuid>/<文件名>`
     /// - `on_progress`: 进度回调，参数是（已接收字节，总字节）；总字节未知时为 0
+    ///
+    /// # 返回值
+    ///
+    /// 落盘文件路径、文件名和是否压缩包；路径非法、下载响应失败、网络中断或本地写入失败时返回错误
     pub async fn download<F>(&self, path: &str, root: &Path, mut on_progress: F) -> Result<Downloaded>
     where
         F: FnMut(u64, u64),
@@ -834,6 +854,10 @@ impl Client {
     }
 
     /// 读取 /mml/instances.json。
+    ///
+    /// # 返回值
+    ///
+    /// 实例记录列表，文件不存在时为空列表；请求失败或内容格式不对时返回错误
     pub async fn instances(&self) -> Result<Vec<InstanceRecord>> {
         let response = self
             .request(Method::GET, "/me/drive/root:/mml/instances.json:/content", None)
@@ -850,6 +874,13 @@ impl Client {
     }
 
     /// 往 /mml/instances.json 追加一条记录。
+    ///
+    /// - `name`: 实例显示名
+    /// - `created`: 创建时间，RFC3339
+    ///
+    /// # 返回值
+    ///
+    /// 新建并写入的实例记录；确保目录、读取、序列化或上传失败时返回错误
     pub async fn add_instance(&self, name: &str, created: &str) -> Result<InstanceRecord> {
         self.ensure_mml_root().await?;
         let mut list = self.instances().await?;

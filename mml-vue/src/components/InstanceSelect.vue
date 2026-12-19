@@ -638,7 +638,7 @@ watch(
 .select-menu {
   /* fixed：坐标由 place() 现算；挂到 body 后不受父级 overflow 裁切 */
   position: fixed;
-  /* 要盖过模态（200）里的控件，又不压全局提示（300），见 §16.6 的层级表 */
+  /* 层级 250：高于模态里的控件，低于全局提示，见 §16.6 */
   z-index: 250;
   display: flex;
   flex-direction: column;

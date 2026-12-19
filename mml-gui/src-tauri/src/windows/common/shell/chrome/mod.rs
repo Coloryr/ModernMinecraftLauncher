@@ -154,8 +154,8 @@ fn show_without_activate(window: &WebviewWindow) -> Result<(), String> {
 /// 见 `create.rs` 的 `force_client_side_decoration`；插件激活仍负责控件与生命周期。
 
 ///
-/// - Windows：自绘装饰接管标题栏右侧，Win11 贴靠布局挂在最大化按钮上
-/// - macOS：插件摆的是**原生红黄绿**，位置要在激活之后、显示之前用
+/// - `Windows`：自绘装饰接管标题栏右侧，Win11 贴靠布局挂在最大化按钮上
+/// - `macOS`：插件摆的是**原生红黄绿**，位置要在激活之后、显示之前用
 ///   `set_traffic_lights_inset` 定好，见插件 docs/platforms.md
 ///
 /// 失败时退回原生 frame 并照样显示窗口：宁可露出系统标题栏，也不能让主窗口打不开。

@@ -24,6 +24,13 @@ pub enum VerticalAnchorJson {
 
 impl VerticalAnchorJson {
     /// 解析为世界绝对 Y 坐标
+    ///
+    /// - `min_y`: 维度最低 Y 坐标
+    /// - `height`: 维度总高度
+    ///
+    /// # 返回值
+    ///
+    /// 锚点对应的世界绝对 Y 坐标
     #[inline]
     pub fn resolve(&self, min_y: i32, height: i32) -> i32 {
         match *self {
@@ -50,6 +57,10 @@ pub enum RuleBlockStateJson {
 
 impl RuleBlockStateJson {
     /// 取方块 ID
+    ///
+    /// # 返回值
+    ///
+    /// 方块 ID 字符串引用
     pub fn name(&self) -> &str {
         match self {
             Self::Plain(name) => name,
@@ -70,6 +81,10 @@ pub enum OneOrManyIds {
 
 impl OneOrManyIds {
     /// 展开成切片，交给条件求值
+    ///
+    /// # 返回值
+    ///
+    /// 包含全部群系 ID 的切片
     pub fn as_slice(&self) -> &[String] {
         match self {
             Self::One(id) => std::slice::from_ref(id),
@@ -181,6 +196,16 @@ pub struct SurfaceSystem {
 
 impl SurfaceSystem {
     /// 从 `overworld.json` 的 `surface_rule`、噪声映射与根随机工厂构建
+    ///
+    /// - `rule_val`: `surface_rule` 的 JSON 值
+    /// - `min_y`: 维度最低 Y 坐标
+    /// - `height`: 维度总高度
+    /// - `noises`: 已实例化的噪声表
+    /// - `base_factory`: 根随机工厂
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回编译好的地表系统；解析 `surface_rule` 失败时返回错误说明
     pub fn compile(
         rule_val: &serde_json::Value,
         min_y: i32,
@@ -196,9 +221,14 @@ impl SurfaceSystem {
     /// 从已解析好的规则树编译地表系统
     ///
     /// - `root_rule`: 规则树，见 [`SurfaceRuleJson`]
-    /// - `min_y` / `height`: 维度范围
+    /// - `min_y`: 维度最低 Y 坐标
+    /// - `height`: 维度总高度
     /// - `noises`: 已实例化的噪声表
     /// - `base_factory`: 根随机工厂
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回构建好的地表系统；当前实现不会返回 `Err`
     pub fn compile_with_root(
         root_rule: SurfaceRuleJson,
         min_y: i32,
@@ -226,6 +256,13 @@ impl SurfaceSystem {
     }
 
     /// 计算给定水平坐标 `(x, z)` 的表层泥土/沙子厚度（照 `SurfaceSystem.getSurfaceDepth`）
+    ///
+    /// - `x`: 世界 X 坐标
+    /// - `z`: 世界 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 表层厚度，单位方块；缺少 `minecraft:surface` 噪声时为 3
     pub fn surface_depth(&self, x: i32, z: i32) -> i32 {
         let Some(sn) = &self.surface_noise else {
             return 3;
@@ -235,6 +272,13 @@ impl SurfaceSystem {
     }
 
     /// 计算 `secondary_depth_range` 扰动（照 `SurfaceSystem.getSurfaceSecondary`）
+    ///
+    /// - `x`: 世界 X 坐标
+    /// - `z`: 世界 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 次级深度扰动值；缺少 `minecraft:surface_secondary` 噪声时为 0.0
     pub fn surface_secondary(&self, x: i32, z: i32) -> f64 {
         self.surface_secondary_noise
             .as_ref()
@@ -243,6 +287,14 @@ impl SurfaceSystem {
     }
 
     /// 取恶地分层陶瓦方块 ID
+    ///
+    /// - `x`: 方块 X 坐标
+    /// - `y`: 方块 Y 坐标
+    /// - `z`: 方块 Z 坐标
+    ///
+    /// # 返回值
+    ///
+    /// 该高度对应的恶地陶瓦方块 ID
     pub fn bandlands_block(&self, x: i32, y: i32, z: i32) -> &'static str {
         let offset = self
             .clay_bands_offset_noise
@@ -255,6 +307,12 @@ impl SurfaceSystem {
     }
 
     /// 在指定方块上下文下按规则树求值最终替换方块
+    ///
+    /// - `ctx`: 当前方块的求值上下文
+    ///
+    /// # 返回值
+    ///
+    /// 规则命中的方块 ID；未命中或遇到矿脉节点时为 `None`
     pub fn try_apply<'a>(&'a self, ctx: &SurfaceContext<'a>) -> Option<&'a str> {
         self.eval_rule(&self.root_rule, ctx)
     }
@@ -513,6 +571,10 @@ impl<'a> MaterialRuleLoader<'a> {
     /// 新建加载器
     ///
     /// - `archive`: 客户端 jar 归档
+    ///
+    /// # 返回值
+    ///
+    /// 规则与条件缓存为空的加载器
     pub fn new(archive: &'a BaseArchive) -> Self {
         Self {
             archive,
@@ -528,7 +590,7 @@ impl<'a> MaterialRuleLoader<'a> {
     ///
     /// # 返回值
     ///
-    /// 展开后的规则树，见 [`SurfaceRuleJson`]
+    /// 成功返回展开后的规则树，见 [`SurfaceRuleJson`]；读取或解析 JSON 失败、节点非法或引用成环时返回错误说明
     pub fn load_rule(&mut self, id: &str) -> Result<SurfaceRuleJson, String> {
         if let Some(rule) = self.rules.get(id) {
             return Ok(rule.clone());

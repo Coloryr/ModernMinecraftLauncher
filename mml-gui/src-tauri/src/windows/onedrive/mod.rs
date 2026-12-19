@@ -32,6 +32,10 @@ fn account_dto(account: &Account) -> OneDriveAccountDto {
 }
 
 /// 列出已登录的 OneDrive 账户。
+///
+/// # 返回值
+///
+/// 全部已保存的 OneDrive 账户，按添加顺序
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_onedrive_accounts() -> Vec<OneDriveAccountDto> {
@@ -44,6 +48,12 @@ pub fn settings_onedrive_accounts() -> Vec<OneDriveAccountDto> {
 }
 
 /// 移除一个 OneDrive 账户。
+///
+/// - `id`: 要移除的 OneDrive 账户 id
+///
+/// # 返回值
+///
+/// 移除成功返回空结果；id 不是 UUID 时返回 `err.uuid`，没找到该账户时返回 `err.onedriveAccount`
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_onedrive_remove(id: String) -> Result<(), String> {
@@ -62,6 +72,10 @@ pub fn settings_onedrive_remove(id: String) -> Result<(), String> {
 }
 
 /// 发起微软设备码登录。
+///
+/// # 返回值
+///
+/// 设备码、验证地址、提示文本与轮询间隔；请求或协议出错时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_begin_login() -> Result<OneDriveLoginDto, String> {
@@ -78,6 +92,12 @@ pub async fn onedrive_begin_login() -> Result<OneDriveLoginDto, String> {
 }
 
 /// 轮询设备码登录；完成后自动保存账户。
+///
+/// - `flow`: 发起登录时返回的流程 id
+///
+/// # 返回值
+///
+/// 本次轮询的状态，完成时带上新账户；`flow` 不是 UUID、流程失效或请求出错时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_poll_login(flow: String) -> Result<OneDrivePollDto, String> {
@@ -124,6 +144,12 @@ pub async fn onedrive_poll_login(flow: String) -> Result<OneDrivePollDto, String
 }
 
 /// 确保 OneDrive 根目录有 /mml 文件夹。
+///
+/// - `id`: OneDrive 账户 id
+///
+/// # 返回值
+///
+/// 已存在或创建成功返回 `true`，创建请求未成功返回 `false`；账户不存在或请求出错时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_ensure_root(id: String) -> Result<bool, String> {
@@ -135,6 +161,13 @@ pub async fn onedrive_ensure_root(id: String) -> Result<bool, String> {
 }
 
 /// 读取一个 OneDrive 目录。
+///
+/// - `id`: OneDrive 账户 id
+/// - `path`: 要读取的目录路径，`/` 为根
+///
+/// # 返回值
+///
+/// 目录条目与是否可写；账户不存在、目录不存在或请求出错时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_list(id: String, path: String) -> Result<OpenListListDto, String> {
@@ -161,6 +194,14 @@ pub async fn onedrive_list(id: String, path: String) -> Result<OpenListListDto, 
 }
 
 /// 下载一个 OneDrive 文件。
+///
+/// - `app`: 用于回报下载进度的应用句柄
+/// - `id`: OneDrive 账户 id
+/// - `path`: 要下载的文件路径
+///
+/// # 返回值
+///
+/// 本地路径、文件名与是否压缩包；账户不存在或下载出错时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_download(
@@ -182,6 +223,12 @@ pub async fn onedrive_download(
 }
 
 /// 读取 /mml/instances.json。
+///
+/// - `id`: OneDrive 账户 id
+///
+/// # 返回值
+///
+/// 实例记录；文件不存在时为空表，账户不存在或读取失败时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_instances(id: String) -> Result<Vec<OpenListRecordDto>, String> {
@@ -202,6 +249,13 @@ pub async fn onedrive_instances(id: String) -> Result<Vec<OpenListRecordDto>, St
 }
 
 /// 往 /mml/instances.json 追加一条记录。
+///
+/// - `id`: OneDrive 账户 id
+/// - `name`: 实例名，不能为空
+///
+/// # 返回值
+///
+/// 新记录；名称为空时返回 `err.onedriveAccount`，账户不存在或写入失败时返回错误键
 #[gui_macros::ipc_group("onedrive")]
 #[gui_macros::command]
 pub async fn onedrive_create_instance(

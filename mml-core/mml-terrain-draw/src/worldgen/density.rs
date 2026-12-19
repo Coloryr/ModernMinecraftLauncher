@@ -34,6 +34,12 @@ pub struct WorldgenDataPack {
 
 impl WorldgenDataPack {
     /// 从已打开的客户端 jar 归档按需加载主世界全部 worldgen JSON
+    ///
+    /// - `archive`: 已打开的客户端 jar 归档
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回加载好的主世界数据包；读取或解析 JSON、展开材质规则失败时返回错误说明
     pub fn load_from_archive(archive: &BaseArchive) -> Result<Self, String> {
         let ov_bytes = archive
             .read("data/minecraft/worldgen/noise_settings/overworld.json")
@@ -327,6 +333,10 @@ pub struct NoiseParamsJson {
 
 impl NoiseParamsJson {
     /// 起始倍频：新版叫 `base_octave`
+    ///
+    /// # 返回值
+    ///
+    /// 起始倍频；老版 `firstOctave` 优先，否则取新版 `base_octave`，都没有时为 0
     pub fn first_octave(&self) -> i32 {
         self.first_octave
             .or(self.base_octave)
@@ -334,6 +344,10 @@ impl NoiseParamsJson {
     }
 
     /// 各倍频振幅：新版把基准振幅拆了出来，这里乘回去
+    ///
+    /// # 返回值
+    ///
+    /// 倍频振幅列表；老版直接返回 `amplitudes`，新版按 `octave_count` 截取 `amplitude_modifiers` 后乘 `base_amplitude`
     pub fn amplitudes(&self) -> Vec<f64> {
         if let Some(list) = &self.amplitudes {
             return list.clone();
@@ -405,6 +419,10 @@ pub enum BlockStateJson {
 
 impl BlockStateJson {
     /// 取方块 ID
+    ///
+    /// # 返回值
+    ///
+    /// 方块 ID 字符串引用
     pub fn name(&self) -> &str {
         match self {
             Self::Plain(name) => name,
@@ -884,6 +902,12 @@ pub struct ColumnCache {
 
 impl ColumnCache {
     /// 创建列缓存
+    ///
+    /// - `node_count`: 密度函数节点总数，决定缓存长度
+    ///
+    /// # 返回值
+    ///
+    /// 初始坐标无效、所有缓存项都未命中的列缓存
     pub fn new(node_count: usize) -> Self {
         Self {
             x: i32::MIN,
@@ -896,6 +920,9 @@ impl ColumnCache {
     }
 
     /// 切换到新的 `(x, z)` 列时重置 2D 缓存标志
+    ///
+    /// - `x`: 列的世界 X 坐标
+    /// - `z`: 列的世界 Z 坐标
     #[inline]
     pub fn prepare_column(&mut self, x: i32, z: i32) {
         if self.x != x || self.z != z {
@@ -1243,6 +1270,13 @@ impl<'a> Compiler<'a> {
 
 impl CompiledNoiseRouter {
     /// 按世界种子编译整套原版 `NoiseRouter`
+    ///
+    /// - `pack`: 已加载的世界生成配置包
+    /// - `world_seed`: 64 位世界种子
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回绑定该种子的噪声路由器；缺少通道、噪声参数或密度函数等编译失败时返回错误说明
     pub fn compile(pack: &WorldgenDataPack, world_seed: i64) -> Result<Self, String> {
         let mut root_rng = XoroshiroRandomSource::new(world_seed);
         let positional_factory = root_rng.fork_positional();
@@ -1353,6 +1387,16 @@ impl CompiledNoiseRouter {
     }
 
     /// 求值指定密度函数节点，带同列 2D 缓存
+    ///
+    /// - `id`: 要求值的密度函数节点
+    /// - `x`: 求值点 X 坐标
+    /// - `y`: 求值点 Y 坐标
+    /// - `z`: 求值点 Z 坐标
+    /// - `cache`: 当前列的 2D 缓存
+    ///
+    /// # 返回值
+    ///
+    /// 该节点在 `(x, y, z)` 处的密度值
     pub fn eval(&self, id: DfId, x: i32, y: i32, z: i32, cache: &mut ColumnCache) -> f64 {
         match &self.nodes[id.0] {
             DfNode::Constant(v) => *v,

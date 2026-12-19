@@ -64,7 +64,7 @@ export function useModDeps(mods: Ref<ModItemDto[]>, instanceUuid: Ref<string>) {
    * 要和这几个条目一起改的那些
    *
    * - `picked`: 这次要改的条目
-   * - `disable`: true = 这次是禁用（找"谁还需要它"），false = 启用（找"它要的禁用前置"）
+   * - `disable`: true 表示这次禁用，找还需要它的条目；false 表示启用，找它被禁用的前置
    *
    * # 返回值
    *

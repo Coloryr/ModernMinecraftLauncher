@@ -172,10 +172,10 @@ pub fn finish_plan(plan: &LinkPlan) -> CoreResult<()> {
 /// 用于更新这类先下到实例、再收尾的链路：公共目录有同哈希文件就补链，没有就把实例文件
 /// 复制过去再链接。实例里没有文件时返回错误。
 ///
-/// - resource: 资源类型
-/// - instance: 实例 uuid
-/// - instance_base: 实例根目录
-/// - target: 实例内文件
+/// - `resource`: 资源类型
+/// - `instance`: 实例 uuid
+/// - `instance_base`: 实例根目录
+/// - `target`: 实例内文件
 /// - pid / fid / name / hash / url: 资源元数据
 ///
 /// # 返回值
@@ -239,10 +239,10 @@ pub fn map_existing(
 ///
 /// 只改文件名以哈希命名的旧文件；已有真实目标名时保持原样。
 ///
-/// - resource: 资源类型
-/// - hash: 小写 SHA1
-/// - target: 实例内目标文件，用来取真实文件名
-/// - source: 当前公共文件
+/// - `resource`: 资源类型
+/// - `hash`: 小写 SHA1
+/// - `target`: 实例内目标文件，用来取真实文件名
+/// - `source`: 当前公共文件
 ///
 /// # 返回值
 ///
@@ -280,9 +280,9 @@ pub(super) fn prefer_source(
 
 /// 把索引里指向旧文件名的记录改成新文件名
 ///
-/// - resource: 资源类型
-/// - old: 旧公共文件名
-/// - new: 新公共文件名
+/// - `resource`: 资源类型
+/// - `old`: 旧公共文件名
+/// - `new`: 新公共文件名
 pub(super) fn rename_index_file(resource: ResourceType, old: &str, new: &str) {
     let Some(store) = INDEX.get() else {
         return;
@@ -394,9 +394,9 @@ pub(super) fn record_link(
 ///
 /// 用户删除资源时调用：否则下次启动检查会按旧记录把它重新链回来。
 ///
-/// - instance: 实例 uuid
-/// - instance_base: 实例根目录
-/// - target: 已删除的实例内文件
+/// - `instance`: 实例 uuid
+/// - `instance_base`: 实例根目录
+/// - `target`: 已删除的实例内文件
 pub fn remove_link(instance: Uuid, instance_base: &Path, target: &Path) {
     let path = target
         .strip_prefix(instance_base)

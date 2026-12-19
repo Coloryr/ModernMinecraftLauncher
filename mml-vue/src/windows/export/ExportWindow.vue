@@ -6,7 +6,7 @@
 // `export-focus` 是窗口已存在时再次打开，由壳层推送。
 // 打包在 Rust 侧后台任务执行，即 export_run，进度经 export-progress 事件上报。
 //
-// 勾选分两块：**模组**（`mods` 目录，来自 export_get_info）与**文件**（按格式以实例或游戏目录为根的懒加载树）。
+// 勾选分两块：**模组**取 `mods` 目录，数据来自 export_get_info；**文件**是按格式以实例或游戏目录为根的懒加载树。
 // 每一条都能填下载地址：Modrinth 格式下填了地址的写进 index 的下载清单，没填的与目录一起打进
 // overrides；CurseForge 的清单格式里只有项目号 / 文件号，地址那一块在那个格式下不作数。
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -53,7 +53,7 @@ const myLabel = getCurrentWindow().label;
 /** 页签 id：模组 / 文件 / 整合包信息 */
 type ExportTab = "mods" | "files" | "meta";
 
-/** 服务器包的设置分组：运行环境（启动器 + 内置 Java）/ 配置（配置 + 自定义内容）/ 实例 */
+/** 服务器包的设置分组：运行环境含启动器与内置 Java，配置含配置与自定义内容，另有实例 */
 type ServerPackTab = "runtime" | "config" | "instances";
 
 const inTauri = isTauri();
@@ -553,7 +553,7 @@ watch(pack, changeFileFormat, { flush: "sync" });
  * 模组勾选联动文件树：勾了模组就走清单下载，同名文件不能再打进 overrides
  *
  * - `path`: 模组在游戏目录下的路径
- * - `excluded`: 这次是排除文件（勾上模组）还是放回文件（取消勾选）
+ * - `excluded`: true 表示排除该文件，false 表示放回文件
  */
 function setModExcluded(path: string, excluded: boolean) {
   if (!showModsTab.value) return;

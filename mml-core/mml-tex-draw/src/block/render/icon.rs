@@ -28,12 +28,12 @@ pub(super) struct IconOutput {
 /// 渲染一个方块图标，对应 block_icons 表的一行
 ///
 /// 各规格的渲染方式：
-/// - Model：等轴测渲染 3D 模型
-/// - IsoModel：无 display 的模型强制按标准 gui 旋转等轴测渲染
-/// - Composite：多模型按 transformation 拼合，如床与门
-/// - Form：特殊形态，按内层规格渲染；ID 非真实方块名，注册由 render_blocks 跳过
-/// - Head：头颅立方体，手工几何，见 `bake_head`
-/// - Skip：实体渲染，如箱子、旗帜、潜影盒，跳过
+/// - `Model`：等轴测渲染 3D 模型
+/// - `IsoModel`：无 display 的模型强制按标准 gui 旋转等轴测渲染
+/// - `Composite`：多模型按 transformation 拼合，如床与门
+/// - `Form`：特殊形态，按内层规格渲染；ID 非真实方块名，注册由 render_blocks 跳过
+/// - `Head`：头颅立方体，手工几何，见 `bake_head`
+/// - `Skip`：实体渲染，如箱子、旗帜、潜影盒，跳过
 ///
 /// - `gpu`: GPU 上下文，`None` 时由 `render_baked` 内部回退
 /// - `archive`: 客户端 jar 归档，只读

@@ -32,6 +32,10 @@ const GENERIC_JAVA = "Java";
  * 规范发行商名：空值按 Java 处理，避免多出一个空标题分组
  *
  * - `vendor`: 后端给的发行商
+ *
+ * # 返回值
+ *
+ * 去除首尾空白后的发行商名；空值返回 `Java`
  */
 export function normalizeVendor(vendor: string | null | undefined): string {
   const value = (vendor ?? "").trim();
@@ -60,6 +64,10 @@ export function vendorRank(vendor: string): number {
  *
  * - `a`: 发行商 A
  * - `b`: 发行商 B
+ *
+ * # 返回值
+ *
+ * 排序比较值：先比固定顺序，同一档再按名称排；负数表示 `a` 排在 `b` 前
  */
 export function compareVendors(a: string, b: string): number {
   const left = normalizeVendor(a);

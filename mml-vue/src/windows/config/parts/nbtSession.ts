@@ -116,14 +116,37 @@ export function openSession(
   return session;
 }
 
+/**
+ * 取出有未保存改动的会话
+ *
+ * # 返回值
+ *
+ * 当前所有 `dirty` 的会话数组
+ */
 export function dirtySessions(): NbtSession[] {
   return [...sessions.values()].filter((session) => session.dirty);
 }
 
+/**
+ * 有没有会话正在保存
+ *
+ * # 返回值
+ *
+ * 存在 `saving` 会话时为 `true`
+ */
 export function hasSavingSessions(): boolean {
   return [...sessions.values()].some((session) => session.saving);
 }
 
+/**
+ * 把会话里待保存的改动写盘，并在没有新改动时刷新工作树与 SHA1
+ *
+ * - `session`: 要保存的会话
+ *
+ * # 返回值
+ *
+ * 保存成功为 `true`；正在保存或没有待保存改动时直接返回 `false`；写入失败会 reject
+ */
 export async function saveSession(session: NbtSession): Promise<boolean> {
   if (session.saving || !session.ops.length) return false;
   const { uuid, source, file } = session;

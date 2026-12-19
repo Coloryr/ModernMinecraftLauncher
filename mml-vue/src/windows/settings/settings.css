@@ -111,7 +111,7 @@
   border-color: var(--red);
 }
 
-/* 没有百分比可报的进度（导入中）复用全局 .java-progress-fill.is-roll（controls.css），
+/* 没有百分比可报的导入进度复用全局 controls.css 的 .java-progress-fill.is-roll，
    这里不再定义第二套同名动画，避免两处滚动节奏 / 宽度各写一份 */
 
 /* ---------- 布局：左标签 + 右内容 ---------- */

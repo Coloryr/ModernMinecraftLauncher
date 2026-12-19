@@ -296,7 +296,7 @@ pub fn kill_tree(child: &mut Child) -> io::Result<()> {
 /// Unix 上子进程是组长，向负 PID 发信号即可带上 RenderDoc 拉起的游戏；
 /// Windows 上仍走 taskkill /T。
 ///
-/// - child: 要结束的子进程
+/// - `child`: 要结束的子进程
 ///
 /// # 返回值
 ///

@@ -15,7 +15,13 @@ import {
   type MmlTheme,
 } from "mml-ipc";
 
-/** 拿桥接对象（不在启动器里时为 undefined） */
+/**
+ * 拿桥接对象（不在启动器里时为 undefined）
+ *
+ * # 返回值
+ *
+ * `window.mml`；不在启动器里时为 `undefined`
+ */
 export function getMml(): MmlApi | undefined {
   return window.mml;
 }
@@ -28,7 +34,17 @@ export class TimeoutError extends Error {
   }
 }
 
-/** 给 Promise 加超时（超时抛 TimeoutError） */
+/**
+ * 给 Promise 加超时（超时抛 TimeoutError）
+ *
+ * - `promise`: 要等的 Promise
+ * - `ms`: 超时时间，单位 ms
+ * - `what`: 超时文案里的对象名
+ *
+ * # 返回值
+ *
+ * 原 Promise 的结果；超时后以 `TimeoutError` reject
+ */
 export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new TimeoutError(`${what} 超时（${ms}ms 内没有应答）`)), ms);
@@ -45,7 +61,17 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, what: string): P
   });
 }
 
-/** 调启动器命令（默认 10 秒超时，避免页面卡在「转圈」上） */
+/**
+ * 调启动器命令（默认 10 秒超时，避免页面卡在「转圈」上）
+ *
+ * - `cmd`: 命令名
+ * - `args`: 命令参数；省略时传 `null`
+ * - `ms`: 超时时间，单位 ms；默认 10000
+ *
+ * # 返回值
+ *
+ * 命令的返回结果；不在启动器中、超时或命令失败时 reject
+ */
 export function invoke<T>(cmd: string, args?: Record<string, unknown>, ms = 10000): Promise<T> {
   const mml = getMml();
   if (!mml) return Promise.reject(new Error("当前不在启动器中打开，window.mml 不可用"));
@@ -63,7 +89,15 @@ const transport: Invoke = (cmd, args) => invoke(cmd, args ?? undefined);
  */
 export const commands = createCommands(transport);
 
-/** 探测宿主：页面是否真的跑在启动器里 */
+/**
+ * 探测宿主：页面是否真的跑在启动器里
+ *
+ * - `ms`: 探测超时时间，单位 ms；默认 1500
+ *
+ * # 返回值
+ *
+ * 有宿主应答为 `true`；不在启动器或超时为 `false`
+ */
 export async function probeHost(ms = 1500): Promise<boolean> {
   const mml = getMml();
   if (!mml) return false;
@@ -78,14 +112,28 @@ export async function probeHost(ms = 1500): Promise<boolean> {
   }
 }
 
-/** 当前主题（不在启动器里时按系统偏好给个值，方便浏览器预览） */
+/**
+ * 当前主题（不在启动器里时按系统偏好给个值，方便浏览器预览）
+ *
+ * # 返回值
+ *
+ * 启动器当前主题；取不到时按系统亮暗偏好给 `Light` 或 `Dark`
+ */
 export function currentTheme(): MmlTheme {
   const t = getMml()?.theme;
   if (t === "Light" || t === "Dark") return t;
   return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "Light" : "Dark";
 }
 
-/** 订阅主题变化（不在启动器里时返回空函数；浏览器预览可自行监听 prefers-color-scheme） */
+/**
+ * 订阅主题变化（不在启动器里时返回空函数；浏览器预览可自行监听 prefers-color-scheme）
+ *
+ * - `cb`: 主题变化时的回调，收到新主题
+ *
+ * # 返回值
+ *
+ * 取消订阅函数；不在启动器里时是空函数
+ */
 export function onTheme(cb: (theme: MmlTheme) => void): () => void {
   return getMml()?.onTheme(cb) ?? (() => { });
 }
@@ -113,7 +161,15 @@ export const STAGE_LABELS: Record<string, string> = {
 // ---- 类型化事件订阅（启动器白名单事件，见 README） ----
 // 事件名与 payload 类型由 mml-ipc 生成；这里只把 window.mml.on 接成生成函数要的传输层。
 
-/** 订阅启动阶段（launch-state）/ 游戏退出（game-exit）/ 启动失败（launch-error） */
+/**
+ * 订阅 `launch-state` / `game-exit` / `launch-error` 事件
+ *
+ * - `cb`: 事件回调，收到对应事件的 payload
+ *
+ * # 返回值
+ *
+ * 取消订阅函数
+ */
 export const { onLaunchState, onGameExit, onLaunchError } = createEvents(
   (event, cb) => getMml()?.on(event, cb) ?? (() => { }),
 );

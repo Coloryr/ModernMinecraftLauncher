@@ -25,7 +25,7 @@ const open = ref(false);
 /** 面板里正在拼的动作顺序 */
 const order = ref<string[]>([]);
 
-/** 一颗键：label 是显示文字，action 是后端动作名，span 是宽度（单位键） */
+/** 一颗键：label 是显示文字，action 是后端动作名，span 是宽度，单位键 */
 interface KeyDef {
   /** 键帽上的字 */
   label: string;

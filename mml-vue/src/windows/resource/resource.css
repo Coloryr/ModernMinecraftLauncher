@@ -215,7 +215,7 @@
   color: var(--text-dim);
 }
 
-/* 「Mixin N」徽标：紫色，与强调色（CoreMod / 有更新）和灰标签（内置 / 库）都分开；
+/* 「Mixin N」徽标用紫色，与强调色标签 CoreMod / 有更新、灰标签 内置 / 库 都分开；
    ASM 那类走 --yellow，见 .mod-patch-tag.is-asm 与 CoreMod 标签的分工 */
 .resource-layout .badge-mixin {
   background: color-mix(in srgb, var(--mixin) 16%, transparent);

@@ -45,7 +45,7 @@ fn test_elytra_folded_layout() {
     let out = elytra_folded(&image).expect("收拢应出图");
     assert_eq!((out.width(), out.height()), (320, 320));
 
-    // 左半（x 0..5）有图，右半（x 5..10）为空；镜像后右翼相反
+    // 左半 x 0..5 有图，右半 x 5..10 为空；镜像后右翼相反
     assert_eq!(pixel(&out, 2 * 16, 8 * 16)[3], 255, "左翼左半边应有图");
     assert_eq!(pixel(&out, 8 * 16, 8 * 16)[3], 0, "左翼右半边应为空");
     assert_eq!(pixel(&out, 12 * 16, 8 * 16)[3], 0, "右翼左半边应为空");
@@ -88,4 +88,3 @@ fn test_elytra_block_out_of_range() {
         "32 宽的贴图放不下 (36,2) 的块"
     );
 }
-

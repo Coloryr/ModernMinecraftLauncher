@@ -229,7 +229,7 @@ watch(() => props.modelValue, syncView);
 .dp-pop {
   /* fixed：弹层挂在 body 上，坐标由 place() 算，不受父级滚动容器的 overflow 裁切 */
   position: fixed;
-  /* 挂到 body 后要盖过模态（200）里的表单控件，又不压全局提示（300），见 §16.6 的层级表 */
+  /* 挂到 body，层级 250：高于模态里的表单控件，低于全局提示，见 §16.6 */
   z-index: 250;
   width: 244px;
   padding: 10px;

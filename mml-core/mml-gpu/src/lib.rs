@@ -87,8 +87,8 @@ pub fn device_with_chain(chain: &[BackendChain<'_>]) -> Option<GpuDevice> {
 }
 
 /// 按系统给出默认后端回退链：
-/// - Windows：DX12 → VK → GL
-/// - macOS：Metal → VK → GL
+/// - `Windows`：DX12 → VK → GL
+/// - `macOS`：Metal → VK → GL
 /// - Linux/其他 Unix：VK → GL
 fn default_chain() -> &'static [BackendChain<'static>] {
     #[cfg(windows)]

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 使用调试器启动：JVM 远程调试（JDWP）与渲染调试（RenderDoc / Nsight Graphics）两个开关。
+// 使用调试器启动：JVM 远程调试 JDWP 与渲染调试 RenderDoc / Nsight Graphics 两个开关。
 //
 // 「生成调试参数」不启动游戏，只给出调试器界面要填的四项；「使用 xxx」才真的按当前开关拉起。
 // 生成结果含本次登录令牌，所以只在这个弹窗里给复制，不写进日志。

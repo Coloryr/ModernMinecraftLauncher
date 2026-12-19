@@ -1,4 +1,4 @@
-/* 启动参数的行与标签：实例设置（LaunchArgsPanel）与设置窗口的「游戏启动」（LaunchTab）共用一份
+/* 启动参数的行与标签：实例设置的 LaunchArgsPanel 与设置窗口的「游戏启动」LaunchTab 共用一份
  *
  * 用法：两边各自的 `<style scoped src="...">` 引这一份 —— 同一个文件被两个组件引，
  * 各自加上自己的 scope 属性，互不影响；也正因为带 scope，`.pick-select` 不会漏到主窗口去

@@ -312,6 +312,14 @@ pub fn delta(root: &Path, local: &Manifest, remote: &Manifest) -> Result<Option<
 ///
 /// 调用方刚算过一遍哈希（例如「只上传选中的文件」），这里再读一遍纯属浪费；
 /// 代价是打包期间文件被改动不会被发现，由调用方自己保证。
+///
+/// - `root`: 源目录
+/// - `local`: 源目录清单
+/// - `remote`: 目标目录当前清单
+///
+/// # 返回值
+///
+/// 没有差异时返回 `None`，否则返回 ZIP 字节；不校验文件哈希，文件在打包期间变化不会报冲突，读取、校验或压缩失败时返回错误
 pub fn delta_trusted(
     root: &Path,
     local: &Manifest,
@@ -450,9 +458,9 @@ fn delta_resolved(
 
 /// 把一份清单直接打成 ZIP 写进文件，大存档的本地备份走这里（不进内存）。
 ///
-/// - root: 清单对应的目录
-/// - manifest: 要打包的文件清单
-/// - target: 目标 ZIP 路径，父目录会自动创建
+/// - `root`: 清单对应的目录
+/// - `manifest`: 要打包的文件清单
+/// - `target`: 目标 ZIP 路径，父目录会自动创建
 ///
 /// # 返回值
 ///
@@ -487,20 +495,28 @@ pub struct DeltaPlan {
 
 impl DeltaPlan {
     /// 包数，至少一个。
+    ///
+    /// # 返回值
+    ///
+    /// 分批包的数量，至少为 1
     pub fn len(&self) -> usize {
         self.batches.len()
     }
 
     /// 没有要传的文件内容，只删云端多出来的文件。
+    ///
+    /// # 返回值
+    ///
+    /// 没有要上传的文件内容时为 true，否则为 false
     pub fn is_empty(&self) -> bool {
         self.batches.iter().all(|batch| batch.is_empty())
     }
 
     /// 生成第 index 个包并写到文件，体积不受内存上限限制。
     ///
-    /// - root: 源目录
-    /// - index: 包序号，从 0 开始；删除清单只写进第 0 个包
-    /// - target: 目标 ZIP 路径
+    /// - `root`: 源目录
+    /// - `index`: 包序号，从 0 开始；删除清单只写进第 0 个包
+    /// - `target`: 目标 ZIP 路径
     ///
     /// # 返回值
     ///
@@ -550,10 +566,10 @@ impl DeltaPlan {
 
 /// 按单包字节预算把差异切成多批，供大存档分批上传。
 ///
-/// - root: 源目录，用来读每个文件的体积
-/// - local: 源清单
-/// - remote: 目标清单
-/// - budget: 单个包里源文件的字节预算
+/// - `root`: 源目录，用来读每个文件的体积
+/// - `local`: 源清单
+/// - `remote`: 目标清单
+/// - `budget`: 单个包里源文件的字节预算
 ///
 /// # 返回值
 ///
@@ -704,9 +720,9 @@ fn clear_staging(backup_root: &Path) {
 
 /// 从磁盘上的 ZIP 应用差异包，条目逐个流式写盘，整包不进内存。
 ///
-/// - target: 目标存档或配置目录
-/// - zip: 已经落盘的 ZIP
-/// - backup_root: 原目录备份的父目录
+/// - `target`: 目标存档或配置目录
+/// - `zip`: 已经落盘的 ZIP
+/// - `backup_root`: 原目录备份的父目录
 ///
 /// # 返回值
 ///

@@ -154,7 +154,11 @@ impl Server {
 impl Server {
     /// 从 MML 连接视图建条目
     ///
-    /// - item: 已解析的连接参数
+    /// - `item`: 已解析的连接参数
+    ///
+    /// # 返回值
+    ///
+    /// 新的 MML 条目，未用到的字段取默认值
     pub fn from_mml(item: CloudServer) -> Self {
         Self {
             id: item.id,
@@ -169,7 +173,11 @@ impl Server {
 
     /// 从 OpenList 服务器建条目
     ///
-    /// - item: 已校验的 OpenList 服务器
+    /// - `item`: 已校验的 OpenList 服务器
+    ///
+    /// # 返回值
+    ///
+    /// 新的 OpenList 条目，未用到的字段取默认值
     pub fn from_openlist(item: mml_cloud::openlist::Server) -> Self {
         Self {
             id: item.id,
@@ -185,7 +193,11 @@ impl Server {
 
     /// 从 OneDrive 账户建条目
     ///
-    /// - item: 设备码登录成功的账户
+    /// - `item`: 设备码登录成功的账户
+    ///
+    /// # 返回值
+    ///
+    /// 新的 OneDrive 条目，未用到的字段取默认值
     pub fn from_onedrive(item: mml_cloud::onedrive::Account) -> Self {
         Self {
             id: item.id,
@@ -211,12 +223,20 @@ pub struct Config {
 impl Config {
     /// 按 id 查一条
     ///
-    /// - id: 服务器 id
+    /// - `id`: 服务器 id
+    ///
+    /// # 返回值
+    ///
+    /// 匹配到的服务器；id 不存在时返回 `None`
     pub fn entry(&self, id: Uuid) -> Option<&Server> {
         self.servers.iter().find(|server| server.id == id)
     }
 
     /// 全部 MML 云同步服务器
+    ///
+    /// # 返回值
+    ///
+    /// 按添加顺序遍历 MML 条目的迭代器
     pub fn mml_servers(&self) -> impl Iterator<Item = &Server> {
         self.servers.iter().filter(|server| server.kind == Kind::Mml)
     }
@@ -226,6 +246,10 @@ impl Config {
 static CONFIG: LazyLock<RwLock<Config>> = LazyLock::new(|| RwLock::new(Config::default()));
 
 /// cloud.json 的完整路径，账户目录下
+///
+/// # 返回值
+///
+/// 账户目录下的 `cloud.json` 路径
 pub fn path() -> PathBuf {
     inner_path::get_inner_path().join(names::CLOUD_FILE)
 }
@@ -245,13 +269,17 @@ pub fn load() -> CoreResult<()> {
 }
 
 /// 读取配置快照
+///
+/// # 返回值
+///
+/// 当前内存配置的副本
 pub fn get() -> Config {
     CONFIG.read().unwrap().clone()
 }
 
 /// 原子修改并排队落盘
 ///
-/// - update: 只修改本次负责的部分
+/// - `update`: 只修改本次负责的部分
 pub fn update(update: impl FnOnce(&mut Config)) {
     let mut config = CONFIG.write().unwrap();
     update(&mut config);

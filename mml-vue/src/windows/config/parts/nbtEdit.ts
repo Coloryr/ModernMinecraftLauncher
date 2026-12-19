@@ -43,17 +43,41 @@ export const ADDABLE_KINDS: NbtKindDto[] = [
   "Compound",
 ];
 
-/** 是不是数组 */
+/**
+ * 是不是数组
+ *
+ * - `kind`: 标签类型
+ *
+ * # 返回值
+ *
+ * 字节 / 整数 / 长整数数组类型时为 `true`
+ */
 export function isArrayKind(kind: NbtKindDto): boolean {
   return ARRAYS.includes(kind);
 }
 
-/** 是不是标量 */
+/**
+ * 是不是标量
+ *
+ * - `kind`: 标签类型
+ *
+ * # 返回值
+ *
+ * 能就地改值的标量类型时为 `true`
+ */
 export function isScalarKind(kind: NbtKindDto): boolean {
   return SCALARS.includes(kind);
 }
 
-/** 数组的元素类型：ByteArray → Byte、IntArray → Int、LongArray → Long；不是数组给 null */
+/**
+ * 数组的元素类型：ByteArray → Byte、IntArray → Int、LongArray → Long；不是数组给 null
+ *
+ * - `kind`: 标签类型
+ *
+ * # 返回值
+ *
+ * 对应数组的元素类型；不是数组时为 `null`
+ */
 export function elementKindOf(kind: NbtKindDto): NbtKindDto | null {
   switch (kind) {
     case "ByteArray":
@@ -82,7 +106,15 @@ export function isBranchKind(kind: NbtKindDto, length = 0): boolean {
   return isArrayKind(kind) && length <= MAX_ARRAY_EDIT;
 }
 
-/** 数组值文本切成元素：逗号或空白分隔，空串是空数组 */
+/**
+ * 数组值文本切成元素：逗号或空白分隔，空串是空数组
+ *
+ * - `text`: 数组值文本
+ *
+ * # 返回值
+ *
+ * 切出来的元素文本列表
+ */
 export function splitArrayText(text: string): string[] {
   return text.split(/[\s,]+/).filter((item) => item !== "");
 }
@@ -143,12 +175,28 @@ export function valueOk(kind: NbtKindDto, text: string): boolean {
   }
 }
 
-/** 路径的 JSON 串当键；搜索命中的集合按它记，与节点的身份无关 */
+/**
+ * 路径的 JSON 串当键；搜索命中的集合按它记，与节点的身份无关
+ *
+ * - `path`: 节点路径
+ *
+ * # 返回值
+ *
+ * 路径的 JSON 字符串
+ */
 export function pathKey(path: string[]): string {
   return JSON.stringify(path);
 }
 
-/** 树上一层的子节点：复合用 `children`，列表与数组用 `items` */
+/**
+ * 树上一层的子节点：复合用 `children`，列表与数组用 `items`
+ *
+ * - `node`: 树节点
+ *
+ * # 返回值
+ *
+ * 该节点存放子节点的那一列：复合取 `children`，其余取 `items`
+ */
 export function kidsOf(node: NbtTreeNode): NbtTreeNode[] {
   return node.kind === "Compound" ? node.children : node.items;
 }

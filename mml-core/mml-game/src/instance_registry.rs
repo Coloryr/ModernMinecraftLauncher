@@ -6,6 +6,11 @@ use crate::launcher::instance_setting_obj::InstanceSettingObj;
 
 use crate::*;
 
+/// 取全部已加载实例
+///
+/// # 返回值
+///
+/// 已加载实例的句柄列表，顺序不保证
 pub fn get_instances() -> Vec<GameInstance> {
     let mut list = Vec::new();
 

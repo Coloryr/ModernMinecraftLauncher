@@ -335,6 +335,13 @@ pub(crate) use self::broadcast::cleanup;
 pub use self::send::*;
 pub(crate) use self::server::run_server;
 
+/// 启动或复用本进程的 IPC 服务
+///
+/// - `port`: 已运行实例的端口；`None` 表示不通知已有实例
+///
+/// # 返回值
+///
+/// 本进程成为服务端时返回监听端口；成功通知已有实例时返回 `None`
 pub fn init(port: Option<u16>) -> CoreResult<Option<u16>> {
     // 串行化服务启动：并发调用时只有一个线程真正启动服务并设置 IPC_PORT，
     // 其余线程等待锁后直接复用同一端口，否则各自绑定会返回不同端口

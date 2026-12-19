@@ -1,4 +1,4 @@
-/* 右键菜单：RowMenu（资源行、主窗口实例）与 ModGroupMenu（分组头）共用一套紧凑外观
+/* 右键菜单：RowMenu 用于资源行与主窗口实例，ModGroupMenu 用于分组头，共用一套紧凑外观
  *
  * 位置由组件用 position: fixed 钉在点击处，这里只管外观。
  * 以前同一套规则在 resource.css 里按 .resource-layout 前缀写过一遍、主窗口另有一套宽大的，

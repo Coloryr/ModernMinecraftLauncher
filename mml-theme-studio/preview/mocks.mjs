@@ -178,8 +178,8 @@ export function createPreviewMocks(options) {
   /**
    * 调一条启动器命令
    *
-   * - command: 命令名，与 Rust 函数名一致
-   * - args: 参数对象，键名与 mml-ipc 一致
+   * - `command`: 命令名，与 Rust 函数名一致
+   * - `args`: 参数对象，键名与 mml-ipc 一致
    *
    * # 返回值
    *
@@ -259,7 +259,7 @@ export function createPreviewMocks(options) {
   /**
    * 写入顶栏三态开关并广播客户端设置
    *
-   * - patch: 只给要改的项；true 显示 / false 隐藏 / 其它值按自动
+   * - `patch`: 只给要改的项；true 显示 / false 隐藏 / 其它值按自动
    *
    * # 返回值
    *

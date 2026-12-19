@@ -68,11 +68,19 @@ impl LobbyModel {
     }
 
     /// 当前是否正在实时扫描本机局域网
+    ///
+    /// # 返回值
+    ///
+    /// 正在监听时返回 `true`
     pub fn local_scanning(&self) -> bool {
         self.local.lock().unwrap().is_some()
     }
 
     /// 取当前仍有效的局域网游戏
+    ///
+    /// # 返回值
+    ///
+    /// 仍有效的局域网游戏；没有时为空表
     pub fn local_games(&self) -> Vec<LobbyLocalGameDto> {
         local::snapshot(&self.local_games)
     }

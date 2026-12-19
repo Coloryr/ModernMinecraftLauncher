@@ -15,7 +15,7 @@
  *   图标按钮      <button class="ui-btn-icon">…</button>
  *   开关 / 分段 / 步进器 / 弹窗 / 窗口内容：用组件 BaseSwitch / SegmentedTabs / NumberStepper /
  *                 BaseModal / CollapsePanel
- *   表单行        .field-label（标签）+ .field-hint（说明）+ .field-row-2（两列）+ .path-row（输入框与按钮同行）
+ *   表单行        .field-label 标签 + .field-hint 说明 + .field-row-2 两列 + .path-row 输入框与按钮同行
  *   校验红边      .is-invalid
  *
  * 存量类名（各窗口手写的小按钮外观，与上面同一角色；改到所在文件时请换成上面的写法，

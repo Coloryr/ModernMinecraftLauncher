@@ -162,8 +162,8 @@ const swapBackward = ref(false);
 /**
  * 这次换实例是不是往回翻
  *
- * - from: 原来选中的实例 uuid
- * - to: 新的实例 uuid
+ * - `from`: 原来选中的实例 uuid
+ * - `to`: 新的实例 uuid
  *
  * # 返回值
  *
@@ -624,7 +624,7 @@ async function openLogForCrash(uuid: string) {
  * 非 0 退出：开日志窗口看崩溃；窗口本来就开着时退出码提示由它自己给
  *
  * 日志窗口收到同一条退出事件后会弹崩溃 / 上传提示，主窗口再弹一次就是重复的
- * （用户反馈：日志窗口开着时按测试启动，主窗口背后还弹一个「已退出（代码 1）」）。
+ * 用户反馈，日志窗口开着时按测试启动，主窗口背后还会弹一个「已退出，代码 1」。
  *
  * - `uuid`: 退出的实例
  * - `code`: 退出码
@@ -641,7 +641,7 @@ async function reportCrashExit(uuid: string, code: number) {
 function toggleSettings() {
   settingsOpen.value = !settingsOpen.value;
 }
-// 启动参数（懒加载骨架值 / 防抖写回）与启动统计（时长 / 次数）：见 composables/ 下的组合式函数
+// 启动参数：懒加载骨架值与防抖写回；启动统计：时长与次数。见 composables/ 下的组合式函数
 const { argsOf, updateArgs, onServerIp, onServerJoin } = useInstanceArgs({ selected });
 const { statsOf, playHoursOf, refresh: refreshStats } = useInstanceStats({
   running: () => selected.value?.running ?? false,
@@ -778,7 +778,7 @@ function visibleInstanceOrder(): InstanceInfoDto[] {
     : filteredInstances.value;
 }
 
-/** 实例点击：多选模式切换勾选（支持 Shift 连选），普通模式单选（拖拽结束后忽略误触点击） */
+/** 实例点击：多选模式切换勾选，Shift 可连选；普通模式单选，拖拽结束后忽略误触点击 */
 function onInstClick(inst: InstanceInfoDto, event?: MouseEvent) {
   if (consumeSuppressClick()) return;
   if (!multiSelect.value) {

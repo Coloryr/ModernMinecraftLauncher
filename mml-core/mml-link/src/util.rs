@@ -43,7 +43,7 @@ pub(crate) fn normalize_hash(hash: &str) -> Option<String> {
 ///
 /// Windows 不允许的字符替换成下划线；空名或路径片段返回 None。
 ///
-/// - name: 原始文件名，可能带目录
+/// - `name`: 原始文件名，可能带目录
 ///
 /// # 返回值
 ///
@@ -73,8 +73,8 @@ pub(crate) fn file_name(name: &str) -> Option<String> {
 
 /// 同名冲突时的候选文件名：名字.sha1前8位.扩展名
 ///
-/// - base: 原目标路径
-/// - hash: 小写 SHA1
+/// - `base`: 原目标路径
+/// - `hash`: 小写 SHA1
 ///
 /// # 返回值
 ///
@@ -94,8 +94,8 @@ pub(crate) fn collide_file(base: &Path, hash: &str) -> PathBuf {
 
 /// 为冲突文件找一个不覆盖已有内容的路径
 ///
-/// - base: 原目标路径
-/// - hash: 新文件 SHA1
+/// - `base`: 原目标路径
+/// - `hash`: 新文件 SHA1
 ///
 /// # 返回值
 ///

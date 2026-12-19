@@ -8,8 +8,8 @@
 //! - `/health`：探活
 //!
 //! 运行：`cargo run -p mml-terrain-draw --example serve_report_assets`
-//! 环境变量：`MML_REPORT_PORT`（默认 1421）、`MML_RUN_DIR`（默认 target/debug/mml）、
-//! `MML_TEST_JAR`（指定客户端 jar）
+//! 环境变量：`MML_REPORT_PORT` 默认 1421，`MML_RUN_DIR` 默认 target/debug/mml，
+//! `MML_TEST_JAR` 指定客户端 jar
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};

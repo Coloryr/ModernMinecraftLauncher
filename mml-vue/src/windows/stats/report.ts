@@ -358,9 +358,9 @@ function drawCube(
  * `maxBlocks = 0` 时固定一块，大小与位置写死（小卡片用，每次生成都一样）。
  * 方块都画在卡片底色之上、正文之前，文字与图表始终压在上面。
  *
- * - picks: 可用的立体方块贴图；固定模式下只用第一块
- * - art: 与 picks 同序的预渲染 3D 图，优先贴图
- * - maxBlocks: 随机模式下的上限，0 表示固定位置
+ * - `picks`: 可用的立体方块贴图；固定模式下只用第一块
+ * - `art`: 与 picks 同序的预渲染 3D 图，优先贴图
+ * - `maxBlocks`: 随机模式下的上限，0 表示固定位置
  */
 function drawCardBlocks(
   ctx: CanvasRenderingContext2D,
@@ -1412,7 +1412,7 @@ export function drawReport(
    * 对角距离），整圈从图标边缘往外射，像手画的太阳；光晕同样围着图标。
    * 下半圈按领奖台底线裁掉，不会盖到第六名往后的列表。
    *
-   * - rank: 名次，从 1 起，决定光的颜色与半径
+   * - `rank`: 名次，从 1 起，决定光的颜色与半径
    */
   const drawWinnerSun = (rank: number) => {
     const size = podiumSizes[rank - 1];
@@ -1450,7 +1450,7 @@ export function drawReport(
   /**
    * 画一位获奖实例，从下往上排：方块（里面写名次）→ 时长与占比 → 图标 → 名字
    *
-   * - rank: 名次，从 1 起，同时是 topFive 的下标 + 1，决定方块材质、字号与位置
+   * - `rank`: 名次，从 1 起，同时是 topFive 的下标 + 1，决定方块材质、字号与位置
    */
   const drawWinner = (rank: number) => {
     const row = topFive[rank - 1];

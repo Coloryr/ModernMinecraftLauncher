@@ -96,8 +96,8 @@ fn platform() -> Result<&'static str, String> {
 ///
 /// 按平台和来源分开存：运行目录被同步 / 复制到别的系统时，不会拿到另一套架构的 frpc。
 ///
-/// - platform: 平台标识，见 [`platform`]
-/// - kind: 启动来源
+/// - `platform`: 平台标识，见 [`platform`]
+/// - `kind`: 启动来源
 ///
 /// # 返回值
 ///
@@ -113,8 +113,8 @@ fn folder(platform: &str, kind: &str) -> Option<PathBuf> {
 
 /// frpc 可执行文件路径
 ///
-/// - platform: 平台标识
-/// - kind: 启动来源
+/// - `platform`: 平台标识
+/// - `kind`: 启动来源
 ///
 /// # 返回值
 ///
@@ -125,8 +125,8 @@ fn executable(platform: &str, kind: &str) -> Option<PathBuf> {
 
 /// 确保 frpc 已就位，没有就下载并解包
 ///
-/// - model: 大厅模型，下载进度写进它的视图
-/// - kind: 启动来源
+/// - `model`: 大厅模型，下载进度写进它的视图
+/// - `kind`: 启动来源
 ///
 /// # 返回值
 ///
@@ -144,7 +144,7 @@ pub(super) async fn ensure(model: &Arc<LobbyModel>, kind: &str) -> Result<PathBu
 
 /// 取某个来源的 frpc 下载信息
 ///
-/// - kind: 启动来源
+/// - `kind`: 启动来源
 ///
 /// # 返回值
 ///
@@ -211,10 +211,10 @@ async fn github_source() -> Result<Source, String> {
 
 /// 下载并解包 frpc
 ///
-/// - model: 大厅模型，进度写进它的视图
-/// - kind: 启动来源
-/// - source: 下载信息
-/// - exe: 解包后要落到的可执行文件路径
+/// - `model`: 大厅模型，进度写进它的视图
+/// - `kind`: 启动来源
+/// - `source`: 下载信息
+/// - `exe`: 解包后要落到的可执行文件路径
 ///
 /// # 返回值
 ///
@@ -293,9 +293,9 @@ async fn download(
 
 /// 按上游给的哈希校验下载内容
 ///
-/// - hash: 校验方式，FileHash::None 或空值视为不校验
-/// - bytes: 下载到的字节
-/// - kind: 启动来源，决定临时文件放哪
+/// - `hash`: 校验方式，FileHash::None 或空值视为不校验
+/// - `bytes`: 下载到的字节
+/// - `kind`: 启动来源，决定临时文件放哪
 ///
 /// # 返回值
 ///
@@ -324,8 +324,8 @@ fn verify(hash: &FileHash, bytes: &[u8], platform: &str, kind: &str) -> Result<b
 ///
 /// 平台给的包有三种：tar.gz、zip，以及直接给可执行文件（NATFRP 的 frpc 就是裸二进制）。
 ///
-/// - bytes: 压缩包内容
-/// - exe: 可执行文件最终位置
+/// - `bytes`: 压缩包内容
+/// - `exe`: 可执行文件最终位置
 ///
 /// # 返回值
 ///
@@ -379,7 +379,7 @@ fn unpack(bytes: &[u8], exe: &Path) -> Result<(), String> {
 /// 平台包里的名字不统一：可能是 `frpc.exe`，也可能带架构，如
 /// `frpc_windows_amd64.exe`；配置文件 `frpc.toml` / `frpc.ini` 不算。
 ///
-/// - path: 压缩包里的条目路径
+/// - `path`: 压缩包里的条目路径
 fn is_frpc(path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|item| item.to_str()) else {
         return false;
@@ -394,8 +394,8 @@ fn is_frpc(path: &Path) -> bool {
 
 /// 把一个条目写到临时文件
 ///
-/// - entry: 压缩包里的文件条目
-/// - temp: 临时文件路径
+/// - `entry`: 压缩包里的文件条目
+/// - `temp`: 临时文件路径
 fn write_entry(entry: &mut impl Read, temp: &Path) -> Result<(), String> {
     let mut data = Vec::new();
     entry
@@ -406,8 +406,8 @@ fn write_entry(entry: &mut impl Read, temp: &Path) -> Result<(), String> {
 
 /// 把临时文件换成正式的可执行文件
 ///
-/// - temp: 刚写好的临时文件
-/// - exe: 最终路径
+/// - `temp`: 刚写好的临时文件
+/// - `exe`: 最终路径
 fn finish(temp: &Path, exe: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
@@ -420,7 +420,7 @@ fn finish(temp: &Path, exe: &Path) -> Result<(), String> {
 
 /// 是否有 frpc 在跑，退出的进程顺手回收
 ///
-/// - model: 大厅模型
+/// - `model`: 大厅模型
 ///
 /// # 返回值
 ///
@@ -451,8 +451,8 @@ enum Launch {
 
 /// 获取某个平台的隧道列表
 ///
-/// - kind: natfrp / openfrp
-/// - credential: NATFRP 访问密钥或 OpenFRP 登录凭据
+/// - `kind`: natfrp / openfrp
+/// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
 ///
 /// # 返回值
 ///
@@ -526,7 +526,7 @@ pub(super) async fn tunnels(
 ///
 /// 密钥是 16–64 位十六进制，只能拉隧道与简易启动；账户、节点、建删隧道要登录凭据。
 ///
-/// - credential: 用户在 OpenFRP 页填的凭据
+/// - `credential`: 用户在 OpenFRP 页填的凭据
 ///
 /// # 返回值
 ///
@@ -543,7 +543,7 @@ const NODE_PORT: u16 = 7000;
 ///
 /// 对每个地址做一次到 frpc 服务端口的 TCP 连接，取握手耗时；连不上返回 0。
 ///
-/// - hosts: 节点地址列表，顺序与返回值一一对应
+/// - `hosts`: 节点地址列表，顺序与返回值一一对应
 ///
 /// # 返回值
 ///
@@ -565,7 +565,7 @@ pub(super) async fn ping(hosts: &[String]) -> Vec<u32> {
 ///
 /// 地址可以是 `host` 或 `host:port`；OpenFrp 的节点端口不是固定的 7000，得用它自己的。
 ///
-/// - host: 节点地址
+/// - `host`: 节点地址
 ///
 /// # 返回值
 ///
@@ -598,8 +598,8 @@ async fn ping_one(host: &str) -> u32 {
 ///
 /// 用户组等级决定能建哪些 VIP 节点，隧道数上限用来提前拦下超额创建。
 ///
-/// - kind: natfrp / openfrp
-/// - credential: NATFRP 访问密钥或 OpenFRP 登录凭据
+/// - `kind`: natfrp / openfrp
+/// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
 ///
 /// # 返回值
 ///
@@ -646,8 +646,8 @@ pub(super) async fn account(
 
 /// 获取节点列表
 ///
-/// - kind: natfrp / openfrp
-/// - credential: 平台凭据
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
 ///
 /// # 返回值
 ///
@@ -732,9 +732,9 @@ fn openfrp_random_port() -> i32 {
 /// 隧道建在平台的账户里，之后在隧道列表里点「映射」启动 frpc；这里只做参数校验，
 /// 平台会再校验一次。
 ///
-/// - kind: natfrp / openfrp
-/// - credential: 平台凭据
-/// - request: 隧道参数
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
+/// - `request`: 隧道参数
 ///
 /// # 返回值
 ///
@@ -819,9 +819,9 @@ pub(super) async fn create(
 
 /// 删除一条隧道
 ///
-/// - kind: natfrp / openfrp
-/// - credential: 平台凭据
-/// - tunnel: 隧道 id
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
+/// - `tunnel`: 隧道 id
 ///
 /// # 返回值
 ///
@@ -864,8 +864,8 @@ pub(super) async fn delete(
 
 /// OpenFrp 节点地址：能拿到端口就拼成 host:port，否则只留主机名
 ///
-/// - hostname: 节点主机名；无权限时是提示文本
-/// - port: 节点端口，可能是数字或提示文本
+/// - `hostname`: 节点主机名；无权限时是提示文本
+/// - `port`: 节点端口，可能是数字或提示文本
 ///
 /// # 返回值
 ///
@@ -892,7 +892,7 @@ fn openfrp_node_host(hostname: &str, port: &serde_json::Value) -> String {
 /// 部分节点名带渐变文字标记，形如 `<span style="…">北京多线</span>`，下拉框里会
 /// 原样显示成一段源码，这里在转 DTO 时剥掉。
 ///
-/// - text: 平台给的名称
+/// - `text`: 平台给的名称
 ///
 /// # 返回值
 ///
@@ -929,7 +929,7 @@ fn plain_name(text: &str) -> String {
 /// `normal;vip;svip;admin;dev` 全列上，所以要求的是其中**最低**的一档；
 /// 取最大值会把每个节点都标成 SVIP。
 ///
-/// - group: 节点允许的用户组，分号分隔
+/// - `group`: 节点允许的用户组，分号分隔
 ///
 /// # 返回值
 ///
@@ -949,7 +949,7 @@ fn openfrp_vip(group: &str) -> i32 {
 
 /// 账户的用户组等级，用来判断能不能用 VIP 节点
 ///
-/// - group: 用户组标识，如 normal / vip / svip
+/// - `group`: 用户组标识，如 normal / vip / svip
 ///
 /// # 返回值
 ///
@@ -969,7 +969,7 @@ fn openfrp_level(group: &str) -> i32 {
 /// 平台把拒绝原因写在响应体里，如「访问密钥无效」「隧道数量已达上限」，那才是用户
 /// 唯一看得懂的一句；连接阶段的失败没有平台说明，退回内核错误文本。
 ///
-/// - error: 网络层返回的错误
+/// - `error`: 网络层返回的错误
 ///
 /// # 返回值
 ///
@@ -983,11 +983,11 @@ fn platform_error(error: ErrorType) -> String {
 
 /// 映射一条隧道：取启动参数，自动下载 frpc 后拉起
 ///
-/// - model: 大厅模型
-/// - kind: natfrp / openfrp
-/// - credential: NATFRP 访问密钥或 OpenFRP 登录凭据
-/// - tunnel: 隧道 id
-/// - local_port: 本地游戏端口；给了就把 NATFRP 生成的配置指到这个端口
+/// - `model`: 大厅模型
+/// - `kind`: natfrp / openfrp
+/// - `credential`: NATFRP 访问密钥或 OpenFRP 登录凭据
+/// - `tunnel`: 隧道 id
+/// - `local_port`: 本地游戏端口；给了就把 NATFRP 生成的配置指到这个端口
 ///
 /// # 返回值
 ///
@@ -1008,10 +1008,10 @@ pub(super) async fn map(
 
 /// 取一条隧道的启动方式与外网地址
 ///
-/// - kind: natfrp / openfrp
-/// - credential: 平台凭据
-/// - tunnel: 隧道 id
-/// - local_port: 本地游戏端口，只有 NATFRP 的配置方式能改
+/// - `kind`: natfrp / openfrp
+/// - `credential`: 平台凭据
+/// - `tunnel`: 隧道 id
+/// - `local_port`: 本地游戏端口，只有 NATFRP 的配置方式能改
 ///
 /// # 返回值
 ///
@@ -1106,8 +1106,8 @@ async fn prepare(
 ///
 /// 只改 `localPort` / `local_port` 两种写法，缩进保留，其余行原样输出。
 ///
-/// - config: 平台生成的配置文本
-/// - port: 要指向的本地端口
+/// - `config`: 平台生成的配置文本
+/// - `port`: 要指向的本地端口
 ///
 /// # 返回值
 ///
@@ -1136,9 +1136,9 @@ fn patch_local_port(config: &str, port: u16) -> String {
 
 /// 启动自定义来源：配置文本写盘后拉起
 ///
-/// - model: 大厅模型
-/// - kind: 启动来源，固定 custom
-/// - config: frpc 配置文本
+/// - `model`: 大厅模型
+/// - `kind`: 启动来源，固定 custom
+/// - `config`: frpc 配置文本
 ///
 /// # 返回值
 ///
@@ -1170,10 +1170,10 @@ pub(super) async fn start(
 
 /// 按启动方式补齐 frpc 并拉起进程
 ///
-/// - model: 大厅模型
-/// - kind: 启动来源
-/// - launch: 启动方式
-/// - candidate: 外网地址，看到启动成功才对外公布
+/// - `model`: 大厅模型
+/// - `kind`: 启动来源
+/// - `launch`: 启动方式
+/// - `candidate`: 外网地址，看到启动成功才对外公布
 ///
 /// # 返回值
 ///
@@ -1211,12 +1211,12 @@ async fn start_with(
 
 /// 拉起 frpc 并挂上日志读取
 ///
-/// - model: 大厅模型
-/// - kind: 启动来源
-/// - exe: frpc 可执行文件
-/// - folder: frpc 工作目录
-/// - args: 命令行参数
-/// - candidate: 外网地址，看到启动成功才对外公布
+/// - `model`: 大厅模型
+/// - `kind`: 启动来源
+/// - `exe`: frpc 可执行文件
+/// - `folder`: frpc 工作目录
+/// - `args`: 命令行参数
+/// - `candidate`: 外网地址，看到启动成功才对外公布
 fn spawn(
     model: &Arc<LobbyModel>,
     kind: &str,
@@ -1271,10 +1271,10 @@ fn spawn(
 
 /// 持续读一路输出，写进日志并识别外网地址
 ///
-/// - stream: frpc 的 stdout 或 stderr
-/// - log: 共享日志缓冲
-/// - address: 共享外网地址
-/// - candidate: 从配置推出来的地址，看到启动成功后写入
+/// - `stream`: frpc 的 stdout 或 stderr
+/// - `log`: 共享日志缓冲
+/// - `address`: 共享外网地址
+/// - `candidate`: 从配置推出来的地址，看到启动成功后写入
 fn pump(
     stream: Box<dyn Read + Send>,
     log: Arc<Mutex<VecDeque<String>>>,
@@ -1301,7 +1301,7 @@ fn pump(
 
 /// 停止 frpc，日志与外网地址保留
 ///
-/// - model: 大厅模型
+/// - `model`: 大厅模型
 pub(super) fn stop(model: &LobbyModel) {
     if let Some(mut process) = model.frp.lock().unwrap().take() {
         let _ = process.child.kill();
@@ -1311,7 +1311,7 @@ pub(super) fn stop(model: &LobbyModel) {
 
 /// 组装 frpc 的运行快照
 ///
-/// - model: 大厅模型
+/// - `model`: 大厅模型
 ///
 /// # 返回值
 ///
@@ -1350,7 +1350,7 @@ pub(super) fn dto(model: &LobbyModel) -> LobbyFrpDto {
 /// HTTP / HTTPS 隧道用 customDomains 里的域名，TCP / UDP 用服务器地址加远程端口。
 /// 同时认 TOML 与 INI 两套键名，只取第一处非空值。
 ///
-/// - config: frpc 配置文本
+/// - `config`: frpc 配置文本
 ///
 /// # 返回值
 ///
@@ -1388,8 +1388,8 @@ fn address_of(config: &str) -> String {
 
 /// 只在目标为空时写入
 ///
-/// - slot: 目标字符串
-/// - value: 候选值
+/// - `slot`: 目标字符串
+/// - `value`: 候选值
 fn set_once(slot: &mut String, value: String) {
     if slot.is_empty() && !value.is_empty() {
         *slot = value;
@@ -1398,7 +1398,7 @@ fn set_once(slot: &mut String, value: String) {
 
 /// 去掉值两侧的引号与空白
 ///
-/// - value: 配置里的原始值
+/// - `value`: 配置里的原始值
 fn unquote(value: &str) -> String {
     value
         .trim()
@@ -1410,7 +1410,7 @@ fn unquote(value: &str) -> String {
 
 /// 取域名列表里的第一个域名
 ///
-/// - value: TOML 数组或 INI 的逗号分隔列表
+/// - `value`: TOML 数组或 INI 的逗号分隔列表
 fn first_domain(value: &str) -> String {
     value
         .trim()
