@@ -8,7 +8,7 @@
 //
 // 数据：模组列表在 useResourceData，分组在 useModGroups（自己的 JSON），
 // 拖动分组头调整分组顺序在 useReorderDrag。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { showError } from "../../../lib/errorDialog";
@@ -1426,6 +1426,10 @@ function onMenuPick(id: string) {
 
 /** 搜索词；**不持久化**，这是一次性的筛选而不是视图偏好，重开窗口该是干净的 */
 const keyword = ref("");
+// 单窗口模式这一页被 KeepAlive 缓存：离开时清掉搜索词，返回时不能还筛着上次的词
+onDeactivated(() => {
+  keyword.value = "";
+});
 const query = computed(() => keyword.value.trim().toLowerCase());
 /** 搜索框里有没有内容：工具条据此在"图标按钮"与"搜索字段下拉"之间切换 */
 

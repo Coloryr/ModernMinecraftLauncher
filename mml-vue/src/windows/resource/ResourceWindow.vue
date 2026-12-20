@@ -175,7 +175,7 @@ function onReorderCategory(order: string[]) {
 
 /**
  * 左侧分类栏的条目：显示顺序取该实例的偏好，文案跟着语言，
- * 已加载过的分类带条目数；没加载过的类别不传 count，共用件不显示数字。
+ * 条目数来自数据层：已加载的分类取列表长度，其余由后台计数预取补上，还没回来时不传 count。
  */
 const railItems = computed(() => {
   const counts = categoryCounts.value;

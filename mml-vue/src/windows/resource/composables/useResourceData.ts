@@ -75,7 +75,7 @@ export interface ResourceInstance {
  * - `modProgress`: 模组扫描进度
  * - `modDuplicates`: 重复安装的模组，非空时模组面板自动弹窗
  * - `mods` / `packs` / `saves` / `shots` / `servers` / `shaders` / `schematics` / `datapacks`: 各分类的列表
- * - `categoryCounts`: 已加载分类的条目数；左侧分类栏显示数字，未加载的分类不给数字
+ * - `categoryCounts`: 各分类的条目数；已加载的取列表长度，其余由后台预取补上
  * - `dpSave`: 数据包子页当前选中的存档目录
  * - `reloadCurrent`: 重拉当前显示的那一份
  * - `dismissModDuplicates`: 关掉重复安装弹窗
@@ -159,6 +159,11 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
    * 换实例时整份作废，见 sync。
    */
   const loadedCats = reactive(new Set<CategoryId>());
+
+  /** 后台按分类拉回来的条目数；还没拉过列表的分类先用它显示数量 */
+  const prefetchedCounts = ref<Partial<Record<CategoryId, number>>>({});
+  /** 后台计数任务的代号：换实例或重新进入时只认最新一轮，晚到的旧结果不落界面 */
+  let countPrefetchRun = 0;
 
   /** 数据包列表当前对应哪个存档；换存档、换实例或操作后都要重拉 */
   let loadedDpSave = "";
@@ -394,6 +399,8 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     const instanceChanged = instanceUuid.value !== prevUuid;
     if (instanceChanged) {
       loadedCats.clear();
+      prefetchedCounts.value = {};
+      countPrefetchRun += 1;
       loadedDpSave = "";
       modDuplicates.value = [];
     }
@@ -405,13 +412,17 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
       // 强制跟磁盘对齐是另一回事，走 reloadCurrent（顶栏刷新按钮与各操作之后都调它）。
       // 不重读时也要补上"当前这一档还没有数据"的情况：偏好恢复可能刚改过 category，
       // 而那一发 watch 被 syncing 压住了
+      let pending: Promise<void>;
       if (instanceChanged || takeResourceListDirty()) {
-        await reloadCurrent();
+        pending = reloadCurrent();
       } else if (isDatapackTab()) {
-        await enterDatapackTab();
+        pending = enterDatapackTab();
       } else {
-        await loadIfNeeded();
+        pending = loadIfNeeded();
       }
+      // 当前分类先按界面流程加载，其余分类在后台顺带把数量都拉回来，侧栏不用等点了才出数字
+      void prefetchCategoryCounts();
+      await pending;
     } finally {
       // 无论成败都要放开：卡住的话之后切分类就再也不加载了
       syncing = false;
@@ -419,13 +430,13 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   }
 
   /**
-   * 已加载分类的条目数，供左侧分类栏显示
+   * 各分类的条目数，供左侧分类栏显示
    *
-   * 资源管理按需加载当前分类，不能为了未打开的分类去扫目录 / 解析结构文件；
-   * 所以只给已经拉过的分类数字，没拉过的留空，分类栏不显示数字而不是显示误导的 0。
+   * 已加载的分类直接取列表长度；其余分类由 `prefetchCategoryCounts` 在后台拉回来先填上，
+   * 所以进入窗口后不用逐类点击也能看到数量。列表加载完成后以真实列表长度为准。
    */
   const categoryCounts = computed<Partial<Record<CategoryId, number>>>(() => {
-    const counts: Partial<Record<CategoryId, number>> = {};
+    const counts: Partial<Record<CategoryId, number>> = { ...prefetchedCounts.value };
     if (loadedCats.has("mods")) counts.mods = mods.value.length;
     if (loadedCats.has("saves")) counts.saves = saves.value.length;
     if (loadedCats.has("resourcepacks")) counts.resourcepacks = packs.value.length;
@@ -435,6 +446,70 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     if (loadedCats.has("schematics")) counts.schematics = schematics.value.length;
     return counts;
   });
+
+  /** 后台计数顺序：先小后大，除当前分类外很快都能出数字，模组扫描放最后 */
+  const COUNT_PREFETCH_ORDER: CategoryId[] = [
+    "servers",
+    "screenshots",
+    "saves",
+    "resourcepacks",
+    "shaders",
+    "schematics",
+    "mods",
+  ];
+
+  /**
+   * 后台把每个分类的条目数拉一遍
+   *
+   * 只拿数量，不写列表：点开某类时仍按原来的加载流程显示骨架、进度与重复安装提示，
+   * 不会让没打开过的分类提前占着列表 / 进度状态。当前分类与正在加载的分类跳过。
+   */
+  async function prefetchCategoryCounts() {
+    const uuid = instanceUuid.value;
+    if (!uuid) return;
+    const run = ++countPrefetchRun;
+    for (const target of COUNT_PREFETCH_ORDER) {
+      if (run !== countPrefetchRun || instanceUuid.value !== uuid) return;
+      if (
+        target === category.value ||
+        loadedCats.has(target) ||
+        loadingCats.value.has(target) ||
+        prefetchedCounts.value[target] !== undefined
+      ) {
+        continue;
+      }
+      try {
+        let count: number;
+        switch (target) {
+          case "mods":
+            count = (await listMods(uuid)).length;
+            break;
+          case "resourcepacks":
+            count = (await listResourcepacks(uuid, locale.value)).length;
+            break;
+          case "saves":
+            count = (await listSaves(uuid)).length;
+            break;
+          case "screenshots":
+            count = (await listScreenshots(uuid)).length;
+            break;
+          case "servers":
+            count = (await listServers(uuid)).length;
+            break;
+          case "shaders":
+            count = (await listShaderpacks(uuid)).length;
+            break;
+          case "schematics":
+            count = (await listSchematics(uuid)).length;
+            break;
+        }
+        if (run !== countPrefetchRun || instanceUuid.value !== uuid) return;
+        prefetchedCounts.value = { ...prefetchedCounts.value, [target]: count };
+      } catch {
+        // 后台计数失败不弹窗：用户点开该分类时，正常加载流程会报出具体错误
+      }
+    }
+  }
 
   /** 截图地址，走 `mml-image` 协议按实例 + 文件名取 */
   function shotUrl(item: ScreenshotItemDto): string {
