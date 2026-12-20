@@ -46,6 +46,8 @@ export interface ReportBar {
 export interface ReportInstanceRow extends ReportRow {
   /** 实例 uuid，用来在 images.instances 里找图标 */
   uuid: string;
+  /** 加载器 id，没有真实图标时按它画对应占位图；空串按自定义加载器画 */
+  loader: string;
   /** 占全年时长的百分比，整数 */
   percent: number;
   /** 这一年在这个实例上的启动次数 */
@@ -694,9 +696,8 @@ function drawPodiumBlock(
   ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
   ctx.restore();
 }
-/** 占位图取实例列表那枚像素画的草方块，色块只合并一次 */
-const PLACEHOLDER = INSTANCE_ART.normal;
-const PLACEHOLDER_BLOCKS = pixelArtBlocks(PLACEHOLDER);
+/** 每个加载器的占位像素画色块只合并一次，键是加载器 id（认不出归 custom） */
+const PLACEHOLDER_BLOCKS = new Map<string, ReturnType<typeof pixelArtBlocks>>();
 
 /**
  * 画实例占位图：实例列表那枚像素画，不画成立体方块
@@ -704,23 +705,30 @@ const PLACEHOLDER_BLOCKS = pixelArtBlocks(PLACEHOLDER);
  * 像素画那层每块向外扩 0.3px：相邻色块互相压住，缩放时缝里不透出底色。
  *
  * - `x` / `y` / `size`: 图标方框
+ * - `loader`: 加载器 id；与实例列表的占位图同一套，认不出时用自定义扳手
  */
 function drawPlaceholder(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
+  loader: string,
 ) {
-  const cellX = size / PLACEHOLDER.rows[0].length;
-  const cellY = size / PLACEHOLDER.rows.length;
-  ctx.save();
-  roundRect(ctx, x, y, size, size, size * 0.22);
-  ctx.clip();
-  PLACEHOLDER_BLOCKS.forEach((b) => {
+  const key = INSTANCE_ART[loader] ? loader : "custom";
+  const art = INSTANCE_ART[key];
+  let blocks = PLACEHOLDER_BLOCKS.get(key);
+  if (!blocks) {
+    blocks = pixelArtBlocks(art);
+    PLACEHOLDER_BLOCKS.set(key, blocks);
+  }
+  // 与 InstancePlaceholder 的 SVG 默认 preserveAspectRatio 一致：非正方形画布按比例居中
+  const cell = Math.min(size / art.rows[0].length, size / art.rows.length);
+  const left = x + (size - art.rows[0].length * cell) / 2;
+  const top = y + (size - art.rows.length * cell) / 2;
+  blocks.forEach((b) => {
     ctx.fillStyle = b.fill;
-    ctx.fillRect(x + b.x * cellX - 0.3, y + b.y * cellY - 0.3, b.w * cellX + 0.6, cellY + 0.6);
+    ctx.fillRect(left + b.x * cell - 0.3, top + b.y * cell - 0.3, b.w * cell + 0.6, cell + 0.6);
   });
-  ctx.restore();
 }
 
 /** 报告要贴的图，没加载出来时用色块 / 像素画兜底 */
@@ -1483,7 +1491,7 @@ export function drawReport(
     });
     ctx.restore();
 
-    drawIcon(ctx, images?.instances?.[row.uuid] ?? null, wx - icon / 2, iconTop, icon);
+    drawIcon(ctx, images?.instances?.[row.uuid] ?? null, wx - icon / 2, iconTop, icon, row.loader);
     fitTextCenter(ctx, row.name, wx, iconTop - 12, size + 70, {
       size: main ? 15 : 12,
       weight: 700,
@@ -1525,7 +1533,7 @@ export function drawReport(
     const y0 = restTop + line * restRowH;
     const mid = y0 + restRowH / 2;
     drawText(ctx, String(index + 6), x0 + 2, mid + 5, { size: 13, weight: 700, color: MUTED });
-    drawIcon(ctx, images?.instances?.[row.uuid] ?? null, x0 + 28, mid - 14, 28);
+    drawIcon(ctx, images?.instances?.[row.uuid] ?? null, x0 + 28, mid - 14, 28, row.loader);
     fitText(ctx, row.name, x0 + 64, mid + 5, sideW - 150, { size: 14, weight: 600, color: TEXT });
     drawText(ctx, row.percent + "%", x0 + sideW, mid + 5, {
       size: 15,
@@ -1704,7 +1712,9 @@ export function drawReport(
 }
 
 /**
- * 画实例图标：圆角方块；没有图标时铺实例列表那枚像素画
+ * 画实例图标：方角，完整铺满一格的图；没有图标时铺实例列表那枚像素画
+ *
+ * - `loader`: 没有真实图标时按加载器选占位图，与实例列表保持同一套
  */
 function drawIcon(
   ctx: CanvasRenderingContext2D,
@@ -1712,14 +1722,11 @@ function drawIcon(
   x: number,
   y: number,
   size: number,
+  loader: string,
 ) {
   if (!img) {
-    drawPlaceholder(ctx, x, y, size);
+    drawPlaceholder(ctx, x, y, size, loader);
     return;
   }
-  ctx.save();
-  roundRect(ctx, x, y, size, size, size * 0.22);
-  ctx.clip();
   ctx.drawImage(img, x, y, size, size);
-  ctx.restore();
 }

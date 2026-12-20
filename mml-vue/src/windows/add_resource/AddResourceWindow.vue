@@ -304,7 +304,7 @@ const shownSources = computed(() => {
 async function loadSources() {
   try {
     const list = sourceOptions(await api.getModpackSources());
-    // mcmod 不在后端的整合包源列表里：只给添加资源窗口补一个页签
+    // mcmod 不在后端的通用源列表里：项目浏览窗口各自补一个页签
     if (!list.some((item) => item.value === "mcmod")) {
       list.push({ value: "mcmod", label: t("resource.source.mcmod") });
     }

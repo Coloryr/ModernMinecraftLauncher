@@ -125,6 +125,30 @@ const setInput = (selector, value) =>
 /** 向页面派发一条后端事件 */
 const emit = (name, payload) => "window.__SHOT__.emit(" + JSON.stringify(name) + ", " + JSON.stringify(payload) + ")";
 
+/** McMod 整合包搜索：真实百科条目字段，卡片图 / 简介沿用现有假数据 */
+const mcmodModpacks = [
+  ["Create 101", "10", "381231", "围绕机械动力的整合包。", ["Snownee", "纪华裕"]],
+  ["Create 101 第二季", "172", "446674", "机械动力整合包第二季。", ["Snownee", "尤里的猫", "MalayP", "Cannoner_RSBR"]],
+  ["Create Live", "209", "374941", "机械动力主题整合包。", ["Blizzor"]],
+  ["CreateTogether", "265", "478526", "适合多人游玩的机械动力整合包。", ["Niels Pilgaard Grøndahl"]],
+].map(([name, mcmodId, curseforgeId, summary, authors], i) => ({
+  ...modpackItems[i],
+  name,
+  summary,
+  authors: authors.map((name) => ({ name, logo: null })),
+  url: `https://www.curseforge.com/minecraft/modpacks/${curseforgeId}`,
+  source: { fileType: "modpack", source: "curseforge", pid: curseforgeId, fid: "" },
+  mcmod: {
+    mcmodId,
+    mcmodName: name,
+    curseforgeId,
+    curseforgeUrl: `https://www.curseforge.com/minecraft/modpacks/${curseforgeId}`,
+    modrinthId: "",
+    modrinthUrl: "",
+    mcmodUrl: `https://www.mcmod.cn/Modpack/${mcmodId}.html`,
+  },
+}));
+
 export const scenarios = [
   /* ---------------- 主窗口 ---------------- */
   { id: "main-group", kind: "main", label: "mml-main", commands: base({}, { viewMode: "group", startupPage: "List" }) },
@@ -305,7 +329,73 @@ export const scenarios = [
     }),
     actions: [
       { wait: 900 },
-      { eval: clickText("继续"), after: 1200 },
+      { eval: clickText("下一步"), after: 1200 },
+    ],
+  },
+  // 首次启动只检测到 .minecraft：显示文件夹兼容开关，切到开启态展示启用并重启入口
+  {
+    id: "main-first-run-old-data-compat",
+    kind: "main",
+    label: "mml-main",
+    commands: base({
+      window_get_gui_config: { fresh: true },
+      window_check_colormc: null,
+      window_check_minecraft: minecraftInfo,
+    }),
+    actions: [
+      { wait: 900 },
+      { eval: clickText("下一步"), after: 1100 },
+      { eval: click(".mc-mode-grid .mc-mode-card"), after: 500 },
+      { assert: "document.querySelector('.mc-mode-card.active')?.textContent.includes('兼容模式')", label: "选择兼容模式" },
+      { assert: "document.body.innerText.includes('下一步')", label: "兼容模式通过下一步继续" },
+    ],
+  },
+  // 首次启动只检测到 .minecraft：默认展示导入模式及其版本 / 实例名表单
+  {
+    id: "main-first-run-old-data-import",
+    kind: "main",
+    label: "mml-main",
+    commands: base({
+      window_get_gui_config: { fresh: true },
+      window_check_colormc: null,
+      window_check_minecraft: minecraftInfo,
+    }),
+    actions: [
+      { wait: 900 },
+      { eval: clickText("下一步"), after: 1100 },
+      { assert: "document.querySelectorAll('.mc-mode-card').length === 2", label: "导入 / 兼容模式两个选项" },
+      { assert: "document.querySelector('.mc-mode-card.active')?.textContent.includes('导入模式')", label: "默认展示导入模式" },
+      { assert: "document.querySelectorAll('.mc-version-row input:checked').length === 1", label: "默认勾选最新一个版本，可继续多选" },
+    ],
+  },
+  // 导入模式版本很多：列表必须有内部滚动条，不能把弹窗撑出屏幕
+  {
+    id: "main-first-run-old-data-import-many",
+    kind: "main",
+    label: "mml-main",
+    scrollbars: true,
+    commands: base({
+      window_get_gui_config: { fresh: true },
+      window_check_colormc: null,
+      window_check_minecraft: {
+        ...minecraftInfo,
+        versions: [
+          { id: "1.21.4", known: true, loader: "neoforge" },
+          { id: "1.20.6", known: true, loader: "fabric" },
+          { id: "1.20.1", known: true, loader: "forge" },
+          { id: "1.19.4", known: true, loader: "quilt" },
+          { id: "1.19.2", known: true, loader: "fabric" },
+          { id: "1.18.2", known: true, loader: "forge" },
+          { id: "1.16.5", known: true, loader: "normal" },
+          { id: "1.12.2", known: true, loader: "normal" },
+          { id: "1.7.10", known: true, loader: "normal" },
+        ],
+      },
+    }),
+    actions: [
+      { wait: 900 },
+      { eval: clickText("下一步"), after: 1100 },
+      { assert: "(() => { const el = document.querySelector('.mc-version-list'); return !!el && el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'; })()", label: "版本过多时列表内部滚动" },
     ],
   },
   // 第三步：主页面设置（没有旧数据时点「继续」直接到这里）
@@ -320,7 +410,32 @@ export const scenarios = [
     }),
     actions: [
       { wait: 900 },
-      { eval: clickText("继续"), after: 1500 },
+      { eval: clickText("下一步"), after: 1500 },
+    ],
+  },
+  // 走到最后一步「完成」才执行选中的 .minecraft 导入，完成后询问是否立即重启
+  {
+    id: "main-first-run-finish",
+    kind: "main",
+    label: "mml-main",
+    commands: base({
+      window_get_gui_config: { fresh: true },
+      window_check_colormc: null,
+      window_check_minecraft: minecraftInfo,
+      window_import_minecraft: { value: { name: "1.16.5", version: "1.16.5", files: 42, failed: [] } },
+      window_skip_minecraft: null,
+    }),
+    actions: [
+      { wait: 900 },
+      { eval: clickText("下一步"), after: 1100 },
+      { eval: click('.mc-version-row input[value="1.21.4"]'), after: 300 },
+      { assert: "document.querySelectorAll('.mc-version-row input:checked').length === 2", label: "导入模式可多选版本" },
+      // 静态 mock 不能按版本返回不同结果，最终执行只留一个版本，截图结果里不重复同一行名字
+      { eval: click('.mc-version-row input[value="1.21.4"]'), after: 200 },
+      { eval: clickText("下一步"), after: 900 },
+      { assert: "document.body.innerText.includes('主页面设置')", label: "旧数据步骤完成后进入主页面设置" },
+      { eval: clickText("完成"), after: 1200 },
+      { assert: "document.body.innerText.includes('是否立即重启启动器以应用这些更改？')", label: "完成操作后才询问是否重启" },
     ],
   },
   // 侧栏向右占满：实例列表占满整宽，右侧详情区收起
@@ -1246,6 +1361,25 @@ export const scenarios = [
     actions: [{ eval: emit("add-pack-progress", { state: "extract", now: 42, total: 100, subText: "mods/sodium-0.5.11.jar", subNow: 50, subTotal: 100 }), after: 600 }],
   },
   { id: "addmodpack", kind: "add_modpack", label: "mml-add_modpack", commands: base() },
+  // 添加整合包 · McMod：整合包页签能搜到百科整合包条目，并展示在线源图标 / 简介 / 下载量
+  {
+    id: "addmodpack-mcmod",
+    kind: "add_modpack",
+    label: "mml-add_modpack",
+    commands: base({
+      add_modpack_last_source: "mcmod",
+      add_modpack_list: { items: mcmodModpacks, count: mcmodModpacks.length },
+      add_modpack_mcmod_info: mcmodModpacks,
+      add_resource_sort_type: ["relevance"],
+      add_resource_categories: {},
+      add_resource_game_versions: ["1.21.4", "1.20.1", "1.19.2"],
+    }),
+    actions: [
+      { wait: 1000 },
+      { assert: "document.querySelectorAll('.pack-main').length === 4", label: "McMod 来源列出整合包" },
+      { assert: "document.querySelector('.seg-btn.active')?.textContent.includes('McMod')", label: "当前选中的是 McMod" },
+    ],
+  },
   {
     id: "addmodpack-detail",
     kind: "add_modpack",

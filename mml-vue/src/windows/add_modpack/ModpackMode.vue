@@ -5,6 +5,8 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, toRef, watch } from "vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
+import BaseButton from "../../components/ui/BaseButton.vue";
+import BaseModal from "../../components/ui/BaseModal.vue";
 import ProjectCard from "../../components/ProjectCard.vue";
 import ProjectDetailPage from "../../components/ProjectDetailPage.vue";
 import { api, getAddModpackSource, setAddModpackSource } from "../../lib/api";
@@ -19,7 +21,7 @@ import { usePageKeys } from "../../composables/usePageKeys";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
 import { scrollToContentTop } from "../../lib/scrollTop";
 import { projectParamToItem, targetProject } from "../windowManager";
-import type { FileListItemDto, GroupDto, ModPackStatusDto, ProjectItemDto } from "../../lib/bindings";
+import type { FileListItemDto, GroupDto, McmodDto, ModPackStatusDto, ProjectItemDto } from "../../lib/bindings";
 
 const props = defineProps<{
   /** 安装到的分组名；空 = 默认分组，提交时由上层转成分组 uuid */
@@ -119,6 +121,12 @@ const total = ref(0);
 const page = ref(0);
 const searching = ref(false);
 const error = ref("");
+/** mcmod 页面在线信息补全中，只用于给有真实源的卡片显示加载态 */
+const mcmodLoading = ref(false);
+/** mcmod 在线信息补全代次：换搜索 / 换页后旧结果丢弃 */
+let mcmodSeq = 0;
+/** mcmod 条目在 CurseForge / Modrinth 都有时的来源选择；null = 未打开 */
+const projectPickItem = ref<ProjectItemDto | null>(null);
 
 /** 结果区内容序号：换成另一批结果时 +1，列表整块重挂，卡片才能重新进场 */
 const listView = ref(0);
@@ -141,7 +149,12 @@ const maxPage = computed(() => Math.max(0, Math.ceil(total.value / PAGE_SIZE) - 
 /** 拉取下载源列表；没存过已选源时默认 CurseForge，后续筛选数据由 watch(source) 加载 */
 async function loadSources() {
   try {
-    sources.value = sourceOptions(await api.getModpackSources());
+    const list = sourceOptions(await api.getModpackSources());
+    // mcmod 不在后端的整合包源列表里：给整合包窗口补一个页签，搜索时只列整合包
+    if (!list.some((item) => item.value === "mcmod")) {
+      list.push({ value: "mcmod", label: t("resource.source.mcmod") });
+    }
+    sources.value = list;
   } catch (e) {
     // 就地红字 + 弹窗：结果区可能正被骨架 / 旧结果占着，只留红字容易被忽略
     error.value = tErr(e);
@@ -171,6 +184,7 @@ async function loadSource() {
   page.value = 0;
   error.value = "";
   listView.value += 1;
+  projectPickItem.value = null;
   closeDetail();
   filter.value = "";
   version.value = "";
@@ -241,6 +255,8 @@ async function search() {
   }
 
   const mine = ++searchSeq;
+  mcmodSeq += 1;
+  mcmodLoading.value = false;
   searching.value = true;
   try {
     const res = await api.searchModpacks(
@@ -256,6 +272,10 @@ async function search() {
     total.value = res.count;
     error.value = "";
     listView.value += 1;
+    // 百科列表先显示名字，在线图标 / 简介 / 下载量慢慢补
+    if (source.value === "mcmod") {
+      void loadMcmodInfo(mine);
+    }
   } catch (e) {
     // 被更新的一发顶掉、或窗口关闭时后端取消，都不算失败，不弹错
     if (mine !== searchSeq || String(e) === "err.cancelled") return;
@@ -272,13 +292,62 @@ async function search() {
     }
     items.value = [];
     total.value = 0;
-    error.value = tErr(e);
-    showError(error.value);
+    error.value = source.value === "mcmod" ? "" : tErr(e);
+    if (error.value) showError(error.value);
     listView.value += 1;
   } finally {
     // 只有最新一发负责收掉锁定弹窗
     if (mine === searchSeq) searching.value = false;
   }
+}
+
+/**
+ * 给当前这页 mcmod 整合包卡片补在线信息
+ *
+ * 列表先渲染出来；这里只补图标 / 简介 / 下载量，失败保留百科名字与占位图。
+ *
+ * - `seq`: 发起时的搜索代次，换了一页就丢弃结果
+ */
+async function loadMcmodInfo(seq: number) {
+  const entries = items.value
+    .map((item) => item.mcmod)
+    .filter((entry): entry is McmodDto => !!entry && !!(entry.modrinthId || entry.curseforgeId));
+  if (!entries.length) {
+    mcmodLoading.value = false;
+    return;
+  }
+
+  const mine = ++mcmodSeq;
+  mcmodLoading.value = true;
+  try {
+    const list = await api.getModpackMcmodInfo(JSON.stringify(entries));
+    if (mine !== mcmodSeq || seq !== searchSeq) return;
+    applyMcmodInfo(list);
+  } catch {
+    // 补不上就保留占位，别把已经显示出来的列表清掉
+  } finally {
+    if (mine === mcmodSeq) mcmodLoading.value = false;
+  }
+}
+
+/**
+ * 把补好的条目按百科 ID 合并回列表
+ *
+ * - `list`: 后端返回的条目，`mcmod.mcmodId` 是合并键
+ */
+function applyMcmodInfo(list: ProjectItemDto[]) {
+  const byId = new Map<string, ProjectItemDto>();
+  for (const item of list) {
+    if (item.mcmod) byId.set(item.mcmod.mcmodId, item);
+  }
+  if (!byId.size) return;
+
+  items.value = items.value.map((item) => {
+    const info = item.mcmod ? byId.get(item.mcmod.mcmodId) : undefined;
+    if (!info) return item;
+    // 名字以百科中文名为准；其余字段用补好的
+    return { ...info, name: item.name };
+  });
 }
 
 function submitSearch() {
@@ -306,10 +375,75 @@ const { projectInstalled, projectRunning } = useDownloadBadges(toRef(props, "sta
 // 收藏在别处被改（收藏窗口删掉一条）时，这里的星标跟着重算
 useCollectStars(() => (detailItem.value ? [...items.value, detailItem.value] : items.value));
 
-/** 打开详情：正文 / 截图与版本列表由共用组件并行加载 */
-function openDetail(item: ProjectItemDto) {
+/** 显示详情：正文 / 截图与版本列表由共用组件并行加载 */
+function showProject(item: ProjectItemDto) {
   detailItem.value = item;
   emit("detail", true);
+}
+
+/**
+ * 点开列表项
+ *
+ * mcmod 条目如果只在百科里有、没有在线下载源，就打开百科页面；
+ * 两个在线源都有条目时先让用户选一个，再进入对应项目的详情。
+ */
+function openDetail(item: ProjectItemDto) {
+  if (item.source.source === "mcmod") {
+    if (item.url) void api.openUrl(item.url).catch(() => { });
+    return;
+  }
+  if (source.value !== "mcmod") {
+    showProject(item);
+    return;
+  }
+  const modrinth = item.mcmod?.modrinthId ?? "";
+  const curseforge = item.mcmod?.curseforgeId ?? "";
+  if (modrinth && curseforge) {
+    projectPickItem.value = item;
+    return;
+  }
+  const only = modrinth ? "modrinth" : curseforge ? "curseforge" : "";
+  if (only && item.source.source !== only) {
+    void pickProjectItem(only, item);
+    return;
+  }
+  showProject(item);
+}
+
+/**
+ * 进入 mcmod 条目指定的在线源
+ *
+ * 条目已有源与目标不一致时按源 + 项目 ID 现取一份，详情头部与安装都用这份真实条目。
+ *
+ * - `source`: 要进入的在线源
+ * - `item`: 待打开的条目；缺省取选择弹窗里那一条
+ */
+async function pickProjectItem(
+  source: "modrinth" | "curseforge",
+  item: ProjectItemDto | null = projectPickItem.value,
+) {
+  if (!item?.mcmod) return;
+  projectPickItem.value = null;
+  const pid = source === "modrinth" ? item.mcmod.modrinthId : item.mcmod.curseforgeId;
+  if (!pid) return;
+  if (item.source.source === source && item.source.pid === pid) {
+    showProject(item);
+    return;
+  }
+  try {
+    const real = await api.collectProjectItem(source, pid, "modpack");
+    if (!real) {
+      showError(t("addResource.projectUnavailable"));
+      return;
+    }
+    real.name = item.name;
+    real.mcmod = item.mcmod;
+    real.download = item.download;
+    real.downloadNow = item.downloadNow;
+    showProject(real);
+  } catch (e) {
+    showError(tErr(e));
+  }
 }
 
 /** 收起详情；标题栏上的返回键通过 `defineExpose` 调这里 */
@@ -321,14 +455,19 @@ function closeDetail() {
 // 标题栏上的返回键由上层 AddModpackWindow 持有，通过 ref 调这里
 defineExpose({ closeDetail });
 
+/** 详情 / 版本列表实际使用的源：mcmod 条目打开前已落到 CurseForge 或 Modrinth */
+function activeSource() {
+  return detailItem.value?.source.source || source.value;
+}
+
 /** 详情页取数：整合包接口不带资源类型与加载器 */
 function loadDetail(pid: string) {
-  return api.getModpackDetail(source.value, pid);
+  return api.getModpackDetail(activeSource(), pid);
 }
 
 /** 详情页取版本列表 */
 function loadFiles(pid: string, pageNo: number, fileVersion: string | null) {
-  return api.getModpackFiles(source.value, pid, pageNo, fileVersion);
+  return api.getModpackFiles(activeSource(), pid, pageNo, fileVersion);
 }
 
 /** 详情页点下载：按当前项目安装，装完由 install 收起详情 */
@@ -469,8 +608,9 @@ watch(source, loadSource);
         <div v-else-if="error" key="err" class="empty-tip load-error s-lg" role="alert">{{ error }}</div>
         <div v-else-if="items.length === 0" key="empty" class="empty-tip s-lg">{{ t("modpack.empty") }}</div>
         <div v-else :key="`items-${listView}`" class="flex shrink-0 flex-col gap-2">
-          <ProjectCard v-for="item in items" :key="item.source.pid" :item="item" :filter="filter"
+          <ProjectCard v-for="item in items" :key="item.mcmod?.mcmodId ?? item.source.pid" :item="item" :filter="filter"
             :installed="projectInstalled(item)" :running="projectRunning(item)"
+            :loading="mcmodLoading && !!item.mcmod && item.source.source !== 'mcmod'"
             @star="toggleStar" @open="openDetail" />
         </div>
       </Transition>
@@ -487,9 +627,22 @@ watch(source, loadSource);
       </button>
     </div>
 
+    <!-- mcmod 整合包在两个在线源都有条目：让用户选择打开哪一个 -->
+    <BaseModal v-if="projectPickItem" :title="t('addResource.chooseProject')" :width="420" below-titlebar
+      :closable="false" @close="projectPickItem = null">
+      <p class="modal-text">{{ t("addResource.chooseProjectHint") }}</p>
+      <p class="modal-detail">{{ projectPickItem.name }}</p>
+      <div class="modal-actions">
+        <BaseButton @click="projectPickItem = null">{{ t("actions.cancel") }}</BaseButton>
+        <BaseButton variant="accent" @click="pickProjectItem('curseforge')">{{ t("modpack.curseforge") }}</BaseButton>
+        <BaseButton variant="accent" @click="pickProjectItem('modrinth')">{{ t("modpack.modrinth") }}</BaseButton>
+      </div>
+    </BaseModal>
+
     <!-- 项目详情：与资源窗口共用同一份实现，打开哪个项目由 detailItem 决定 -->
     <ProjectDetailPage :item="detailItem" :versions="versions" :initial-version="version"
       :action-label="t('modpack.install')" :status="props.status" :load-detail="loadDetail" :load-files="loadFiles"
+      :shortcuts-disabled="!!projectPickItem"
       @close="closeDetail" @download="onDownload" />
   </div>
 </template>

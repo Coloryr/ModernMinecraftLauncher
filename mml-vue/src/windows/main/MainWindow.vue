@@ -77,6 +77,8 @@ import DebuggerLaunchModal from "./DebuggerLaunchModal.vue";
 import OldDataModal from "./OldDataModal.vue";
 import FirstRunSetup from "./FirstRunSetup.vue";
 import FirstRunLanguage from "./FirstRunLanguage.vue";
+import FirstRunApplyModal from "./FirstRunApplyModal.vue";
+import type { FirstRunOldDataPlan } from "./firstRunPlan";
 import { useInstanceDrag } from "../../composables/useInstanceDrag";
 import { useMultiSelect } from "../../composables/useMultiSelect";
 import { useFileDrop } from "../../composables/useFileDrop";
@@ -1931,6 +1933,10 @@ let oldDataChecked = false;
 
 /** 主页面设置弹窗是否打开；旧数据那段询问结束后出现 */
 const firstRunSetup = ref(false);
+/** 在旧数据向导中选定、等首启最后「完成」才执行的方案 */
+const firstRunPlan = ref<FirstRunOldDataPlan | null>(null);
+/** 非空表示正在执行旧数据处理并等待是否重启的选择 */
+const firstRunApplyPlan = ref<FirstRunOldDataPlan | null>(null);
 
 /**
  * 判断要不要走首启向导：没有 gui_config.json 才算首次启动
@@ -1980,14 +1986,27 @@ function onLangClosed() {
  * 问过，按「跟随系统」存，别把此刻解析出来的明暗固化下来。落盘后 is_fresh 变 false，
  * 向导不再出现。
  */
-function onFirstRunDone() {
+async function onFirstRunDone() {
   firstRunSetup.value = false;
   if (!firstRun.value) return;
-  void saveGuiConfig({
+  const plan = firstRunPlan.value;
+  firstRunPlan.value = null;
+  firstRun.value = false;
+  await saveGuiConfig({
     locale: locale.value,
     theme: "System",
     windowMode: multiWindow.value ? "Multi" : "Single",
   });
+  // 「前一步只收集选择，最后完成才执行」：不迁移只落标记，其余进执行弹窗做进度与重启询问
+  if (plan?.colorMc?.mode === "skip") {
+    try {
+      await api.skipColorMc();
+    } catch {
+      /* 标记写不上不挡完成，下次启动顶多再问一次 */
+    }
+  }
+  const needsWork = !!plan && ((!!plan.colorMc && plan.colorMc.mode !== "skip") || !!plan.minecraft);
+  if (needsWork) firstRunApplyPlan.value = plan;
 }
 
 /**
@@ -2013,8 +2032,9 @@ async function checkOldData() {
   }
 }
 
-/** 弹窗关闭：答完或右上角直接关掉，都放行主界面 */
-function onOldDataClosed() {
+/** 旧数据向导点了下一步：记下选择、放行到主页面设置；真正执行推迟到首启「完成」 */
+function onOldDataNext(plan: FirstRunOldDataPlan) {
+  firstRunPlan.value = plan;
   oldData.value = null;
   oldDataSettled?.();
   oldDataSettled = null;
@@ -3455,10 +3475,14 @@ onMounted(async () => {
     <!-- ===== 首启向导第二步：把旧启动器的数据搬过来（见 checkOldData）=====
          语言那一步答完才显示，免得两个弹窗叠在一起 -->
     <OldDataModal v-if="oldData && langDone" :colormc="oldData.colormc" :minecraft="oldData.minecraft"
-      @close="onOldDataClosed" @done="onOldDataDone" />
+      @next="onOldDataNext" />
 
     <!-- ===== 首启向导第三步：主页面设置（见 advanceFirstRun）===== -->
     <FirstRunSetup v-if="firstRunSetup" @close="onFirstRunDone" />
+
+    <!-- ===== 首启最后：执行前面收集的旧数据处理，全部完成后询问是否重启 ===== -->
+    <FirstRunApplyModal v-if="firstRunApplyPlan" :plan="firstRunApplyPlan"
+      @updated="onOldDataDone" @close="firstRunApplyPlan = null" />
 
     <!-- ===== 选择目标分组：转移分组与移动选中实例共用 ===== -->
     <BaseModal v-if="showMoveGroupPick" :title="t('group.pickTitle')" :closable="false"

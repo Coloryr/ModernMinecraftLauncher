@@ -1,6 +1,6 @@
 //! ColoRyMod 百科接口
 //!
-//! MC 百科（mcmod.cn）的搜索与项目 ID 反查：添加资源窗口按百科名字搜索，
+//! MC 百科（mcmod.cn）的搜索与项目 ID 反查：添加资源 / 添加整合包窗口按百科名字搜索，
 //! 也给 CurseForge / Modrinth 的条目反查一个「从 MC百科 打开」的入口。
 //!
 //! 接口都挂在 `api.coloryr.com` 上，请求体统一是 `{"type": .., "ids": [..]}`：
@@ -103,7 +103,7 @@ pub struct McmodObj {
 pub struct McmodListObj {
     /// 命中总数；老服务端没有总数时按当前页推算
     pub count: u64,
-    /// 本页模组条目
+    /// 本页指定百科类型的条目
     pub items: Vec<McmodObj>,
 }
 
@@ -122,18 +122,24 @@ fn text_of(value: Option<&str>) -> String {
         .to_string()
 }
 
-/// 原始条目转对外结构
+/// 原始条目转指定类型的对外结构
 ///
 /// - `item`: findmod 返回的单条数据
+/// - `mcmod_type`: 需要的百科类型，0 = 模组，1 = 整合包
 ///
 /// # 返回值
 ///
-/// 模组条目；整合包条目返回 `None`，百科列表里只列模组
-fn mod_entry(item: McmodItem) -> Option<McmodObj> {
-    if item.mcmod_type != 0 {
+/// 类型匹配的条目；其他类型返回 `None`
+fn typed_entry(item: McmodItem, mcmod_type: i32) -> Option<McmodObj> {
+    if item.mcmod_type != mcmod_type {
         return None;
     }
 
+    let page = if mcmod_type == 1 {
+        urls::MCMOD_MODPACK
+    } else {
+        urls::MCMOD_CLASS
+    };
     Some(McmodObj {
         mcmod_id: item.mcmod_id.to_string(),
         mcmod_name: item.mcmod_name,
@@ -141,8 +147,19 @@ fn mod_entry(item: McmodItem) -> Option<McmodObj> {
         curseforge_url: text_of(item.curseforge_url.as_deref()),
         modrinth_id: text_of(item.modrinth_id.as_deref()),
         modrinth_url: text_of(item.modrinth_url.as_deref()),
-        mcmod_url: format!("{}{}.html", urls::MCMOD_CLASS, item.mcmod_id),
+        mcmod_url: format!("{}{}.html", page, item.mcmod_id),
     })
+}
+
+/// 原始条目转模组对外结构
+///
+/// - `item`: findmod 返回的单条数据
+///
+/// # 返回值
+///
+/// 模组条目；整合包条目返回 `None`
+fn mod_entry(item: McmodItem) -> Option<McmodObj> {
+    typed_entry(item, 0)
 }
 
 /// 业务码不是成功时构造的错误
@@ -178,6 +195,48 @@ pub async fn search(
     version: &str,
     loader: i32,
 ) -> CoreResult<McmodListObj> {
+    search_page(filter, page, version, loader, 0).await
+}
+
+/// 按名字搜索百科里的整合包条目
+///
+/// findmod 的搜索响应会混入模组，这里只保留 `mcmod_type = 1` 的整合包。
+///
+/// - `filter`: 搜索词，空串表示不限
+/// - `page`: 页码，从 0 开始
+/// - `version`: 游戏版本，空串表示不限
+/// - `loader`: 加载器编号，0 = 任意，1 = Forge，2 = Fabric，3 = Quilt，4 = NeoForge
+///
+/// # 返回值
+///
+/// 本页整合包条目与接口给出的命中总数；接口失败或业务码不是 100 时返回错误
+pub async fn search_modpacks(
+    filter: &str,
+    page: u32,
+    version: &str,
+    loader: i32,
+) -> CoreResult<McmodListObj> {
+    search_page(filter, page, version, loader, 1).await
+}
+
+/// 请求一页 findmod 搜索并按百科类型过滤
+///
+/// - `filter`: 搜索词，空串表示不限
+/// - `page`: 页码，从 0 开始
+/// - `version`: 游戏版本，空串表示不限
+/// - `loader`: 加载器编号，0 = 任意，1 = Forge，2 = Fabric，3 = Quilt，4 = NeoForge
+/// - `mcmod_type`: 需要的百科类型，0 = 模组，1 = 整合包
+///
+/// # 返回值
+///
+/// 过滤后的本页条目与接口命中总数；接口失败或业务码不是 100 时返回错误
+async fn search_page(
+    filter: &str,
+    page: u32,
+    version: &str,
+    loader: i32,
+    mcmod_type: i32,
+) -> CoreResult<McmodListObj> {
     let ids = vec![
         filter.to_string(),
         page.to_string(),
@@ -185,7 +244,8 @@ pub async fn search(
         version.to_string(),
         loader.to_string(),
     ];
-    let body = serde_json::json!({ "type": 2, "ids": ids });
+    // mcmod_type 需要新版服务端才会在 SQL 里过滤；旧版服务端忽略它，下面仍按类型再滤一遍
+    let body = serde_json::json!({ "type": 2, "ids": ids, "mcmod_type": mcmod_type });
 
     let list: McmodList = get_work_client()
         .post_json_get_json(urls::COLORYR_FINDMOD, &body)
@@ -194,7 +254,11 @@ pub async fn search(
         return Err(res_error(list.res));
     }
 
-    let items: Vec<McmodObj> = list.data.into_values().filter_map(mod_entry).collect();
+    let items: Vec<McmodObj> = list
+        .data
+        .into_values()
+        .filter_map(|item| typed_entry(item, mcmod_type))
+        .collect();
     // 老服务端没有 count，用当前页兜底，至少首屏能显示
     let count = match list.count {
         Some(count) if count > 0 => count,

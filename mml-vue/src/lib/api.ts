@@ -568,6 +568,21 @@ export const api = {
   },
 
   /**
+   * 补 mcmod 整合包条目的在线信息
+   *
+   * 列表先返回名字与占位，前端渲染完再调这里补图标 / 简介 / 下载量。
+   *
+   * - `items`: 百科条目数组的 JSON 文本
+   *
+   * # 返回值
+   *
+   * 补好在线信息的整合包条目
+   */
+  async getModpackMcmodInfo(items: string): Promise<ProjectItemDto[]> {
+    return commands.addModpack.mcmodInfo(items);
+  },
+
+  /**
    * 安装在线整合包
    *
    * - `source`: 下载源 ID

@@ -161,7 +161,7 @@ fn base_item(
 
 /// 搜索 mcmod，只取名字与 ID，不在这里补在线信息
 ///
-/// - `file_type`: 资源类型，只有模组支持
+/// - `file_type`: 资源类型，支持模组与整合包
 /// - `uuid`: 目标实例；None 表示还没选实例，不做已安装标记
 /// - `info`: 实例的在线信息，用来判断是否已安装
 /// - `filter`: 搜索词
@@ -172,7 +172,7 @@ fn base_item(
 /// # 返回值
 ///
 /// 一页项目与命中总数；接口不可用或返回失败时返回错误文案
-pub(super) async fn search(
+pub(crate) async fn search(
     file_type: FileType,
     uuid: Option<&Uuid>,
     info: &OnlineInfoList,
@@ -181,17 +181,27 @@ pub(super) async fn search(
     version: Option<&str>,
     loader: LoaderType,
 ) -> Result<ProjectDto, String> {
-    if file_type != FileType::Mod {
-        return Err(String::from("mcmod only supports mods"));
+    let list = match file_type {
+        FileType::Mod => {
+            coloryrapi::search(
+                filter.unwrap_or_default(),
+                page,
+                version.unwrap_or_default(),
+                loader_id(loader),
+            )
+            .await
+        }
+        FileType::Modpack => {
+            coloryrapi::search_modpacks(
+                filter.unwrap_or_default(),
+                page,
+                version.unwrap_or_default(),
+                loader_id(loader),
+            )
+            .await
+        }
+        _ => return Err(String::from("mcmod only supports mods and modpacks")),
     }
-
-    let list = coloryrapi::search(
-        filter.unwrap_or_default(),
-        page,
-        version.unwrap_or_default(),
-        loader_id(loader),
-    )
-    .await
     .map_err(|err| err.to_string())?;
 
     let items = list
@@ -273,7 +283,7 @@ async fn fetch_project(
 /// # 返回值
 ///
 /// 补好在线信息的条目，顺序不保证；取不到的项目退回占位卡片
-pub(super) async fn enrich(
+pub(crate) async fn enrich(
     file_type: FileType,
     uuid: Option<&Uuid>,
     info: &OnlineInfoList,

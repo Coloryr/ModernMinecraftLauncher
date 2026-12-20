@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 374 个场景，按窗口分组。
+共 379 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -69,7 +69,11 @@ npm run shots -- --clean
 | `main-java-missing` | 主窗口 · 启动缺少 Java | `main` | 920×600 |
 | `main-first-run-lang` | 主窗口 · 首次启动 · 语言与窗口模式 | `main` | 920×600 |
 | `main-first-run-old-data` | 主窗口 · 首次启动 · 发现旧数据 | `main` | 920×600 |
+| `main-first-run-old-data-compat` | 主窗口 · 首次启动 · .minecraft 文件夹兼容 | `main` | 920×600 |
+| `main-first-run-old-data-import` | 主窗口 · 首次启动 · .minecraft 导入模式 | `main` | 920×600 |
+| `main-first-run-old-data-import-many` | 主窗口 · 首次启动 · 导入模式版本滚动 | `main` | 920×600 |
 | `main-first-run-setup` | 主窗口 · 首次启动 · 主页面设置 | `main` | 920×600 |
+| `main-first-run-finish` | 主窗口 · 首次启动 · 完成处理并询问重启 | `main` | 920×600 |
 | `main-group-max` | 主窗口 · 分组 · 占满 | `main` | 920×600 |
 | `main-multi-max` | 主窗口 · 多选 · 占满 | `main` | 920×600 |
 | `main-launch` | 主窗口 · 点击启动（断言命令） | `main` | 920×600 |
@@ -178,32 +182,32 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `account-loaded` | 账户 · 已加载 | `account` | 800×650 |
-| `account-empty` | 账户 · 空状态 | `account` | 800×650 |
-| `account-list` | 账户 · 列表视图 | `account` | 800×650 |
-| `account-detail` | 账户 · 详情视图 | `account` | 800×650 |
-| `account-list-no-match` | 账户 · 列表视图 · 无匹配 | `account` | 800×650 |
-| `account-detail-no-match` | 账户 · 详情视图 · 无匹配 | `account` | 800×650 |
-| `account-add` | 账户 · 添加 | `account` | 800×650 |
-| `account-add-littleskin` | 账户 · 添加 · LittleSkin | `account` | 800×650 |
-| `account-add-authlib` | 账户 · 添加 · 外置登录 | `account` | 800×650 |
-| `account-add-invalid` | 账户 · 添加 · 未填用户名 | `account` | 800×650 |
-| `account-add-invalid-authlib` | 账户 · 添加 · 未填服务器与账密 | `account` | 800×650 |
-| `account-edit` | 账户 · 编辑 | `account` | 800×650 |
-| `account-delete` | 账户 · 删除 | `account` | 800×650 |
-| `account-relogin` | 账户 · 重新登录 | `account` | 800×650 |
-| `account-oauth` | 账户 · 设备码登录 | `account` | 800×650 |
-| `account-tooltip` | 账户 · 提示 | `account` | 800×650 |
-| `account-context` | 账户 · 右键 | `account` | 800×650 |
-| `account-oauth-xbox` | 账户 · 设备码登录 · Xbox | `account` | 800×650 |
-| `account-oauth-xsts` | 账户 · 设备码登录 · XSTS | `account` | 800×650 |
-| `account-oauth-token` | 账户 · 设备码登录 · 令牌交换 | `account` | 800×650 |
-| `account-oauth-profile` | 账户 · 设备码登录 · 拉取档案 | `account` | 800×650 |
-| `account-oauth-fail` | 账户 · 设备码登录 · 失败 | `account` | 800×650 |
-| `account-skin` | 账户 · 皮肤 | `account` | 800×650 |
-| `account-add-ok` | 账户 · 添加成功（断言命令） | `account` | 800×650 |
-| `account-login-error` | 账户 · 登录失败 | `account` | 800×650 |
-| `account-loaded-bg` | 账户 · 已加载 · 背景图 | `account` | 800×650 |
+| `account-loaded` | 账户 · 已加载 | `account` | 800×560 |
+| `account-empty` | 账户 · 空状态 | `account` | 800×560 |
+| `account-list` | 账户 · 列表视图 | `account` | 800×560 |
+| `account-detail` | 账户 · 详情视图 | `account` | 800×560 |
+| `account-list-no-match` | 账户 · 列表视图 · 无匹配 | `account` | 800×560 |
+| `account-detail-no-match` | 账户 · 详情视图 · 无匹配 | `account` | 800×560 |
+| `account-add` | 账户 · 添加 | `account` | 800×560 |
+| `account-add-littleskin` | 账户 · 添加 · LittleSkin | `account` | 800×560 |
+| `account-add-authlib` | 账户 · 添加 · 外置登录 | `account` | 800×560 |
+| `account-add-invalid` | 账户 · 添加 · 未填用户名 | `account` | 800×560 |
+| `account-add-invalid-authlib` | 账户 · 添加 · 未填服务器与账密 | `account` | 800×560 |
+| `account-edit` | 账户 · 编辑 | `account` | 800×560 |
+| `account-delete` | 账户 · 删除 | `account` | 800×560 |
+| `account-relogin` | 账户 · 重新登录 | `account` | 800×560 |
+| `account-oauth` | 账户 · 设备码登录 | `account` | 800×560 |
+| `account-tooltip` | 账户 · 提示 | `account` | 800×560 |
+| `account-context` | 账户 · 右键 | `account` | 800×560 |
+| `account-oauth-xbox` | 账户 · 设备码登录 · Xbox | `account` | 800×560 |
+| `account-oauth-xsts` | 账户 · 设备码登录 · XSTS | `account` | 800×560 |
+| `account-oauth-token` | 账户 · 设备码登录 · 令牌交换 | `account` | 800×560 |
+| `account-oauth-profile` | 账户 · 设备码登录 · 拉取档案 | `account` | 800×560 |
+| `account-oauth-fail` | 账户 · 设备码登录 · 失败 | `account` | 800×560 |
+| `account-skin` | 账户 · 皮肤 | `account` | 800×560 |
+| `account-add-ok` | 账户 · 添加成功（断言命令） | `account` | 800×560 |
+| `account-login-error` | 账户 · 登录失败 | `account` | 800×560 |
+| `account-loaded-bg` | 账户 · 已加载 · 背景图 | `account` | 800×560 |
 
 ### 添加实例
 
@@ -266,6 +270,7 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `addmodpack` | 下载整合包 | `add_modpack` | 920×600 |
+| `addmodpack-mcmod` | 下载整合包 · MC百科 | `add_modpack` | 920×600 |
 | `addmodpack-detail` | 下载整合包 · 详情 | `add_modpack` | 920×600 |
 | `addmodpack-manual` | 下载整合包 · 手动 | `add_modpack` | 920×600 |
 | `addmodpack-unstar` | 下载整合包 · 取消收藏 | `add_modpack` | 920×600 |

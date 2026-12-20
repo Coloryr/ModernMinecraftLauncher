@@ -158,6 +158,8 @@ pub const COLORYR_FINDMOD: &str = "https://api.coloryr.com/findmod";
 pub const COLORYR_GROUPMOD: &str = "https://api.coloryr.com/getmcmodgroup";
 /// MC 百科条目页面前缀，后接 `<条目 ID>.html`
 pub const MCMOD_CLASS: &str = "https://www.mcmod.cn/class/";
+/// MC 百科整合包页面前缀，后接 `<条目 ID>.html`
+pub const MCMOD_MODPACK: &str = "https://www.mcmod.cn/Modpack/";
 
 // ============================================================================
 // chunkbase API

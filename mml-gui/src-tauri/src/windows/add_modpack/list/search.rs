@@ -4,13 +4,14 @@
 //! 已安装的项目在结果里带上本地状态。
 
 use mml_game::launcher::{FileType, ModPackType};
+use mml_game::loader::LoaderType;
 use mml_game::modrinth;
 use mml_net::curseforge_api::{self, CurseFogreArg, CurseForgeSortType};
 use mml_net::modrinth_api::{self, ModrinthSearchArg, ModrinthSortType};
 use tauri::WebviewWindow;
 
 use crate::collect_utils;
-use crate::dtos::add_resource_dto::{ProjectDto, ProjectItemDto};
+use crate::dtos::add_resource_dto::{McmodDto, ProjectDto, ProjectItemDto};
 
 use crate::err_keys;
 
@@ -184,7 +185,58 @@ pub(crate) async fn list_projects(
                 count: list.total_hits,
             })
         }
+        ModPackType::McMod => {
+            let mut result = crate::windows::add_resource::mcmod::search(
+                FileType::Modpack,
+                None,
+                &Default::default(),
+                filter.as_deref(),
+                page,
+                version.as_deref(),
+                LoaderType::Normal,
+            )
+            .await?;
+            apply_modpack_badges(&mut result.items);
+            Ok(result)
+        }
         _ => Err(String::from(err_keys::SOURCE_TYPE)),
+    }
+}
+
+/// 补 mcmod 整合包条目的在线信息
+///
+/// 列表先由 `add_modpack_list` 返回名字与占位，前端渲染后再调这里补图标 / 简介 / 下载量。
+///
+/// - `items`: `McmodDto` 数组的 JSON 文本
+///
+/// # 返回值
+///
+/// 补好在线信息的条目；Modrinth 优先，取不到再用 CurseForge
+#[gui_macros::ipc_group("add_modpack")]
+#[gui_macros::command]
+pub async fn add_modpack_mcmod_info(items: String) -> Result<Vec<ProjectItemDto>, String> {
+    let entries: Vec<McmodDto> = serde_json::from_str(&items).map_err(|err| err.to_string())?;
+    let mut list = crate::windows::add_resource::mcmod::enrich(
+        FileType::Modpack,
+        None,
+        &Default::default(),
+        entries,
+    )
+    .await;
+    apply_modpack_badges(&mut list);
+    Ok(list)
+}
+
+/// 给整合包条目同步已安装 / 下载中角标
+///
+/// - `items`: 刚从 mcmod 搜索结果构造出的条目
+fn apply_modpack_badges(items: &mut [ProjectItemDto]) {
+    let installed = installed_modpack_pids();
+    let running = running_pids();
+    for item in items {
+        let downloadable = item.source.source != "mcmod";
+        item.download = downloadable && installed.contains(&item.source.pid);
+        item.download_now = downloadable && running.contains(&item.source.pid);
     }
 }
 

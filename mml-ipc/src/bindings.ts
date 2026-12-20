@@ -97,6 +97,7 @@ export function createCommands(invoke: Invoke) {
       install: (source: string, projectId: string, fileId: string, group: string | null) => invoke<void>("add_modpack_install", { source, projectId, fileId, group }),
       lastSource: () => invoke<string>("add_modpack_last_source"),
       list: (source: string, page: number, sort: string, category: string | null, filter: string | null, version: string | null) => invoke<ProjectDto>("add_modpack_list", { source, page, sort, category, filter, version }),
+      mcmodInfo: (items: string) => invoke<ProjectItemDto[]>("add_modpack_mcmod_info", { items }),
       setLastSource: (source: string) => invoke<void>("add_modpack_set_last_source", { source }),
       status: () => invoke<ModPackStatusDto>("add_modpack_status"),
     },

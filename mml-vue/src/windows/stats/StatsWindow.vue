@@ -1173,6 +1173,7 @@ const reportModel = computed<ReportModel>(() => {
     topInstances: topRows.map((row) => ({
       uuid: row.uuid,
       name: row.name,
+      loader: metaByUuid.value.get(row.uuid)?.loader ?? "",
       value: hoursShort(row.seconds),
       ratio: total > 0 ? row.seconds / total : 0,
       percent: total > 0 ? Math.round((row.seconds / total) * 100) : 0,
@@ -1215,6 +1216,41 @@ const reportBackdropLoading = ref(false);
 const reportImages = ref<ReportImages>({ launcher: null, avatar: null });
 /** 正在导出 PNG */
 const reportSaving = ref(false);
+/** 已发起请求的榜单实例 uuid：防止同一张图并发重拉，失败后也等下次榜单变化再试 */
+const reportInstanceLoading = new Set<string>();
+
+/**
+ * 拉当前榜单实例的真实图标，到了补画
+ *
+ * 榜单数据是异步拉的：进入报告时先画空榜，数据到了才上榜；换年份 / 实例也会换一批。
+ * 所以不能只在打开报告时按当时的榜单拉一次，否则新上榜的 uuid 在图片表里永远是空的。
+ */
+async function loadReportInstanceImages() {
+  const base = await loadImageBase();
+  if (!base) return;
+  const rows = reportModel.value.topInstances;
+  const known = reportImages.value.instances ?? {};
+  const pending = rows.filter((row) => !(row.uuid in known) && !reportInstanceLoading.has(row.uuid));
+  if (pending.length === 0) return;
+  for (const row of pending) reportInstanceLoading.add(row.uuid);
+  const loaded = await Promise.all(
+    pending.map(async (row) => [
+      row.uuid,
+      await loadCanvasImage(base + "/instance/" + row.uuid + "?v=0"),
+    ] as const),
+  ).finally(() => {
+    for (const row of pending) reportInstanceLoading.delete(row.uuid);
+  });
+  // 底图也在并发加载，写回前取最新的映射，别把期间已经装进去的图盖掉
+  const instances = { ...(reportImages.value.instances ?? {}) };
+  let changed = false;
+  for (const [uuid, img] of loaded) {
+    if (!img) continue;
+    instances[uuid] = img;
+    changed = true;
+  }
+  if (changed) reportImages.value = { ...reportImages.value, instances };
+}
 
 /** 年份选项卡：全部时间排在最前，后面是有记录的年份 */
 const reportYearOptions = computed(() => [
@@ -1337,7 +1373,6 @@ async function loadReportImages() {
   // 报告要是在实例列表渲染之前打开，这里的缓存还是 null，所有方块与图标都会拉空
   const base = await loadImageBase();
   const version = blockStatus.value?.version ?? "";
-  const instances: Record<string, HTMLImageElement | null> = {};
   // 底图走 Rust 的地形切片：报告每次都换随机世界种子与切片坐标，要现算几秒，期间在画布上提示
   reportBackdropLoading.value = true;
   const backdrop = await commands.settings
@@ -1351,11 +1386,6 @@ async function loadReportImages() {
     commands.stats.launcherIcon().then(loadCanvasImage).catch(() => null),
     loadCanvasImage(reportAvatarUrl.value),
     loadWorldTextures(base, version),
-    ...reportModel.value.topInstances.map(async (row) => {
-      instances[row.uuid] = await loadCanvasImage(
-        base ? base + "/instance/" + row.uuid + "?v=0" : "",
-      );
-    }),
   ]);
 
   const podium = (
@@ -1375,7 +1405,8 @@ async function loadReportImages() {
   reportImages.value = {
     launcher,
     avatar,
-    instances,
+    // 已经拉到的榜单实例图标留着，换年份时不用重拉同一张
+    instances: reportImages.value.instances ?? {},
     world,
     backdrop,
     decor: [],
@@ -1428,6 +1459,14 @@ watch(reportOpen, async (open) => {
 watch([reportModel, reportImages], () => {
   if (reportOpen.value) paintReport();
 });
+// 榜单变了（报告数据刚到 / 换年份 / 换实例）就补拉这一批实例的真实图标；
+// 与底图、方块贴图的加载解耦，谁先回来都不会漏图
+watch(
+  () => (reportOpen.value ? reportModel.value.topInstances.map((row) => row.uuid).join("\u0000") : ""),
+  (key) => {
+    if (key) void loadReportInstanceImages();
+  },
+);
 // 海报有亮 / 暗两套：主题一换就重画，不必等下次打开报告
 watch(theme, () => {
   if (reportOpen.value) paintReport();

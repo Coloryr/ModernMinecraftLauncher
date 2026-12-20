@@ -54,14 +54,13 @@ export { default as JavaDownloadWindow } from "../windows/java_download/JavaDown
 export { default as LobbyWindow } from "../windows/lobby/LobbyWindow.vue";
 export { default as WinLobbyLocalGameItem } from "../windows/lobby/LocalGameItem.vue";
 export { default as LogWindow } from "../windows/log/LogWindow.vue";
-export { default as WinMainColorMcMigrateSection } from "../windows/main/ColorMcMigrateSection.vue";
 export { default as WinMainDebuggerLaunchModal } from "../windows/main/DebuggerLaunchModal.vue";
+export { default as WinMainFirstRunApplyModal } from "../windows/main/FirstRunApplyModal.vue";
 export { default as WinMainFirstRunLanguage } from "../windows/main/FirstRunLanguage.vue";
 export { default as WinMainFirstRunSetup } from "../windows/main/FirstRunSetup.vue";
 export { default as WinMainIconCropStage } from "../windows/main/IconCropStage.vue";
 export { default as WinMainIconPickModal } from "../windows/main/IconPickModal.vue";
 export { default as MainWindow } from "../windows/main/MainWindow.vue";
-export { default as WinMainMinecraftImportSection } from "../windows/main/MinecraftImportSection.vue";
 export { default as WinMainOldDataModal } from "../windows/main/OldDataModal.vue";
 export { default as WinMainCtxmenuMainCtxMenu } from "../windows/main/ctxmenu/MainCtxMenu.vue";
 export { default as WinMainSidebarMainSidebar } from "../windows/main/sidebar/MainSidebar.vue";
