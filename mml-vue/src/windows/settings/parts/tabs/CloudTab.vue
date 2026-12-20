@@ -3,7 +3,7 @@
 //
 // 三类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
 // OneDrive 直接在弹窗里走微软设备码登录，登录成功由后端写入列表。
-import { computed, nextTick, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useModalKeys } from "../../../../composables/useModalKeys";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
@@ -302,12 +302,6 @@ function detailOf(server: CloudServerDto): string {
 
 onMounted(load);
 onUnmounted(stopLogin);
-
-// 单窗口模式切走时窗口被缓存：添加 / 删除弹窗与 OneDrive 轮询都别留在后台
-onDeactivated(() => {
-  closeAdd();
-  removing.value = null;
-});
 </script>
 
 <template>

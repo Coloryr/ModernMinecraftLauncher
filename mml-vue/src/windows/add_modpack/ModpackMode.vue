@@ -2,7 +2,7 @@
 // 整合包模式：CurseForge / Modrinth 在线搜索 + 选版本安装
 // 实例名取自整合包元数据（安装后端自动处理），分组沿用窗口顶部的分组输入框
 // 项目详情是共用的 components/ProjectDetailPage.vue（与资源窗口同一份）
-import { computed, nextTick, onActivated, onDeactivated, onMounted, ref, toRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, toRef, watch } from "vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -97,14 +97,6 @@ const groupOpen = ref(false);
 const groupQuery = computed(() =>
   props.groups.filter((g) => g.name.toLowerCase().includes(props.group.trim().toLowerCase())),
 );
-
-// 离开本窗口时清掉搜索词与分组下拉：来源 / 版本 / 排序 / 分类等筛选留着，那是浏览上下文。
-// 单窗口模式下这一页被 KeepAlive 缓存，切走不销毁，不清的话再打开时输入框里
-// 还压着上次搜的词，用户早忘了自己搜过什么，只会觉得界面不对劲。
-onDeactivated(() => {
-  filter.value = "";
-  groupOpen.value = false;
-});
 
 function onGroupInput(e: Event) {
   emit("update:group", (e.target as HTMLInputElement).value);
@@ -496,8 +488,8 @@ onMounted(async () => {
 /**
  * 收藏窗口点「下载」跳进来的整合包：进页面就直接打开它的详情（版本列表在里面）
  *
- * 与下载资源窗口同理 —— 本页在单窗口模式下也被 KeepAlive 缓存，先把上一次留下的
- * 视图状态清掉再打开新项目：`closeDetail()` 同时把上层的"返回"状态复位，
+ * 与下载资源窗口同理 —— 先把上一次留下的视图状态清掉再打开新项目：
+ * `closeDetail()` 同时把上层的"返回"状态复位，
  * 改完 source 会触发列表刷新，所以等一轮再开详情，免得被那批刷新盖掉。
  */
 async function consumeTargetProject() {
@@ -531,8 +523,6 @@ async function consumeTargetProject() {
 
   openDetail(item);
 }
-
-onActivated(consumeTargetProject);
 
 watch(source, loadSource);
 </script>

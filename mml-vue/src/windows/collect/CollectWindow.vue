@@ -384,7 +384,7 @@ function refresh() {
   void loadInstances();
 }
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 加载
 useWindowRefresh(refresh);
 
 // 实例在别的窗口里被增删改：「安装到」下拉跟着变，删掉的那个不再列出来

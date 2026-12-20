@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // 统一弹窗：标题 + 内容插槽 + 关闭（没有右上角 ×，关闭统一走页脚的取消 / 关闭按钮）
 //
-// 只在**所属页面处于前台**时渲染，见 lib/pageActive.ts：单窗口模式下 App.vue 把窗口组件
-// KeepAlive 缓存，切走只是停用，页面 DOM 被挪走，可本弹窗是 `Teleport to="body"` 的 ——
-// 不挡住的话它会留在别的页面上照常显示、还能点，而点下去的执行上下文是原页面。
-// "是否继续添加"的"否"就这么把启动器关掉过。状态在父组件里，回到那一页它自然还在。
+// 只在**所属页面处于前台**时渲染，见 lib/pageActive.ts：常驻主页面被 KeepAlive 停用时
+// 页面 DOM 被挪走，可本弹窗是 `Teleport to="body"` 的 —— 不挡住的话它会留在别的页面上。
+// 其它页面离开即卸载，Teleport 随组件一起删掉。
 import { nextTick, onMounted, ref } from "vue";
 import { usePageActive } from "../../lib/pageActive";
 

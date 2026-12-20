@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 根组件：按当前窗口标识（currentKind）挂载对应窗口，附全局 Toast
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch, type Component } from "vue";
+import { computed, defineAsyncComponent, defineComponent, h, onMounted, onUnmounted, ref, watch, type Component } from "vue";
 import { t } from "./lib/i18n";
 import { activeBgImage, bgLayerStyle, loadTerrainBg } from "./lib/appearance";
 import { customPageOn, customUiPageUrl, resolveWindowPage, windowPageVersion } from "./lib/customUi";
@@ -95,7 +95,25 @@ const windowMap: Record<WindowKind, Component> = {
   openlist: defineAsyncComponent(() => import("./windows/openlist/OpenListWindow.vue")),
 };
 
-const currentWindow = computed(() => windowMap[currentKind.value]);
+/**
+ * 主页面是单窗口模式下的常驻外壳：后台任务完成、游戏退出等全局事件仍由它接收，
+ * 切到别的页面时只失活不销毁。其它页面不进 KeepAlive，离开即卸载，返回时重新挂载。
+ */
+const MAIN_PAGE_NAME = "MmlPage-main";
+const mainPageHost = defineComponent({
+  name: MAIN_PAGE_NAME,
+  inheritAttrs: false,
+  setup(_, { attrs }) {
+    return () => h(windowMap.main, attrs);
+  },
+});
+
+/** 固定数组，避免每次渲染都换一个 include 触发 KeepAlive 重新裁剪 */
+const KEEP_ALIVE_INCLUDE = [MAIN_PAGE_NAME];
+
+const currentWindow = computed(() =>
+  currentKind.value === "main" ? mainPageHost : windowMap[currentKind.value],
+);
 
 /**
  * Java 安装进度弹窗是否显示
@@ -272,7 +290,9 @@ const closeAskButton = computed(() =>
        这里平时不动。动画只作用在内容区（base.css 的 .win-page-*），标题栏与窗口按钮
        不参与；根元素自身不产生过渡、Vue 推断不出时长，所以显式给 180ms（与 base.css 同档）。 -->
     <Transition name="win-page" mode="out-in" :duration="180">
-      <KeepAlive>
+      <!-- 只缓存主页面：其它页面没有 KeepAlive 包裹，切走/返回时整棵组件树卸载，
+           Teleport 到 body 的弹窗、菜单与页面数据一并销毁，下次进入从干净的一页开始 -->
+      <KeepAlive :include="KEEP_ALIVE_INCLUDE">
         <component :is="currentWindow" :key="currentKind" @close="closeWindow" />
       </KeepAlive>
     </Transition>

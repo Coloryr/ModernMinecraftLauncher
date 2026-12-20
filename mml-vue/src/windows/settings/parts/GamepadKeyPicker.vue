@@ -4,7 +4,7 @@
 // 打开时先把手柄当前按住的键记进来（比如已经按着 LT），之后每按下一次追加到顺序末尾；
 // 顺序的第一颗当修饰键、最后一颗当主键，和后端 modifier + button 的口径一致。
 // 图上也能直接点，点中的键同样进顺序。
-import { computed, onBeforeUnmount, onDeactivated, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import GamepadDiagram from "./GamepadDiagram.vue";
@@ -157,7 +157,6 @@ function reset() {
 onBeforeUnmount(close);
 
 // 切走时窗口被缓存：弹窗看不见了，但 100ms 采样不能继续在后台跑
-onDeactivated(close);
 </script>
 
 <template>

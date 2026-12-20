@@ -3,7 +3,7 @@
 //
 // 状态在 useSettingsGamepad：切到别的标签时本组件会被卸载，未保存的编辑内容
 // 必须留在设置窗口那一层。
-import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -94,8 +94,6 @@ onMounted(() => {
   window.addEventListener("resize", syncStuck);
   void nextTick(syncStuck);
 });
-
-onActivated(syncStuck);
 
 onBeforeUnmount(() => {
   scroller?.removeEventListener("scroll", syncStuck);

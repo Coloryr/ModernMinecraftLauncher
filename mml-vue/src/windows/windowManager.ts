@@ -73,13 +73,21 @@ const IS_MAIN_WINDOW = (() => {
   }
 })();
 
+/** 单窗口模式返回栈里的一项：上一页的 kind 和它离开时生效中的带入参数 */
+interface BackEntry {
+  /** 上一页的窗口类型 */
+  kind: WindowKind;
+  /** 上一页打开时带入、已被它按需消费过的参数；返回挂载时原样还给这一页 */
+  params: WindowParamsState;
+}
+
 /**
  * 单窗口模式的返回栈：记着"上一层是谁"，关窗时先回上一层
  *
  * 多窗口模式不需要它：每个窗口都是独立窗口，关掉自然露出下面那个。
- * 只记 kind、不持久化——重启后没有可返回的历史。
+ * 只记内存、不持久化——重启后没有可返回的历史。
  */
-const backStack = ref<WindowKind[]>([]);
+const backStack = ref<BackEntry[]>([]);
 
 /** 返回栈上限，防御性；正常导航不会超过几个 */
 const BACK_STACK_MAX = 16;
@@ -151,7 +159,7 @@ export interface WindowOpenParams {
  * 单窗口模式下"本次打开带入的参数"
  *
  * 单窗口既没有新窗口、也没有新 URL，Tauri 下连 pushState 都不做，壳层的 focus 事件更是
- * 无从触发，所以目标实例只能这样送达：openWindow 写进来，窗口组件 watch / onActivated 读走。
+ * 无从触发，所以目标实例只能这样送达：openWindow 写进来，窗口组件在挂载 / watch 里读走。
  */
 export interface WindowParamsState {
   /** 目标实例 uuid */
@@ -197,6 +205,37 @@ function emptyWindowParams(): WindowParamsState {
 
 /** 单窗口模式下本次打开带入的参数，见 {@link WindowParamsState} */
 export const windowParams = ref<WindowParamsState>(emptyWindowParams());
+
+/**
+ * 把 openWindow 的可缺省入参归一成一份完整的窗口参数
+ *
+ * - `params`: 调用方传给 openWindow 的参数；缺省字段一律按没有处理
+ *
+ * # 返回值
+ *
+ * 字段齐全的一份窗口参数
+ */
+function normalizeWindowParams(params?: WindowOpenParams): WindowParamsState {
+  return {
+    uuid: params?.uuid ?? null,
+    project: params?.project ?? null,
+    drop: params?.drop ?? null,
+    saveDir: params?.saveDir ?? null,
+    logFile: params?.logFile ?? null,
+    logBottom: params?.logBottom ?? false,
+    category: params?.category ?? null,
+    action: params?.action ?? null,
+    javaMajor: params?.javaMajor ?? null,
+    tab: params?.tab ?? null,
+    source: params?.source ?? null,
+  };
+}
+
+/** 把当前页连同此刻生效的带入参数压进返回栈；调用方负责先确认要换页 */
+function pushBackEntry() {
+  backStack.value.push({ kind: currentKind.value, params: { ...windowParams.value } });
+  if (backStack.value.length > BACK_STACK_MAX) backStack.value.shift();
+}
 
 /**
  * 单窗口模式：下载管理以"悬浮弹窗"出现，而不是把当前页面换掉
@@ -447,6 +486,30 @@ export function targetLogFile(): string | null {
 export function targetLogBottom(): boolean {
   if (!multiWindow.value) return windowParams.value.logBottom;
   return new URLSearchParams(window.location.search).get(LOG_PARAMS.bottom) === "1";
+}
+
+/**
+ * 从浏览器 URL 还原当前页的带入参数（浏览器预览的后退键用）
+ *
+ * # 返回值
+ *
+ * 与 urlFor 写进地址栏的一一对应的一份窗口参数
+ */
+function paramsFromUrl(): WindowParamsState {
+  const q = new URLSearchParams(window.location.search);
+  return {
+    uuid: q.get(UUID_PARAM),
+    project: projectFromUrl(),
+    drop: dropFromUrl(),
+    saveDir: saveDirFromUrl(),
+    logFile: q.get(LOG_PARAMS.file),
+    logBottom: q.get(LOG_PARAMS.bottom) === "1",
+    category: q.get(CATEGORY_PARAM),
+    action: actionFromUrl(),
+    javaMajor: javaMajorFromUrl(),
+    tab: q.get(SETTINGS_TAB_PARAM),
+    source: q.get(SOURCE_PARAM),
+  };
 }
 
 /**
@@ -846,25 +909,12 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
     // 已经停在这个窗口，例如就在日志页又右键了另一个实例：不压栈，只把新参数送过去，
     // 目标窗口自己按参数变化换锁定对象
     if (currentKind.value !== kind) {
-      backStack.value.push(currentKind.value);
-      if (backStack.value.length > BACK_STACK_MAX) backStack.value.shift();
+      pushBackEntry();
       currentKind.value = kind;
     }
     // 目标实例 / 目标项目 / 目标存档只能靠这里送达：单窗口没有新窗口 / 新 URL，
     // 也没有壳层的 focus 事件
-    windowParams.value = {
-      uuid: params?.uuid ?? null,
-      project: params?.project ?? null,
-      drop: params?.drop ?? null,
-      saveDir: params?.saveDir ?? null,
-      logFile: params?.logFile ?? null,
-      logBottom: params?.logBottom ?? false,
-      category: params?.category ?? null,
-      action: params?.action ?? null,
-      javaMajor: params?.javaMajor ?? null,
-      tab: params?.tab ?? null,
-      source: params?.source ?? null,
-    };
+    windowParams.value = normalizeWindowParams(params);
     if (!isTauri()) window.history.pushState({}, "", urlFor(kind, params));
     return;
   }
@@ -948,7 +998,11 @@ function createViaJs(kind: WindowKind, params?: WindowOpenParams) {
     win.once("tauri://error", (e) => {
       console.error("[windowManager] 创建窗口失败，回退到应用内切换", label, e);
       // 失败时回退：应用内切换，保证功能可用
-      currentKind.value = kind;
+      if (currentKind.value !== kind) {
+        pushBackEntry();
+        currentKind.value = kind;
+      }
+      windowParams.value = normalizeWindowParams(params);
       window.history.pushState({}, "", urlFor(kind, params));
     });
   });
@@ -1037,11 +1091,12 @@ export function closeWindow() {
 
   const kind = currentKind.value;
 
-  // 单窗口模式：先回上一层（谁打开的），没有上一层再回主页面
+  // 单窗口模式：先回上一层（谁打开的），没有上一层再回主页面。
+  // 除常驻主页面外，页面离开即卸载：数据随组件销毁，控件与 Teleport 浮层一并删除。
   if (!multiWindow.value) {
     const prev = backStack.value.pop();
-    if (prev && prev !== kind) {
-      goTo(prev);
+    if (prev && prev.kind !== kind) {
+      goTo(prev.kind, { ...prev.params });
       return;
     }
     if (kind !== "main") {
@@ -1088,12 +1143,17 @@ export function resetToMain() {
   goTo("main");
 }
 
-/** 单窗口模式的应用内跳转；只管显示状态与 URL，不动返回栈 */
-function goTo(kind: WindowKind) {
+/**
+ * 单窗口模式的应用内跳转；只管显示状态与 URL，不动返回栈
+ *
+ * - `kind`: 要显示的窗口类型
+ * - `params`: 这一页挂载时要带进去的窗口参数，缺省为空
+ */
+function goTo(kind: WindowKind, params: WindowParamsState = emptyWindowParams()) {
   currentKind.value = kind;
-  // 返回后不再带着上一次的目标实例 / 目标项目 / 拖入路径 / 存档参数，
-  // 避免窗口"记得"不该记的东西
-  windowParams.value = emptyWindowParams();
+  // 目标页若是重新挂载（非主页面），它需要自己的实例 / 项目 / 存档参数才能恢复上下文；
+  // 上一页的参数已在返回栈项里快照过或被丢弃，不会带到这里
+  windowParams.value = params;
   if (!isTauri()) window.history.pushState({}, "", urlFor(kind));
 }
 
@@ -1101,5 +1161,8 @@ function goTo(kind: WindowKind) {
 window.addEventListener("popstate", () => {
   // 浏览器历史是另一套栈，和应用内返回栈没法对齐：一后退就清掉，免得两边打架
   backStack.value = [];
-  currentKind.value = kindFromUrl();
+  const next = kindFromUrl();
+  // 浏览器前进 / 后退不走 goTo：窗口参数同样要按新地址重置，别把上一页的数据带过去
+  windowParams.value = paramsFromUrl();
+  currentKind.value = next;
 });

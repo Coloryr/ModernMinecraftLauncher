@@ -168,10 +168,8 @@ export function useFileDrop(
   /**
    * 本页是不是在前台
    *
-   * 单窗口模式下各页面共用同一个文档、被 App.vue 的 KeepAlive 缓存：切走的页面只是失活，
-   * 挂在 window 上的监听还在，一次拖入会挨个触发所有挂过的页面 —— 主窗口把 jar 当成
-   * 不支持的文件拒一次，资源窗口又照常导入，一次拖放弹两句。多窗口模式下每页各在自己的
-   * webview 里，从没失活过，保持默认开着。
+   * 非缓存页面离开即卸载，监听随 onUnmounted 摘掉；唯一会被 KeepAlive 失活的是常驻主页面，
+   * 它挂在 window 上的监听仍在，一次拖入不能在不可见时还去处理。
    */
   const active = ref(true);
   onActivated(() => {

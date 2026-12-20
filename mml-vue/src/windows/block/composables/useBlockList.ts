@@ -6,7 +6,7 @@
 // 3. 分类聚合、搜索过滤、详情选中与前后切换；
 // 4. 渲染与玩家皮肤操作（带提示）；
 // 5. 视图偏好记忆：分类 / 图标尺寸档存本地存储，**搜索词离开本页即清空**。
-import { computed, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { locale, t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { showError } from "../../../lib/errorDialog";
@@ -243,11 +243,10 @@ export function useBlockList(hooks?: BlockListHooks) {
   });
 
   // 离开方块列表时清掉搜索词；分类 / 图标尺寸档留着，那是浏览上下文。
-  // 单窗口模式下这一页被 KeepAlive 缓存，切走不销毁，不清的话再打开时
-  // 列表还筛着上次搜的词，用户早忘了自己搜过什么，只会觉得"怎么东西少了"。
-  // 清空会经上面的 watch 写回偏好，所以重启后也不会又冒出来。
-  onDeactivated(() => {
+  // 页面卸载后 watch 不再写盘，这里直接落一次清空的搜索词，重启后也不会又冒出来。
+  onBeforeUnmount(() => {
     keyword.value = "";
+    writeJson(KEYS.blockView, { cat: cat.value, keyword: "", size: size.value });
   });
 
   // ---------- 分类与过滤 ----------

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -831,8 +831,6 @@ async function copy(value: string) {
 }
 
 onMounted(activate);
-onActivated(activate);
-onDeactivated(deactivate);
 onBeforeUnmount(deactivate);
 </script>
 

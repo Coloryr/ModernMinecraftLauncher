@@ -4,7 +4,7 @@
 //
 // 拆分：数据源与联动在 composables/（版本列表、加载器、文件树），
 // 局部 UI 如模式切换、分组框、三个弹窗、浮动进度都在 parts/，四个模式表单在 modes/。
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -202,7 +202,6 @@ const {
   refreshSupportLoaders,
   refreshLoaderVersions,
   dropPending,
-  syncCloseGuard,
 } = useLoaders(newVersion, isLeaving);
 
 // ================= 分组 =================
@@ -855,9 +854,8 @@ watch(addErrorField, async (field) => {
 /**
  * 本页面是否在前台
  *
- * 单窗口模式下 App.vue 把窗口组件 KeepAlive 缓存，切走只是藏起来 —— 安装却在后台继续跑，
- * 异步回来时（装完 / 后端要重名答复）必须先问一句"这个上下文还在不在"：
- * 弹窗由 BaseModal 自己收起来，见 lib/pageActive.ts，而**关窗动作**得在这里挡住
+ * 页面离开即卸载，但安装任务在后端继续跑，异步回来时必须先问一句"这个上下文还在不在"：
+ * 弹窗由 BaseModal 按 pageActive 收起，而**关窗动作**得在这里挡住
  * —— 页面已切走时 `emit('close')` 会被 App.vue 当成"关掉当前窗口"，当前页是主页面，
  * 那就是退出启动器。
  */
@@ -1087,7 +1085,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 const { track } = useUnlisteners();
 
-/** 挂上 Esc 监听；KeepAlive 缓存下切走不触发 onUnmounted，必须随启用 / 停用装卸 */
+/** 挂上 Esc 监听；挂载时装、卸载时摘 */
 function bindKeys() {
   document.addEventListener("keydown", onKeyDown);
 }
@@ -1095,33 +1093,6 @@ function bindKeys() {
 function unbindKeys() {
   document.removeEventListener("keydown", onKeyDown);
 }
-
-// 单窗口模式：切走卸掉键盘监听，切回再装上；onActivated 首次挂载也会跑，重复 add 同一函数无副作用。
-//
-// 这里刻意**不**动 `leaving`：切走只是"藏起来"，在途的重名确认 / 进度事件还得让用户能答上
-// （回到本窗口时弹窗还在），置 leaving 会把它们吞掉、把安装流程卡住。
-//
-// 但**关闭保护必须松手**：那两个查询在后台继续跑，而守卫是按窗口 uuid 挂在后端上的。
-// 用户在别的页面（比如下载整合包）关窗口时，不该因为这里还有个查询在跑就被拦下、
-// 弹一句"正在获取数据"。回到本页时下面的 watch 会按当时状态重新判定。
-//
-// 模型也跟着页面的启停走，包括取消令牌 / 关闭保护 / 重名应答通道：
-// 挂载时建、切走时释放，别让它常驻占内存，见 api.ensureWindowModel / dropWindowModel。
-// **创建任务在途时不释放** —— 取消令牌就在模型里，丢了就没法取消，回到本页也会拿到一份空模型。
-onActivated(() => {
-  bindKeys();
-  // 切回来时把模型补回来（切走时释放掉了），再按当时状态恢复守卫
-  void api.ensureWindowModel("add").catch(() => { });
-  syncCloseGuard();
-  // 单窗口模式下"带着拖入路径跳回本页"走这里
-  void consumeDrop();
-});
-onDeactivated(() => {
-  unbindKeys();
-  void api.setCloseGuard(false).catch(() => { });
-  if (creating.value || packProgress.value) return;
-  void api.dropWindowModel("add").catch(() => { });
-});
 
 onMounted(async () => {
   bindKeys();
@@ -1172,6 +1143,13 @@ onUnmounted(() => {
   unbindKeys();
   // 直接点标题栏关窗、不走 finishAdding 时也要停止轮询、丢弃在途结果
   leaving = true;
+  // 页面卸载时松手关闭保护并释放模型，免得下一个页面被残留的守卫拦住 / 模型常驻；
+  // **创建任务在途时不释放** —— 取消令牌就在模型里，丢了就没法取消，
+  // 见 api.ensureWindowModel / dropWindowModel。
+  void api.setCloseGuard(false).catch(() => { });
+  if (!creating.value && !packProgress.value) {
+    void api.dropWindowModel("add").catch(() => { });
+  }
   // 单窗口模式下这页只是被切走，任务栏图标还在，进度条不能跟着留下去
   setTaskbarProgress(null);
 });
@@ -1312,8 +1290,5 @@ onUnmounted(() => {
   margin-top: 0;
 }
 </style>
-
-
-
 
 

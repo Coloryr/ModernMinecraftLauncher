@@ -8,7 +8,7 @@
 //
 // 组件侧只负责画：勾选框走 ResourceRow 的 `select` 插槽（截图那个自绘网格浮在格子角上），
 // 选中 / 锚点行挂类名，样式在窗口级 resource.css 里（非 scoped，各分类共用）。
-import { computed, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 /**
  * 给一组行挂上多选
@@ -104,9 +104,6 @@ export function useRowSelect<T>(options: {
     // 锚点也一起清：取消选择后不该还留着"整段从这里开始"的标记
     anchorKey.value = null;
   }
-
-  // 单窗口模式页面被 KeepAlive 缓存：离开时清掉多选，返回后不能还留着上次的选中项
-  onDeactivated(clear);
 
   /**
    * Shift + 点：整段选中，**替换**当前选择

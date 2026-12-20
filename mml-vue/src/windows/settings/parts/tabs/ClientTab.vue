@@ -3,7 +3,7 @@
 //
 // 游戏标题那组的数据属于 `window`，由 useSettingsLaunch 持有，所以这里额外接一个 `win`。
 // 窗口外观（材质 / 透明度）属 gui_config.client，但显示在界面页，见 UiTab。
-import { computed, nextTick, onDeactivated, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { t } from "../../../../lib/i18n";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
@@ -125,14 +125,6 @@ watch(lockOpen, async (open) => {
 // BaseModal 不处理键盘：弹窗开着时 Esc 关掉它，别让用户只能去找取消键
 useModalKeys((e) => {
   if (e.key === "Escape" && lockOpen.value) lockOpen.value = false;
-});
-
-// 单窗口模式切走时窗口被缓存：密码弹窗不能留在缓存里，回来时自动弹出来
-onDeactivated(() => {
-  lockOpen.value = false;
-  lockPassword.value = "";
-  lockConfirm.value = "";
-  lockError.value = "";
 });
 
 /** 打开设置 / 修改密码弹窗 */

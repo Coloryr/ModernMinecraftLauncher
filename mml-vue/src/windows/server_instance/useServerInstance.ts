@@ -2091,7 +2091,7 @@ async function exportPack(complete: boolean) {
   }
 }
 
-// 单窗口模式：本页被 KeepAlive 缓存，切回不会重新挂载，自己补一次列表与定位
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 拉取列表与定位
 useWindowRefresh(() => {
   if (!busy.value) {
     result.value = null;

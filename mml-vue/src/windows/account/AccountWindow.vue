@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 账户管理窗口：平铺 / 列表 / 详情 三种展示 + 类型筛选 + 搜索 + 添加账户
-import { computed, defineAsyncComponent, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import SearchBox from "../../components/ui/SearchBox.vue";
@@ -125,8 +125,7 @@ onMounted(() => {
   );
 });
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次（账户可能在别处被加/删）
-// 菜单带来的"添加账户 / 重新登录"也在这里消费一次
+// 旧切回刷新入口（现为空实现）；进入账户页由 onMounted 加载列表并消费一次性动作
 useWindowRefresh(async () => {
   await loadAccounts();
   await consumeAction();
@@ -147,13 +146,6 @@ const VIEW_OPTIONS = computed(() => [
 // 类型筛选 + 搜索
 const typeFilter = ref("all");
 const searchText = ref("");
-
-// 离开账户窗口时清掉搜索词（类型筛选留着：那是浏览上下文）。
-// 单窗口模式下这一页被 KeepAlive 缓存，切走不销毁，不清的话再打开时输入框里
-// 还压着上次搜的词，用户早忘了自己搜过什么，只会觉得界面不对劲。
-onDeactivated(() => {
-  searchText.value = "";
-});
 
 /** 按登录方式锁定、类型筛选与搜索词过滤后的账户列表 */
 const filtered = computed(() => {

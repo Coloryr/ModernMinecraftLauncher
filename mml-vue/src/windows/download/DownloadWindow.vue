@@ -3,7 +3,7 @@
 // - 状态快照来自 download_get_status（任务 + 线程 + 总体速度），按固定间隔轮询
 // - 任务 / 文件状态事件触发立即刷新（进度本身靠轮询，避免高频重绘）
 // - 每个任务可暂停 / 继续 / 停止
-import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -25,7 +25,7 @@ import type { DownloadStatusDto, DownloadTaskDto } from "../../lib/bindings";
 /** 请求关闭本窗口 */
 const emit = defineEmits<{ (e: "close"): void }>();
 
-/** 本页面是否在前台：单窗口模式下切走只是被 KeepAlive 停用，见 lib/pageActive.ts */
+/** 本页面是否还在前台：页面卸载后异步回调看到 false，见 lib/pageActive.ts */
 const pageActive = usePageActive();
 
 /** 有任务时的轮询间隔，单位毫秒 */
@@ -301,7 +301,7 @@ function scheduleRefresh() {
   }, EVENT_REFRESH_MS);
 }
 
-/** 轮询开关：单窗口模式下窗口会被 KeepAlive 缓存，切走必须停掉，否则一直空转 */
+/** 轮询开关：切走（页面卸载）必须停掉，否则一直空转 */
 function startTimer() {
   if (timer !== null) return;
   timer = window.setTimeout(async () => {
@@ -337,10 +337,8 @@ onMounted(async () => {
   startTimer();
 });
 
-// 切回本窗口先补一次数据，再继续轮询
+// 页面每次进入都会重新挂载，onMounted 负责拉数据并启动轮询；卸载时下面停掉
 useWindowRefresh(refresh);
-onActivated(startTimer);
-onDeactivated(stopTimer);
 
 onUnmounted(() => {
   gone = true;

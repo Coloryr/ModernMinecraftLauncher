@@ -619,7 +619,7 @@ async function syncInstance(applyParams = false) {
   await syncLaunchState();
 }
 
-// 单窗口模式：本页被 KeepAlive 缓存，切回时补一次数据；只刷新当前来源，不重放打开参数
+// 兼容旧的切回刷新入口（现为空实现）；每次进入日志页由 onMounted 加载
 useWindowRefresh(() => syncInstance(false));
 
 // 实例在别处被改名 / 删掉：只更这里记的实例，不重放打开参数，也不打断正在跟的日志

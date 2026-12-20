@@ -2,7 +2,7 @@
 // 游戏统计窗口：全局汇总 + 按实例与时间段查看每日游玩时间图 + 每实例汇总表
 // 数据来自 Rust 侧 stats_get_data / stats_get_playtime，即内核 game_count::CountObj 快照；
 // 运行中每 5 秒刷新，图表里的今天会跟着本次运行继续长
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -602,15 +602,10 @@ onMounted(async () => {
   startTimer();
 });
 
-// 单窗口模式：组件被 KeepAlive 缓存，切走不卸载。切走停掉轮询（别在后台空转 IPC），
-// 切回先补一次数据再继续，useWindowRefresh 就是"切回时补一次"
+// 单窗口模式下页面不缓存：进入时由 onMounted 拉取并启动轮询，离开时由 onBeforeUnmount 停掉
 useWindowRefresh(refreshAll);
-onActivated(startTimer);
-onDeactivated(stopTimer);
 
-// 多窗口模式：每个窗口是独立 webview，窗口被最小化 / 隐藏时**不会**触发 onDeactivated，
-// 光靠上面那对钩子会一直空转。这里再按文档可见性停一次；单窗口模式下切页面时
-// document 始终可见，两者互不干扰。
+// 窗口最小化 / 被隐藏时文档不可见，按可见性暂停轮询；隐藏期间不必空转 IPC
 function onVisibilityChange() {
   if (document.hidden) {
     stopTimer();

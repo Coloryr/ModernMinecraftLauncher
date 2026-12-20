@@ -706,7 +706,7 @@ onMounted(() => {
     treeWidth.value = Math.min(TREE_MAX_WIDTH, Math.max(TREE_MIN_WIDTH, width));
   }).catch((error) => showError(tErr(error)));
   resizeObserver = new ResizeObserver(([entry]) => {
-    // KeepAlive 隐藏时宽度可能归零，保留最后一次可见尺寸。
+    // 隐藏期间宽度可能归零，保留最后一次可见尺寸。
     if (entry && entry.contentRect.width > 0) bodyWidth.value = entry.contentRect.width;
   });
   if (configBody.value) resizeObserver.observe(configBody.value);
@@ -718,10 +718,10 @@ onBeforeUnmount(() => {
   answerDiscard(false);
   stopResize?.();
   resizeObserver?.disconnect();
-  // 卸载时关闭 NBT 会话；单窗口模式的 KeepAlive 切页不会触发卸载
+  // 卸载时关闭 NBT 会话
   closeSessions();
 });
-// 单窗口模式切回本窗口时重读；有没保存的改动就不动，免得把编辑内容冲掉
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 加载
 useWindowRefresh(() => {
   if (!dirty.value && !nbtDirty.value) void load();
 });

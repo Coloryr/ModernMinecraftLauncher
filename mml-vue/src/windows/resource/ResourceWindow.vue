@@ -154,7 +154,7 @@ onUnmounted(() => {
   unlistenStatus = null;
 });
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次。实例可能已被主窗口
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 调用 sync。实例可能已被主窗口
 // 切走、模组列表可能刚被下载改过，两种都靠 sync 自己判断；都没变就不重读
 useWindowRefresh(sync);
 

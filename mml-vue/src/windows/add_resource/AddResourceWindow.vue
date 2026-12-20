@@ -6,7 +6,7 @@
 // 下载走全局下载器：命令立即返回，进度在下载窗口里看。
 //
 // 项目详情与下载整合包窗口共用 components/ProjectDetailPage.vue。
-import { computed, nextTick, onActivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import InstanceChip from "../../components/ui/InstanceChip.vue";
 import InstanceSelect from "../../components/InstanceSelect.vue";
@@ -994,8 +994,7 @@ async function refreshInstance() {
  * 本窗口是"按实例取数"的（没实例拉不出版本列表），所以参数先存着：
  * 实例已选就直接打开详情，没选就等用户选好实例再打开（见下面的 watch）。
  *
- * 进去之前**先把上一次留下的视图状态清掉**：这页在单窗口模式下是 KeepAlive 缓存的，
- * 不清的话会带着上个项目的版本列表 / 搜索词跳转（看着就像"跳错了/没跳"）。
+ * 进去之前**先把上一次留下的视图状态清掉**，避免带着旧项目的版本列表 / 搜索词跳转。
  * 清完还要等一轮 —— 改 type / source 会触发各自的 watch 去刷新列表，
  * 紧接着就开详情的话可能被那批刷新顺手盖掉。
  */
@@ -1064,11 +1063,6 @@ watch(instanceUuid, async () => {
   }
 });
 
-// 单窗口模式下本页被 KeepAlive 缓存：切回来不会重新挂载，锁定实例与目标项目都得再取一次
-onActivated(async () => {
-  await refreshInstance();
-  await consumeTargetProject();
-});
 </script>
 
 <template>

@@ -2,7 +2,7 @@
 //
 // 各分类的搜索框都挂在各自的顶栏（.head-search-wrap），过滤只作用于**看得见的列表**：
 // 数据本身、批量操作的目标、云同步那类按全量算的东西都不动。
-import { computed, onDeactivated, ref } from "vue";
+import { computed, ref } from "vue";
 
 /**
  * 给一组行挂上文本搜索
@@ -18,10 +18,6 @@ import { computed, onDeactivated, ref } from "vue";
  */
 export function useListSearch<T>(items: () => T[], textOf: (item: T) => string) {
   const keyword = ref("");
-  // 单窗口模式这一页被 KeepAlive 缓存：离开时清掉搜索词，返回时列表不能还筛着上次的词
-  onDeactivated(() => {
-    keyword.value = "";
-  });
   const query = computed(() => keyword.value.trim().toLowerCase());
 
   const filtered = computed(() => {

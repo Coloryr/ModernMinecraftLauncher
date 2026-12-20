@@ -4,7 +4,7 @@
 // 选中规则与后端一致：修饰键按 Control → Shift → Alt 的顺序排在前面，主键放最后，
 // 存成加号连接的字符串；后端按下按这个顺序发、松开按反序发。
 // 键盘键可以直接按物理键盘选中，按住修饰键再按主键就是组合；鼠标与滚轮只能点选。
-import { computed, onBeforeUnmount, onDeactivated, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import { t } from "../../../lib/i18n";
@@ -349,7 +349,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true));
 
 // 单窗口模式切走时窗口被缓存：弹窗被 pageActive 藏起来，但捕获阶段的键盘监听还在，
 // 不关掉的话在别的页面上所有按键都会被它吞掉
-onDeactivated(close);
 
 </script>
 <template>

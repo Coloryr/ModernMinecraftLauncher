@@ -182,10 +182,9 @@ async function loadSources() {
   }
 }
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次
 onMounted(loadSources);
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 加载
 useWindowRefresh(loadSources);
 
 /** 候选请求代次：F5 / 连续切源只让最新一发写回下拉并继续拉列表 */

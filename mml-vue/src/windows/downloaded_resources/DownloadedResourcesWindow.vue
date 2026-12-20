@@ -338,7 +338,7 @@ function goPage(target: number) {
 
 onMounted(() => void load());
 
-// 单窗口模式下窗口被 KeepAlive 缓存，切回不会重新挂载，回来时补拉一次
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 加载
 useWindowRefresh(load);
 
 // 输入即搜，抖一下再发请求，避免每敲一个字符扫一遍索引

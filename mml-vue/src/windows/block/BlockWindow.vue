@@ -70,7 +70,7 @@ async function syncInstance() {
   }
 }
 
-// 单窗口模式：窗口被 KeepAlive 缓存，切回不会重新挂载 → 自己补一次
+// 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 调用 syncInstance
 useWindowRefresh(syncInstance);
 
 // 实例在别的窗口里被增删改：当前实例跟着重算，删掉的直接清空
