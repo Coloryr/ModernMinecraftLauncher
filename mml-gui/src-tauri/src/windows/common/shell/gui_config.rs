@@ -166,6 +166,7 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
     let new_sidebar_side = new_config.main_window.sidebar_side;
     let locale_changed = crate::gui_config::get().locale != new_config.locale;
     let bg_mode_changed = crate::gui_config::get().bg_mode != new_config.bg_mode;
+    let terrain_enabled = new_config.bg_mode == Some(crate::config::gui_config::BgMode::Terrain);
     let effect_before = crate::gui_config::get().client.window_effect;
     crate::gui_config::set(new_config);
     // 材质是建窗那一刻铺上去的：设置里换了就地重铺一遍，否则得等下次开窗才看得到
@@ -193,6 +194,10 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
     if bg_mode_changed {
         // 模式切到地形 / 切离地形都通知各窗口重取或收起；缓存保留，来回切换不必重算
         emit_terrain_bg_change(&app);
+        if terrain_enabled {
+            // 新开启地形背景时就在后台把年度报告的底图池预热好，别等打开报告才现算
+            crate::windows::common::terrain::prefetch_if_enabled();
+        }
     }
     if theme_changed {
         emit_gui_theme_change(&app, new_theme, new_accent, new_custom_accent, new_gradient);

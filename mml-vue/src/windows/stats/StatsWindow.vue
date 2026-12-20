@@ -1373,7 +1373,7 @@ async function loadReportImages() {
   // 报告要是在实例列表渲染之前打开，这里的缓存还是 null，所有方块与图标都会拉空
   const base = await loadImageBase();
   const version = blockStatus.value?.version ?? "";
-  // 底图走 Rust 的地形切片：报告每次都换随机世界种子与切片坐标，要现算几秒，期间在画布上提示
+  // 底图走 Rust 的预渲染池：直接从本地缓存取一张就绪的，池空了才等后台现算，期间在画布上提示
   reportBackdropLoading.value = true;
   const backdrop = await commands.settings
     .terrainBg("report")

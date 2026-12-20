@@ -29,7 +29,7 @@ import { useModDeps } from "./composables/useModDeps";
 import { useResourceData } from "./composables/useResourceData";
 import { useResourceOps } from "./composables/useResourceOps";
 import { useResourceView } from "./composables/useResourceView";
-import CategoryRail from "./parts/CategoryRail.vue";
+import CategoryRail from "../../components/CategoryRail.vue";
 import ConfirmModal from "./parts/ConfirmModal.vue";
 import ContentHead from "./parts/ContentHead.vue";
 import RenameModal from "./parts/RenameModal.vue";
@@ -77,7 +77,7 @@ const { enter: enterPane, leave: leavePane } = useStaggerEnter(".mod-group, .ite
 const data = useResourceData();
 const view = useResourceView(data);
 const ops = useResourceOps(data);
-const { category, saveTab, instance, instanceUuid, dpSave, sync, mods } = data;
+const { category, saveTab, instance, instanceUuid, dpSave, sync, mods, categoryCounts } = data;
 const { confirmBox, renameAsk } = ops;
 const { load: loadView } = view;
 
@@ -162,6 +162,30 @@ useWindowRefresh(sync);
 function selectCategory(id: CategoryId) {
   category.value = id;
 }
+
+/** 共用分类栏选中一项：只认已知分类 id，空串等其它值忽略 */
+function onPickCategory(id: string) {
+  if (RESOURCE_CATEGORIES.some((item) => item.id === id)) selectCategory(id as CategoryId);
+}
+
+/** 共用分类栏拖完顺序：过滤掉不认识的值后写回该实例的偏好 */
+function onReorderCategory(order: string[]) {
+  view.setOrder(order.filter((id): id is CategoryId => RESOURCE_CATEGORIES.some((item) => item.id === id)));
+}
+
+/**
+ * 左侧分类栏的条目：显示顺序取该实例的偏好，文案跟着语言，
+ * 已加载过的分类带条目数；没加载过的类别不传 count，共用件不显示数字。
+ */
+const railItems = computed(() => {
+  const counts = categoryCounts.value;
+  return view.order.value.flatMap((id) => {
+    const item = RESOURCE_CATEGORIES.find((c) => c.id === id);
+    if (!item) return [];
+    const count = counts[id];
+    return [{ id, label: t(item.labelKey), ...(count === undefined ? {} : { count }) }];
+  });
+});
 
 /**
  * 内容区切换动画的 key，见模板里的 `<Transition name="pane-swap">`
@@ -324,7 +348,9 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
     </template>
 
     <div class="resource-layout flex h-full gap-4">
-      <CategoryRail :data="data" :view="view" @select="selectCategory" @add="openDownload" />
+      <CategoryRail :all-label="''" :all-count="0" :items="railItems" :active="category" sortable
+        :new-label="t('winTitle.addResource')" :new-disabled="!instanceUuid" @pick="onPickCategory"
+        @reorder="onReorderCategory" @new-group="openDownload" />
 
       <section class="cat-content mr-[-26px] flex min-w-0 flex-1 flex-col gap-3">
         <!--

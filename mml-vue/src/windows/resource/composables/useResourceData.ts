@@ -12,7 +12,7 @@
 // 拆出来的原因：原先这 250 行和模板、样式挤在一个 1100 行的 SFC 里，
 // 列表组件想拿数据只能整份 prop 传下去；现在按 `windows/block` 的写法拆开 ——
 // 薄窗口 + parts/ + composables/，语义边界清楚。
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { locale, tErr } from "../../../lib/i18n";
 import { showError } from "../../../lib/errorDialog";
 
@@ -75,6 +75,7 @@ export interface ResourceInstance {
  * - `modProgress`: 模组扫描进度
  * - `modDuplicates`: 重复安装的模组，非空时模组面板自动弹窗
  * - `mods` / `packs` / `saves` / `shots` / `servers` / `shaders` / `schematics` / `datapacks`: 各分类的列表
+ * - `categoryCounts`: 已加载分类的条目数；左侧分类栏显示数字，未加载的分类不给数字
  * - `dpSave`: 数据包子页当前选中的存档目录
  * - `reloadCurrent`: 重拉当前显示的那一份
  * - `dismissModDuplicates`: 关掉重复安装弹窗
@@ -157,7 +158,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
    * 新鲜度靠"操作后重拉"与顶栏刷新按钮保证（两者都走 reloadCurrent，是强制重拉），
    * 换实例时整份作废，见 sync。
    */
-  const loadedCats = new Set<CategoryId>();
+  const loadedCats = reactive(new Set<CategoryId>());
 
   /** 数据包列表当前对应哪个存档；换存档、换实例或操作后都要重拉 */
   let loadedDpSave = "";
@@ -417,6 +418,24 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     }
   }
 
+  /**
+   * 已加载分类的条目数，供左侧分类栏显示
+   *
+   * 资源管理按需加载当前分类，不能为了未打开的分类去扫目录 / 解析结构文件；
+   * 所以只给已经拉过的分类数字，没拉过的留空，分类栏不显示数字而不是显示误导的 0。
+   */
+  const categoryCounts = computed<Partial<Record<CategoryId, number>>>(() => {
+    const counts: Partial<Record<CategoryId, number>> = {};
+    if (loadedCats.has("mods")) counts.mods = mods.value.length;
+    if (loadedCats.has("saves")) counts.saves = saves.value.length;
+    if (loadedCats.has("resourcepacks")) counts.resourcepacks = packs.value.length;
+    if (loadedCats.has("screenshots")) counts.screenshots = shots.value.length;
+    if (loadedCats.has("servers")) counts.servers = servers.value.length;
+    if (loadedCats.has("shaders")) counts.shaders = shaders.value.length;
+    if (loadedCats.has("schematics")) counts.schematics = schematics.value.length;
+    return counts;
+  });
+
   /** 截图地址，走 `mml-image` 协议按实例 + 文件名取 */
   function shotUrl(item: ScreenshotItemDto): string {
     return `${imgBase.value}/screenshot/${instanceUuid.value}/${item.name}`;
@@ -480,6 +499,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     shaders,
     schematics,
     datapacks,
+    categoryCounts,
     dpSave,
     reloadCurrent,
     dismissModDuplicates,

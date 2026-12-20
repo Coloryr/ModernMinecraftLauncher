@@ -37,6 +37,18 @@ pub enum LogText {
         /// 失败原因
         error: String,
     },
+    /// 地形背景图缓存落盘失败
+    TerrainCacheSaveFailed {
+        /// 落盘的文件路径
+        path: String,
+        /// 失败原因
+        error: String,
+    },
+    /// 地形背景图预渲染失败
+    TerrainPrefetchFailed {
+        /// 失败原因
+        error: String,
+    },
     /// 设置窗口清理本地文件时删不掉某一项
     LocalFileClearFailed {
         /// 删不掉的路径
@@ -841,6 +853,12 @@ impl LogText {
             LogText::IconCacheSaveFailed { path, error } => {
                 format!("[image] 图标磁盘缓存落盘失败 {path}：{error}")
             }
+            LogText::TerrainCacheSaveFailed { path, error } => {
+                format!("[terrain] 地形背景图缓存落盘失败 {path}：{error}")
+            }
+            LogText::TerrainPrefetchFailed { error } => {
+                format!("[terrain] 地形背景图预渲染失败：{error}")
+            }
             LogText::LocalFileClearFailed { path, error } => {
                 format!("[settings] 清理本地文件失败 {path}：{error}")
             }
@@ -1259,6 +1277,12 @@ impl LogText {
             }
             LogText::IconCacheSaveFailed { path, error } => {
                 format!("[image] failed to write the icon disk cache {path}: {error}")
+            }
+            LogText::TerrainCacheSaveFailed { path, error } => {
+                format!("[terrain] failed to write the terrain background cache {path}: {error}")
+            }
+            LogText::TerrainPrefetchFailed { error } => {
+                format!("[terrain] failed to prefetch a terrain background: {error}")
             }
             LogText::LocalFileClearFailed { path, error } => {
                 format!("[settings] failed to clear a local file {path}: {error}")

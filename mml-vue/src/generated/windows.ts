@@ -68,7 +68,6 @@ export { default as WinMainTopbarMainBrand } from "../windows/main/topbar/MainBr
 export { default as WinMainTopbarMainTopbar } from "../windows/main/topbar/MainTopbar.vue";
 export { default as OpenListWindow } from "../windows/openlist/OpenListWindow.vue";
 export { default as ResourceWindow } from "../windows/resource/ResourceWindow.vue";
-export { default as WinResourcePartsCategoryRail } from "../windows/resource/parts/CategoryRail.vue";
 export { default as WinResourcePartsConfirmModal } from "../windows/resource/parts/ConfirmModal.vue";
 export { default as WinResourcePartsContentHead } from "../windows/resource/parts/ContentHead.vue";
 export { default as WinResourcePartsDatapackPane } from "../windows/resource/parts/DatapackPane.vue";

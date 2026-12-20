@@ -2127,7 +2127,7 @@ export default {
   "winSettings.instanceAdmin": "实例管理员启动",
   "winSettings.resourceLink": "资源映射",
   "winSettings.resourceLinkDesc": "新下载的模组与资源包先放到公共目录，实例内使用硬链接；同一文件只占一份空间，启动前会检查补链",
-  "winSettings.terrainBgDesc": "每个窗口用自己的世界种子现算一张 2D 原版地形切片当背景；选择后自动下载客户端并补齐缺失的方块贴图",
+  "winSettings.terrainBgDesc": "每个窗口从预渲染缓存里取一张 2D 原版地形切片当背景，库存不足时自动再渲染一批；选择后自动下载客户端并补齐缺失的方块贴图",
   "winSettings.terrainBgPreparing": "正在下载客户端并补齐方块贴图…",
   "winSettings.resourceLinkMap": "处理现有实例",
   "winSettings.resourceLinkMapping": "正在处理…",

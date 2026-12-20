@@ -2126,7 +2126,7 @@ export default {
   "winSettings.instanceAdmin": "Instance as administrator",
   "winSettings.resourceLink": "Resource mapping",
   "winSettings.resourceLinkDesc": "Newly downloaded mods and resource packs go to a shared folder and are hard-linked into instances; links are checked before launch",
-  "winSettings.terrainBgDesc": "Each window renders its own 2D vanilla terrain slice as the background; selecting it downloads the client and fills in missing block textures",
+  "winSettings.terrainBgDesc": "Each window takes a pre-rendered 2D vanilla terrain slice from the local cache, and more are rendered automatically when the pool runs low; selecting it downloads the client and fills in missing block textures",
   "winSettings.terrainBgPreparing": "Downloading the client and filling in missing block textures…",
   "winSettings.resourceLinkMap": "Map existing instances",
   "winSettings.resourceLinkMapping": "Mapping…",

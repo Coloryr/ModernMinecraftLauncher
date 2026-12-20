@@ -5,43 +5,14 @@
  * 公共样式集中在这里，由 ResourceWindow.vue 注入一次。
  *
  * 排版已迁到各组件模板上的 Tailwind 工具类；这里只留工具类表达不了的三类：
- * - 状态与主题：.cat-item:hover / .active / .dragging、选中色块的 .ready 过渡。
- *   现有 CSS 是**无层**的，优先级高于 @layer utilities，压得住工具类；
+ * - 状态与主题：列表行的选中、悬停与加载态；分类栏外观由共用 CategoryRail 自带，
+ *   本表不再覆盖它的 .cat-* 类，免得旧 .active 选择器误伤共用件的 .on；
  * - :deep() 覆盖、@keyframes；
  * - 仍以本表为准的列表 / 行 / 徽标外观（下一步再迁）。
  *
  * 反外溢：所有规则都挂在 `.resource-layout` 之下（这个类只属于本窗口）。
  * 弹窗内容 Teleport 到 body，样式由各自组件自带。
  */
-
-.resource-layout .cat-nav.ready .cat-thumb {
-  opacity: 1;
-  transition:
-    transform 0.18s var(--ease-out),
-    width 0.18s var(--ease-out),
-    height 0.18s var(--ease-out);
-}
-
-.resource-layout .cat-item:hover:not(.active) {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.resource-layout .cat-item.active {
-  background: transparent;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* 第一次量完之前没有色块，给选中项一个背景兜底 */
-.resource-layout .cat-nav:not(.ready) .cat-item.active {
-  background: var(--accent-soft);
-}
-
-/* 正被拖的分类：留在原位但淡下去（顺序由下面那条插入线表达） */
-.resource-layout .cat-item.dragging {
-  opacity: 0.45;
-}
 
 
 /* 分类切换动画不在这里：ResourceWindow 的 `<Transition :css="false">` 由

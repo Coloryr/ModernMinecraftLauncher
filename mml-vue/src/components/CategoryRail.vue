@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// 左侧分类栏：全部 + 一组分类 / 分组，条目数跟在右边，栏底可给一行「新建分组」
+// 左侧分类栏：可选「全部」+ 一组分类 / 分组，条目数跟在右边，栏底可给一行操作
 //
-// 方块列表与资源收藏共用这一份外观与交互，各窗口只管把条目算好传进来。
+// 方块列表、资源收藏与资源管理共用这一份外观与交互，各窗口只管把条目算好传进来。
+// 资源管理没有「全部」总览，传空的 allLabel 时首行不渲染；未加载的分类不传 count，不显示数字。
 //
 // 拖动排序（`sortable`）：按下记候选 → 移动超阈值才开始拖 → 按指针纵坐标算插到第几个 →
 // 松手把新顺序抛给上层落盘。拖动期间列表里那一项原地淡出，另有一份跟着指针的浮起副本。
@@ -19,8 +20,8 @@ export interface CatItem {
   id: string;
   /** 显示名 */
   label: string;
-  /** 条目数 */
-  count: number;
+  /** 条目数；不知道 / 未加载时不传，右侧不显示数字 */
+  count?: number;
   /** 用户自建：可以改名 / 删除，右键给菜单 */
   custom?: boolean;
   /** 为 true 时不当拖放目标：不渲染 `data-group`，指针落上去等于没落在分组上 */
@@ -33,7 +34,7 @@ const props = withDefaults(
   defineProps<{
     /** 「全部」那一项的文案 */
     allLabel: string;
-    /** 「全部」的条目数 */
+    /** 「全部」的条目数；「全部」不显示时无意义 */
     allCount: number;
     /** 其余分类，顺序就是显示顺序 */
     items: CatItem[];
@@ -43,10 +44,12 @@ const props = withDefaults(
     sortable?: boolean;
     /** 别的窗口拖过来的落点：命中的那一项高亮成投放目标；`null` 表示没有 */
     dropKey?: string | null;
-    /** 栏底「新建分组」的文案；空串则不显示这一行 */
+    /** 栏底操作的文案；空串则不显示这一行 */
     newLabel?: string;
+    /** 栏底操作是否禁用，如未选实例时不能添加资源 */
+    newDisabled?: boolean;
   }>(),
-  { sortable: false, dropKey: null, newLabel: "" },
+  { sortable: false, dropKey: null, newLabel: "", newDisabled: false },
 );
 
 /** 栏宽度：拖右边缘改，拖过的值记在本地，三个窗口共用一份 */
@@ -68,9 +71,12 @@ const emit = defineEmits<{
 const navEl = ref<HTMLElement | null>(null);
 /** 当前选中项下标：「全部」固定第 0 项，其余按传进来的顺序 */
 const activeIndex = computed(() => {
-  if (props.active === "") return 0;
-  const index = props.items.findIndex((item) => item.id === props.active);
-  return index < 0 ? -1 : index + 1;
+  if (props.allLabel !== "") {
+    if (props.active === "") return 0;
+    const index = props.items.findIndex((item) => item.id === props.active);
+    return index < 0 ? -1 : index + 1;
+  }
+  return props.items.findIndex((item) => item.id === props.active);
 });
 const { thumbStyle, thumbReady, refresh: refreshThumb } = useSlidingThumb(
   navEl,
@@ -208,9 +214,9 @@ onUnmounted(() => {
     <!-- 分类列表：整栏里唯一滚动的一段（栏底那颗添加键不跟着滚，见 .cat-new-slot） -->
     <div class="cat-scroll">
       <span class="cat-thumb" :style="thumbStyle" aria-hidden="true"></span>
-      <!-- 全部：不参与排序，也不给右键 -->
-      <button type="button" role="tab" class="cat-item" :class="{ on: active === '' }" :aria-selected="active === ''"
-        @click="onClick('')">
+      <!-- 全部：不参与排序，也不给右键；资源管理没有总览时传空文案，首行不渲染 -->
+      <button v-if="allLabel" type="button" role="tab" class="cat-item" :class="{ on: active === '' }"
+        :aria-selected="active === ''" @click="onClick('')">
         <span class="cat-name">{{ allLabel }}</span>
         <span class="cat-num">{{ allCount }}</span>
       </button>
@@ -219,26 +225,26 @@ onUnmounted(() => {
         <!-- 插入线：松手后这一项会落到这里 -->
         <div v-if="showLine(idx)" class="cat-insert">
           <span class="cat-name">{{ dragged?.label }}</span>
-          <span class="cat-num">{{ dragged?.count }}</span>
+          <span v-if="dragged?.count !== undefined" class="cat-num">{{ dragged.count }}</span>
         </div>
         <button type="button" role="tab" class="cat-item"
           :class="{ on: active === c.id, dragging: dragging === c.id, 'drop-target': dropKey === c.id }" :data-cat="c.id"
           :data-group="c.dropDisabled ? undefined : c.id" :aria-selected="active === c.id"
           @pointerdown="onPointerDown($event, c)" @click="onClick(c.id)" @contextmenu="onContextMenu($event, c)">
           <span class="cat-name">{{ c.label }}</span>
-          <span class="cat-num">{{ c.count }}</span>
+          <span v-if="c.count !== undefined" class="cat-num">{{ c.count }}</span>
         </button>
       </template>
       <div v-if="showLine(items.length)" class="cat-insert">
         <span class="cat-name">{{ dragged?.label }}</span>
-        <span class="cat-num">{{ dragged?.count }}</span>
+        <span v-if="dragged?.count !== undefined" class="cat-num">{{ dragged.count }}</span>
       </div>
     </div>
 
     <!-- 添加分组：不属于滚动内容，始终贴在这一栏的底部（与资源管理栏底那颗「添加资源」
          同一处、同一套外观） -->
     <div v-if="newLabel" class="cat-new-slot">
-      <button type="button" class="add-row-btn" @click="emit('new-group')">
+      <button type="button" class="add-row-btn" :disabled="newDisabled" @click="emit('new-group')">
         <GlyphIcon name="plus" :size="14" />
         <span class="cat-name">{{ newLabel }}</span>
       </button>
@@ -253,7 +259,7 @@ onUnmounted(() => {
       <div v-if="dragged" class="cat-ghost"
         :style="{ left: `${ghost.x}px`, top: `${ghost.y}px`, width: `${width - 2}px` }">
         <span class="cat-name">{{ dragged.label }}</span>
-        <span class="cat-num">{{ dragged.count }}</span>
+        <span v-if="dragged.count !== undefined" class="cat-num">{{ dragged.count }}</span>
       </div>
     </Teleport>
   </aside>
