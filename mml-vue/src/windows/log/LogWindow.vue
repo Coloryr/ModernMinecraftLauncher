@@ -870,7 +870,8 @@ onBeforeUnmount(() => {
 
     <div class="log-window flex h-full min-h-0 flex-col gap-2.5">
       <!-- 崩溃分析：主因、可疑模组与证据，结论由后端规则给出 -->
-      <CrashAnalysisCard v-if="analysis && analysis.findings.length" :analysis="analysis" @close="analysis = null" />
+      <CrashAnalysisCard v-if="analysis && analysis.findings.length" class="mx-2.5 mt-2.5"
+        :analysis="analysis" @close="analysis = null" />
 
       <!-- 日志正文 -->
       <MonacoLogView ref="viewRef" :logs="shownLogs" :auto-scroll="setting.auto"

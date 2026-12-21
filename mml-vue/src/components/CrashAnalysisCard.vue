@@ -102,8 +102,7 @@ function keyedLines(lines: string[]) {
         <BaseButton v-if="primary?.evidence.length || exceptionChain" variant="ghost" size="sm"
           :aria-expanded="showEvidence" @click="showEvidence = !showEvidence">
           {{ showEvidence ? t("analysis.hideEvidence") : t("analysis.showEvidence", {
-            count: primary?.evidence.length ??
-          0 }) }}
+            count: primary?.evidence.length ?? 0 }) }}
         </BaseButton>
         <BaseButton v-if="others.length" variant="ghost" size="sm" :aria-expanded="showOthers"
           @click="showOthers = !showOthers">
@@ -149,23 +148,23 @@ function keyedLines(lines: string[]) {
 .analysis-card {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   flex: 0 1 auto;
   max-height: 40%;
   overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--red);
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--red) 55%, var(--border));
   border-radius: 10px;
-  background: color-mix(in srgb, var(--red) 8%, var(--bg));
+  background: color-mix(in srgb, var(--red) 6%, var(--bg));
 }
 
 .analysis-card.is-warn {
-  border-color: var(--yellow);
-  background: color-mix(in srgb, var(--yellow) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--yellow) 55%, var(--border));
+  background: color-mix(in srgb, var(--yellow) 6%, var(--bg));
 }
 
 .analysis-card.is-info {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   background: var(--accent-soft);
 }
 
@@ -190,14 +189,15 @@ function keyedLines(lines: string[]) {
 
 .analysis-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
 
 .analysis-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--text);
 }
 
@@ -207,7 +207,9 @@ function keyedLines(lines: string[]) {
   background: color-mix(in srgb, var(--red) 18%, transparent);
   color: var(--red);
   font-size: 10.5px;
-  line-height: 16px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .is-warn .analysis-badge {
@@ -223,6 +225,7 @@ function keyedLines(lines: string[]) {
 .analysis-env {
   color: var(--text-dim);
   font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .analysis-label {
@@ -239,7 +242,7 @@ function keyedLines(lines: string[]) {
   margin-left: 6px;
   color: var(--red);
   font-weight: 600;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .is-warn .analysis-suspect {
@@ -251,21 +254,35 @@ function keyedLines(lines: string[]) {
 }
 
 .analysis-details {
-  margin: 4px 0 0;
-  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--red) 30%, transparent);
+  list-style: none;
   color: var(--text-dim);
   font-size: 11.5px;
-  word-break: break-all;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.is-warn .analysis-details {
+  border-left-color: color-mix(in srgb, var(--yellow) 35%, transparent);
+}
+
+.is-info .analysis-details {
+  border-left-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .analysis-evidence,
 .analysis-explanation {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .analysis-explanation {
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
@@ -273,30 +290,39 @@ function keyedLines(lines: string[]) {
   margin: 4px 0;
 }
 
+.analysis-explanation strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .analysis-help {
   margin: 2px 0;
   color: var(--text-dim);
   font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .analysis-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .analysis-pre {
-  margin: 4px 0 0;
-  padding: 6px 8px;
+  margin: 6px 0 0;
+  padding: 8px 10px;
   max-height: 160px;
   overflow: auto;
   border-radius: 8px;
+  border: 1px solid var(--border);
   background: var(--bg-modal);
   color: var(--text-dim);
   font-size: 11.5px;
+  line-height: 1.55;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .analysis-others {
@@ -306,6 +332,7 @@ function keyedLines(lines: string[]) {
 .analysis-other {
   margin-top: 8px;
   font-size: 11.5px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
