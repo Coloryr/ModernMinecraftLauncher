@@ -1778,7 +1778,15 @@ export const scenarios = [
     commands: base({ block_status: { rendered: false, version: "", running: true, now: 42, total: 100, text: "正在渲染方块图标", error: null } }),
     actions: [{ eval: emit("close-blocked", ""), after: 500 }],
   },
-  { id: "log", kind: "log", label: "mml-log-inst-1", query: "uuid=inst-1", commands: base() },
+  {
+    id: "log",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: base(),
+    // Monaco 日志视图是异步组件，等它挂上并画出正文再截，否则是空白
+    actions: [{ wait: 800 }],
+  },
   {
     id: "log-stop-modal",
     kind: "log",
