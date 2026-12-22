@@ -22,6 +22,7 @@ import InstanceChip from "../../components/ui/InstanceChip.vue";
 import LaunchProgress from "../../components/LaunchProgress.vue";
 import CrashAnalysisCard from "../../components/CrashAnalysisCard.vue";
 import DownloadTitleIndicator from "../../components/DownloadTitleIndicator.vue";
+import LogSourceSelect from "./LogSourceSelect.vue";
 // Monaco 编辑器按需加载：它一块就是 ~2.6 MB（gzip 674 kB）。
 // 异步化不能省掉这次下载（打开就是要看日志），但能让窗口外壳与工具条先画出来。
 const MonacoLogView = defineAsyncComponent(() => import("../../components/MonacoLogView.vue"));
@@ -166,11 +167,6 @@ const filterOn = ref(false);
 
 /** 日志行是否属于当前运行日志来源（只有它跟着 game-log 事件增长） */
 const liveSource = computed(() => file.value === "");
-
-/** 取绝对路径里的文件名，给来源下拉显示 */
-function fileName(path: string): string {
-  return path.replace(/\\/g, "/").split("/").pop() ?? path;
-}
 
 /** 打开 / 收起过滤悬浮卡；打开时按标题栏那枚过滤按钮的位置摆好 */
 async function toggleFilter() {
@@ -802,11 +798,7 @@ onBeforeUnmount(() => {
       <div class="head-log flex min-w-0 shrink items-center gap-2">
         <!-- 当前实例：与资源管理窗口同一个 chip，名字后面带游戏版本 -->
         <InstanceChip :instance="instanceChip" />
-        <select v-model="file" class="field-select head-select" v-tip="t('logWindow.sourceTip')"
-          :aria-label="t('logWindow.sourceTip')">
-          <option value="">{{ t("logWindow.runLog") }}</option>
-          <option v-for="f in logFiles" :key="f" :value="f">{{ fileName(f) }}</option>
-        </select>
+        <LogSourceSelect v-model="file" class="head-select" :files="logFiles" />
         <!-- 下载入口紧跟日志来源下拉框：从这儿测试启动时，缺文件的下载就在手边 -->
         <DownloadTitleIndicator />
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('logWindow.refreshList')"
