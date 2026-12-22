@@ -5,7 +5,8 @@
 // 同一实例重复打开只聚焦）；单窗口模式下与别的窗口一样是应用内的一页，实例由
 // windowParams 带进来，已在本页上时参数变化就是换实例，见 lockedUuid 的 watch。
 //
-// 标题栏放日志来源与一排操作 / 开关图标键（换行、自动下拉、过滤等），内容区整块给日志正文占满。
+// 标题栏放日志来源与一排操作 / 开关图标键（换行、自动下拉、过滤等），内容区给日志正文占满；
+// 崩溃报告的分析有结论时，内容区分成上下两个分区：上面分析区、下面日志正文，中间分割线可拖。
 // 等级 / 线程 / 分组规则收在标题栏的过滤弹窗里：过滤默认不启用，启用后才按规则筛。
 // 等级与自动下拉存进实例的 `gui_setting.json`（一个实例一套）；自动打开日志窗口也存在那里，
 // 但开关在实例设置里，本窗口不再提供。**自动换行不跟实例走** —— 它是全局偏好（lib/editorWrap），
@@ -241,6 +242,128 @@ const analysis = ref<CrashAnalysisDto | null>(null);
 let analyzeSeq = 0;
 /** 正在分析当前文件：标题栏那颗按钮在这期间不能再点 */
 const analyzing = ref(false);
+
+// ---------------- 崩溃分析区 / 日志正文：上下分区 ----------------
+
+/** 分析区最小高度，单位 px */
+const ANALYSIS_MIN_HEIGHT = 96;
+/** 日志正文最小高度，单位 px */
+const LOG_MIN_HEIGHT = 96;
+
+/** 分析区高度，单位 px；null 表示按内容自动定高（刚显示分析时的默认） */
+const analysisHeight = ref<number | null>(null);
+/** 是否正在拖动中间分割线 */
+const resizingSplit = ref(false);
+/** 上下内容区、分析区与分割线节点，用来量高度 */
+const logBodyEl = ref<HTMLElement | null>(null);
+const analysisPaneEl = ref<HTMLElement | null>(null);
+const analysisSplitterEl = ref<HTMLElement | null>(null);
+/** 结束本次拖动，并把挂在 window 上的监听摘掉 */
+let stopSplitResize: (() => void) | null = null;
+
+/** 分析区样式：拖过就按 px 固定；没拖过则贴合内容，最多留下日志正文的最小高度 */
+const analysisPaneStyle = computed(() =>
+  analysisHeight.value === null
+    ? { maxHeight: `calc(100% - ${LOG_MIN_HEIGHT}px)` }
+    : { height: `${analysisHeight.value}px` },
+);
+
+/** 当前容器里分析区允许的高度范围，单位 px；量不到容器就返回 null */
+function analysisSplitBounds(): { min: number; max: number } | null {
+  const body = logBodyEl.value;
+  const total = body?.clientHeight ?? 0;
+  if (total <= 0) return null;
+  const handle = analysisSplitterEl.value?.offsetHeight ?? 0;
+  const max = Math.max(ANALYSIS_MIN_HEIGHT, total - handle - LOG_MIN_HEIGHT);
+  return { min: Math.min(ANALYSIS_MIN_HEIGHT, max), max };
+}
+
+/** 窗口缩放后把手动定的分析区高度夹回合法范围，别把日志正文挤没 */
+function clampAnalysisHeight() {
+  if (analysisHeight.value === null) return;
+  const bounds = analysisSplitBounds();
+  if (!bounds) return;
+  analysisHeight.value = Math.min(bounds.max, Math.max(bounds.min, analysisHeight.value));
+}
+
+/**
+ * 按下中间分割线：之后跟指针上下移动，松开 / 取消 / 失焦时收尾
+ *
+ * 取消时回到按下前的高度，避免一次误触永久改了高度。
+ */
+function startSplitResize(event: PointerEvent) {
+  if (event.button !== 0 || !event.isPrimary) return;
+  const body = logBodyEl.value;
+  const pane = analysisPaneEl.value;
+  if (!body || !pane) return;
+  event.preventDefault();
+  stopSplitResize?.();
+  resizingSplit.value = true;
+  const startY = event.clientY;
+  const startHeight = pane.getBoundingClientRect().height;
+  const originalHeight = analysisHeight.value;
+
+  function onMove(e: PointerEvent) {
+    if (e.pointerId !== event.pointerId) return;
+    const bounds = analysisSplitBounds();
+    if (!bounds) return;
+    const next = Math.min(bounds.max, Math.max(bounds.min, startHeight + e.clientY - startY));
+    analysisHeight.value = next;
+  }
+
+  function cleanup() {
+    resizingSplit.value = false;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("blur", cancel);
+    stopSplitResize = null;
+  }
+
+  function onUp(e: PointerEvent) {
+    if (e.pointerId !== event.pointerId) return;
+    cleanup();
+  }
+
+  function cancel() {
+    analysisHeight.value = originalHeight;
+    cleanup();
+  }
+
+  function onCancel(e: PointerEvent) {
+    if (e.pointerId === event.pointerId) cancel();
+  }
+
+  stopSplitResize = cleanup;
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("blur", cancel);
+}
+
+/** 分割线获得焦点时方向键每次调 16px，Home / End 到上下边界 */
+function onSplitKeydown(event: KeyboardEvent) {
+  if (resizingSplit.value) return;
+  const pane = analysisPaneEl.value;
+  const bounds = analysisSplitBounds();
+  if (!pane || !bounds) return;
+  let next = pane.getBoundingClientRect().height;
+  switch (event.key) {
+    case "ArrowUp": next -= 16; break;
+    case "ArrowDown": next += 16; break;
+    case "Home": next = bounds.min; break;
+    case "End": next = bounds.max; break;
+    default: return;
+  }
+  event.preventDefault();
+  const clamped = Math.min(bounds.max, Math.max(bounds.min, next));
+  analysisHeight.value = clamped;
+}
+
+// 每份分析刚显示时用贴合内容的默认高度；之后只有用户拖过才固定成 px
+watch(() => analysis.value, (now) => {
+  if (now?.findings.length) analysisHeight.value = null;
+});
 
 /**
  * 分析当前日志文件
@@ -705,6 +828,7 @@ let gone = false;
 
 onMounted(async () => {
   window.addEventListener("focus", onWindowFocus);
+  window.addEventListener("resize", clampAnalysisHeight);
   // 先挂启动状态：后面的实例 / 日志加载期间也可能推进阶段
   try {
     const un = await onLaunchState(applyLaunchState);
@@ -783,6 +907,8 @@ onBeforeUnmount(() => {
   dropPending();
   window.removeEventListener("keydown", onFindKey, true);
   window.removeEventListener("focus", onWindowFocus);
+  window.removeEventListener("resize", clampAnalysisHeight);
+  stopSplitResize?.();
   unlistenGameLog?.();
   unlistenLaunchState?.();
   unlistenLaunchError?.();
@@ -860,13 +986,21 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <div class="log-window flex h-full min-h-0 flex-col gap-2.5">
-      <!-- 崩溃分析：主因、可疑模组与证据，结论由后端规则给出 -->
-      <CrashAnalysisCard v-if="analysis && analysis.findings.length" class="mx-2.5 mt-2.5"
-        :analysis="analysis" @close="analysis = null" />
+    <div ref="logBodyEl" class="log-window flex h-full min-h-0 flex-col">
+      <!-- 崩溃分析：有结论时上为分析区、下为日志正文；中间分割线可拖动 -->
+      <template v-if="analysis && analysis.findings.length">
+        <div ref="analysisPaneEl" class="analysis-pane" :style="analysisPaneStyle">
+          <CrashAnalysisCard fill :analysis="analysis" />
+        </div>
+        <div ref="analysisSplitterEl" class="analysis-splitter" :class="{ 'is-resizing': resizingSplit }"
+          role="separator" aria-orientation="horizontal" tabindex="0"
+          :aria-label="t('logWindow.splitResize')" @pointerdown="startSplitResize"
+          @keydown="onSplitKeydown" />
+      </template>
 
-      <!-- 日志正文 -->
-      <MonacoLogView ref="viewRef" :logs="shownLogs" :auto-scroll="setting.auto"
+      <!-- 日志正文：有分析区时占下方剩余高度 -->
+<MonacoLogView ref="viewRef" :logs="shownLogs" :auto-scroll="setting.auto"
+        :class="{ 'is-under-analysis': !!(analysis && analysis.findings.length) }"
         :empty-hint="loadingSource ? t('logWindow.loading') : undefined" fill @scroll-away="setting.auto = false" />
     </div>
 
@@ -962,6 +1096,68 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+
+/* 崩溃分析上下分区：上区高度由 :style 的百分比控制，红框贴着边缘铺满上区；
+   分割线自带 10px 拖动热区 */
+.analysis-pane {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* 1px：上边让标题栏底线与卡片上框分开（相邻时上框看着像 2px），左右让开 #app 描边 */
+  padding: 1px 1px 0;
+}
+
+.analysis-splitter {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  /* 不占高度：只贴着两区分界留 10px 热区，别在红框与日志之间再空一道 */
+  height: 0;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+
+/* 跨在分界上的拖动热区：伪元素接住指针，事件照常冒泡到外面的 separator */
+.analysis-splitter::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -5px;
+  height: 10px;
+}
+
+.analysis-splitter::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 0.12s;
+}
+
+.analysis-splitter:hover::before,
+.analysis-splitter:focus-visible::before,
+.analysis-splitter.is-resizing::before {
+  background: var(--accent);
+}
+
+ .analysis-splitter:focus-visible::after {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  border-radius: var(--ctl-radius);
+}
+
+/* 有分析区时日志紧贴红框下沿：去掉编辑器那层上边，免得两条 1px 线叠出加粗边 */
+.is-under-analysis :deep(.editor-host-wrap) {
+  border-top: none;
+}
 /* 外壳排版（.log-window / .bar / .head-log / .sw / .lbl / .pick / .launch-busy）
    已改到模板上的工具类，类名保留给主题与毛玻璃表。
    这里只剩工具类表达不了的部分：悬停切换与 keyframes。 */

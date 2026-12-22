@@ -820,6 +820,76 @@ export const logRuntime = [
   { time: "19:58:03", text: "[Worker-Main-1/WARN] [AE2] Missing optional dependency", thread: "Worker-Main-1", level: "WARN", category: "AE2" },
   { time: "19:58:05", text: "[Render thread/INFO] [Minecraft] Loaded 124 mods", thread: "Render thread", level: "INFO", category: "Minecraft" },
 ];
+/** 日志窗口的崩溃分析样例：主因模组初始化失败，另有一条次级发现，供截图走查 */
+export const crashAnalysis = {
+  kind: "crash_report",
+  description: "Mod loading error has occurred",
+  exception: "net.minecraftforge.fml.ModLoadingException: Loading errors encountered: [gtladditions]",
+  causes: [
+    "java.lang.IllegalStateException: Failed to load mod gtladditions",
+    "java.lang.NoSuchMethodError: 'void net.minecraft.client.gui.screens.Screen.render(...)'",
+  ],
+  findings: [
+    {
+      id: "mod_init_failure",
+      severity: "error",
+      confidence: "medium",
+      evidence: [
+        "Mod loading error has occurred",
+        "Failed to load mod gtladditions",
+        "java.lang.IllegalStateException: Failed to load mod gtladditions",
+        "    at net.minecraftforge.fml.ModLoader.waitForTransition(ModLoader.java:239)",
+      ],
+      mods: ["gtladditions"],
+      details: [
+        "stage=Mod loading error has occurred",
+        "location=at net.minecraftforge.logging.CrashReportExtender.dumpModLoadingCrashReport(CrashReportExtender.java:60) ~[forge-1.20.1-47.4.16-universal.jar%23231!/:?]",
+      ],
+    },
+    {
+      id: "mod_errored",
+      severity: "warning",
+      confidence: "low",
+      evidence: ["Errored mods: gtladditions, oculus, embeddium_extra"],
+      mods: ["gtladditions", "oculus", "embeddium_extra"],
+      details: [
+        "location=at net.minecraftforge.fml.ModLoader.handleCrash(ModLoader.java:288)",
+      ],
+    },
+  ],
+  suspectedMods: ["gtladditions", "oculus", "embeddium_extra"],
+  minecraftVersion: "1.20.1",
+  loader: "forge",
+  loaderVersion: "47.4.16",
+  javaVersion: "25.0.1",
+  memoryMaxMb: 8192,
+};
+
+/** 崩溃报告正文（log_read_file 返回）：与上面分析结果同一份崩溃报告 */
+export const crashReportLogs = [
+  { time: "20:15:31", text: "---- Minecraft Crash Report ----", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "// Embeddium instance tainted by mods: [gtladditions, oculus, embeddium_extra]", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "// Please do not reach out for Embeddium support without removing these mods first.", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "// -------", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "// Don't be sad, have a hug! <3", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Time: 2026-12-21 20:15:31", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Description: Mod loading error has occurred", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "java.lang.RuntimeException: Failed to load mod gtladditions", thread: "", level: "Error", category: "" },
+  { time: "20:15:31", text: "    at net.minecraftforge.fml.ModLoader.waitForTransition(ModLoader.java:239)", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "    at net.minecraftforge.fml.ModLoader.waitForTransition(ModLoader.java:227)", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "    at net.minecraftforge.fml.ModLoader.load(ModLoader.java:162)", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Caused by: java.lang.IllegalStateException: Failed to load mod gtladditions", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "    at net.minecraftforge.fml.javafmlmod.FMLModContainer.constructMod(FMLModContainer.java:70)", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "    ... 12 more", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "-- System Details --", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Minecraft Version: 1.20.1", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Java Version: 25.0.1, Microsoft", thread: "", level: "None", category: "" },
+  { time: "20:15:31", text: "Mem: 8192 MiB", thread: "", level: "None", category: "" },
+];
+
 export const configFiles = [
   { name: "options.txt", fileType: "text" },
   { name: "servers.dat", fileType: "nbt" },

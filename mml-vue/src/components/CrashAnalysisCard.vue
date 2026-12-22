@@ -11,11 +11,8 @@ import { t } from "../lib/i18n";
 const props = defineProps<{
   /** 后端 log_analyze 的结果 */
   analysis: CrashAnalysisDto;
-}>();
-
-defineEmits<{
-  /** 用户关闭本次分析卡片 */
-  (e: "close"): void;
+  /** 撑满父容器并自行滚动；日志窗口把它放在可拖动的上分区里 */
+  fill?: boolean;
 }>();
 
 const primary = computed(() => props.analysis.findings[0] ?? null);
@@ -72,7 +69,7 @@ function keyedLines(lines: string[]) {
 </script>
 
 <template>
-  <section class="analysis-card" :class="'is-' + tone">
+  <section class="analysis-card" :class="['is-' + tone, { 'is-fill': fill }]">
     <GlyphIcon class="analysis-icon" name="alert" :size="15" />
     <div class="analysis-body">
       <div class="analysis-head">
@@ -136,15 +133,11 @@ function keyedLines(lines: string[]) {
         </div>
       </CollapsePanel>
     </div>
-    <BaseButton class="analysis-close" variant="ghost" size="sm" :aria-label="t('analysis.close')"
-      v-tip="t('analysis.close')" @click="$emit('close')">
-      <GlyphIcon name="close" :size="15" />
-    </BaseButton>
   </section>
 </template>
 
 <style scoped>
-/* 崩溃分析横幅：贴在日志正文上方。内容可能很长，限高后自己滚 */
+/* 崩溃分析卡片：默认按内容高度、限高后自己滚；fill 时撑满所在的分区 */
 .analysis-card {
   display: flex;
   align-items: flex-start;
@@ -166,6 +159,13 @@ function keyedLines(lines: string[]) {
 .analysis-card.is-info {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   background: var(--accent-soft);
+}
+
+.analysis-card.is-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
 }
 
 .analysis-icon {
@@ -350,7 +350,4 @@ function keyedLines(lines: string[]) {
   color: var(--text-dim);
 }
 
-.analysis-close {
-  flex: none;
-}
 </style>

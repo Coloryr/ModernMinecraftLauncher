@@ -15,6 +15,7 @@ import {
   serverInstanceCommands, serverInstanceMeta,
   cloudCommands, cloudStatus, cloudConfig,
   openlistCommands, openlistNodes, statsReportPlaytime,
+  crashAnalysis, crashReportLogs,
 } from "./data.mjs";
 
 function base(extra = {}, view = {}) {
@@ -37,6 +38,26 @@ const withView = (category, extra = {}, modView = "list") =>
     resource_view_get: { ...resourceView, category, modView },
     ...extra,
   });
+
+/** 崩溃分析截图共用的崩溃报告路径与命令 */
+const logAnalysisCrashFile = "E:\\M2L\\instances\\inst-1\\crash-reports\\crash-2026-12-21_20.15.32-client.txt";
+const logAnalysisCommands = () => base({
+  log_get_files: [logAnalysisCrashFile],
+  log_read_file: crashReportLogs,
+  log_analyze: crashAnalysis,
+});
+
+/** 在日志来源菜单里点中那份崩溃报告 */
+const pickCrashLog =
+  "(() => { const b = [...document.querySelectorAll('.source-menu .source-option')].find((x) => x.textContent.includes('crash-2026-12-21_20.15.32-client.txt')); if (!b) return false; b.click(); return true; })()";
+
+/** 选择崩溃报告后等读取与分析都回来 */
+const pickCrashLogActions = () => [
+  { eval: click(".frame-head .log-source-select .source-btn"), after: 400 },
+  { eval: pickCrashLog },
+  { wait: 700 },
+];
+
 
 /** 添加实例 · 云同步页签用的已配置服务器（只服务这一屏，与云同步窗口那份 mock 无关） */
 const addCloudServers = [
@@ -1822,6 +1843,60 @@ export const scenarios = [
     commands: base(),
     actions: [{ eval: click('[aria-label="上传日志"]'), after: 450 }],
   },
+  {
+    id: "log-analysis",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: logAnalysisCommands(),
+    actions: [
+      ...pickCrashLogActions(),
+      { assert: "Boolean(document.querySelector('.analysis-card'))", label: "崩溃分析卡片出现" },
+      { assert: "(() => { const h = document.querySelector('.analysis-splitter'); if (!h) return false; const r = h.getBoundingClientRect(); const e = document.elementFromPoint(r.left + 10, r.top); return e === h || h.contains(e); })()", label: "分界处的透明拖动热区可命中" },
+    ],
+  },
+  {
+    id: "log-analysis-evidence",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: logAnalysisCommands(),
+    actions: [
+      ...pickCrashLogActions(),
+      { eval: clickText("查看日志证据", ".analysis-card"), after: 500 },
+      { eval: "(() => { const c = document.querySelector('.analysis-card'); if (!c) return false; c.scrollTop = c.scrollHeight; return true; })()", after: 200 },
+      { assert: "Boolean(document.querySelector('.analysis-evidence'))", label: "日志证据与异常链展开" },
+    ],
+  },
+  {
+    id: "log-analysis-others",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: logAnalysisCommands(),
+    actions: [
+      ...pickCrashLogActions(),
+      { eval: clickText("展开其它发现", ".analysis-card"), after: 500 },
+      { eval: "(() => { const c = document.querySelector('.analysis-card'); if (!c) return false; c.scrollTop = c.scrollHeight; return true; })()", after: 200 },
+      { assert: "Boolean(document.querySelector('.analysis-others'))", label: "其它发现展开" },
+    ],
+  },
+  {
+    id: "log-analysis-resized",
+    kind: "log",
+    label: "mml-log-inst-1",
+    query: "uuid=inst-1",
+    commands: logAnalysisCommands(),
+    actions: [
+      ...pickCrashLogActions(),
+      { eval: "(() => { const h = document.querySelector('.analysis-splitter'); const p = document.querySelector('.analysis-pane'); if (!h || !p) return false; window.__analysisBefore = p.getBoundingClientRect().height; const y = h.getBoundingClientRect().top + h.getBoundingClientRect().height / 2; const ev = (type, cy) => new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: 1, isPrimary: true, pointerId: 9, clientY: cy }); h.dispatchEvent(ev('pointerdown', y)); window.dispatchEvent(ev('pointermove', y + 170)); window.dispatchEvent(ev('pointerup', y + 170)); return true; })()", after: 300 },
+      { assert: "document.querySelector('.analysis-pane').getBoundingClientRect().height > window.__analysisBefore + 100", label: "拖动分割线后分析区变高" },
+      { eval: clickText("查看日志证据", ".analysis-card"), after: 500 },
+      { assert: "Boolean(document.querySelector('.analysis-evidence'))", label: "拖动后仍可展开证据" },
+    ],
+  },
+
+
   // 导出格式是原生 <select>，点选项文字改不了值 —— 之前这些场景全停在「直接压缩」上，
   // 十几张图一模一样。一律用 selectValue 设值；页签是 IconTabs，用 clickIconTab 点
   { id: "export", kind: "export", label: "mml-export", query: "uuid=inst-1", commands: base() },
