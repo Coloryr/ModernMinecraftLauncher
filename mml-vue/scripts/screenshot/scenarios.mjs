@@ -16,6 +16,8 @@ import {
   cloudCommands, cloudStatus, cloudConfig,
   openlistCommands, openlistNodes, statsReportPlaytime,
   crashAnalysis, crashReportLogs,
+  configFiles, snbtSample,
+  jsSample,
 } from "./data.mjs";
 
 function base(extra = {}, view = {}) {
@@ -1866,6 +1868,7 @@ export const scenarios = [
       { eval: clickText("查看日志证据", ".analysis-card"), after: 500 },
       { eval: "(() => { const c = document.querySelector('.analysis-card'); if (!c) return false; c.scrollTop = c.scrollHeight; return true; })()", after: 200 },
       { assert: "Boolean(document.querySelector('.analysis-evidence'))", label: "日志证据与异常链展开" },
+      { assert: "[...document.querySelectorAll('.analysis-card .analysis-pre')].every((el) => el.scrollHeight <= el.clientHeight + 1)", label: "证据文本框不再内部滚动" },
     ],
   },
   {
@@ -2149,6 +2152,37 @@ export const scenarios = [
     query: "uuid=inst-1",
     commands: base(),
     actions: [{ eval: clickText("options.txt"), after: 700 }],
+  },
+  {
+    id: "config-snbt",
+    kind: "config",
+    label: "mml-config-inst-1",
+    query: "uuid=inst-1",
+    commands: base({
+      config_get_files: [...configFiles, { name: "example.snbt", fileType: "snbt" }],
+      config_get_file: { text: snbtSample, sha1: "snbt-sample" },
+    }),
+    actions: [
+      { eval: clickText("example.snbt"), after: 900 },
+      { assert: "(() => { const spans = [...document.querySelectorAll('.monaco-editor .view-lines span[class*=\"mtk\"]')]; const tones = new Set(spans.map((el) => el.className)); return tones.size >= 4; })()", label: "SNBT 着色出现多种 token 样式" },
+    ],
+    // 有了 SNBT 着色器后，注释 / 键 / 字符串 / 数字 / 布尔会落到不同的 token 样式
+    // （这里只数样式种数，具体配色由 vs / vs-dark 主题决定）。
+  },
+
+  {
+    id: "config-js",
+    kind: "config",
+    label: "mml-config-inst-1",
+    query: "uuid=inst-1",
+    commands: base({
+      config_get_files: [...configFiles, { name: "example.js", fileType: "javascript" }],
+      config_get_file: { text: jsSample, sha1: "js-sample" },
+    }),
+    actions: [
+      { eval: clickText("example.js"), after: 900 },
+      { assert: "(() => { const tones = new Set([...document.querySelectorAll('.monaco-editor .view-lines span[class*=\"mtk\"]')].map((el) => el.className)); return tones.size >= 5; })()", label: "JS 着色出现多种 token 样式" },
+    ],
   },
   {
     id: "config-tree",

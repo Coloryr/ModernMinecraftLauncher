@@ -386,6 +386,8 @@ const OVERRIDE = {
   "log-analysis-evidence": "游戏日志 · 崩溃分析 · 日志证据",
   "log-analysis-others": "游戏日志 · 崩溃分析 · 其它发现",
   "log-analysis-resized": "游戏日志 · 崩溃分析 · 拖动调整分区",
+  "config-snbt": "配置文件 · SNBT 语法高亮",
+  "config-js": "配置文件 · JavaScript 语法高亮",
   "config-folder-context": "配置文件 · 文件夹右键菜单",
   "stats-single-day": "统计 · 单日",
   "block-skin-add": "方块与物品 · 添加皮肤",

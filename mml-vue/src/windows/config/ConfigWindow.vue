@@ -54,7 +54,7 @@ const emit = defineEmits<{ (e: "close"): void }>();
 const TEXT_TYPES = ["json", "json5", "toml", "yaml", "properties", "xml", "javascript", "snbt", "text"];
 
 /**
- * Monaco 语言映射；TOML 使用本地着色器，SNBT 借用 JavaScript 着色以避开 JSON 校验
+ * Monaco 语言映射；TOML / SNBT 使用本地注册的 Monarch 着色器
  */
 const LANG_OF_TYPE: Record<string, string> = {
   json: "json",
@@ -64,7 +64,7 @@ const LANG_OF_TYPE: Record<string, string> = {
   properties: "ini",
   xml: "xml",
   javascript: "javascript",
-  snbt: "javascript",
+  snbt: "snbt",
   text: "plaintext",
 };
 

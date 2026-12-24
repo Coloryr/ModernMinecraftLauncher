@@ -313,8 +313,7 @@ function keyedLines(lines: string[]) {
 .analysis-pre {
   margin: 6px 0 0;
   padding: 8px 10px;
-  max-height: 160px;
-  overflow: auto;
+  /* 文本框不自己滚动：长证据交给整个分析区滚，避免框里再套一条滚动条 */
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg-modal);
