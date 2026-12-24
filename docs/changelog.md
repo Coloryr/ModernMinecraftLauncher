@@ -39,6 +39,10 @@
 - 修复同时启用普通背景图与地形背景图时的来源冲突，统一由「背景来源」控制显示。
 - 修复年度总结里没有自定义图标的实例全部显示成普通草方块的问题，现与实例列表共用同一套加载器占位图（NeoForge / Forge / Fabric / 自定义等），非正方形像素画保持原比例居中。
 
+- 修复启用 ColorASM 的 Fabric 实例在 26.2 / 26.4 启动时因 `NoClassDefFoundError: ColoryrGlfw`
+  或 `ColoryrVulkanCursor` 崩溃：Fabric 的隔离类加载器不让游戏类直接加载内嵌 agent，内嵌 ColorASM
+  1.4.8 改为经 JDK 类型转发钩子调用，不再从游戏类引用 agent 类。
+
 ## 0.1.16
 
 ### 改进
