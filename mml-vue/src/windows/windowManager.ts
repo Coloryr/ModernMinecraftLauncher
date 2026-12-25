@@ -885,10 +885,23 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
   if (kind === "lobby" && isTauri()) {
     if (lobbyOpening.value) return;
     lobbyOpening.value = true;
-    try { await prepareLobby(); }
-    catch (error) { showError(tErr(error)); return; }
+    try { await openWindowNow(kind, params); }
     finally { lobbyOpening.value = false; }
+    return;
   }
+  await openWindowNow(kind, params);
+}
+
+/**
+ * 打开窗口的主体
+ *
+ * 大厅的账户验证不在这里等：开窗后由 LobbyWindow 显示「正在验证」并调用 prepareLobby，
+ * 点一下马上有反应。防重由 openWindow 包住到开窗请求结束。
+ *
+ * - `kind`: 目标窗口
+ * - `params`: 见 [`WindowOpenParams`]，各字段按目标窗口需要填
+ */
+async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
   // 单窗口模式（浏览器 / Tauri 一致）：应用内页面切换。
   // 窗口族是"一个实例一个"：实例是它的窗口身份（后端按它派生 uuid 与标签），
   // 没有实例就开不出正确的窗口，两种模式都直接作罢
@@ -956,13 +969,15 @@ export async function openWindow(kind: WindowKind, params?: WindowOpenParams) {
     // 统一走 Rust 窗口管理器：创建 / 聚焦在 src-tauri 的 windows/lifecycle 处理。
     // open_window 是 async 命令，不在 Windows 主线程创建窗口，避免冻结。
     // 命令失败（例如窗口创建被拒）时回退到官方 JS API。
-    commands.windows
+    const opening = commands.windows
       .openWindow(kind, instanceArgOf(kind, params), query)
       .catch((e) => {
         if (kind === "lobby") { releaseLobby(); showError(tErr(e)); return; }
         console.error("[windowManager] Rust 打开窗口失败，回退 JS API", kind, e);
         createViaJs(kind, params);
       });
+    // 大厅等开窗请求结束再放行下一次点击，连点不会并发建同标签窗口
+    if (kind === "lobby") await opening;
     return;
   }
 

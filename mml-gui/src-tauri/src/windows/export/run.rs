@@ -21,7 +21,7 @@ use tauri::AppHandle;
 use crate::dtos::export_dto::{ExportConfigDto, ExportProgressDto};
 
 use super::list::{EXPORT_RUNNING, emit_export_progress, online_of};
-use crate::windows::instance_snapshot;
+use crate::windows_manager::instance_snapshot;
 
 /// 当前导出任务的取消令牌；置位后写文件的循环会在下一条收手
 static EXPORT_CANCEL: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
@@ -184,7 +184,7 @@ pub async fn export_run(
     // 导出期间这些实例都算被占用：整个过程都在读它们的模组与配置，删到一半会读到空目录
     let tasks = uuids
         .iter()
-        .map(|item| crate::windows::instance_task::begin(item))
+        .map(|item| crate::windows_manager::instance_task::begin(item))
         .collect::<Result<Vec<_>, _>>()?;
     let games = uuids
         .iter()
@@ -302,7 +302,7 @@ pub async fn export_run(
             .map_err(|e| e.to_string())
             .and_then(|result| result)
         } else {
-            crate::windows::export_file::write_async(
+            crate::windows_manager::export_file::write_async(
                 std::path::Path::new(&save_file),
                 |file| async move {
                     let mut arg = arg;
@@ -397,8 +397,21 @@ pub async fn export_cancel() -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/windows_export_run_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_permit_releases_after_error() {
+        let busy = AtomicBool::new(false);
+        let failed = || -> Result<(), String> {
+            let _permit = ExportPermit::acquire(&busy)?;
+            assert!(ExportPermit::acquire(&busy).is_err());
+            Err("invalid path".to_string())
+        };
+        assert!(failed().is_err());
+        assert!(ExportPermit::acquire(&busy).is_ok());
+    }
+}
 
 impl IBaseArchiveGui for ExportProgressGui {
     /// 开始打包：发一条 `running` 且进度归零的事件

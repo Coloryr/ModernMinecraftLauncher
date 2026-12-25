@@ -11,7 +11,16 @@ use uuid::Uuid;
 use crate::log_text::NotifyText;
 // 带命令的子模块必须 `pub(crate)`：生成的 `tauri_commands!` 从 crate 根引用它们
 pub(crate) mod cloud;
-pub(crate) mod create;
+pub(crate) mod create {
+    //! 添加实例窗口的"新建 / 导入"：文件夹预览、压缩包探测、按文件夹 / 压缩包 / 网址导入
+    //!
+    //! 从 `add/mod.rs` 拆出来的。三个导入入口最后都汇到内核的安装流程，任务登记在共享的
+    //! `modpack_task` 注册表里。命令带分组标记，值填原始组名 add，把组键钉回 `add`，
+    //! 见 AGENTS.md §4。
+
+    pub(crate) mod import;
+    pub(crate) mod prepare;
+}
 pub(crate) mod loader;
 pub(crate) mod model;
 

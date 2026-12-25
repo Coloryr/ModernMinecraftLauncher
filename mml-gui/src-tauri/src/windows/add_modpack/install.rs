@@ -16,7 +16,7 @@ use crate::dtos::add_modpack_dto::ModPackStatusDto;
 use crate::err_keys;
 use crate::windows::add::instance_gui;
 use crate::windows::add_resource::SourceInfo;
-use crate::windows::modpack_task::{
+use crate::windows_manager::modpack_task::{
     DOWNLOAD_NOW, RegisteredTask, build_status, emit_add_modpack_status, finish_task, register_task,
 };
 
@@ -47,7 +47,7 @@ pub async fn add_modpack_install(
     group: Option<String>,
 ) -> Result<(), String> {
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
 
     let source_type = ModPackType::from_string(&source);
     if !matches!(source_type, ModPackType::CurseForge | ModPackType::Modrinth) {

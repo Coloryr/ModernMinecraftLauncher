@@ -15,7 +15,7 @@ use crate::dtos::{
     InstanceArgsDto, InstanceInfoDto, InstancePatch, ServerPackSourceTestDto, ServerPackSourcesDto,
 };
 use crate::err_keys;
-use crate::windows;
+use crate::windows_manager;
 
 use super::group::{ensure_idle, uuid_short};
 use super::{RENDERER_KEY, renderer_of};
@@ -80,6 +80,7 @@ pub fn main_create_instance(
         // 还没登记进内核，没有任务能占着它
         busy: false,
         preparing: None,
+        block_icon: false,
     };
     let store = model(&window)?;
     let mut store = store.lock().unwrap();
@@ -211,7 +212,7 @@ pub fn main_update_instance(
         // 分组切换走 mml-game 的分组表，追加到目标组末尾并发事件
         if let Some(v) = patch.group.clone() {
             // 前端传的是分组 uuid；空 / 非法 = 默认分组
-            mml_game::move_group(vec![id], windows::parse_group_id(v));
+            mml_game::move_group(vec![id], windows_manager::parse_group_id(v));
         }
         let mut obj = instance.write().unwrap();
         if let Some(v) = &patch.version {

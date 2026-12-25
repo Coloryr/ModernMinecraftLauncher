@@ -11,15 +11,15 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::dtos::CustomHomeInfoDto;
 use crate::log_text::LogText;
-use crate::windows::theme::{self, ThemeKind};
-use crate::windows::web_assets::replace_atomic;
+use crate::windows_manager::theme::{self, ThemeKind};
+use crate::windows_manager::web_assets::replace_atomic;
 
 use super::{current_info, zip_path};
 
-pub(crate) use crate::windows::theme::{CSS_FILE, INDEX_FILE, SCRIPT_FILE};
+pub(crate) use crate::windows_manager::theme::{CSS_FILE, INDEX_FILE, SCRIPT_FILE};
 
 /// 本窗口的整包句柄类型：读取与索引都在 `WebArchive`，这里只按旧名引用
-pub(crate) use crate::windows::web_assets::WebArchive as HomeArchive;
+pub(crate) use crate::windows_manager::web_assets::WebArchive as HomeArchive;
 
 /// 进程内常驻的包句柄；`None` 表示没导入过
 pub(super) static HANDLE: OnceLock<Mutex<Option<Arc<HomeArchive>>>> = OnceLock::new();

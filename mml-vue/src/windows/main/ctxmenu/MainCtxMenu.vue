@@ -74,6 +74,9 @@ const items = computed<RowMenuItem[]>(() => {
       { id: "viewLog", label: t("actions.viewLog") },
       { id: "openFolder", label: t("actions.openFolder") },
       { id: "changeIcon", label: t("actions.changeIcon"), separated: true },
+      ...(menu.instance?.blockIcon
+        ? [{ id: "clearBlockIcon", label: t("actions.blockIconClear") }]
+        : []),
       { id: "rename", label: t("actions.rename") },
       { id: "moveGroup", label: t("multi.moveGroup"), disabled: !canChangeGroup.value },
       { id: "export", label: t("actions.export"), separated: true },

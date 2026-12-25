@@ -35,7 +35,7 @@ use tauri::{AppHandle, Emitter};
 use crate::dtos::CustomHomeInfoDto;
 use crate::err_keys;
 use crate::listens;
-use crate::windows::theme::{self, ThemeInfo, ThemeKind};
+use crate::windows_manager::theme::{self, ThemeInfo, ThemeKind};
 
 mod archive;
 mod protocol;

@@ -1,14 +1,14 @@
 // 截图视口：窗口类场景按后端注册表里的最小尺寸出图，控件预览页仍用自己声明的 size。
 //
 // 窗口最小（也是没有历史几何时的默认）尺寸的唯一来源是 mml-gui 的
-// windows/common/registry/spec.rs 里的 WINDOWS_INFO；这里在运行时读那份源码解析，
+// windows_manager/registry/spec.rs 里的 WINDOWS_INFO；这里在运行时读那份源码解析，
 // 改了 Rust 不用再同步截图脚本里的一张表，也不会两边对不上。
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SPEC_PATH = resolve(HERE, "../../../mml-gui/src-tauri/src/windows/common/registry/spec.rs");
+const SPEC_PATH = resolve(HERE, "../../../mml-gui/src-tauri/src/windows_manager/registry/spec.rs");
 
 /**
  * 取 spec.rs 里 `const NAME: f64 = 1.0;` 形式的尺寸常量

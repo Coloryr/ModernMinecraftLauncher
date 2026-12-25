@@ -320,6 +320,39 @@ pub fn settings_cloud_add_server(
     Ok(added)
 }
 
+/// 修改一台云服务器的显示名。
+///
+/// - `app`: 应用句柄，改名后广播列表变更
+/// - `id`: 服务器 id
+/// - `name`: 新的显示名，会去掉首尾空白
+///
+/// # 返回值
+///
+/// 改名后的服务器；名称为空返回 `err.cloudNameEmpty`，id 不存在返回 `err.cloudNoServer`。
+#[gui_macros::ipc_group("settings")]
+#[gui_macros::command]
+pub fn settings_cloud_rename_server(
+    app: AppHandle,
+    id: String,
+    name: String,
+) -> Result<CloudServerDto, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("err.cloudNameEmpty".into());
+    }
+    let id = Uuid::parse_str(&id).map_err(|_| err_keys::UUID.to_string())?;
+    let mut renamed = None;
+    cloud::update(|value| {
+        if let Some(server) = value.servers.iter_mut().find(|server| server.id == id) {
+            server.name = name.to_string();
+            renamed = Some(server_dto(server));
+        }
+    });
+    let renamed = renamed.ok_or_else(|| "err.cloudNoServer".to_string())?;
+    emit_cloud_server_change(&app);
+    Ok(renamed)
+}
+
 /// 删除一台云服务器，并清掉指向它的实例绑定。
 ///
 /// - `app`: 应用句柄，删除后广播列表变更

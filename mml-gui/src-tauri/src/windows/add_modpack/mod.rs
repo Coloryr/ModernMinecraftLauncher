@@ -19,8 +19,11 @@ use tokio::sync::RwLock as AsyncRwLock;
 use tokio_util::sync::CancellationToken;
 
 // 带命令的子模块必须 `pub(crate)`：生成的 `tauri_commands!` 从 crate 根引用它们
+// 查询类命令：项目列表 / 详情 / 文件列表；列表页把项目与文件写进 CURSEFOGRE_* / MODRINTH_* 缓存
+pub(crate) mod detail;
 pub(crate) mod install;
-pub(crate) mod list;
+mod installed;
+pub(crate) mod search;
 
 /// 下载整合包窗口上次选的下载源
 ///

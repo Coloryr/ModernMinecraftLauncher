@@ -6,7 +6,7 @@
 //! 其余窗口只有应用菜单。Windows / Linux 不设原生菜单，窗口操作都在各自标题栏上，
 //! [`sync`] 与 [`on_event`] 直接返回。
 //!
-//! 点击菜单项时把动作 id 发给当前窗口，见 `windows::emit_menu_action`；前端按 id 分发。
+//! 点击菜单项时把动作 id 发给当前窗口，见 `windows_manager::emit_menu_action`；前端按 id 分发。
 
 use std::sync::Mutex;
 
@@ -16,7 +16,7 @@ use tauri::{AppHandle, Manager, Wry};
 
 use crate::gui_config;
 use crate::log_text::LogText;
-use crate::windows::family_of_label;
+use crate::windows_manager::family_of_label;
 
 /// 应用名，同时是第一个（应用）菜单的标题
 const APP_NAME: &str = "M²L";
@@ -367,7 +367,7 @@ pub(crate) fn on_event(app: &AppHandle, id: &str) {
         };
         // 菜单项都是主窗口的（应用菜单的「关于」也从主窗口分发），统一送给主窗口；
         // 主窗口已经关掉时退回当前焦点窗口，交给它自己忽略
-        let label = if let Some(main) = app.get_webview_window(crate::windows::main_window_label()) {
+        let label = if let Some(main) = app.get_webview_window(crate::windows_manager::main_window_label()) {
             main.label().to_string()
         } else if let Some(window) = app
             .webview_windows()
@@ -378,6 +378,6 @@ pub(crate) fn on_event(app: &AppHandle, id: &str) {
         } else {
             return;
         };
-        crate::windows::emit_menu_action(app, &label, action);
+        crate::windows_manager::emit_menu_action(app, &label, action);
     }
 }

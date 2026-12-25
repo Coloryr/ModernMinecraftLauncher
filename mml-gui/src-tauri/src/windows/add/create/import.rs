@@ -12,7 +12,7 @@ use mml_names::names;
 use mml_game::launcher::instance_setting_obj::InstanceSettingObj;
 
 use crate::windows::add_resource::SourceInfo;
-use crate::windows::modpack_task::{LOCAL_PACK_PID, RegisteredTask, finish_task, register_task};
+use crate::windows_manager::modpack_task::{LOCAL_PACK_PID, RegisteredTask, finish_task, register_task};
 use uuid::Uuid;
 
 use super::prepare::{PreparedTask, is_modpack, pack_file_stem, prepare};
@@ -50,7 +50,7 @@ pub async fn add_import_folder(
         token,
     } = prepare(&window)?;
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
     // 用户填了名字就先挡一次：空名照旧交给内核按目录 / 包名定
     let name = name.filter(|item| !item.trim().is_empty());
     if let Some(name) = &name {
@@ -115,7 +115,7 @@ fn copy_shared_data(root: &str) {
 /// 导入整合包压缩包为实例
 ///
 /// CurseForge / Modrinth 两种是**真整合包**：登记成「下载整合包」那套安装任务，
-/// 任务表与进度事件见 [`crate::windows::modpack_task`]；于是标题栏的整合包指示器、
+/// 任务表与进度事件见 [`crate::windows_manager::modpack_task`]；于是标题栏的整合包指示器、
 /// 进度弹窗、取消、装完刷新并选中新实例全部复用同一条路径，
 /// 与在线安装的差别只剩"包从哪来"，所以它没有项目 ID，用占位 pid。
 /// 其余类型即 MMC / HMCL / 直接解压等行为不变：进度发到本窗口的进度弹窗。
@@ -150,7 +150,7 @@ pub async fn add_import_archive(
         token,
     } = prepare(&window)?;
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
     let pack = parse_pack_type(&pack_type)?;
     let gui = instance_gui(&window, "add");
     let name = name.filter(|item| !item.trim().is_empty());
@@ -251,7 +251,7 @@ pub async fn add_import_url(
         token,
     } = prepare(&window)?;
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
     let gui = instance_gui(&window, "add");
     let progress = pack_gui(&window);
     let name = name.filter(|item| !item.trim().is_empty());
@@ -315,7 +315,7 @@ pub async fn add_create_new(
         token: _token,
     } = prepare(&window)?;
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
     let loader = parse_loader(&loader)?;
     let obj = InstanceSettingObj {
         uuid: Uuid::new_v4(),
@@ -372,7 +372,7 @@ pub async fn add_import_server_pack(
         token,
     } = prepare(&window)?;
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = crate::windows::parse_group_id(group);
+    let group = crate::windows_manager::parse_group_id(group);
     let gui = instance_gui(&window, "add");
     let name = name.filter(|item| !item.trim().is_empty());
     if let Some(name) = &name {

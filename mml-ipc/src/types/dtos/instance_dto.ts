@@ -25,6 +25,7 @@ export type InstanceInfoDto = {
   order: number,
   busy: boolean,
   preparing: string | null,
+  blockIcon: boolean,
 };
 
 export type GroupDto = {

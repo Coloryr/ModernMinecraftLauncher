@@ -29,7 +29,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::dtos::{CustomCssItemDto, CustomUiCssDto, CustomUiInfoDto, CustomUiPageDto};
 use crate::listens;
-use crate::windows::theme::{self, ThemeInfo, ThemeKind};
+use crate::windows_manager::theme::{self, ThemeInfo, ThemeKind};
 
 mod protocol;
 mod store;
@@ -47,7 +47,7 @@ pub(crate) const PAGES_DIR: &str = "pages";
 pub(crate) const PAGE_FILE: &str = "page.zip";
 
 // 入口文件名只有一份来源：主题模块的入口签名，三种包共用
-pub(crate) use crate::windows::theme::{CSS_FILE, INDEX_FILE, SCRIPT_FILE};
+pub(crate) use crate::windows_manager::theme::{CSS_FILE, INDEX_FILE, SCRIPT_FILE};
 
 /// `custom_ui/` 在运行目录下的绝对路径
 pub(crate) fn dir() -> PathBuf {

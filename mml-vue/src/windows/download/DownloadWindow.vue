@@ -476,6 +476,12 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <!-- 单窗口模式的悬浮弹窗没有标题栏关闭键，BaseModal 也不再画右上角 ×；
+         停止后会主动保留窗口看状态，所以必须留一个能退回页面的关闭键 -->
+    <div v-if="!multiWindow" class="modal-actions shrink-0">
+      <BaseButton @click="requestClose">{{ t("actions.close") }}</BaseButton>
+    </div>
+
     <!-- 停止下载确认 -->
     <BaseModal v-if="confirmStop" :title="t('winDownload.stopTitle')" :closable="false" @close="confirmStop = false">
       <p class="delete-tip">{{ t("winDownload.stopConfirm") }}</p>

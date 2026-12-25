@@ -7,7 +7,7 @@
 use tauri::UriSchemeResponder;
 use tauri::http::Request;
 
-use crate::windows::web_assets::{
+use crate::windows_manager::web_assets::{
     BRIDGE_JS, BRIDGE_PATH, BRIDGE_TAG, inject_bridge, mime_of, resolve_entry, send_not_found,
     send_ok,
 };

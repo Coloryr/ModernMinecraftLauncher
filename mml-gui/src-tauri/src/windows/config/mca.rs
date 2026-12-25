@@ -13,7 +13,7 @@ use mml_sys::path_helper;
 use crate::dtos::{ChunkFindDto, FileItemType, McaChunkDto};
 use crate::err_keys;
 
-use crate::windows::{instance_snapshot, nbt_session};
+use crate::windows_manager::{instance_snapshot, nbt_session};
 
 use super::source::{get_file_type, resolve_source, resolve_under};
 

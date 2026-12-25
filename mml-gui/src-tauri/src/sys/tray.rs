@@ -2,7 +2,7 @@
 //! （给运行中的游戏计时、随时从托盘唤回界面），托盘是后台唯一的退出入口。
 //!
 //! 没有实例在跑时既没有托盘，关窗就是退出启动器：后台没有要干的事，也不该留下
-//! 一个唤不回来的幽灵进程，见 windows::lifecycle::on_window_event 的关闭处理与
+//! 一个唤不回来的幽灵进程，见 windows_manager::lifecycle::on_window_event 的关闭处理与
 //! lib.rs 的 ExitRequested。最小化只是把窗口收进任务栏，不是"退到后台"，不建托盘。
 //!
 //! 托盘跟着运行态走：实例真正启动时 sync 把它建出来，最后一个实例退出时收掉；
@@ -172,7 +172,7 @@ fn create(app: &AppHandle) -> Result<(), String> {
         // 左键用来唤出界面，菜单走右键，与 Windows 上的习惯一致
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            MENU_SHOW => crate::windows::summon_main_window(app),
+            MENU_SHOW => crate::windows_manager::summon_main_window(app),
             MENU_QUIT => quit(app),
             _ => {}
         })
@@ -183,7 +183,7 @@ fn create(app: &AppHandle) -> Result<(), String> {
                 ..
             } = event
             {
-                crate::windows::summon_main_window(tray.app_handle());
+                crate::windows_manager::summon_main_window(tray.app_handle());
             }
         });
     // 图标跟窗口一致：客户端设置里换过就用那一张，否则用打包时内嵌的
@@ -245,7 +245,7 @@ fn quit(app: &AppHandle) {
         return;
     }
     // 旧数据升级写到一半退出，下次会重新导一遍；直接挡住
-    if crate::windows::upgrade::running() {
+    if crate::windows_manager::upgrade::running() {
         return;
     }
     if QUITTING.swap(true, Ordering::SeqCst) {

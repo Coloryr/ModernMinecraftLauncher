@@ -42,6 +42,7 @@ pub mod coloryrapi;
 pub mod curseforge_api;
 pub mod fabric_api;
 pub mod foojay_api;
+pub mod github;
 mod html_scan;
 pub mod input_file;
 pub mod liteloader_api;

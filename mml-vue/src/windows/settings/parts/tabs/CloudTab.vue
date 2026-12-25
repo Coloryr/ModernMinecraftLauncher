@@ -33,6 +33,8 @@ const addOpen = ref(false);
 const kind = ref<Kind>("mml");
 const busy = ref(false);
 const removing = ref<CloudServerDto | null>(null);
+const renaming = ref<CloudServerDto | null>(null);
+const renameName = ref("");
 
 // MML：名称可选，key 是 mmlcloud:// 连接链接
 const mmlName = ref("");
@@ -147,6 +149,8 @@ useModalKeys((e) => {
     closeAdd();
   } else if (removing.value) {
     removing.value = null;
+  } else if (renaming.value) {
+    renaming.value = null;
   } else if (login.value) {
     stopLogin();
   }
@@ -268,6 +272,34 @@ async function remove() {
   }
 }
 
+/** 打开重命名弹窗，填入当前名字 */
+function openRename(server: CloudServerDto) {
+  renameName.value = server.name;
+  renaming.value = server;
+}
+
+/** 空名与没改动都不提交 */
+const canRename = computed(() => {
+  const name = renameName.value.trim();
+  return !!name && name !== renaming.value?.name;
+});
+
+async function rename() {
+  const server = renaming.value;
+  if (!server || !canRename.value || busy.value) return;
+  busy.value = true;
+  try {
+    await commands.settings.cloudRenameServer(server.id, renameName.value.trim());
+    renaming.value = null;
+    await load();
+    showToast(t("winSettings.cloudRenamed"));
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    busy.value = false;
+  }
+}
+
 /** 类型图标：MML 云同步 / OpenList / OneDrive */
 function kindIcon(value: string): GlyphName {
   return value === "openlist" ? "folder" : value === "onedrive" ? "cloud" : "server";
@@ -352,6 +384,10 @@ onUnmounted(stopLogin);
           @click="openFileSource(server)">
           <GlyphIcon name="folder" :size="15" />
         </button>
+        <button class="ui-btn-icon" :disabled="busy" v-tip="t('winSettings.cloudRename')"
+          :aria-label="t('winSettings.cloudRename')" @click="openRename(server)">
+          <GlyphIcon name="pencil" :size="15" />
+        </button>
         <button class="ui-btn-icon" :disabled="busy" v-tip="t('winSettings.cloudRemove')"
           :aria-label="t('winSettings.cloudRemove')" @click="removing = server">
           <GlyphIcon name="trash" :size="15" />
@@ -435,6 +471,21 @@ onUnmounted(stopLogin);
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="removing = null">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="danger" :disabled="busy" @click="remove">{{ t("winSettings.cloudRemove") }}</BaseButton>
+    </div>
+  </BaseModal>
+
+  <BaseModal v-if="renaming" :title="t('winSettings.cloudRenameTitle')" :close-disabled="busy"
+    @close="renaming = null">
+    <div class="flex flex-col gap-2">
+      <label class="field-label" for="cloud-rename">{{ t("winSettings.cloudName") }}</label>
+      <input id="cloud-rename" v-model="renameName" class="field-input" :disabled="busy" maxlength="40"
+        :placeholder="t('winSettings.cloudNamePlaceholder')" @keydown.enter="rename" />
+    </div>
+    <div class="modal-actions">
+      <BaseButton :disabled="busy" @click="renaming = null">{{ t("actions.cancel") }}</BaseButton>
+      <BaseButton variant="primary" :disabled="busy || !canRename" @click="rename">
+        {{ t("winSettings.save") }}
+      </BaseButton>
     </div>
   </BaseModal>
 </template>

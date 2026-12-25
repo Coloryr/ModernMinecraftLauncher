@@ -55,6 +55,7 @@ export type InstMenuAction =
   | "openFolder"
   | "viewLog"
   | "changeIcon"
+  | "clearBlockIcon"
   | "export"
   | "serverInstance"
   | "cloudSave"

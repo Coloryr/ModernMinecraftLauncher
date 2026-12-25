@@ -5407,8 +5407,6 @@ dependencies = [
 [[package]]
 name = "sdl3-src"
 version = "3.4.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cbd7913d7516da9b6b06701ef3b0b6f0aaba998d3ab8845c87cddd649ba30bd"
 
 [[package]]
 name = "sdl3-sys"
@@ -8428,7 +8426,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-
-[[patch.unused]]
-name = "sdl3-src"
-version = "3.4.20"

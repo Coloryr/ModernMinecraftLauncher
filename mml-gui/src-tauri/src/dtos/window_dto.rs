@@ -41,7 +41,7 @@ pub struct MenuActionEvent {
     pub action: String,
 }
 
-/// 拖入文件的真实路径，由 DOM 拖放的"路径桥"上报，见 [`crate::windows::file_drop`]
+/// 拖入文件的真实路径，由 DOM 拖放的"路径桥"上报，见 [`crate::windows_manager::file_drop`]
 ///
 /// DOM 的 `drop` 事件里 `File` 对象**没有路径**，这是浏览器的安全设计，所以文件拖入由注入
 /// 脚本把 `File` 对象交给原生、原生取出路径后发这条事件；文本 / 链接那类不走它。

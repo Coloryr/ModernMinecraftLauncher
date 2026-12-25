@@ -281,7 +281,7 @@ pub async fn resource_cloud_new_instance(
         .ok_or_else(|| "err.cloudNoServer".to_string())?;
     let remote = Uuid::parse_str(&uuid).map_err(|_| err_keys::UUID.to_string())?;
     // 建云端实例要现读实例目录再传身份文件：运行中的实例先拦住，别传到一半被游戏占住
-    let _task = crate::windows::instance_task::begin(&uuid)?;
+    let _task = crate::windows_manager::instance_task::begin(&uuid)?;
     if mml_game::is_running(&remote) {
         return Err(err_keys::INSTANCE_RUNNING.to_string());
     }

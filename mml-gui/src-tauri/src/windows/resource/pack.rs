@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 use crate::dtos::{ModPackUpdateDto, ServerPackModDto};
 use crate::err_keys;
 use crate::windows::add_resource::SourceInfo;
-use crate::windows::modpack_task::{RegisteredTask, finish_task, register_task};
+use crate::windows_manager::modpack_task::{RegisteredTask, finish_task, register_task};
 
 use super::parse_instance;
 use super::update::{LatestFile, newest_curseforge, newest_modrinth};

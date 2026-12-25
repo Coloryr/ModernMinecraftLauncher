@@ -1568,7 +1568,7 @@ export const api = {
   /**
    * 用系统默认程序打开启动器自身的日志（运行目录根的 `logs.log`）
    *
-   * 和实例日志不是一回事：这份是启动器自己的记录，见 `windows/common/shell/launcher_log.rs`
+   * 和实例日志不是一回事：这份是启动器自己的记录，见 `windows_manager/shell/launcher_log.rs`
    */
   async openLauncherLog(): Promise<void> {
     return commands.windows.openLauncherLog();
@@ -2732,6 +2732,15 @@ export function blockRenderCancel(): Promise<boolean> {
  */
 export function blockSetIcon(uuid: string, id: string, face = ""): Promise<boolean> {
   return commands.block.setIcon(uuid, id, face);
+}
+
+/**
+ * 移除实例的方块图标设置，图标回到上传图片 / 默认占位
+ *
+ * - `uuid`: 实例 uuid
+ */
+export function blockClearIcon(uuid: string): Promise<void> {
+  return commands.block.clearIcon(uuid);
 }
 
 /**

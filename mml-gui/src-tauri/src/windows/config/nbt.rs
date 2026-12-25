@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::dtos::{ConfigNbtDto, NbtEditDto, NbtKindDto, NbtNodeDto};
 use crate::err_keys;
 
-use crate::windows::{instance_snapshot, nbt_session};
+use crate::windows_manager::{instance_snapshot, nbt_session};
 
 use super::nbt_edit::{MAX_ARRAY_EDIT, apply_nbt_edits};
 use super::source::{check_size, resolve_source};

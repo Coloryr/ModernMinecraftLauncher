@@ -84,7 +84,7 @@ pub struct GameModGroupObj {
     /// 该组的模组 **SHA1** 列表
     ///
     /// 用内容哈希而不是文件名 / uuid：启用 / 禁用只改文件名，SHA1 不变，
-    /// 详见 `windows/resource/groups/mod.rs` 的说明。
+    /// 详见 `windows/resource/mod.rs` 里 `groups` 的模块说明。
     #[serde(rename = "Mods")]
     pub mods: HashSet<String>,
 }
@@ -283,7 +283,7 @@ pub fn block_face(instance: &InstanceSettingObj) -> Option<String> {
     load(instance).block_face
 }
 
-/// 清掉方块 ID，上传自定义图标图片时调用
+/// 清掉方块 ID，上传自定义图标图片或移除方块图标设置时调用
 ///
 /// - `instance`: 实例配置，用它定位文件
 pub fn clear_block(instance: &InstanceSettingObj) {

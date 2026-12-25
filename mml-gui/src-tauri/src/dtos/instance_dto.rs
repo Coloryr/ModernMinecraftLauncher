@@ -58,6 +58,9 @@ pub struct InstanceInfoDto {
     /// 文件补全阶段：`check` 检查中、`download` 下载中；`None` 表示没在补全
     #[serde(default)]
     pub preparing: Option<String>,
+    /// 是否用方块设置作实例图标；主窗口据此显示「移除方块图标」入口
+    #[serde(default)]
+    pub block_icon: bool,
 }
 
 /// 分组条目

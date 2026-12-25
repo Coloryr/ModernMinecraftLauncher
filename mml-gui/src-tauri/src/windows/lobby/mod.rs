@@ -31,9 +31,9 @@ use tauri::AppHandle;
 /// 释放本次账户锁并返回错误
 #[gui_macros::command]
 pub async fn lobby_prepare(app: AppHandle) -> Result<LobbyViewDto, String> {
-    let id = crate::windows::registry::uuid_for_kind("lobby").unwrap();
+    let id = crate::windows_manager::registry::uuid_for_kind("lobby").unwrap();
     let model =
-        crate::windows::lifecycle::window_model_or_insert(&id, || LobbyModel::new(app.clone()))
+        crate::windows_manager::lifecycle::window_model_or_insert(&id, || LobbyModel::new(app.clone()))
             .ok_or(err_keys::MODEL_MISSING)?;
     let _operation = model.gate.lock().await;
     if model.cancel.is_cancelled() {
@@ -561,7 +561,7 @@ pub async fn lobby_launch_game(app: AppHandle, uuid: String) -> Result<(), Strin
 /// 联机进行中不释放，页面切回时接回同一个会话。
 #[gui_macros::command]
 pub fn lobby_close() {
-    let _ = crate::windows::lifecycle::drop_model_for_kind("lobby");
+    let _ = crate::windows_manager::lifecycle::drop_model_for_kind("lobby");
 }
 
 /// 后台联机会话：大厅窗口关着、房间还在时给主窗口标题栏显示状态按钮
@@ -574,7 +574,7 @@ pub fn lobby_close() {
 #[gui_macros::command]
 pub async fn lobby_background() -> Option<LobbyBackgroundDto> {
     let model = model::get().ok()?;
-    if crate::windows::lifecycle::app_has_window("mml-lobby") {
+    if crate::windows_manager::lifecycle::app_has_window("mml-lobby") {
         return None;
     }
     if model.session.lock().unwrap().is_none() {

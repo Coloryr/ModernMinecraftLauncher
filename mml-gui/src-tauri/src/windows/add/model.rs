@@ -23,8 +23,8 @@ use tokio_util::sync::CancellationToken;
 use crate::dtos::{NameConflictDto, PackProgressDto};
 use crate::err_keys;
 use crate::listens;
-use crate::windows;
-use crate::windows::modpack_task::pack_state_id;
+use crate::windows_manager;
+use crate::windows_manager::modpack_task::pack_state_id;
 
 /// 添加实例窗口模型：只存取消令牌 / 关闭保护这些运行态，不落盘
 pub(crate) struct AddWindowModel {
@@ -104,7 +104,7 @@ impl AddWindowModel {
 ///
 /// 该窗口的模型；缺失时返回 `err.modelMissing`
 pub(super) fn model(_window: &WebviewWindow) -> Result<Arc<Mutex<AddWindowModel>>, String> {
-    windows::model_for_kind("add").ok_or_else(|| err_keys::MODEL_MISSING.to_string())
+    windows_manager::model_for_kind("add").ok_or_else(|| err_keys::MODEL_MISSING.to_string())
 }
 
 /// 重名确认对话框事件 id 自增

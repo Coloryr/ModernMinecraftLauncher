@@ -16,7 +16,15 @@ pub(crate) mod launch;
 pub(crate) mod launch_gate;
 pub(crate) mod prepare;
 pub(crate) mod proxy;
-pub(crate) mod query;
+pub(crate) mod query {
+    //! 主窗口的查询类命令：实例 / 分组 / 参数 / Java / 内存 / 版本 / 新闻 / MOTD
+    //!
+    //! 从 `main/mod.rs` 拆出来的。命令带分组标记，值填原始组名 main，把组键钉回
+    //! `main` —— 否则组键会跟着文件名变成 `query`，前端 `commands.main.*` 全断，见 AGENTS.md §4。
+
+    pub(crate) mod instance;
+    pub(crate) mod runtime;
+}
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -26,7 +34,7 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 use crate::dtos::main_dto::LoadState;
 use crate::dtos::{ErrorEvent, InstanceArgsDto, InstanceChangeEvent, InstanceInfoDto};
 use crate::err_keys;
-use crate::{listens, windows};
+use crate::{listens, windows_manager};
 
 // block 窗口也用它，故按原路径再导出，供 `use super::main::core_instance` 取到
 pub(crate) use self::args::core_instance;
@@ -104,8 +112,8 @@ impl Default for MainWindowModel {
 ///
 /// 取不到模型时返回 `err.modelMissing`
 pub(super) fn model(window: &WebviewWindow) -> Result<Arc<Mutex<MainWindowModel>>, String> {
-    windows::window_model(window)
-        .or_else(|| windows::model_for_kind::<Mutex<MainWindowModel>>("main"))
+    windows_manager::window_model(window)
+        .or_else(|| windows_manager::model_for_kind::<Mutex<MainWindowModel>>("main"))
         .ok_or_else(|| err_keys::MODEL_MISSING.to_string())
 }
 

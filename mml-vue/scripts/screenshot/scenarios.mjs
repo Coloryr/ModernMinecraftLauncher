@@ -35,6 +35,10 @@ function base(extra = {}, view = {}) {
   });
 }
 
+/** 已设置方块图标的实例，及方块列表已渲染的状态：主窗口的移除入口截图共用 */
+const blockIconInstances = instances.map((item) => ({ ...item, blockIcon: true }));
+const blockRendered = { rendered: true, version: "1.21.4", running: false, now: 100, total: 100, text: null, error: null };
+
 const withView = (category, extra = {}, modView = "list") =>
   base({
     resource_view_get: { ...resourceView, category, modView },
@@ -2030,6 +2034,21 @@ export const scenarios = [
   },
   // 联机大厅默认停在「本地游戏」页；其余五个页面各点一次页签进去出图
   { id: "lobby", kind: "lobby", label: "mml-lobby", commands: base() },
+  // 进入大厅：账户验证期间页面先出来，显示「正在验证」；验证失败就地给原因与重试
+  {
+    id: "lobby-verifying",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ lobby_prepare: { __delay: 5000, value: lobbyView } }),
+    actions: [{ assert: "document.body.innerText.includes('正在验证正版账户')", label: "验证期间页面已显示" }],
+  },
+  {
+    id: "lobby-verify-failed",
+    kind: "lobby",
+    label: "mml-lobby",
+    commands: base({ lobby_prepare: { __error: "err.lobbyAccount" } }),
+    actions: [{ assert: "!![...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '重试')", label: "验证失败显示重试" }],
+  },
   // 本地游戏 · 实时扫描开着、扫到两台
   {
     id: "lobby-local-games",
@@ -3131,6 +3150,32 @@ export const scenarios = [
     }, { viewMode: "list", startupPage: "List" }),
     actions: [
       { eval: click('.icon-edit[aria-label="选择图片"]'), after: 700 },
+    ],
+  },
+  {
+    id: "main-block-icon-clear",
+    kind: "main",
+    label: "mml-main",
+    commands: base({ main_get_instances: blockIconInstances, block_status: blockRendered }, { viewMode: "list", startupPage: "List" }),
+    actions: [
+      { eval: "(() => { const overlay = document.querySelector('.icon-edit-overlay'); const button = overlay?.querySelector('button[aria-label=\"移除方块图标\"]'); if (!overlay || !button) return false; overlay.style.opacity = '1'; overlay.style.pointerEvents = 'auto'; const rect = button.getBoundingClientRect(); button.dispatchEvent(new MouseEvent('mouseenter', { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 })); return true; })()", after: 900 },
+      {
+        assert: "document.querySelectorAll('.icon-edit').length === 3 && !!document.querySelector('.icon-edit[aria-label=\"移除方块图标\"]') && document.querySelector('.app-tip.show')?.textContent === '移除方块图标'",
+        label: "方块图标移除入口与悬停提示可见",
+      },
+    ],
+  },
+  {
+    id: "main-block-icon-clear-menu",
+    kind: "main",
+    label: "mml-main",
+    commands: base({ main_get_instances: blockIconInstances, block_status: blockRendered }, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: "(() => { const row = document.querySelector('.inst-row'); if (!row) return false; row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300, button: 2 })); return true; })()", after: 400 },
+      {
+        assert: "[...document.querySelectorAll('.row-ctx-menu-item')].some((item) => item.textContent.trim() === '移除方块图标')",
+        label: "实例右键菜单出现移除方块图标",
+      },
     ],
   },
   {

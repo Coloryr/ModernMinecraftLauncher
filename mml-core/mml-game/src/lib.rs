@@ -127,7 +127,7 @@ pub use name_check::check_name;
 
 // 资源模块已下沉到 [`resource`]，这里按原路径再导出，既有引用不必改
 pub use self::resource::{
-    class_scan, data_res, game_link, game_mods, game_resourcepacks, game_saves, game_schematics,
+    class_scan, game_link, game_mods, game_resourcepacks, game_saves, game_schematics,
     game_screenshots, game_shaderpacks,
 };
 

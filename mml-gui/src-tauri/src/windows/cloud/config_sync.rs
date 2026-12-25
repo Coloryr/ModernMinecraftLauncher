@@ -16,7 +16,8 @@ use crate::{
         CloudUploadProgressDto, CloudWorldDto,
     },
     err_keys,
-    windows::{instance_task, main::launch_gate, resource::parse_instance},
+    windows::{main::launch_gate, resource::parse_instance},
+    windows_manager::instance_task,
 };
 use mml_cloud::{archive, selection::FileSelection};
 use tauri::AppHandle;

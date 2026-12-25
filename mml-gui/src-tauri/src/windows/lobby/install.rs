@@ -179,42 +179,25 @@ pub(super) async fn executable(
             "https://github.com/burningtnt/Terracotta/releases/download/v{VERSION}/terracotta-{VERSION}-{platform}-pkg.tar.gz"
         );
         let client = mml_net::get_work_client();
-        let mut response = client
-            .get(&url)
+        let urls = mml_net::github::ordered_urls(&url).await;
+        let mut failure = err_keys::LOBBY_DOWNLOAD.to_string();
+        for url in urls {
+            match download_from(
+                &client,
+                &url,
+                model,
+                &folder,
+                digest,
+                &cancel,
+                worker.clone(),
+            )
             .await
-            .map_err(|e| e.to_string())?
-            .error_for_status()
-            .map_err(|e| e.to_string())?;
-        let total = response.content_length().unwrap_or(0);
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
-            if bytes.len() + chunk.len() > 128 * 1024 * 1024 {
-                return Err(err_keys::LOBBY_DOWNLOAD.into());
-            }
-            bytes.extend_from_slice(&chunk);
-            if total > 0 {
-                model.view.lock().unwrap().download_percent =
-                    ((bytes.len() as u64 * 100 / total).min(100)) as u32;
+            {
+                Ok(program) => return Ok(program),
+                Err(error) => failure = error,
             }
         }
-        if Sha256::digest(&bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
-            != digest
-        {
-            return Err(err_keys::LOBBY_DOWNLOAD.into());
-        }
-        let target = folder.clone();
-        let token = cancel.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            // 取消 HTTP 等待不会停止阻塞解包，目录仍须由旧任务独占。
-            let _worker = worker;
-            unpack(&bytes, &target, digest, &token)
-        })
-        .await
-        .map_err(|e| e.to_string())??;
-        find_program(&folder).ok_or_else(|| err_keys::LOBBY_DOWNLOAD.to_string())
+        Err(failure)
     };
     let result = tokio::select! {
         _ = model.cancel.cancelled() => Err(err_keys::LOBBY_CLOSED.into()),
@@ -222,6 +205,68 @@ pub(super) async fn executable(
     };
     model.view.lock().unwrap().downloading = false;
     result
+}
+
+/// 从一路候选下载陶瓦发布包，校验摘要并解包。
+///
+/// - `client`: 当前工作 HTTP 客户端（沿用用户配置的代理）
+/// - `url`: 直连或镜像的下载地址
+/// - `model`: 大厅模型，下载进度写进它的视图
+/// - `folder`: 安装目录
+/// - `digest`: 发布包的 SHA-256
+/// - `cancel`: 大厅会话取消令牌
+/// - `worker`: 解包线程租约
+///
+/// # 返回值
+///
+/// 可执行文件路径；下载、摘要或解包失败时返回错误
+#[allow(clippy::too_many_arguments)]
+async fn download_from(
+    client: &mml_net::Client,
+    url: &str,
+    model: &Arc<LobbyModel>,
+    folder: &Path,
+    digest: &'static str,
+    cancel: &tokio_util::sync::CancellationToken,
+    worker: Arc<WorkerLease>,
+) -> Result<PathBuf, String> {
+    model.view.lock().unwrap().download_percent = 0;
+    let mut response = client
+        .get(url)
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?;
+    let total = response.content_length().unwrap_or(0);
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if bytes.len() + chunk.len() > 128 * 1024 * 1024 {
+            return Err(err_keys::LOBBY_DOWNLOAD.into());
+        }
+        bytes.extend_from_slice(&chunk);
+        if total > 0 {
+            model.view.lock().unwrap().download_percent =
+                ((bytes.len() as u64 * 100 / total).min(100)) as u32;
+        }
+    }
+    if Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>()
+        != digest
+    {
+        return Err(err_keys::LOBBY_DOWNLOAD.into());
+    }
+    let target = folder.to_path_buf();
+    let token = cancel.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // 取消 HTTP 等待不会停止阻塞解包，目录仍须由旧任务独占。
+        let _worker = worker;
+        unpack(&bytes, &target, digest, &token)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    find_program(folder).ok_or_else(|| err_keys::LOBBY_DOWNLOAD.to_string())
 }
 
 /// 解包发布包，拒绝链接、越界条目与超限文件
@@ -278,5 +323,89 @@ fn unpack(
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/windows_lobby_install_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use flate2::{Compression, write::GzEncoder};
+    use tokio_util::sync::CancellationToken;
+
+    /// 造一个只含单文件的 tar.gz，`link` 决定那一条是不是符号链接
+    fn fixture(link: bool) -> Vec<u8> {
+        let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
+        let mut header = tar::Header::new_gnu();
+        header.set_mode(0o755);
+        header.set_size(if link { 0 } else { 7 });
+        if link {
+            header.set_entry_type(tar::EntryType::Symlink);
+            header.set_link_name("../outside").unwrap();
+        }
+        header.set_cksum();
+        tar.append_data(
+            &mut header,
+            "terracotta-test.exe",
+            if link { &b""[..] } else { &b"program"[..] },
+        )
+        .unwrap();
+        tar.into_inner().unwrap().finish().unwrap()
+    }
+
+    /// 造一个含多个普通文件的 tar.gz
+    fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
+        for (name, data) in entries {
+            let mut header = tar::Header::new_gnu();
+            header.set_mode(0o755);
+            header.set_size(data.len() as u64);
+            header.set_cksum();
+            tar.append_data(&mut header, *name, *data).unwrap();
+        }
+        tar.into_inner().unwrap().finish().unwrap()
+    }
+
+    #[test]
+    fn installer_rejects_links_and_cancelled_sessions_before_marking_verified() {
+        let root = crate::test_support::temp_dir("terracotta-installer");
+        let token = CancellationToken::new();
+        assert!(unpack(&fixture(true), &root.join("link"), "digest", &token).is_err());
+        assert!(!root.join("link/verified.sha256").exists());
+        token.cancel();
+        assert!(unpack(&fixture(false), &root.join("cancelled"), "digest", &token).is_err());
+        assert!(!root.join("cancelled/verified.sha256").exists());
+        unpack(
+            &fixture(false),
+            &root.join("valid"),
+            "digest",
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(root.join("valid/terracotta-test.exe")).unwrap(),
+            b"program"
+        );
+        assert_eq!(
+            std::fs::read_to_string(root.join("valid/verified.sha256")).unwrap(),
+            "digest"
+        );
+        assert!(find_program(&root.join("valid")).is_some());
+        crate::test_support::cleanup(&[&root]);
+    }
+
+    /// macOS 包同时带 .pkg 安装器：认本体，不认安装器
+    #[test]
+    fn installer_picks_program_over_pkg() {
+        let root = crate::test_support::temp_dir("terracotta-program");
+        let bytes = archive(&[
+            ("terracotta-test", b"binary"),
+            ("terracotta-test.pkg", b"installer"),
+        ]);
+        unpack(
+            &bytes,
+            &root.join("macos"),
+            "digest",
+            &CancellationToken::new(),
+        )
+        .unwrap();
+        let program = find_program(&root.join("macos")).unwrap();
+        assert_eq!(program.file_name().unwrap(), "terracotta-test");
+        crate::test_support::cleanup(&[&root]);
+    }
+}

@@ -9,7 +9,7 @@ use tauri::{AppHandle, WebviewWindow};
 use uuid::Uuid;
 
 use crate::err_keys;
-use crate::windows;
+use crate::windows_manager;
 
 use crate::windows::main::{deleting, emit_instance_change, model};
 
@@ -48,7 +48,7 @@ pub fn main_add_group(app: AppHandle, name: String) -> Result<Option<String>, St
 #[gui_macros::command]
 pub fn main_remove_group(app: AppHandle, uuid: String) -> Result<bool, String> {
     // 空白 uuid 就是默认分组，不允许删除
-    let Some(uuid) = windows::parse_group_id(Some(uuid)) else {
+    let Some(uuid) = windows_manager::parse_group_id(Some(uuid)) else {
         return Ok(false);
     };
     // 核心分组表：组内实例移入默认分组，随后统一广播一次变更刷新列表
@@ -76,7 +76,7 @@ pub fn main_remove_group(app: AppHandle, uuid: String) -> Result<bool, String> {
 pub fn main_move_group(app: AppHandle, uuid: String, index: i64) -> Result<bool, String> {
     // 这里**不**按 `parse_group_id` 的"非法 = 默认分组"兜底：空 / 非法的 uuid 指不到
     // 任何组，不像 `main_move_instance` 那样有默认分组这个有意义的落点，直接报错更安全
-    let Some(uuid) = windows::parse_group_id(Some(uuid)) else {
+    let Some(uuid) = windows_manager::parse_group_id(Some(uuid)) else {
         return Err(err_keys::UUID.to_string());
     };
 
@@ -129,7 +129,7 @@ pub fn main_move_instance(
     }
 
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
-    let group = windows::parse_group_id(group);
+    let group = windows_manager::parse_group_id(group);
 
     mml_game::move_instance(&id, group, index.max(0) as usize);
 
@@ -175,7 +175,7 @@ pub async fn main_delete_instance(
     if let Some(id) = id {
         emit_instance_change(&app, "remove");
         // 挂在它名下的窗口一并关掉：资源管理 / 日志 / 添加资源 / 配置文件
-        crate::windows::lifecycle::close_instance_windows(&app, &id);
+        crate::windows_manager::lifecycle::close_instance_windows(&app, &id);
     }
 
     let deleted = match tauri::async_runtime::spawn_blocking(move || -> Result<bool, String> {
@@ -265,7 +265,7 @@ pub(crate) fn busy_of(instance: &Uuid, base: &Path) -> Option<Busy> {
         return Some(Busy::Task);
     }
     // 导出、生成实例信息、生成服务器实例：都会整份读这个实例的模组与配置
-    if crate::windows::instance_task::is_busy(instance) {
+    if crate::windows_manager::instance_task::is_busy(instance) {
         return Some(Busy::Task);
     }
     None
@@ -322,5 +322,34 @@ pub(super) fn uuid_short() -> String {
 }
 
 #[cfg(test)]
-#[path = "../../../../tests/unit/windows_main_instance_group_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    /// 不存在实例目录的路径：下载任务按它判断，必然没有
+    const NO_DIR: &str = "target/temp/not-an-instance";
+
+    #[test]
+    fn idle_instance_has_no_busy_reason() {
+        let id = Uuid::new_v4();
+        assert!(busy_of(&id, Path::new(NO_DIR)).is_none());
+    }
+
+    #[test]
+    fn task_makes_instance_busy() {
+        let id = Uuid::new_v4();
+        let guard = crate::windows_manager::instance_task::begin(&id.to_string()).expect("占位");
+        assert_eq!(busy_of(&id, Path::new(NO_DIR)), Some(Busy::Task));
+        drop(guard);
+        assert!(busy_of(&id, Path::new(NO_DIR)).is_none());
+    }
+
+    /// 启动预约期间算忙，删除 / 改名会被拦住；预约释放后恢复
+    #[test]
+    fn launching_makes_instance_busy() {
+        let id = Uuid::new_v4();
+        let guard = crate::windows::main::launch_gate::begin_launch(id).expect("预约启动");
+        assert_eq!(busy_of(&id, Path::new(NO_DIR)), Some(Busy::Task));
+        drop(guard);
+        assert!(busy_of(&id, Path::new(NO_DIR)).is_none());
+    }
+}

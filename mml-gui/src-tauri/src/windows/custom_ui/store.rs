@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::dtos::{CustomCssItemDto, CustomUiPageDto};
 use crate::gui_config::{self, CustomPageItemObj};
 use crate::log_text::LogText;
-use crate::windows::theme::{self, ThemeInfo, ThemeKind};
-use crate::windows::web_assets::{WebArchive, replace_atomic};
+use crate::windows_manager::theme::{self, ThemeInfo, ThemeKind};
+use crate::windows_manager::web_assets::{WebArchive, replace_atomic};
 
 use super::{
     CSS_FILE, INDEX_FILE, SCRIPT_FILE, css_dir, css_package, page_file, page_package, pages_dir,

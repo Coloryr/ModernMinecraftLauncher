@@ -140,6 +140,7 @@ const instance = (uuid, name, version, loader, loaderVersion, group, extra = {})
   source: null,
   order: 0,
   busy: false,
+  blockIcon: false,
   ...extra,
 });
 

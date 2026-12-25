@@ -8,9 +8,10 @@
 //! | [`dtos`] | 跨 IPC DTO，Rust 结构转 camelCase |
 //! | [`err_keys`] | 命令返回给前端的错误键，与语言表对账 |
 //! | [`log_text`] | 界面侧日志文案，中英两套，不进内核 i18n |
-//! | [`windows`] | 各窗口的规格 / IPC 命令 / 事件，窗口创建 / 聚焦 / 关闭统一处理 |
+//! | [`windows`] | 各窗口的规格 / IPC 命令 / 事件 |
+//! | [`windows_manager`] | 窗口管理的共享实现：注册表、几何、生命周期、壳层命令与窗口显示 |
 //!
-//! 各模块的细分见 `config/mod.rs` 与 `sys/mod.rs` 的模块文档。
+//! 各模块的细分见下方 `config` 与 `sys` 的模块文档。
 //!
 //! 自定义主页面走 `mml-home://` 协议，其压缩包在运行根目录常驻，
 //! 启动时打开成常驻句柄、请求时按条目现读，**全程不落盘解压**，见 [`windows::custom_home`]。
@@ -22,13 +23,44 @@ use tauri::Manager;
 
 use crate::windows::{block, download, main};
 
-pub mod config;
+pub mod config {
+    //! 配置与用户数据
+    //!
+    //! 这些文件都落在运行根目录，由 Rust 读写：GUI 配置、实例 GUI 设置、客户端设置锁、
+    //! 收藏、方块分组与跨电脑绑定。统一口径是内存一份 + `config_save` 异步落盘，
+    //! 前端只经 IPC 整份读写，不把永久数据放进 localStorage。
+
+    pub mod block_groups;
+    pub mod cloud;
+    pub(crate) mod client_lock;
+    pub mod collect_utils;
+    pub mod gui_config;
+    pub mod gui_setting;
+    pub mod integrations;
+}
 pub mod dtos;
 pub mod err_keys;
 pub mod image_manager;
 pub mod log_text;
-pub mod sys;
+pub mod sys {
+    //! 系统集成
+    //!
+    //! 托盘、通知、单开与唤回、启动参数、macOS 菜单、致命错误弹窗，以及音乐自定义协议。
+    //! 这些模块直接碰操作系统或 webview 运行时，不持有业务数据。
+
+    pub mod build_info;
+    pub mod err_box;
+    // 菜单只在 macOS 上真正挂出去：其余平台的构建照样编译它，只是这些条目没有调用点
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
+    pub(crate) mod menu;
+    pub mod music;
+    pub mod notify;
+    pub mod single_instance;
+    pub mod start_arg;
+    pub mod tray;
+}
 pub mod windows;
+pub mod windows_manager;
 
 // 旧路径兼容：模块已按 config / sys 分组，业务代码仍按 crate::<模块> 引用
 pub use self::config::{block_groups, cloud, collect_utils, gui_config, gui_setting, integrations};
@@ -91,8 +123,8 @@ pub fn run() {
                         let label = webview.label().to_string();
                         let _ = webview.with_webview(move |platform| {
                             if let Ok(core) = unsafe { platform.controller().CoreWebView2() } {
-                                windows::file_drop::install(&app, label, &core);
-                                windows::webview_keys::disable_browser_keys(&core);
+                                windows_manager::file_drop::install(&app, label, &core);
+                                windows_manager::webview_keys::disable_browser_keys(&core);
                             }
                         });
                     }
@@ -132,7 +164,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // 系统通知：启动器不在前台时把下载 / 安装结果推给系统，见 notify.rs
         .plugin(tauri_plugin_notification::init())
-        .on_window_event(windows::on_window_event)
+        .on_window_event(windows_manager::on_window_event)
         // macOS 的菜单栏是应用级的：关掉 Tauri 的默认菜单，改成按焦点窗口重建，见 menu.rs；
         // 其它平台不设原生菜单，窗口操作都在各自标题栏上
         .enable_macos_default_menu(false)
@@ -150,12 +182,12 @@ pub fn run() {
             // 单开与唤回：起 IPC 服务并记下端口，之后启动的实例会把请求交给本进程
             single_instance::start(app.handle());
 
-            if let Err(e) = windows::show_main_window(app.handle()) {
+            if let Err(e) = windows_manager::show_main_window(app.handle()) {
                 err_box::fatal_error_text(&mml_base::get_base_dir(), &e);
             }
 
             // macOS 的菜单栏先在主窗口上挂好，别只等焦点事件：窗口被系统抢走焦点时那一条不一定来
-            menu::sync(app.handle(), windows::main_window_label());
+            menu::sync(app.handle(), windows_manager::main_window_label());
 
             // Java 列表变更：mml_jvms 添加 / 删除 / 配置加载完成 → 通知前端刷新
             let handle = app.handle().clone();
@@ -244,11 +276,11 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 // 旧数据升级：核心加载之前跑完，界面靠 UPGRADE_PROGRESS 画进度
-                if windows::upgrade::pending() {
+                if windows_manager::upgrade::pending() {
                     // 升级完成要发系统通知；先登记通知身份，否则吐司会被系统丢掉
                     let identity = handle.clone();
                     std::thread::spawn(move || notify::register_notification_identity(&identity));
-                    windows::upgrade::run(handle.clone()).await;
+                    windows_manager::upgrade::run(handle.clone()).await;
                 }
                 // 兼容模式：把外部 .minecraft/versions 同步成 MML 实例元数据，
                 // 游戏数据通过 GameDir 直接落到各自 versions/<id>，不复制也不迁移
@@ -267,7 +299,7 @@ pub fn run() {
                         // 统计要在实例表加载完之后读：read() 会拿当前实例刷新名字快照
                         mml_game::game_count::init(mml_base::get_base_dir());
                         // 地形背景开着时，在后台先把年度报告要用的几张底图预渲染进本地缓存
-                        windows::common::terrain::prefetch_if_enabled();
+                        windows_manager::terrain::prefetch_if_enabled();
                         // Windows：未打包的程序要先把通知身份登记进注册表，系统才认它发的吐司。
                         // 放这里而不是 setup：写盘与日志都要等内核（日志系统）起来，见 notify.rs
                         let identity = handle.clone();

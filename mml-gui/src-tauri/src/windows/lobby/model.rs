@@ -161,7 +161,7 @@ impl Drop for LobbyModel {
 ///
 /// 模型句柄；窗口还没建或不在了返回 `err.lobbyClosed`
 pub(super) fn get() -> Result<Arc<LobbyModel>, String> {
-    crate::windows::lifecycle::model_for_kind("lobby").ok_or_else(|| err_keys::LOBBY_CLOSED.into())
+    crate::windows_manager::lifecycle::model_for_kind("lobby").ok_or_else(|| err_keys::LOBBY_CLOSED.into())
 }
 
 /// 只接受当前连接的状态，旧轮询不能更新刚重建的会话

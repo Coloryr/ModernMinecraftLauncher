@@ -11,7 +11,8 @@ use crate::{
     config::cloud,
     dtos::integration_dto::{CloudBackupDto, CloudConfigDto},
     err_keys,
-    windows::{instance_task, main::launch_gate, resource::parse_instance},
+    windows::{main::launch_gate, resource::parse_instance},
+    windows_manager::instance_task,
 };
 use mml_cloud::archive;
 use uuid::Uuid;
@@ -601,5 +602,4 @@ pub async fn resource_cloud_delete_backup(
             result.map_err(|error| error.text()),
     }
 }
-
 

@@ -292,6 +292,30 @@ pub async fn block_set_icon(app: AppHandle, uuid: String, id: String, face: Stri
     Ok(true)
 }
 
+/// 移除实例的方块图标设置。
+///
+/// 只清 `gui_setting.json` 里的方块 ID 与所用面；`Icon` 不动，之后图标读取按默认的
+/// `icon.png` 回落，没有图片时显示占位图。
+///
+/// - `app`: 窗口句柄，清理后广播图标变更
+/// - `uuid`: 实例 uuid
+///
+/// # 返回值
+///
+/// 清除成功返回 `Ok(())`；实例不存在时返回 `err.gameNotFound`。
+#[gui_macros::ipc_group("block")]
+#[gui_macros::command]
+pub fn block_clear_icon(app: AppHandle, uuid: String) -> Result<(), String> {
+    let Some(core) = core_instance(&uuid) else {
+        return Err(err_keys::GAME_NOT_FOUND.to_string());
+    };
+    let instance = core.instance.read().unwrap().clone();
+    crate::gui_setting::clear_block(&instance);
+    image_manager::clear_instance_image(&core.uuid);
+    emit_instance_change(&app, "icon");
+    Ok(())
+}
+
 /// 按用户名或 UUID 添加皮肤方块：拉取该玩家的皮肤并渲染成头颅图标
 ///
 /// 同名玩家重复添加即覆盖，等于刷新图标。

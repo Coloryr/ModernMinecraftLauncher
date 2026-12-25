@@ -21,7 +21,8 @@ use crate::{
     config::cloud::{self, CloudServer},
     dtos::integration_dto::CloudRemoteInstanceDto,
     gui_setting::{self, GameCloudSettingObj},
-    windows::{add::instance_gui, parse_group_id, cloud::storage},
+    windows::{add::instance_gui, cloud::storage},
+    windows_manager::parse_group_id,
 };
 
 use super::create::prepare::prepare;

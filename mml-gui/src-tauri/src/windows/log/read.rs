@@ -15,7 +15,7 @@ use crate::dtos::main_dto::LogLine;
 use crate::err_keys;
 use crate::log_text::LogText;
 
-use crate::windows::instance_handle;
+use crate::windows_manager::instance_handle;
 
 /// 列出实例的日志文件，取自 logs 与 crash-reports 目录，返回绝对路径
 ///

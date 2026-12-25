@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 379 个场景，按窗口分组。
+共 389 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -85,6 +85,8 @@ npm run shots -- --clean
 | `main-upgrade-overlay` | 主窗口 · 更新数据浮层 | `main` | 920×600 |
 | `main-debugger` | 主窗口 · 使用调试器启动 | `main` | 920×600 |
 | `main-icon-pick` | 主窗口 · 修改实例图标 · 截图范围 | `main` | 920×600 |
+| `main-block-icon-clear` | 主窗口 · 移除方块图标 · 悬停入口 | `main` | 920×600 |
+| `main-block-icon-clear-menu` | 主窗口 · 移除方块图标 · 右键菜单 | `main` | 920×600 |
 | `main-modpack-update` | 主窗口 · 整合包有新版本 | `main` | 920×600 |
 | `main-launch-check` | 主窗口 · 启动前检查 · 加载器 | `main` | 920×600 |
 | `main-launch-check-memory` | 主窗口 · 启动前检查 · 内存 | `main` | 920×600 |
@@ -373,6 +375,10 @@ npm run shots -- --clean
 | `log-crash-modal` | 游戏日志 · 崩溃分析 | `log` | 900×600 |
 | `log-filter` | 游戏日志 · filter | `log` | 900×600 |
 | `log-upload-modal` | 游戏日志 · 上传弹窗 | `log` | 900×600 |
+| `log-analysis` | 游戏日志 · 崩溃分析 | `log` | 900×600 |
+| `log-analysis-evidence` | 游戏日志 · 崩溃分析 · 日志证据 | `log` | 900×600 |
+| `log-analysis-others` | 游戏日志 · 崩溃分析 · 其它发现 | `log` | 900×600 |
+| `log-analysis-resized` | 游戏日志 · 崩溃分析 · 拖动调整分区 | `log` | 900×600 |
 | `log-empty` | 日志 · 无输出 | `log` | 900×600 |
 | `log-upload-done` | 游戏日志 · 上传完成 | `log` | 900×600 |
 | `log-bg` | 游戏日志 · 背景图 | `log` | 900×600 |
@@ -403,6 +409,8 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `lobby` | 联机大厅 | `lobby` | 780×600 |
+| `lobby-verifying` | 联机大厅 · 账户验证中 | `lobby` | 780×600 |
+| `lobby-verify-failed` | 联机大厅 · 账户验证失败 | `lobby` | 780×600 |
 | `lobby-local-games` | 联机大厅 · 本地 · games | `lobby` | 780×600 |
 | `lobby-terracotta` | 联机大厅 · terracotta | `lobby` | 780×600 |
 | `lobby-waiting` | 联机大厅 · 等待中 | `lobby` | 780×600 |
@@ -423,6 +431,8 @@ npm run shots -- --clean
 | --- | --- | --- | --- |
 | `config` | 配置文件 | `config` | 820×560 |
 | `config-file` | 配置文件 · 文件 | `config` | 820×560 |
+| `config-snbt` | 配置文件 · SNBT 语法高亮 | `config` | 820×560 |
+| `config-js` | 配置文件 · JavaScript 语法高亮 | `config` | 820×560 |
 | `config-tree` | 配置文件 · 目录树 | `config` | 820×560 |
 | `config-nbt` | 配置文件 · NBT | `config` | 820×560 |
 | `config-mca` | 配置文件 · MCA | `config` | 820×560 |

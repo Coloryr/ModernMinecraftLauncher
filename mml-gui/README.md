@@ -27,7 +27,7 @@ tauri.ps1 / tauri.sh 只是包装 cargo tauri：先还原 vendor 插件，再转
 | --- | --- |
 | src/main.rs、src/lib.rs | 入口、协议注册、窗口事件、Java 与下载器回调，再执行 mml_core::load() |
 | src/windows/<窗口>/ | 各窗口的规格、模型和 IPC 命令；mod.rs 处理创建、聚焦、关闭 |
-| src/windows/common/ | 窗口注册表、几何与生命周期共用逻辑 |
+| src/windows_manager/ | 窗口注册表、几何与生命周期共用逻辑 |
 | src/config/ | gui_config / gui_setting、收藏、云同步设置、客户端锁等用户数据 |
 | src/sys/ | 托盘、通知、单开、启动参数、菜单、错误弹窗、音乐协议、构建信息 |
 | src/dtos/ | 跨 IPC 的 DTO |

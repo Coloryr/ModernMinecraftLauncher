@@ -1,6 +1,6 @@
 // 依赖图**布局**的回归：关系（谁依赖谁、缺没缺、装没装）由后端算，见 AGENTS.md §12.1，
 // 前端只剩"把后端给的图交给 dagre"。所以这里只盯两件事：每个节点都拿到坐标，
-// 画布把所有节点都包住；建图本身的口径在内核侧（mml-gui 的 windows/resource/dep_tree.rs）。
+// 画布把所有节点都包住；建图本身的口径在后端 windows/resource/mod.rs 的 dep_tree 模块里。
 
 import test from "node:test";
 import assert from "node:assert/strict";

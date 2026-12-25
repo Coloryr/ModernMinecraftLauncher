@@ -28,6 +28,8 @@
   - 安装包版本取 `docs/version` 去掉 `-pre` 的纯数字（WiX 只收数字）。
 - Rust workspace 在仓库根，target 在根目录 `target\`。
 
+- 只针对单个源文件的单元测试直接写在该文件末尾的 `#[cfg(test)] mod tests` 内，不再用 `#[path = ...]` 拆到 `tests/unit`；共享测试辅助、跨文件或集成测试才留在 `tests/`。
+
 ## 4. IPC 约定
 
 - 命令名 = 函数名 = `窗口名_方法名`（`main_get_instances`、`add_list_dir`）。
@@ -55,10 +57,12 @@
 | 目录 | 职责 |
 | --- | --- |
 | `mml-core/` | 启动器内核（多 crate，隶属根目录 workspace） |
-| `mml-gui/` | Tauri 桌面壳；`src-tauri/src/windows/<窗口>.rs` 放该窗口的规格 / 模型 / IPC |
+| `mml-gui/` | Tauri 桌面壳：只放 GUI 相关代码（窗口、界面状态、IPC 适配、系统集成）；下载、协议、存储、算法等非界面业务逻辑放 `mml-core` 对应 crate；`src-tauri/src/windows/<窗口>.rs` 只保留该窗口的 GUI 规格 / 模型 / IPC |
 | `mml-vue/` | 前端（Vue3 + Vite）；窗口在 `src/windows/<kind>/`，通用组件在 `src/components/` |
 | `ipc-gen/` | IPC 代码生成器（`gui-ipc-gen`）+ 过程宏（`ipc-gen/macros`，`gui-macros`） |
 | `mml-ipc/` | npm 契约包：类型、命令包装、事件订阅、`window.mml` 契约与自定义界面注册表 |
+
+- 不保留只剩 `mod` 声明的模块入口（`mod.rs` 或同名 `.rs`）：把声明内联合并到父模块，或把内容并进相邻实现文件里；不要只改文件名了事。
 
 ## 6. 临时文件与缓存目录
 

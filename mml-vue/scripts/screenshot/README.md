@@ -66,7 +66,7 @@ npm run shots -- --only=java-download --scrollbars --out=target/temp/screens-scr
 - index.html：按窗口分组的索引页，标出失败和未 mock 命令。
 - report.json：失败原因、页面错误和未 mock 命令。
 
-窗口类场景的视口取该窗口最小客户区尺寸，唯一来源是 mml-gui/src-tauri/src/windows/common/registry/spec.rs 的 WINDOWS_INFO，由 windowSizes.mjs 运行时读取。控件预览页不是启动器窗口，使用场景自己的 size。运行结束会清理 target/temp/shot-edge-<pid>/ 临时目录。
+窗口类场景的视口取该窗口最小客户区尺寸，唯一来源是 mml-gui/src-tauri/src/windows_manager/registry/spec.rs 的 WINDOWS_INFO，由 windowSizes.mjs 运行时读取。控件预览页不是启动器窗口，使用场景自己的 size。运行结束会清理 target/temp/shot-edge-<pid>/ 临时目录。
 
 ## 控件预览与拦截
 

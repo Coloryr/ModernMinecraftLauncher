@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mml_core::CoreInitObj;
-use mml_gui_lib::{block_groups, collect_utils, err_box, gui_config, image_manager, log_text::LogText, windows};
+use mml_gui_lib::{block_groups, collect_utils, err_box, gui_config, image_manager, log_text::LogText, windows_manager};
 use mml_names::names;
 use mml_sys::path_helper;
 
@@ -82,7 +82,7 @@ fn main() {
     mml_gui_lib::single_instance::keep_port_file(file);
 
     // 窗口状态 / GUI 配置与核心共用同一运行路径
-    windows::init(&obj.path);
+    windows_manager::init(&obj.path);
     gui_config::init(&obj.path);
     collect_utils::init(&obj.path);
     block_groups::init(&obj.path);

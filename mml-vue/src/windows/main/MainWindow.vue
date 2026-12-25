@@ -5,6 +5,7 @@
 import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   api,
+  blockClearIcon,
   createShortcut,
   getBlockStatus,
   getLoadState,
@@ -1066,6 +1067,9 @@ function onInstMenuAction(id: InstMenuAction) {
     case "changeIcon":
       if (target) void pickIconFile(target);
       break;
+    case "clearBlockIcon":
+      if (target) void clearBlockIcon(target);
+      break;
     case "export":
       openExportWindow();
       break;
@@ -1133,6 +1137,32 @@ function openBlockWindow() {
  */
 function onIconHover() {
   if (!blocksRendered.value) void refreshBlocksRendered();
+}
+
+/** 是否正在移除方块图标 */
+const clearingBlockIcon = ref(false);
+
+/**
+ * 移除实例的方块图标设置，图标回到上传图片 / 默认占位
+ *
+ * - `inst`: 目标实例
+ */
+async function clearBlockIcon(inst: InstanceInfoDto) {
+  if (clearingBlockIcon.value) return;
+  clearingBlockIcon.value = true;
+  try {
+    await blockClearIcon(inst.uuid);
+    // 事件会重拉列表；这里先改本地两份引用，按钮立刻消失
+    const item = instances.value.find((each) => each.uuid === inst.uuid);
+    if (item) item.blockIcon = false;
+    const current = selected.value;
+    if (current?.uuid === inst.uuid) current.blockIcon = false;
+    showToast(t("blocks.blockIconCleared"));
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    clearingBlockIcon.value = false;
+  }
 }
 
 /**
@@ -2943,7 +2973,7 @@ onMounted(async () => {
               <InstanceIcon :name="selected?.name ?? '—'" :uuid="selected?.uuid ?? '0'"
                 :loader="selected?.loader ?? ''" :size="120" :running="selected?.running ?? false"
                 @mouseenter="onIconHover">
-                <div v-if="selected" class="icon-edit-overlay">
+                <div v-if="selected" class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon }">
                   <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                     :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
                     <GlyphIcon name="image" :size="15" />
@@ -2951,6 +2981,11 @@ onMounted(async () => {
                   <button v-if="blocksRendered" type="button" class="icon-edit" v-tip="t('actions.blockIcon')"
                     :aria-label="t('actions.blockIcon')" @click="openBlockWindow">
                     <GlyphIcon name="cube" :size="15" />
+                  </button>
+                  <button v-if="selected.blockIcon" type="button" class="icon-edit"
+                    v-tip="t('actions.blockIconClear')" :aria-label="t('actions.blockIconClear')"
+                    @click="clearBlockIcon(selected)">
+                    <GlyphIcon name="close" :size="15" />
                   </button>
                 </div>
               </InstanceIcon>
@@ -3101,7 +3136,7 @@ onMounted(async () => {
                       <InstanceIcon :name="selected.name" :uuid="selected.uuid" :loader="selected.loader" :size="84"
                         :running="selected.running"
                         @mouseenter="onIconHover">
-                        <div class="icon-edit-overlay">
+                        <div class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon }">
                           <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                             :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
                             <GlyphIcon name="image" :size="15" />
@@ -3109,6 +3144,11 @@ onMounted(async () => {
                           <button v-if="blocksRendered" type="button" class="icon-edit" v-tip="t('actions.blockIcon')"
                             :aria-label="t('actions.blockIcon')" @click="openBlockWindow">
                             <GlyphIcon name="cube" :size="15" />
+                          </button>
+                          <button v-if="selected.blockIcon" type="button" class="icon-edit"
+                            v-tip="t('actions.blockIconClear')" :aria-label="t('actions.blockIconClear')"
+                            @click="clearBlockIcon(selected)">
+                            <GlyphIcon name="close" :size="15" />
                           </button>
                         </div>
                       </InstanceIcon>

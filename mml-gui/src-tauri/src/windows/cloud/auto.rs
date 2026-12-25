@@ -47,12 +47,12 @@ pub(crate) fn open_after_exit(app: &AppHandle, uuid: &Uuid) {
             if !enabled(&id) {
                 return;
             }
-            let Some(window) = crate::windows::registry::uuid_for_kind("cloud") else {
+            let Some(window) = crate::windows_manager::registry::uuid_for_kind("cloud") else {
                 return;
             };
             let path = format!("index.html?window=cloud&uuid={id}");
             if let Err(error) =
-                crate::windows::common::lifecycle::open_window_from_uuid(&app, &window, &path, None)
+                crate::windows_manager::lifecycle::open_window_from_uuid(&app, &window, &path, None)
             {
                 mml_log::warn(
                     LogText::CloudWindowOpenFailed {

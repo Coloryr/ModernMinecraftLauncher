@@ -426,6 +426,16 @@ html.has-material .news-page {
   pointer-events: auto;
 }
 
+/* 84px 的详情图标放不下三枚 28px 键；出现第三枚时收紧间距与键宽 */
+.detail-instance .icon-edit-overlay.is-clearable {
+  gap: 4px;
+}
+
+.detail-instance .icon-edit-overlay.is-clearable .icon-edit {
+  width: 24px;
+  height: 24px;
+}
+
 /* 浮层上的小键：底用抬升色，压在压暗的图标上也看得清 */
 .icon-edit {
   display: flex;

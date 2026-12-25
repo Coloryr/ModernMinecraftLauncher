@@ -2,7 +2,7 @@
 // 这里只把图交给 dagre 排成分层结构（从左到右），产出带坐标的节点。
 //
 // 关系（谁依赖谁、前置齐不齐、装没装、缺没缺）一个字都不在这里算 —— 前端只留画图要用的坐标。
-// 建图口径与各字段含义见后端 windows/resource/dep_tree.rs。
+// 建图口径与各字段含义见后端 windows/resource/mod.rs 的 dep_tree 模块。
 import { graphlib, layout } from "@dagrejs/dagre";
 import type { ModDepEdgeDto, ModDepNodeDto, ModDepTreeDto } from "../../../lib/bindings";
 

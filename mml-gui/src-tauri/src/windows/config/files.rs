@@ -12,7 +12,7 @@ use mml_sys::text_diff::{self, LineHunk};
 use crate::dtos::{BytesSliceDto, ConfigHunkDto, ConfigTextDto, FileItemDto, FileItemType};
 use crate::err_keys;
 
-use crate::windows::{instance_snapshot, nbt_session};
+use crate::windows_manager::{instance_snapshot, nbt_session};
 
 use super::source::{
     check_binary, check_size, get_file_type, push_file, resolve_source, resolve_under,

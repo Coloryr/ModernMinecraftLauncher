@@ -60,6 +60,8 @@ const room = ref("");
 const selectedNodes = ref<string[]>([]);
 const busy = ref(false);
 const loading = ref(true);
+/** 上次进入大厅失败的提示；空串表示没有失败 */
+const loadError = ref("");
 /** 本机实时检测到的局域网游戏 */
 const localGames = computed(() => view.value?.localGames ?? []);
 /** 实时扫描是否开着 */
@@ -328,6 +330,7 @@ async function activate() {
   active = true;
   const ticket = ++generation;
   loading.value = true;
+  loadError.value = "";
   view.value = null;
   busy.value = false;
   try {
@@ -338,10 +341,17 @@ async function activate() {
     await loadFrpKeys();
     void poll(ticket);
   } catch (cause) {
-    if (active && ticket === generation) showError(tErr(cause));
+    if (active && ticket === generation) loadError.value = tErr(cause);
   } finally {
     if (active && ticket === generation) loading.value = false;
   }
+}
+
+/** 验证失败后重试：清掉上一次的激活态，再走一遍激活流程 */
+function retryActivate() {
+  if (loading.value) return;
+  active = false;
+  void activate();
 }
 
 /** 页面离开：停轮询、作废在途请求，单窗口模式下释放大厅会话 */
@@ -845,7 +855,14 @@ onBeforeUnmount(deactivate);
 
       <div class="lobby-content min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]">
         <div class="page-scope flex min-h-full w-full flex-col gap-3.5 pb-[22px] pl-[26px] pr-[17px] pt-[22px]">
-          <p v-if="loading" role="status">{{ t('lobby.verifying') }}</p>
+          <div v-if="loading" class="flex flex-1 items-center justify-center" role="status">
+            <p class="empty-tip">{{ t('lobby.verifying') }}</p>
+          </div>
+          <!-- 验证失败不关窗、不丢页面：就地给原因和重试，免得要重新点一次大厅入口 -->
+          <div v-else-if="!view" class="flex flex-1 flex-col items-center justify-center gap-3">
+            <p class="empty-tip" role="alert">{{ loadError || t('lobby.verifyFailed') }}</p>
+            <BaseButton variant="primary" @click="retryActivate">{{ t('lobby.retry') }}</BaseButton>
+          </div>
 
           <template v-if="view && !loading">
             <template v-if="section === 'local'">
