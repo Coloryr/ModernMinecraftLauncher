@@ -133,6 +133,9 @@ function findMaximizeBtn(root: HTMLElement): HTMLElement | null {
   return btn?.isConnected ? btn : null;
 }
 
+/** TEMP 诊断：上一次写日志的热区几何，避免每次测量都刷一行 */
+let tempMeasure = "";
+
 /**
  * 量最大化按钮，得到插件要的贴靠热区
  *
@@ -162,7 +165,7 @@ function measure(root: HTMLElement): SnapRect | null {
   const px = (v: number) => Math.round(v * scale);
 
   // 热区与按钮逐像素重合，边界别外扩，原因见文件头
-  return {
+  const out = {
     x: px(rect.left),
     y: px(rect.top),
     width: px(rect.width),
@@ -170,6 +173,23 @@ function measure(root: HTMLElement): SnapRect | null {
     titlebarHeight: px(barRect.height),
     controlBandWidth: px(Math.max(bandRect.width, rect.width)),
   };
+
+  // TEMP 诊断：贴靠热区只覆盖按钮下半时，用 logs.log 里的这几条量实际矩形；定位后删除
+  const tempKey = JSON.stringify(out);
+  if (tempKey !== tempMeasure) {
+    tempMeasure = tempKey;
+    console.error(
+      "[TEMP] snap measure " +
+        JSON.stringify({
+          rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+          barHeight: barRect.height,
+          dpr: window.devicePixelRatio,
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          geometry: out,
+        }),
+    );
+  }
+  return out;
 }
 
 /**

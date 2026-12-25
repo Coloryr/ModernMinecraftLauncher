@@ -235,7 +235,66 @@ pub async fn window_activate_decoration(window: WebviewWindow) -> Result<&'stati
     }
     // 材质要在窗口显示之后铺：隐藏状态下铺的会被随后 activate_decoration 改窗口样式一起丢掉
     crate::windows::effects::apply(&window, &crate::gui_config::get().client.window_effect);
+    #[cfg(windows)]
+    temp_snap_diag_start(&window);
     Ok("custom")
+}
+
+/// TEMP 诊断：每半秒把贴靠热区原生子窗口的矩形写进日志，和前端 `[TEMP] snap measure` 对照
+///
+/// 用来确认"只有最大化按钮下半能触发"是前端上报的矩形不对，还是原生子窗口被移了位。
+/// 定位后连同调用一起删除。
+#[cfg(windows)]
+fn temp_snap_diag_start(window: &WebviewWindow) {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Graphics::Gdi::MapWindowPoints;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetClientRect, GetWindowRect, IsWindowVisible,
+    };
+
+    let win = window.clone();
+    std::thread::spawn(move || {
+        let mut last = String::new();
+        for _ in 0..300 {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            let Ok(parent) = win.hwnd() else { break; };
+            let Ok(overlay) = (unsafe {
+                FindWindowExW(
+                    Some(parent),
+                    None,
+                    windows::core::w!("TauriPluginDecorationSnapV2"),
+                    windows::core::PCWSTR::null(),
+                )
+            }) else {
+                continue;
+            };
+            let mut rect = RECT::default();
+            if unsafe { GetWindowRect(overlay, &mut rect) }.is_err() {
+                continue;
+            }
+            let mut points = [
+                POINT { x: rect.left, y: rect.top },
+                POINT { x: rect.right, y: rect.bottom },
+            ];
+            unsafe { MapWindowPoints(None, Some(parent), &mut points) };
+            let visible = unsafe { IsWindowVisible(overlay) }.as_bool();
+            let mut client = RECT::default();
+            let _ = unsafe { GetClientRect(parent, &mut client) };
+            let text = format!(
+                "[TEMP] snap overlay client=({}, {}) {}x{} visible={visible} client={}x{}",
+                points[0].x,
+                points[0].y,
+                points[1].x - points[0].x,
+                points[1].y - points[0].y,
+                client.right,
+                client.bottom
+            );
+            if text != last {
+                mml_log::info(text.clone());
+                last = text;
+            }
+        }
+    });
 }
 
 /// 打开开发者工具
