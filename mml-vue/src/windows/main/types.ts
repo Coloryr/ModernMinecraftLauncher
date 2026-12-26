@@ -56,6 +56,7 @@ export type InstMenuAction =
   | "viewLog"
   | "changeIcon"
   | "clearBlockIcon"
+  | "clearCustomIcon"
   | "export"
   | "serverInstance"
   | "cloudSave"

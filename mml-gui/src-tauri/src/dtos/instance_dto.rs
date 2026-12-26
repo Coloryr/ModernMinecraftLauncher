@@ -61,6 +61,9 @@ pub struct InstanceInfoDto {
     /// 是否用方块设置作实例图标；主窗口据此显示「移除方块图标」入口
     #[serde(default)]
     pub block_icon: bool,
+    /// 是否使用自定义图片图标；二者互斥，主窗口据此显示「移除自定义图标」入口
+    #[serde(default)]
+    pub custom_icon: bool,
 }
 
 /// 分组条目

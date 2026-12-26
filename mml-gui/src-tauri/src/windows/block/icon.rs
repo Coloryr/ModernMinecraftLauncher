@@ -8,6 +8,7 @@ use tauri::AppHandle;
 
 use mml_base::hash_helper;
 use mml_names::names;
+use mml_sys::path_helper;
 
 use crate::dtos::IconSourceDto;
 use crate::err_keys;
@@ -311,6 +312,46 @@ pub fn block_clear_icon(app: AppHandle, uuid: String) -> Result<(), String> {
     };
     let instance = core.instance.read().unwrap().clone();
     crate::gui_setting::clear_block(&instance);
+    image_manager::clear_instance_image(&core.uuid);
+    emit_instance_change(&app, "icon");
+    Ok(())
+}
+
+/// 移除实例的自定义图片图标。
+///
+/// 清空实例配置里的 `Icon`，把当前图标文件和默认 `icon.png` 回落文件一起移进回收站；
+/// 之后图标按加载器显示占位图。方块图标设置不受影响。
+///
+/// - `app`: 窗口句柄，清理后广播图标变更
+/// - `uuid`: 实例 uuid
+///
+/// # 返回值
+///
+/// 成功返回 `Ok(())`；实例不存在或移入回收站失败返回 `Err`
+#[gui_macros::ipc_group("block")]
+#[gui_macros::command]
+pub fn block_clear_custom_icon(app: AppHandle, uuid: String) -> Result<(), String> {
+    let Some(core) = core_instance(&uuid) else {
+        return Err(err_keys::GAME_NOT_FOUND.to_string());
+    };
+    let (icon_path, default_icon) = {
+        let inst = core.instance.read().unwrap();
+        (
+            inst.get_icon_file_or_default(),
+            inst.get_base_path().join(names::ICON_FILE),
+        )
+    };
+    path_helper::move_to_trash(&icon_path).map_err(|err| err.to_string())?;
+    if default_icon != icon_path {
+        path_helper::move_to_trash(&default_icon).map_err(|err| err.to_string())?;
+    }
+
+    let mut inst = core.instance.write().unwrap();
+    if inst.icon.is_some() {
+        inst.icon = None;
+        inst.save();
+    }
+
     image_manager::clear_instance_image(&core.uuid);
     emit_instance_change(&app, "icon");
     Ok(())

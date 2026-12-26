@@ -33,6 +33,8 @@ pub fn main_get_instances() -> Vec<InstanceInfoDto> {
         .filter(|inst| !crate::windows::main::deleting::is_deleting(&inst.read().unwrap().uuid))
         .map(|inst| {
             let inst = inst.read().unwrap();
+            let block_icon = crate::gui_setting::block_icon_id(&inst);
+            let custom_icon = block_icon.is_none() && inst.get_icon_file_or_default().is_file();
             // 语言与渲染器都落在 options.txt，读一次共用
             let options = inst.get_minecraft_options().ok();
             InstanceInfoDto {
@@ -92,7 +94,8 @@ pub fn main_get_instances() -> Vec<InstanceInfoDto> {
                 .is_some(),
                 // 建实例后的自动补全阶段，主窗口启动按钮据此显示"下载文件中"
                 preparing: crate::windows::main::prepare::phase_of(&inst.uuid).map(str::to_string),
-                block_icon: crate::gui_setting::block_icon_id(&inst).is_some(),
+                block_icon: block_icon.is_some(),
+                custom_icon,
             }
         })
         .collect()

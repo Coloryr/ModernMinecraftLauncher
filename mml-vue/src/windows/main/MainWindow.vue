@@ -5,6 +5,7 @@
 import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   api,
+  blockClearCustomIcon,
   blockClearIcon,
   createShortcut,
   getBlockStatus,
@@ -1070,6 +1071,9 @@ function onInstMenuAction(id: InstMenuAction) {
     case "clearBlockIcon":
       if (target) void clearBlockIcon(target);
       break;
+    case "clearCustomIcon":
+      if (target) void clearCustomIcon(target);
+      break;
     case "export":
       openExportWindow();
       break;
@@ -1162,6 +1166,31 @@ async function clearBlockIcon(inst: InstanceInfoDto) {
     showError(tErr(reason));
   } finally {
     clearingBlockIcon.value = false;
+  }
+}
+
+/** 是否正在移除自定义图片图标 */
+const clearingCustomIcon = ref(false);
+
+/**
+ * 移除实例的自定义图片图标，图标回到加载器占位
+ *
+ * - `inst`: 目标实例
+ */
+async function clearCustomIcon(inst: InstanceInfoDto) {
+  if (clearingCustomIcon.value) return;
+  clearingCustomIcon.value = true;
+  try {
+    await blockClearCustomIcon(inst.uuid);
+    const item = instances.value.find((each) => each.uuid === inst.uuid);
+    if (item) item.customIcon = false;
+    const current = selected.value;
+    if (current?.uuid === inst.uuid) current.customIcon = false;
+    showToast(t("blocks.customIconCleared"));
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    clearingCustomIcon.value = false;
   }
 }
 
@@ -2973,7 +3002,7 @@ onMounted(async () => {
               <InstanceIcon :name="selected?.name ?? '—'" :uuid="selected?.uuid ?? '0'"
                 :loader="selected?.loader ?? ''" :size="120" :running="selected?.running ?? false"
                 @mouseenter="onIconHover">
-                <div v-if="selected" class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon }">
+                <div v-if="selected" class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon || selected.customIcon }">
                   <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                     :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
                     <GlyphIcon name="image" :size="15" />
@@ -2985,6 +3014,11 @@ onMounted(async () => {
                   <button v-if="selected.blockIcon" type="button" class="icon-edit"
                     v-tip="t('actions.blockIconClear')" :aria-label="t('actions.blockIconClear')"
                     @click="clearBlockIcon(selected)">
+                    <GlyphIcon name="close" :size="15" />
+                  </button>
+                  <button v-if="selected.customIcon" type="button" class="icon-edit"
+                    v-tip="t('actions.customIconClear')" :aria-label="t('actions.customIconClear')"
+                    @click="clearCustomIcon(selected)">
                     <GlyphIcon name="close" :size="15" />
                   </button>
                 </div>
@@ -3136,7 +3170,7 @@ onMounted(async () => {
                       <InstanceIcon :name="selected.name" :uuid="selected.uuid" :loader="selected.loader" :size="84"
                         :running="selected.running"
                         @mouseenter="onIconHover">
-                        <div class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon }">
+                        <div class="icon-edit-overlay" :class="{ 'is-clearable': selected.blockIcon || selected.customIcon }">
                           <button type="button" class="icon-edit" v-tip="t('actions.pickImage')"
                             :aria-label="t('actions.pickImage')" @click="pickIconFile(selected)">
                             <GlyphIcon name="image" :size="15" />
@@ -3148,6 +3182,11 @@ onMounted(async () => {
                           <button v-if="selected.blockIcon" type="button" class="icon-edit"
                             v-tip="t('actions.blockIconClear')" :aria-label="t('actions.blockIconClear')"
                             @click="clearBlockIcon(selected)">
+                            <GlyphIcon name="close" :size="15" />
+                          </button>
+                          <button v-if="selected.customIcon" type="button" class="icon-edit"
+                            v-tip="t('actions.customIconClear')" :aria-label="t('actions.customIconClear')"
+                            @click="clearCustomIcon(selected)">
                             <GlyphIcon name="close" :size="15" />
                           </button>
                         </div>

@@ -119,6 +119,7 @@ export function createCommands(invoke: Invoke) {
       status: () => invoke<ResourceStatusDto>("add_resource_status"),
     },
     block: {
+      clearCustomIcon: (uuid: string) => invoke<void>("block_clear_custom_icon", { uuid }),
       clearIcon: (uuid: string) => invoke<void>("block_clear_icon", { uuid }),
       getGroups: () => invoke<BlockGroupsDto>("block_get_groups"),
       list: (lang: string) => invoke<BlockItemDto[]>("block_list", { lang }),

@@ -81,6 +81,7 @@ pub fn main_create_instance(
         busy: false,
         preparing: None,
         block_icon: false,
+        custom_icon: false,
     };
     let store = model(&window)?;
     let mut store = store.lock().unwrap();

@@ -2744,6 +2744,15 @@ export function blockClearIcon(uuid: string): Promise<void> {
 }
 
 /**
+ * 移除实例的自定义图片图标，回到加载器默认占位
+ *
+ * - `uuid`: 实例 uuid
+ */
+export function blockClearCustomIcon(uuid: string): Promise<void> {
+  return commands.block.clearCustomIcon(uuid);
+}
+
+/**
  * 按用户名或 UUID 添加皮肤方块
  *
  * - `input`: 玩家名或 uuid
