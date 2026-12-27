@@ -162,9 +162,8 @@ async function loadSources() {
 }
 
 /**
- * 重载代次：换下载源会连着跑几发 loadSource（比如收藏跳转同时改源与类型），
- * 旧的一发**后回来**会把新的排序表覆盖掉 —— 于是后续搜索带着上一个源的排序名
- * 发出去，后端报 err.sortTypeNotFound。每发记下自己的编号，回来时不是最新就丢掉。
+ * 重载代次：换下载源会连着跑几发 loadSource，旧的一发**后回来**会把新的排序表覆盖掉 ——
+ * 后续搜索带着上一个源的排序名发出去，后端报 err.sortTypeNotFound。回来时不是最新就丢掉。
  */
 let sourceSeq = 0;
 
@@ -236,9 +235,8 @@ usePageKeys({
 
 /** 按当前筛选与页码搜索；排序表未就绪时不发请求 */
 async function search() {
-  // 排序列表还没拉回来时别发请求：换下载源时它是**异步**拉回来的
-  // loadSource 里 await 若干请求，这中间发出去必然带不上合法排序
-  // —— 空串后端也不认，会报 err.sortTypeNotFound。那次 loadSource 拉完会自己再搜一次。
+  // 排序列表还没拉回来时别发请求：换源时它是**异步**拉回来的，这中间发出去必然带上非法排序
+  // （空串后端也不认，报 err.sortTypeNotFound）；那次 loadSource 拉完会自己再搜一次。
   if (sorts.value.length === 0) {
     return;
   }
@@ -376,8 +374,7 @@ function showProject(item: ProjectItemDto) {
 /**
  * 点开列表项
  *
- * mcmod 条目如果只在百科里有、没有在线下载源，就打开百科页面；
- * 两个在线源都有条目时先让用户选一个，再进入对应项目的详情。
+ * mcmod 条目只在百科里有、没有在线下载源时打开百科页面；两个在线源都有条目时先让用户选一个。
  */
 function openDetail(item: ProjectItemDto) {
   if (item.source.source === "mcmod") {
@@ -488,8 +485,7 @@ onMounted(async () => {
 /**
  * 收藏窗口点「下载」跳进来的整合包：进页面就直接打开它的详情（版本列表在里面）
  *
- * 与下载资源窗口同理 —— 先把上一次留下的视图状态清掉再打开新项目：
- * `closeDetail()` 同时把上层的"返回"状态复位，
+ * 与下载资源窗口同理 —— 先把上一次的视图状态清掉再打开新项目，`closeDetail()` 同时复位"返回"状态；
  * 改完 source 会触发列表刷新，所以等一轮再开详情，免得被那批刷新盖掉。
  */
 async function consumeTargetProject() {

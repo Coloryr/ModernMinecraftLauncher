@@ -43,9 +43,7 @@ pub enum DownloadItemState {
 
 impl DownloadItemState {
     /// 将状态转换为整数，用于原子存储
-    ///
     /// # 返回值
-    ///
     /// 状态对应的整数编码，`Wait` 为 0，其余依次递增
     pub fn state_to_int(&self) -> u32 {
         match self {
@@ -62,11 +60,8 @@ impl DownloadItemState {
     }
 
     /// 从整数恢复状态
-    ///
     /// - `value`: 状态整数编码
-    ///
     /// # 返回值
-    ///
     /// 返回编码对应的状态，未知整数统一回落到 `Error`
     pub fn int_to_state(value: u32) -> DownloadItemState {
         match value {
@@ -106,23 +101,17 @@ pub struct DownloadItem {
 
 impl DownloadItem {
     /// 创建下载项目
-    ///
     /// - `file`: 文件基本信息
-    ///
     /// # 返回值
-    ///
     /// 新建的下载项，大小为 0、状态为 `Wait`
     pub fn new(file: FileItemObj) -> Self {
         Self::with_plan(file, Arc::new(DownloadPlan::default()))
     }
 
     /// 创建带附加计划的下载项目
-    ///
     /// - `file`: 文件基本信息
     /// - `plan`: 本批的候选地址、分片与源健康度
-    ///
     /// # 返回值
-    ///
     /// 新建的下载项，大小为 0、状态为 `Wait`
     pub fn with_plan(file: FileItemObj, plan: Arc<DownloadPlan>) -> Self {
         DownloadItem {
@@ -137,11 +126,8 @@ impl DownloadItem {
     }
 
     /// 设置是否覆盖已存在文件，构建器模式
-    ///
     /// - `overwrite`: `true` 表示下载时覆盖已存在的文件
-    ///
     /// # 返回值
-    ///
     /// 返回设置后的自身，便于链式调用
     pub fn set_overwrite(mut self, overwrite: bool) -> Self {
         self.overwrite = overwrite;
@@ -149,9 +135,7 @@ impl DownloadItem {
     }
 
     /// 获取当前下载进度百分比
-    ///
     /// # 返回值
-    ///
     /// 返回 0.0–100.0 的进度；总大小未知或为 0 时返回 0.0
     pub fn progress(&self) -> f64 {
         let size = self.all_size.load(Ordering::Acquire);
@@ -163,30 +147,25 @@ impl DownloadItem {
     }
 
     /// 累加已下载字节数
-    ///
     /// - `size`: 本次新增的字节数
     pub fn add_progress(&self, size: u64) {
         self.now_size.fetch_add(size, Ordering::Relaxed);
     }
 
     /// 设置已下载字节数，用于断点续传恢复
-    ///
     /// - `size`: 已下载的字节数，断点续传时为续传起点
     pub fn set_now_size(&self, size: u64) {
         self.now_size.store(size, Ordering::Relaxed);
     }
 
     /// 设置文件总大小
-    ///
     /// - `size`: 文件总大小，单位字节；元信息未知时传 0
     pub fn set_all_size(&self, size: u64) {
         self.all_size.store(size, Ordering::Relaxed);
     }
 
     /// 获取文件总大小
-    ///
     /// # 返回值
-    ///
     /// 返回文件总大小，单位字节；元信息未知时为 0
     pub fn get_all_size(&self) -> u64 {
         self.all_size.load(Ordering::Acquire)
@@ -198,25 +177,20 @@ impl DownloadItem {
     }
 
     /// 设置当前下载状态
-    ///
     /// - `state`: 要写入的状态
     pub fn set_state(&self, state: DownloadItemState) {
         self.state.store(state.state_to_int(), Ordering::Relaxed);
     }
 
     /// 获取当前下载状态
-    ///
     /// # 返回值
-    ///
     /// 返回最近一次写入的状态，未设置过时为 `Wait`
     pub fn get_state(&self) -> DownloadItemState {
         DownloadItemState::int_to_state(self.state.load(Ordering::Acquire))
     }
 
     /// 获取已下载字节数
-    ///
     /// # 返回值
-    ///
     /// 返回当前累计的已下载字节数
     pub fn get_now_size(&self) -> u64 {
         self.now_size.load(Ordering::Acquire)

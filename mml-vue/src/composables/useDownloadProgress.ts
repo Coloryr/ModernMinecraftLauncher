@@ -8,12 +8,9 @@ import { downloadOverallPercent } from "../lib/progress";
 import type { DownloadStatusDto } from "../lib/bindings";
 import { useUnlisteners } from "./useUnlisteners";
 
-/**
- * 跟踪下载队列的实时总进度
+/** 跟踪下载队列的实时总进度
  *
- * # 返回值
- *
- * - `percent`: 队列总进度百分比，0–100
+ * # 返回值 - `percent`: 队列总进度百分比，0–100
  * - `tasks`: 队列里的任务快照，要按任务另算口径时用它
  * - `hasTasks`: 队列里当前有没有任务
  */

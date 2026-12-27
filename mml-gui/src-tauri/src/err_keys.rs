@@ -24,6 +24,8 @@ pub const WORLD_GONE: &str = "err.worldGone";
 pub const INSTANCE_BUSY: &str = "err.instanceBusy";
 /// 操作已取消
 pub const CANCELLED: &str = "err.cancelled";
+/// 兼容模式下不提供的功能（云同步 / 在线实例 / 服务器包）
+pub const COMPAT_OFF: &str = "err.compatOff";
 /// 日期文本格式不对，如 `YYYY-MM-DD` 解析失败
 pub const DATE_INVALID: &str = "err.dateInvalid";
 /// 枚举取值不认识

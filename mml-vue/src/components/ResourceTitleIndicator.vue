@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // 资源下载进度：标题栏上的动态图标 + 细进度条（点击展开进度弹窗）
 //
-// 与 ModpackTitleIndicator 同一套做法：原来是内容区顶部的一张进度卡片（ResourceDownloadBar），
-// 一直占着内容区高度、把列表顶下去；改成标题栏指示器后不占内容区，位置也与另外两个指示器并排。
+// 与 ModpackTitleIndicator 同一套做法，不占内容区，位置与另外两个指示器并排。
 //
 // 挂载位置两种窗口模式都有：单窗口模式的主页面顶栏（MainTopbar）与各功能窗口的标题栏
 // （WindowFrame 的 head-right 插槽）各挂一份 —— 切到哪一页都能看到进度。

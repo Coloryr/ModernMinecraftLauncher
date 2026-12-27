@@ -1,13 +1,8 @@
 //! 资源管理窗口：实例的模组 / 材质包 / 存档 / 截图 / 服务器 / 光影包 / 结构 / 数据包列表与操作
 //!
-//! **一个实例一个窗口**：窗口身份由实例 uuid 派生、打开时就锁定，同一实例重复打开只聚焦，
-//! 窗口内不再选择实例，见 `windows/registry` 的窗口族。
-//!
-//! 列表复用 mml-game 的扫描：模组元数据、材质包 pack.mcmeta、存档 level.dat、
-//! servers.dat、光影包语言文件、结构文件 NBT；模组启用 / 禁用 / 删除按 uuid 定位后走
-//! `ModObj` 方法；材质包启用 / 禁用按文件名定位后走 `InstanceSettingObj` 的
-//! enable / disable_resourcepacks，options.txt 的读写在那儿；其余类型按「目录 + 纯文件名」
-//! 直接操作，删除进回收站。图标在列表 DTO 里转 base64 data URL：条目少、体积小，不走图片协议。
+//! **一个实例一个窗口**，同一实例重复打开只聚焦。列表复用 mml-game 的扫描；启用 / 禁用 /
+//! 删除按 uuid 或文件名定位后走 `ModObj` / `InstanceSettingObj`，其余类型按目录 + 文件名
+//! 直接操作。图标在列表 DTO 里转 base64 data URL：条目少、体积小，不走图片协议。
 
 // 带命令的子模块必须 `pub(crate)`：生成的 `tauri_commands!` 从 crate 根引用它们
 // windows::resource::screenshots::...，私有模块在这里会 E0603
@@ -16,8 +11,7 @@ pub(crate) mod datapacks;
 pub(crate) mod dep_tree {
     //! 资源窗口的模组依赖图：从窗口模型那份扫描结果里整理出节点与连线
     //!
-    //! 这张图原来是在前端建的（`mml-vue/.../composables/modDepGraph.ts`），按 AGENTS.md §12.1
-    //! 搬到后端：依赖关系属于"换个界面回来还要用、重新算一遍不便宜"的那一类，
+    //! 依赖图由后端从窗口模型的扫描结果算（原先在前端 `modDepGraph.ts`，按 AGENTS.md §12.1 搬来），
     //! 前端只留 dagre 布局与画，关系一个字都不留。
     //!
     //! 建图口径：
@@ -695,8 +689,7 @@ pub(super) fn instance_dir(instance: &GameInstance, kind: &str) -> Result<PathBu
 
 /// 校验"存档目录名"：只接受**纯名字**，防路径穿越，返回可直接 join 的路径
 ///
-/// 数据包挂在某个存档下，前端把存档目录名原样传过来 —— 那是 IPC 入参，
-/// 必须按"目录 + 纯文件名"的同一口径挡一次，与 [`resource_file`] 一致。
+/// 数据包挂在某个存档下，前端把存档目录名原样传过来 —— 那是 IPC 入参，必须按"目录 + 纯文件名"的同一口径挡一次，与 [`resource_file`] 一致。
 ///
 /// - `parent`: 存档目录名，前后空白会被去掉
 ///
@@ -774,8 +767,7 @@ pub(super) fn data_url(bytes: Option<&Vec<u8>>) -> String {
 
 /// 按魔术字节认图片 MIME，认不出的按 `image/png`
 ///
-/// 以前一律写死 `image/png`，但模组 logo 里 JPG / GIF 很常见：声明错了
-/// 只能靠浏览器嗅探兜底，WebView2 会兜但不该指望。
+/// 模组 logo 里 JPG / GIF 很常见，写死 `image/png` 只能靠浏览器嗅探兜底，不该指望。
 ///
 /// - `data`: 图片文件开头的字节
 ///

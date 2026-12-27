@@ -91,14 +91,11 @@ pub fn window_client_lock_verify(password: String) -> bool {
 
 /// 保存 GUI 状态到 gui_config.json，前端 DTO 转内部 GuiConfig
 ///
-/// 皮肤显示模式 / 头像配置有变化时广播 `skin-config-change`：渲染缓存键里含这两项，
-/// 各窗口收到后按新模式重取头像 / 皮肤图；实例列表显示模式有变化时广播
-/// `gui-view-mode-change`、侧栏位置有变化时广播 `gui-sidebar-side-change`，主窗口据此立即换；
-/// 背景图的不透明度 / 模糊 / 窗口底色有变化时
-/// 广播 `bg-change`，各窗口重取背景状态；主题 / 强调色有变化时广播
-/// `gui-theme-change`，各窗口重新应用主题；窗口材质变化时直接在这里重铺所有窗口，
-/// 透明度是前端 CSS 变量，随 `client-config-change` 由各窗口自己跟上
-/// 地形背景图开关变化时广播 `terrain-bg-change`，各窗口据此清掉或重取地形背景
+/// 按变化项广播：皮肤 / 头像配置 → `skin-config-change`（渲染缓存键含这两项，各窗口重取图）；
+/// 列表显示模式 → `gui-view-mode-change`；侧栏位置 → `gui-sidebar-side-change`；
+/// 背景图透明度 / 模糊 / 窗口底色 → `bg-change`；主题 / 强调色 → `gui-theme-change`；
+/// 地形背景开关 → `terrain-bg-change`。窗口材质变化时直接在这里重铺所有窗口，
+/// 透明度是前端 CSS 变量，随 `client-config-change` 由各窗口自己跟上。
 ///
 /// - `app`: 应用句柄，广播变更事件用它
 /// - `config`: 前端提交的完整 GUI 状态，内部转成落盘用的 `GuiConfig`
@@ -239,8 +236,7 @@ fn emit_terrain_bg_change(app: &AppHandle) {
 
 /// 实例列表显示模式变更事件，跨窗口同步
 ///
-/// 切换入口在设置窗口，主窗口只是读的一方：多窗口模式下两者是不同的 webview，
-/// 不广播的话只能等下次启动才生效，见 `window_save_gui_config`。
+/// 切换入口在设置窗口，多窗口模式下主窗口是另一个 webview，不广播就要等下次启动才生效。
 ///
 /// - `app`: 应用句柄，广播用它
 /// - `mode`: 变更后的显示模式
@@ -251,8 +247,7 @@ fn emit_gui_view_mode_change(app: &AppHandle, mode: crate::gui_config::ViewMode)
 
 /// 侧栏位置变更事件，跨窗口同步
 ///
-/// 与显示模式同一类问题：切换入口在设置窗口，多窗口模式下主窗口是另一个 webview，
-/// 不广播的话改完看不出来，要重启才生效。
+/// 与显示模式同一类问题：切换入口在设置窗口，多窗口下主窗口是另一个 webview，不广播改完看不出来。
 ///
 /// - `app`: 应用句柄，广播用它
 /// - `side`: 变更后的侧栏位置
@@ -263,8 +258,8 @@ fn emit_gui_sidebar_side_change(app: &AppHandle, side: crate::gui_config::Sideba
 
 /// 主题 / 强调色变更事件，跨窗口同步
 ///
-/// 切换入口在设置窗口：多窗口模式下其它窗口是不同的 webview，要靠这条事件重新应用主题
-/// （localStorage 的 storage 事件在 WebView2 的多 webview 之间不发，只能走壳层广播）。
+/// 切换入口在设置窗口：多窗口下其它窗口是不同的 webview，要靠这条事件重新应用主题 ——
+/// localStorage 的 storage 事件在 WebView2 的多 webview 之间不发。
 ///
 /// - `app`: 应用句柄，广播用它
 /// - `theme`: 变更后的主题

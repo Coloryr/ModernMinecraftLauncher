@@ -1,7 +1,7 @@
 // 设置窗口 · Java 标签
 //
-// Java 列表来自 core 的全局注册表，即 `settings_get_launch` 里的 javaList，
-// 增删 / 扫描 / 导入 / 扫描目录都会改这份注册表，所以每次操作后统一 `load()`。
+// Java 列表来自 core 的全局注册表（`settings_get_launch` 里的 javaList），增删 / 扫描 / 导入都会改它，所以每次操作后统一 `load()`。
+// 导入进度经 `settings-java-progress` 事件推进，订阅用 useUnlisteners，卸载时一定注销。
 // 导入进度经 `settings-java-progress` 事件推进，订阅用 useUnlisteners，卸载时一定注销。
 import { computed, onMounted, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
@@ -56,8 +56,7 @@ export function useSettingsJava() {
   /**
    * Java 列表按发行商分组，顺序固定
    *
-   * 具名发行商在前，OpenJDK / Java 永远最后；组内按主版本倒序，避免列表每次
-   * 重拉都换一个顺序。
+   * 具名发行商在前，OpenJDK / Java 永远最后；组内按主版本倒序，避免每次重拉都换顺序。
    */
   const javaGroups = computed(() => {
     const groups: { vendor: string; items: JavaInfoDto[] }[] = [];
@@ -161,8 +160,7 @@ export function useSettingsJava() {
   /**
    * 删除一整个发行商分组
    *
-   * 后端只有"按名字删一个"的命令：这里逐个删完再整体重拉一次列表，
-   * 别每删一个都 load()，否则列表会连着刷新好几遍。
+   * 后端只有"按名字删一个"的命令：逐个删完再整体重拉一次列表，别每删一个都 load()。
    *
    * - `names`: 该分组下所有 Java 的名字
    */

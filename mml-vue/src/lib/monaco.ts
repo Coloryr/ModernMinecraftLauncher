@@ -44,15 +44,12 @@ document.addEventListener(
 );
 
 self.MonacoEnvironment = {
-  /**
-   * 按语言给 worker
+  /** 按语言给 worker
    *
    * - `_id`: Monaco 的 worker 分组 id，本仓库不用
    * - `label`: Monaco 传进来的语言 id
    *
-   * # 返回值
-   *
-   * worker 实例；json 语言返回异步加载的 Promise
+   * # 返回值 worker 实例；json 语言返回异步加载的 Promise
    *
    * json 的语言服务有独立 worker，按需异步加载：日志视图用不到它，
    * 静态 import 会把这份 worker 塞进日志那个包，白白多几百 KB。
@@ -143,8 +140,7 @@ export function applyLogTheme() {
   monaco.editor.setTheme(resolvedTheme() === "Light" ? THEME_CONSOLE_LIGHT : THEME_CONSOLE_DARK);
 }
 
-/**
- * 配置文件的代码编辑器上色
+/** 配置文件的代码编辑器上色
  *
  * 直接用 Monaco 自带的 `vs` / `vs-dark`，与官网示例（playground）同一套配色；
  * 不要换成上面那两套控制台主题 —— 那是给日志区的，编辑代码时底色与行号槽都对不上。

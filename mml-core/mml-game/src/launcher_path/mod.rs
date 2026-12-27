@@ -44,7 +44,7 @@ pub fn set_legacy_game_root(root: Option<PathBuf>) {
 /// # 返回值
 ///
 /// 已设置的外部 `.minecraft` 根目录；未启用兼容模式时为 `None`
-pub(crate) fn legacy_game_root() -> Option<PathBuf> {
+pub fn legacy_game_root() -> Option<PathBuf> {
     LEGACY_ROOT.read().unwrap().clone()
 }
 
@@ -102,20 +102,26 @@ static OPTIFINE_WRAPPER: LazyLock<PathBuf> = LazyLock::new(|| {
 /// 成功返回 `Ok(())`；创建目录失败返回对应错误
 pub(crate) fn init<P: AsRef<Path>>(dir: P) -> CoreResult<()> {
     let internal = dir.as_ref().join(names::MINECRAFT_DIR);
-    if !internal.exists() {
+    let legacy = legacy_game_root();
+    // 兼容模式完全不碰内部 minecraft/：游戏文件与实例都落在外部 .minecraft 里
+    if legacy.is_none() && !internal.exists() {
         path_helper::create_dir_all(&internal)?;
     }
 
-    // 兼容模式下游戏文件（资源、运行库、版本）与实例游戏数据放外部 .minecraft；
-    // MML 实例元数据与备份仍留在内部实例目录，不污染其他启动器的版本目录
-    let game = legacy_game_root().unwrap_or_else(|| internal.clone());
+    // 兼容模式下游戏文件（资源、运行库、版本、实例目录）全部放外部 .minecraft
+    let game = legacy.clone().unwrap_or_else(|| internal.clone());
     if !game.exists() {
         path_helper::create_dir_all(&game)?;
     }
     assets_path::init(&game)?;
     version_path::init(&game)?;
     libraries_path::init(&game)?;
-    instance_path::init(&internal)?;
+    match legacy {
+        // 兼容模式：实例就是 `.minecraft/versions/<id>`，game.json 等配置也放进去，
+        // 内部 `minecraft/instances` 整个不再使用
+        Some(root) => instance_path::init_instances(root.join(names::VERSION_DIR))?,
+        None => instance_path::init(&internal)?,
+    }
 
     Ok(())
 }

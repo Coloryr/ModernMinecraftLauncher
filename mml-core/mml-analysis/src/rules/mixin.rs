@@ -174,8 +174,8 @@ pub(super) fn mixin_suspects(report: &CrashReport, raw: &str) -> Vec<String> {
 
 /// 从 Mixin 报错里取配置名，最多 limit 个
 ///
-/// 只认报错上下文里的配置名：正常启动日志里每个模组都会列一遍自己的 Mixin 配置，
-/// 全收进来会把 details 撑到几百条。
+/// 只认报错上下文里的配置名：正常启动日志里每个模组都会列一遍自己的 Mixin 配置，全收进来会
+/// 把 details 撑到几百条。
 pub(super) fn mixin_configs(scan: &Scan, limit: usize) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
 
@@ -227,8 +227,7 @@ pub(super) fn mixin_configs(scan: &Scan, limit: usize) -> Vec<String> {
 
 /// 从 Mixin 配置名推出模组 id
 ///
-/// 支持 modid.mixins.json、modid.client.mixins.json、mixins.modid.json
-/// 与 modid.mixin.json 这几种命名。
+/// 支持 modid.mixins.json、modid.client.mixins.json、mixins.modid.json 与 modid.mixin.json。
 ///
 /// - `name`: 配置文件名
 ///

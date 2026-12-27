@@ -1,17 +1,7 @@
 //! 压缩包处理模块
 //!
-//! 提供多种压缩格式的压缩和解压功能：
-//!
-//! | 格式 | 实现 |
-//! |------|------|
-//! | Zip | [`zip_reader`] — 基于 `zip` crate |
-//! | Tar / TarGz / TarXz | [`tar_reader`] — 基于 `tar` + `flate2`/`xz2` crate |
-//! | 7z | [`r7z_reader`] — 基于 `sevenz-rust` crate |
-//!
-//! # 进度回调
-//!
-//! 通过 [`IBaseArchiveGui`] trait 支持压缩/解压进度的 UI 回调通知。
-//! 使用 [`ArchiveProcess`] 内部追踪进度状态。
+//! 压缩与解压：Zip（[`zip_reader`]）、Tar / TarGz / TarXz（[`tar_reader`]）、7z（[`r7z_reader`]）。
+//! 进度经 [`IBaseArchiveGui`] 回调，由 [`ArchiveProcess`] 追踪。
 
 use std::{
     io::Read,
@@ -61,16 +51,13 @@ pub enum ZipLevel {
 static ZIP_LEVEL: AtomicU8 = AtomicU8::new(ZipLevel::Fast as u8);
 
 /// 设定 write 时的 zip 压缩档位
-///
 /// - `level`: 目标档位
 pub fn set_zip_level(level: ZipLevel) {
     ZIP_LEVEL.store(level as u8, Ordering::Relaxed);
 }
 
 /// 取当前 zip 压缩档位
-///
 /// # 返回值
-///
 /// 见 [`ZipLevel`]；未设定过时是轻量
 pub fn zip_level() -> ZipLevel {
     match ZIP_LEVEL.load(Ordering::Relaxed) {
@@ -84,12 +71,9 @@ pub fn zip_level() -> ZipLevel {
 ///
 /// 模型 / 材质 / 存档这些内容本身就是压缩过的，再压一遍只是白烧 CPU，轻量与默认档直接存；
 /// 固实档不看后缀，一律重压到最紧。
-///
 /// - `name`: 包内路径，带后缀，如 `mods/xxx.jar`
 /// - `permissions`: 写进条目的 Unix 权限位
-///
 /// # 返回值
-///
 /// 该条目要用的写入参数
 pub fn zip_entry_options(name: &str, permissions: u32) -> SimpleFileOptions {
     let options = SimpleFileOptions::default().unix_permissions(permissions);
@@ -122,11 +106,9 @@ pub type BaseArchiveGui = Option<Arc<dyn IBaseArchiveGui>>;
 /// 压缩包处理显示回调
 pub trait IBaseArchiveGui: Send + Sync {
     /// 开始处理压缩包
-    ///
     /// - `total`: 总计需要处理的数量
     fn start(&self, total: usize);
     /// 更新压缩包处理信息
-    ///
     /// - `filename`: 当前文件名
     /// - `current`: 当前处理数量
     fn update(&self, filename: Option<String>, current: usize);
@@ -136,19 +118,14 @@ pub trait IBaseArchiveGui: Send + Sync {
     ///
     /// 逐条写入的循环每写一条问一次，回应 `true` 时调用方以 `TaskCancel` 收尾。
     /// 默认不停，普通的进度回调不用实现。
-    ///
     /// # 返回值
-    ///
     /// `true` 表示应立即停止
     fn cancelled(&self) -> bool {
         false
     }
     /// 条目名含非法字符时询问用户是否同意替换
-    ///
     /// - `name`: 原始条目名
-    ///
     /// # 返回值
-    ///
     /// `true` 表示同意替换，`false` 时调用方返回 `TaskCancel`
     fn file_rename(&self, name: &str) -> bool;
 }
@@ -170,11 +147,8 @@ pub enum ArchiveType {
 
 impl ArchiveType {
     /// 根据文件路径后缀自动检测压缩包类型
-    ///
     /// - `path`: 待检测的文件路径
-    ///
     /// # 返回值
-    ///
     /// 后缀不受支持时返回 `None`
     pub fn try_from_path<P: AsRef<Path>>(path: P) -> Option<Self> {
         let file_name = path.as_ref().file_name()?.to_string_lossy().to_lowercase();
@@ -215,11 +189,8 @@ pub enum TarMode {
 
 impl TarMode {
     /// 根据文件名后缀自动判断压缩模式
-    ///
     /// - `path`: 待判断的文件路径
-    ///
     /// # 返回值
-    ///
     /// 后缀不受支持时返回 `None`
     pub fn try_from_path(path: &Path) -> Option<Self> {
         let file_name = path.file_name()?.to_string_lossy().to_lowercase();
@@ -253,11 +224,8 @@ pub(crate) struct ArchiveProcess {
 
 impl ArchiveProcess {
     /// 创建进度追踪器
-    ///
     /// - `gui`: 进度回调，`None` 表示不通知 UI
-    ///
     /// # 返回值
-    ///
     /// 新建的进度追踪器，总数与当前进度都从 0 起
     pub fn new(gui: BaseArchiveGui) -> Self {
         Self {
@@ -268,7 +236,6 @@ impl ArchiveProcess {
     }
 
     /// 设置总条目数并通知 UI 开始
-    ///
     /// - `count`: 总条目数
     pub fn set_count(&self, count: usize) {
         self.size.store(count, Ordering::SeqCst);
@@ -278,7 +245,6 @@ impl ArchiveProcess {
     }
 
     /// 已处理计数加一，并通知 UI 当前条目
-    ///
     /// - `path`: 刚处理完的条目路径
     pub fn add_now(&self, path: &PathBuf) {
         let now = self.now.fetch_add(1, Ordering::SeqCst) + 1;
@@ -296,11 +262,8 @@ impl ArchiveProcess {
     }
 
     /// 检查条目名是否含非法字符，非法时替换为 `_` 并询问 GUI 是否同意
-    ///
     /// - `name`: 待检查的条目名
-    ///
     /// # 返回值
-    ///
     /// 名字合法时原样返回；GUI 不同意替换时返回 `TaskCancel`
     pub fn check_name(&self, name: &str) -> CoreResult<String> {
         if name
@@ -337,35 +300,24 @@ pub struct ArchiveAddFile {
 /// tar / 7z 每次操作从持有的文件句柄克隆出独立文件描述符再重建读取器
 pub(crate) trait ArchiveHandle: Send {
     /// 读取压缩包内全部条目
-    ///
     /// # 返回值
-    ///
     /// 返回条目元信息列表，读取失败时返回相应错误
     fn read_entries(&mut self) -> CoreResult<Vec<ArchiveEntryInfo>>;
     /// 读取单个条目内容到内存
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
-    ///
     /// # 返回值
-    ///
     /// 返回条目原始字节，条目不存在或解压失败时返回相应错误
     fn read(&mut self, name: &str) -> CoreResult<Vec<u8>>;
     /// 流式读取单个条目
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
-    ///
     /// # 返回值
-    ///
     /// 返回只读流，由调用方负责读完或丢弃
     fn read_stream(&mut self, name: &str) -> CoreResult<Box<dyn Read>>;
     /// 提取单个条目到指定路径
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
     /// - `output_path`: 目标磁盘路径
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误，成功返回 `Ok(())`
     fn extract_file(
         &mut self,
@@ -374,11 +326,8 @@ pub(crate) trait ArchiveHandle: Send {
         gui: Option<&dyn IBaseArchiveGui>,
     ) -> CoreResult<()>;
     /// 就地追加文件，仅支持随机可写的格式
-    ///
     /// - `files`: 待追加的文件列表，见 [`ArchiveAddFile`]
-    ///
     /// # 返回值
-    ///
     /// 不支持的格式返回 `InvalidOperation`
     fn add_files(&mut self, _files: &[ArchiveAddFile]) -> CoreResult<()> {
         Err(ErrorType::InvalidOperation)
@@ -386,13 +335,10 @@ pub(crate) trait ArchiveHandle: Send {
     /// 就地追加文件并逐条回调进度，仅支持随机可写的格式
     ///
     /// 与 `add_files` 的区别只在回调：每写一条前先问 `cancelled`，写完报 `update`。
-    ///
     /// - `files`: 待追加的文件列表，见 [`ArchiveAddFile`]
     /// - `gui`: 进度回调，`None` 时不上报也不检查取消
     /// - `offset`: 进度起点，回调里的序号要加在它上面
-    ///
     /// # 返回值
-    ///
     /// 不支持的格式退回 [`add_files`](Self::add_files)
     fn add_files_reporting(
         &mut self,
@@ -403,12 +349,9 @@ pub(crate) trait ArchiveHandle: Send {
         self.add_files(files)
     }
     /// 就地追加内存数据，仅支持随机可写的格式
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
     /// - `data`: 文件内容的原始字节
-    ///
     /// # 返回值
-    ///
     /// 不支持的格式返回 `InvalidOperation`
     fn add_data(&mut self, _name: &str, _data: &[u8]) -> CoreResult<()> {
         Err(ErrorType::InvalidOperation)
@@ -416,7 +359,6 @@ pub(crate) trait ArchiveHandle: Send {
 }
 
 /// 归一化路径分隔符为 `/`
-///
 /// - `path`: 待归一化的路径
 fn normalize_path(path: &Path) -> String {
     path.to_string_lossy().to_string().replace('\\', "/")
@@ -449,11 +391,8 @@ pub const JUNK_DIR_NAMES: &[&str] = &[
 pub const JUNK_NAME_PREFIXES: &[&str] = &["._", ".Trash-"];
 
 /// 判断单个文件名是不是系统垃圾，大小写不敏感
-///
 /// - `name`: 文件或目录名，不带路径
-///
 /// # 返回值
-///
 /// 命中垃圾清单时为 true
 pub fn is_junk_name(name: &str) -> bool {
     // macOS 自定义文件夹图标的文件名是 "Icon" 再加一个回车字符
@@ -471,11 +410,8 @@ pub fn is_junk_name(name: &str) -> bool {
 }
 
 /// 判断路径的文件名是不是系统垃圾
-///
 /// - `path`: 待打包的文件或包内路径
-///
 /// # 返回值
-///
 /// 文件名命中垃圾清单时为 true
 pub fn is_junk_entry(path: &Path) -> bool {
     path.file_name()
@@ -484,11 +420,8 @@ pub fn is_junk_entry(path: &Path) -> bool {
 }
 
 /// 判断路径里是否有任一段是系统垃圾；目录级的垃圾靠它连带跳过整个子树
-///
 /// - `path`: 相对打包根的路径或包内路径
-///
 /// # 返回值
-///
 /// 任一段命中垃圾清单时为 true
 pub fn is_junk_path(path: &Path) -> bool {
     path.components().any(|component| match component {
@@ -498,7 +431,6 @@ pub fn is_junk_path(path: &Path) -> bool {
 }
 
 /// 检查路径是否匹配任一排除规则
-///
 /// - `path`: 待检查的文件路径
 /// - `patterns`: 排除规则，按子串匹配
 fn should_exclude(path: &Path, patterns: &[String]) -> bool {
@@ -510,34 +442,25 @@ fn should_exclude(path: &Path, patterns: &[String]) -> bool {
 }
 
 /// 把出错原因包成归档读取错误
-///
 /// - `err`: 出错原因，取它的 `Display` 输出
-///
 /// # 返回值
-///
 /// 见 [`ErrorType`]
 pub(crate) fn read_error(err: impl std::fmt::Display) -> ErrorType {
     ErrorType::ArchiveReadError(ErrorData::from_error(err))
 }
 
 /// 把出错原因包成归档写入错误
-///
 /// - `err`: 出错原因，取它的 `Display` 输出
-///
 /// # 返回值
-///
 /// 见 [`ErrorType`]
 pub(crate) fn write_error(err: impl std::fmt::Display) -> ErrorType {
     ErrorType::ArchiveWriteError(ErrorData::from_error(err))
 }
 
 /// 把归档路径与出错原因包成打开失败错误
-///
 /// - `path`: 打不开的归档路径
 /// - `err`: 出错原因，取它的 `Display` 输出
-///
 /// # 返回值
-///
 /// 见 [`ErrorType`]
 pub(crate) fn open_error(path: impl Into<PathBuf>, err: impl std::fmt::Display) -> ErrorType {
     ErrorType::ArchiveOpenError(FileSystemErrorData {
@@ -547,12 +470,9 @@ pub(crate) fn open_error(path: impl Into<PathBuf>, err: impl std::fmt::Display) 
 }
 
 /// 把归档路径与出错原因包成文件系统错误
-///
 /// - `path`: 出错时用来说明位置的路径
 /// - `err`: 出错原因，取它的 `Display` 输出
-///
 /// # 返回值
-///
 /// 见 [`ErrorType`]
 pub(crate) fn fs_err(path: PathBuf, err: impl std::fmt::Display) -> ErrorType {
     ErrorType::FileSystemError(FileSystemErrorData {
@@ -562,13 +482,10 @@ pub(crate) fn fs_err(path: PathBuf, err: impl std::fmt::Display) -> ErrorType {
 }
 
 /// 把条目来源、落地路径与出错原因包成压缩包错误
-///
 /// - `source`: 包内条目名或源路径
 /// - `target`: 落地的目标路径
 /// - `err`: 出错原因，取它的 `Display` 输出
-///
 /// # 返回值
-///
 /// 见 [`ErrorType`]
 pub(crate) fn archive_err(
     source: String,
@@ -583,7 +500,6 @@ pub(crate) fn archive_err(
 }
 
 /// 替换条目名中的非法字符为 `_`，按路径段处理并保留目录结构
-///
 /// - `name`: 待替换的条目名
 pub(crate) fn replace_invalid_name(name: &str) -> String {
     name.split(['/', '\\'])
@@ -593,16 +509,13 @@ pub(crate) fn replace_invalid_name(name: &str) -> String {
 }
 
 /// 压缩文件，委托给 [`BaseArchive::compress`] 并忽略返回的句柄
-///
 /// - `archive_type`: 压缩包格式
 /// - `archive_file`: 压缩包输出路径
 /// - `pack_dir`: 需要打包的源目录
 /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
 /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
 /// - `gui`: 可选的进度回调
-///
 /// # 返回值
-///
 /// 打包失败时返回相应错误，成功返回 `Ok(())`
 pub fn compress<P: AsRef<Path>>(
     archive_type: ArchiveType,
@@ -617,14 +530,11 @@ pub fn compress<P: AsRef<Path>>(
 }
 
 /// 解压文件，委托给 [`BaseArchive::decompress`]
-///
 /// - `archive_type`: 压缩包格式
 /// - `archive_file`: 压缩包文件路径
 /// - `output_dir`: 解压输出目录
 /// - `gui`: 可选的进度回调
-///
 /// # 返回值
-///
 /// 解压失败时返回相应错误，成功返回 `Ok(())`
 pub fn decompress<P: AsRef<Path>>(
     archive_type: ArchiveType,

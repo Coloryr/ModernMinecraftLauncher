@@ -1,6 +1,6 @@
 //! ColorMC 工作目录的识别与信息统计：候选目录 / 是不是 ColorMC / 实例与顶层条目
 //!
-//! 从 `colormc/mod.rs` 拆出来的。"问过了"的标记 `colormc_migrate.json` 也在这里 ——
+//! "问过了"的标记 `colormc_migrate.json` 也在这里 ——
 //! 它表达的是"这个运行目录已经问过了"，删掉就能重新触发询问。
 
 use std::fs;

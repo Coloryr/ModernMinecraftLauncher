@@ -119,8 +119,7 @@ async function load() {
   }
 }
 
-/**
- * 翻页
+/** 翻页
  *
  * 有未保存改动时不翻：换页会把本页的字节丢掉，先保存或撤销。
  *
@@ -199,14 +198,11 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-/**
- * 保存本页改动
+/** 保存本页改动
  *
  * 整页回写：没改的字节按原值一起写，后端只覆盖这一段、不改变文件长度。
  *
- * # 返回值
- *
- * 写成功（或本来就没改动）返回 `true`
+ * # 返回值 写成功（或本来就没改动）返回 `true`
  */
 async function save(): Promise<boolean> {
   if (!dirty.value || saving.value) return !dirty.value;

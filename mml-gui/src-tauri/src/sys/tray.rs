@@ -1,12 +1,12 @@
 //! 系统托盘：**只在有实例运行时显示** —— 这时关掉主窗口进程仍留在后台
 //! （给运行中的游戏计时、随时从托盘唤回界面），托盘是后台唯一的退出入口。
 //!
-//! 没有实例在跑时既没有托盘，关窗就是退出启动器：后台没有要干的事，也不该留下
-//! 一个唤不回来的幽灵进程，见 windows_manager::lifecycle::on_window_event 的关闭处理与
-//! lib.rs 的 ExitRequested。最小化只是把窗口收进任务栏，不是"退到后台"，不建托盘。
+//! 没有实例在跑时既没有托盘，关窗就是退出启动器：后台没有要干的事，见
+//! windows_manager::lifecycle::on_window_event 的关闭处理与 lib.rs 的 ExitRequested。
+//! 最小化只是收进任务栏，不是"退到后台"，不建托盘。
 //!
-//! 托盘跟着运行态走：实例真正启动时 sync 把它建出来，最后一个实例退出时收掉；
-//! 若收掉的那一刻主界面也已经关掉，进程没有留下的理由，quit_idle 收工。
+//! 托盘跟着运行态走：实例真正启动时 sync 建出来，最后一个实例退出时收掉；
+//! 收掉时主界面也已关掉则 quit_idle 收工。
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,8 +60,7 @@ enum Text {
 
 /// 取当前语言的托盘文案
 ///
-/// 托盘是原生菜单，走不了前端的 i18n 表；条目只有三条，就近放这里，
-/// 与 log_text 一样中英各一套，切换语言时由 refresh_text 重建菜单。
+/// 托盘是原生菜单，走不了前端的 i18n 表；条目只有三条，就近中英各一套，切语言时重建菜单。
 ///
 /// - `lang`: 界面语言
 /// - `which`: 要哪一条
@@ -96,7 +95,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 /// 按运行态同步托盘：有实例在跑就显示，没有就收起来
 ///
-/// 实例真正启动（LaunchState::End）与实例退出时各调一次，见 windows::main::launch。
+/// 实例真正启动与退出时各调一次，见 windows::main::launch。
 ///
 /// - `app`: 应用句柄，建图标 / 取回图标都用它
 pub(crate) fn sync(app: &AppHandle) {

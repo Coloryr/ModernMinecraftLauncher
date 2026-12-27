@@ -71,8 +71,7 @@ pub async fn resource_list_schematics(uuid: String) -> Result<Vec<SchematicItemD
 
 /// 结构文件详情：逐种方块的数量都在这儿
 ///
-/// 只读这一个文件，不重扫目录：`read_schematic_file` 是单文件读取器，
-/// 而目录扫描要把每个结构都解析一遍，点一次详情不值当。
+/// 只读这一个文件，不重扫目录：`read_schematic_file` 是单文件读取器，而目录扫描要把每个结构都解析一遍，点一次详情不值当。
 ///
 /// - `uuid`: 实例 uuid
 /// - `file`: 结构文件名，不是完整路径

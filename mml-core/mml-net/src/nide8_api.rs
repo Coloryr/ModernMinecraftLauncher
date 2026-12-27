@@ -23,9 +23,7 @@ pub struct Nide8Obj {
 /// 获取 Nide8 认证 JAR 的最新版本信息和哈希
 ///
 /// 用于下载并在游戏启动时注入 Nide8 认证模块。
-///
 /// # 返回值
-///
 /// 返回 JAR 版本号与哈希
 pub async fn get_obj() -> CoreResult<Nide8Obj> {
     crate::get_work_client()

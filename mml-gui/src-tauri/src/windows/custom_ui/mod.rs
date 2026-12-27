@@ -1,26 +1,21 @@
 //! 自定义界面：自定义 CSS 与完全自定义界面
 //!
 //! 三种「换皮」都打包成 zip 分发，各自独立，装一个不影响另外两个的开关：
-//! 1. 自定义主页面：产物 `home`，开关 `client.custom_home`，设置放客户端设置；
-//! 2. 自定义 CSS：可装多份，产物 `custom_ui/css/<id>.zip`，包根要有 `custom.css`，
-//!    可选 `custom.js` 入口脚本，开关 `client.custom_css_on`；
-//! 3. 完全自定义界面：可装多份，产物 `custom_ui/pages/<id>.zip`，包根要有 `index.html`
-//!    或 `custom.js` 窗口页面组件回调，可选 `custom.css` 回调页面样式，
-//!    `client.custom_page_id` 选中一份，开关 `client.custom_page_on`。
+//! 1. 自定义主页面：产物 `home`，开关 `client.custom_home`；
+//! 2. 自定义 CSS：可装多份，`custom_ui/css/<id>.zip`，包根要 `custom.css`，可选 `custom.js`，
+//!    开关 `client.custom_css_on`；
+//! 3. 完全自定义界面：可装多份，`custom_ui/pages/<id>.zip`，包根要 `index.html` 或 `custom.js`，
+//!    可选 `custom.css`，`client.custom_page_id` 选一份，开关 `client.custom_page_on`。
 //!
-//! 2 与 3 的设置都在「设置 → 界面」，1 在「设置 → 客户端设置」。条目列表与开关都存
-//! `gui_config.client`，文件本身在运行目录的 `custom_ui/` 下；两种包都走
-//! 「常驻句柄 + 按条目现读」，**不落盘解压**，包里的静态资源也能用相对路径引用。
+//! 2 与 3 的设置都在「设置 → 界面」，1 在「设置 → 客户端设置」；条目列表与开关存
+//! `gui_config.client`，文件在 `custom_ui/` 下，两种包都走「常驻句柄 + 按条目现读」，不落盘解压。
 //!
-//! 页面与样式经 `mml-ui` 协议伺服，地址形如 `http://mml-ui.localhost/index.html`，
-//! CSS 是 `http://mml-ui.localhost/css/<id>/custom.css`，入口脚本同目录的 `custom.js`，
-//! 见 [`ui_base_url`]。开关变化走
-//! `window_save_gui_config` 的 `client-config-change`；导入 / 删除文件不改配置，
-//! 单发 `custom-ui-change`，各窗口收到后重拉 [`custom_ui_status`] 并重新应用。
+//! 页面与样式经 `mml-ui` 伺服，见 [`ui_base_url`]。开关变化走 `window_save_gui_config` 的
+//! `client-config-change`；导入 / 删除文件不改配置，单发 `custom-ui-change`，各窗口收到后
+//! 重拉 [`custom_ui_status`] 并重新应用。
 //!
-//! **锁定功能预留**：后续要给服主 / 二次开发者一个「锁住这三项」的开关，届时加在
-//! `ClientConfig` 里，并在这几个命令的入口统一拒绝即可 —— 文件操作只走本模块，
-//! 前端不直接动 `custom_ui/`，所以锁只需要加一处。
+//! **锁定功能预留**：后续的「锁住这三项」开关加在 `ClientConfig`，在这几个命令入口统一拒绝
+//! 即可 —— 文件操作只走本模块，锁只需要加一处。
 
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;

@@ -1,9 +1,8 @@
 //! 实例上的长任务
 //!
 //! 导出、生成实例信息、生成服务器实例都会整份读实例目录；删实例前必须知道有没有在跑，
-//! 否则删到一半那些任务还在往已删 / 已改名的路径里读和写。资源窗口与添加资源窗口各有
-//! 自己的任务表（`resource::instance_busy` / `add_resource::instance_busy`），这里补上
-//! 导出与生成这两处，`ensure_idle` 一并查。
+//! 否则删到一半任务还在读写已删 / 已改名的路径。资源窗口与添加资源窗口各有任务表
+//! （`resource::instance_busy` / `add_resource::instance_busy`），这里补导出与生成两处。
 //!
 //! 用法：命令开头 `let _task = instance_task::begin(&uuid)?;`，守卫活到任务结束。
 
@@ -16,8 +15,7 @@ use crate::err_keys;
 
 /// 每个实例上正在跑的任务数
 ///
-/// 用计数而不是集合：导出与生成实例信息可以同时开在同一实例上，其中一个结束不能把另一个
-/// 的占用一起丢掉。
+/// 用计数而不是集合：两种任务可同时开在同一实例上，其中一个结束不能把另一个的占用丢掉。
 static TASKS: LazyLock<Mutex<HashMap<Uuid, usize>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// 任务占位，丢弃时把计数减回去

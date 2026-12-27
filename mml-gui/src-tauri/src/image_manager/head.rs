@@ -1,6 +1,6 @@
 //! 账户头像与设置页预览图
 //!
-//! 从 `image_manager/mod.rs` 拆出来的。账户型 URI `head/<账户类型>/<uuid>` 先解析账户、
+//! 账户型 URI `head/<账户类型>/<uuid>` 先解析账户、
 //! 下载皮肤定 sha1，再转调 sha1 型渲染；用 2D 还是 3D 由配置决定。
 
 use tauri::UriSchemeResponder;

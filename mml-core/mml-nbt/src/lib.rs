@@ -1,12 +1,6 @@
 //! NBT 读写模块，NBT 即 Named Binary Tag
 //!
-//! # 子模块
-//!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`chunk`] | 区块数据的读写 |
-//! | [`nbt_file`] | NBT 文件的整体读写 |
-//! | [`nbt_types`] | NBT 各类型标签的数据结构定义 |
+//! 子模块：[`nbt_types`] 各类型标签的数据结构，[`nbt_file`] 文件整体读写，[`chunk`] 区块数据读写。
 
 use std::io::{Read, Write};
 
@@ -55,11 +49,9 @@ pub const NBT_LONG_ARRAY_ORDER: u8 = 12;
 /// 方法进行二进制读写操作。
 pub(crate) trait NbtStream {
     /// 从流中读出一个本类型的标签值并写回自身
-    ///
     /// - `stream`: 数据来源流
     fn read<R: Read>(&mut self, stream: &mut R) -> CoreResult<()>;
     /// 把自身的标签值写入流
-    ///
     /// - `stream`: 目标流
     fn write<W: Write>(&self, stream: &mut W) -> CoreResult<()>;
 }
@@ -69,7 +61,6 @@ pub(crate) trait NbtStream {
 /// 封装了 Minecraft NBT 规范中定义的全部 13 种标签类型。
 /// 每种变体对应 Minecraft 数据存储中的一种基本数据类型，用于序列化和
 /// 反序列化游戏数据，如区块、玩家存档、物品等。
-///
 /// # 标签类型对照
 ///
 /// | 变体       | 类型 ID | Minecraft 名称       | 说明             |

@@ -22,14 +22,11 @@ export type LaunchCommandAnswer = {
 /** 等待回答的 promise 回调 */
 let pending: ((answer: LaunchCommandAnswer) => void) | null = null;
 
-/**
- * 打开启动命令确认弹窗并等待用户选择
+/** 打开启动命令确认弹窗并等待用户选择
  *
  * - `info`: 这次会执行的启动前 / 启动后命令，没配的那条为空
  *
- * # 返回值
- *
- * 用户选择执行 / 跳过 / 取消，以及是否关掉提醒
+ * # 返回值 用户选择执行 / 跳过 / 取消，以及是否关掉提醒
  */
 export function askLaunchCommand(info: LaunchCommandDto): Promise<LaunchCommandAnswer> {
   // 上一问还没回答就来了新的一问：先按"跳过、继续提醒"放掉旧的，
@@ -44,8 +41,7 @@ export function askLaunchCommand(info: LaunchCommandDto): Promise<LaunchCommandA
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `answer`: 用户的选择
  */

@@ -1,6 +1,6 @@
 //! 项目搜索列表 DTO：搜索结果条目与分页信息
 //!
-//! 从 `add_resource_dto/mod.rs` 拆出来的。两个源的搜索命中统一成同一份前端结构，
+//! 两个源的搜索命中统一成同一份前端结构，
 //! 标签图标走内核的 Modrinth 分类接口，带缓存。
 
 use serde::{Deserialize, Serialize};

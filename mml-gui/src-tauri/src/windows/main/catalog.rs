@@ -12,8 +12,7 @@ pub(super) static VERSIONS_CACHE: LazyLock<RwLock<Vec<VersionInfoDto>>> =
 
 /// 从 mml_net 拉取官方版本清单
 ///
-/// 按类型分组排序，正式版 > 快照 > 旧版 Beta > 旧版 Alpha，组内保持清单顺序，
-/// 因为清单本身按新旧排列。
+/// 按类型分组排序，正式版 > 快照 > 旧版 Beta > 旧版 Alpha，组内保持清单顺序，因为清单本身按新旧排列。
 ///
 /// # 返回值
 ///

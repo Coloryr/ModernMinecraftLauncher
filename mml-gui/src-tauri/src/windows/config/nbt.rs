@@ -15,9 +15,7 @@ use super::source::{check_size, resolve_source};
 
 /// 把一个 NBT 标签转成树上的节点
 ///
-/// 数组在 [`MAX_ARRAY_EDIT`] 以内**展开成元素行**（元素不是独立标签，展开只是给前端一个
-/// 可编辑的入口），超过就只报个数：一个高度图动辄上万项，铺开既慢也没人看，
-/// 要看原始字节走二进制视图。
+/// 数组在 [`MAX_ARRAY_EDIT`] 以内**展开成元素行**（元素不是独立标签，展开只是给前端一个可编辑的入口），超过就只报个数：上万项铺开既慢也没人看，要看原始字节走二进制视图。
 ///
 /// - `name`: 键名；列表元素传下标字符串，根节点传空串
 /// - `nbt`: 标签本体
@@ -112,10 +110,7 @@ pub(super) fn nbt_node(name: String, nbt: &NbtType) -> NbtNodeDto {
 
 /// 打开一个 NBT 文件，转成可展示、可编辑的树
 ///
-/// **打开就是真的打开**：文件句柄与解析出的内容都留在会话里（见 [`nbt_session`]），
-/// 之后的保存直接在那份状态上改、由同一个句柄写回。会话还在时再打开一次给的是会话里
-/// 那棵树，不碰磁盘；要重新读盘就先 [`config_close_nbt`]，再打开。
-///
+/// **打开就是真的打开**：句柄与解析结果留在会话里（见 [`nbt_session`]），之后的保存直接改那份状态、由同一句柄写回；会话还在时再打开给的是树，要重读盘先关掉再打开。
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
 /// - `file`: 来源内的相对路径
@@ -123,9 +118,8 @@ pub(super) fn nbt_node(name: String, nbt: &NbtType) -> NbtNodeDto {
 ///
 /// # 返回值
 ///
-/// 见 [`ConfigNbtDto`]：树 + 打开时那份内容的 SHA1，保存时按它核对；
-/// 路径非法返回 `err.fileName`，整份文件超过 [`super::source::MAX_FILE_SIZE`] 返回
-/// `err.fileTooLarge`，不是 NBT 或解不开时返回内核错误串
+/// 树 + 打开时那份内容的 SHA1，保存时按它核对；路径非法 `err.fileName`、整份文件超过
+/// [`super::source::MAX_FILE_SIZE`] `err.fileTooLarge`，不是 NBT 或解不开返回内核错误串
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_open_nbt(
@@ -181,9 +175,8 @@ pub async fn config_close_nbt(
 
 /// 按前端记下的一批改动改写 NBT 文件
 ///
-/// 改动按顺序套用，见 [`NbtEditDto`]：改值 / 新增 / 改名 / 删除四种。写回在**打开时那个句柄**上做
-/// （见 [`nbt_session::update_with`]），不重新打开也不重新读盘；压缩方式沿用原文件。
-/// 改之前核对前端那份基准 SHA1 与文件有没有被别处动过。
+/// 改动按顺序套用（见 [`NbtEditDto`]）：改值 / 新增 / 改名 / 删除，写回在**打开时那个句柄**上
+/// （见 [`nbt_session::update_with`]），压缩方式沿用原文件；写前核对基准 SHA1。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -194,10 +187,9 @@ pub async fn config_close_nbt(
 ///
 /// # 返回值
 ///
-/// 写回后内容的 SHA1，整份文件或区块负载；路径非法返回 `err.fileName`，整份文件超过
-/// [`super::source::MAX_FILE_SIZE`] 返回 `err.fileTooLarge`，没打开过、基准对不上或文件被
-/// 别处改过返回 `err.fileChanged`，只读文件返回 `err.fileReadOnly`，路径对不上返回
-/// `err.nbtPath`，值解析不了或数组超上限返回 `err.nbtValue`
+/// 写回后内容的 SHA1，整份文件或区块负载；路径非法 `err.fileName`、整份超过 [`super::source::MAX_FILE_SIZE`]
+/// `err.fileTooLarge`、没打开过或基准对不上 `err.fileChanged`、只读 `err.fileReadOnly`、路径不对
+/// `err.nbtPath`、值解析不了或数组超上限 `err.nbtValue`
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_set_nbt(

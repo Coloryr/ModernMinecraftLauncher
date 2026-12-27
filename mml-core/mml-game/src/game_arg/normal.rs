@@ -27,14 +27,11 @@ impl InstanceSettingObj {
             obj.java_versions.insert(java_ver.major_version);
         }
 
-        // 处理运行库
         {
             let native_dir = obj.native_dir.clone();
 
-            // 构建游戏核心jar
             obj.game_jar = game.build_game_item();
 
-            // 处理原版运行库
             let skip_game_libs = self.loader == LoaderType::Custom
                 && self.custom_loader.as_ref().is_some_and(|c| c.remove_lib);
 
@@ -57,7 +54,6 @@ impl InstanceSettingObj {
                 }
             }
 
-            // 根据加载器处理
             let mut loader_libs: Option<Vec<FileItemObj>> = None;
             let mut install_libs: Option<Vec<FileItemObj>> = None;
 
@@ -130,7 +126,6 @@ impl InstanceSettingObj {
             }
         }
 
-        // JVM参数
         let remove_jvm = self
             .jvm_arg
             .as_ref()
@@ -146,7 +141,6 @@ impl InstanceSettingObj {
             obj.jvm_args.extend(make_loader_jvm_arg(v2, &self).await);
         }
 
-        // 创建启动器自定义JVM参数
         let java_version = obj.java_versions.iter().copied().min().unwrap_or(8);
         let jvm_args = self
             .make_jvm_arg(
@@ -159,7 +153,6 @@ impl InstanceSettingObj {
 
         obj.jvm_args.extend(jvm_args);
 
-        // 游戏参数
         let remove_game = self
             .jvm_arg
             .as_ref()
@@ -178,7 +171,6 @@ impl InstanceSettingObj {
 
         obj.game_args.extend(game_args);
 
-        // 资源文件
         if let Some(asset_index) = &game.asset_index {
             let assets = assets_path::get_index(asset_index);
             if assets.is_err() {

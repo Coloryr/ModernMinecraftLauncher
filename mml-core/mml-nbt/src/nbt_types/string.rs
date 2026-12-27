@@ -19,22 +19,16 @@ pub struct NbtString {
 
 impl NbtString {
     /// 创建 String 标签
-    ///
     /// - `data`: 字符串数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtString` 实例
     pub fn new(data: String) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 String 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -44,9 +38,7 @@ impl NbtString {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::String(self)
@@ -59,11 +51,8 @@ impl NbtString {
 /// 拆成两个 3 字节序列（`ED A0 BE ED BA 93` 之类），单看每个序列是合法编码单元、整体却
 /// 不是合法 UTF-8，`from_utf8` 一律拒绝。按代理对合回去才是作者想要的那个字符。
 /// 仍解不出来就按替换符处理，不因为一个字符串让整棵树读失败。
-///
 /// - `bytes`: 字符串原始字节
-///
 /// # 返回值
-///
 /// 解码后的字符串
 pub(crate) fn decode_string(bytes: Vec<u8>) -> String {
     match String::from_utf8(bytes) {

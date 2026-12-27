@@ -66,9 +66,7 @@ fn shell_literal(value: &str) -> String {
 }
 
 /// 建一个 FIFO 给提权进程写日志
-///
 /// # 返回值
-///
 /// 建不出 FIFO（文件系统不支持等）时返回 `None`，调用方退回旧的捕获方式
 #[cfg(unix)]
 pub(super) fn create_log_pipe() -> Option<LogPipe> {
@@ -136,15 +134,12 @@ fn shell_command(
 }
 
 /// 构造提权命令，shell 脚本通过 AppleScript 参数传入，避免再嵌套一层字符串。
-///
 /// - `path`: 目标程序路径
 /// - `args`: 原始参数
 /// - `env`: 目标程序附加环境
 /// - `working_dir`: 提权后使用的工作目录
 /// - `log`: 日志管道路径；`None` 表示退回"输出合并进脚本返回值"
-///
 /// # 返回值
-///
 /// 尚未执行的 osascript 命令。
 pub(super) fn command(
     path: &Path,

@@ -8,8 +8,7 @@
 import type { InjectionKey } from "vue";
 import type { NbtKindDto, NbtNodeDto } from "../../../lib/bindings";
 
-/**
- * 树上带编辑痕迹的节点
+/** 树上带编辑痕迹的节点
  *
  * 标记不跨 IPC，直接挂在工作树的节点对象上：增删之后路径会挪位，
  * 按路径记"哪一行改过"会跟丢。
@@ -43,40 +42,31 @@ export const ADDABLE_KINDS: NbtKindDto[] = [
   "Compound",
 ];
 
-/**
- * 是不是数组
+/** 是不是数组
  *
  * - `kind`: 标签类型
  *
- * # 返回值
- *
- * 字节 / 整数 / 长整数数组类型时为 `true`
+ * # 返回值 字节 / 整数 / 长整数数组类型时为 `true`
  */
 export function isArrayKind(kind: NbtKindDto): boolean {
   return ARRAYS.includes(kind);
 }
 
-/**
- * 是不是标量
+/** 是不是标量
  *
  * - `kind`: 标签类型
  *
- * # 返回值
- *
- * 能就地改值的标量类型时为 `true`
+ * # 返回值 能就地改值的标量类型时为 `true`
  */
 export function isScalarKind(kind: NbtKindDto): boolean {
   return SCALARS.includes(kind);
 }
 
-/**
- * 数组的元素类型：ByteArray → Byte、IntArray → Int、LongArray → Long；不是数组给 null
+/** 数组的元素类型：ByteArray → Byte、IntArray → Int、LongArray → Long；不是数组给 null
  *
  * - `kind`: 标签类型
  *
- * # 返回值
- *
- * 对应数组的元素类型；不是数组时为 `null`
+ * # 返回值 对应数组的元素类型；不是数组时为 `null`
  */
 export function elementKindOf(kind: NbtKindDto): NbtKindDto | null {
   switch (kind) {
@@ -91,29 +81,23 @@ export function elementKindOf(kind: NbtKindDto): NbtKindDto | null {
   }
 }
 
-/**
- * 这一行能不能展开
+/** 这一行能不能展开
  *
  * - `kind`: 标签类型
  * - `length`: 元素个数，只对数组有意义
  *
- * # 返回值
- *
- * 复合与列表都能展开；数组在 [`MAX_ARRAY_EDIT`] 以内才展开，再长只报个数
+ * # 返回值 复合与列表都能展开；数组在 [`MAX_ARRAY_EDIT`] 以内才展开，再长只报个数
  */
 export function isBranchKind(kind: NbtKindDto, length = 0): boolean {
   if (kind === "Compound" || kind === "List") return true;
   return isArrayKind(kind) && length <= MAX_ARRAY_EDIT;
 }
 
-/**
- * 数组值文本切成元素：逗号或空白分隔，空串是空数组
+/** 数组值文本切成元素：逗号或空白分隔，空串是空数组
  *
  * - `text`: 数组值文本
  *
- * # 返回值
- *
- * 切出来的元素文本列表
+ * # 返回值 切出来的元素文本列表
  */
 export function splitArrayText(text: string): string[] {
   return text.split(/[\s,]+/).filter((item) => item !== "");
@@ -141,15 +125,12 @@ function arrayItemOk(kind: NbtKindDto, text: string): boolean {
   }
 }
 
-/**
- * 值按类型能不能用
+/** 值按类型能不能用
  *
  * - `kind`: 标签类型
  * - `text`: 值文本
  *
- * # 返回值
- *
- * 数字判格式与范围，字符串一律照收，数组判每个元素与个数；复合与列表不看值
+ * # 返回值 数字判格式与范围，字符串一律照收，数组判每个元素与个数；复合与列表不看值
  */
 export function valueOk(kind: NbtKindDto, text: string): boolean {
   if (isArrayKind(kind)) {
@@ -175,27 +156,21 @@ export function valueOk(kind: NbtKindDto, text: string): boolean {
   }
 }
 
-/**
- * 路径的 JSON 串当键；搜索命中的集合按它记，与节点的身份无关
+/** 路径的 JSON 串当键；搜索命中的集合按它记，与节点的身份无关
  *
  * - `path`: 节点路径
  *
- * # 返回值
- *
- * 路径的 JSON 字符串
+ * # 返回值 路径的 JSON 字符串
  */
 export function pathKey(path: string[]): string {
   return JSON.stringify(path);
 }
 
-/**
- * 树上一层的子节点：复合用 `children`，列表与数组用 `items`
+/** 树上一层的子节点：复合用 `children`，列表与数组用 `items`
  *
  * - `node`: 树节点
  *
- * # 返回值
- *
- * 该节点存放子节点的那一列：复合取 `children`，其余取 `items`
+ * # 返回值 该节点存放子节点的那一列：复合取 `children`，其余取 `items`
  */
 export function kidsOf(node: NbtTreeNode): NbtTreeNode[] {
   return node.kind === "Compound" ? node.children : node.items;
@@ -203,33 +178,27 @@ export function kidsOf(node: NbtTreeNode): NbtTreeNode[] {
 
 /** 标量 / 列表元素 / 复合成员 / 数组的登记表，由 NbtTree 实现 */
 export interface NbtEditApi {
-  /**
-   * 这一行手动铺开过没有
+  /** 这一行手动铺开过没有
    *
    * - `path`: 该节点的路径
    *
-   * # 返回值
-   *
-   * 用户手动定过的展开状态；没定过返回 `undefined`，由调用方按默认档处理
+   * # 返回值 用户手动定过的展开状态；没定过返回 `undefined`，由调用方按默认档处理
    */
   openedOf(path: string[]): boolean | undefined;
-  /**
-   * 记住这一行的展开状态
+  /** 记住这一行的展开状态
    *
    * - `path`: 该节点的路径
    * - `open`: 铺开还是收起
    */
   setOpened(path: string[], open: boolean): void;
-  /**
-   * 改一处值，就地改在工作树上，同时记一条待保存的改动
+  /** 改一处值，就地改在工作树上，同时记一条待保存的改动
    *
    * - `node`: 要改的节点，工作树上的对象
    * - `path`: 该节点的路径
    * - `value`: 新值文本
    */
   set(node: NbtTreeNode, path: string[], value: string): void;
-  /**
-   * 往容器里加一个标签
+  /** 往容器里加一个标签
    *
    * - `container`: 复合或列表节点
    * - `containerPath`: 容器路径
@@ -244,8 +213,7 @@ export interface NbtEditApi {
     kind: NbtKindDto,
     value: string,
   ): void;
-  /**
-   * 改复合成员的键名，整棵子树跟着搬
+  /** 改复合成员的键名，整棵子树跟着搬
    *
    * - `container`: 所在的复合
    * - `containerPath`: 该复合的路径
@@ -253,8 +221,7 @@ export interface NbtEditApi {
    * - `newName`: 新键名
    */
   rename(container: NbtTreeNode, containerPath: string[], index: number, newName: string): void;
-  /**
-   * 删掉容器里的一个子节点
+  /** 删掉容器里的一个子节点
    *
    * - `container`: 复合或列表节点
    * - `containerPath`: 容器路径

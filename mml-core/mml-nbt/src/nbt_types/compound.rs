@@ -19,7 +19,6 @@ use crate::{NbtStream, NbtType, io_error};
 /// 存储一组键值对，键为字符串，值为任意类型的 NBT 标签；二进制流中循环读取
 /// "类型序号 + 键名 + 数据"，遇到类型序号 0 的 TAG_End 即结束。
 /// 这是 Minecraft NBT 中最核心的结构类型，区块数据、物品标签都靠它嵌套。
-///
 /// # 示例
 ///
 /// ```ignore
@@ -35,9 +34,7 @@ pub struct NbtCompound {
 
 impl NbtCompound {
     /// 创建空的 Compound 标签
-    ///
     /// # 返回值
-    ///
     /// 新建的空 `NbtCompound` 实例
     pub fn new() -> Self {
         Self {
@@ -46,11 +43,8 @@ impl NbtCompound {
     }
 
     /// 判断另一个 NBT 标签是否为 Compound 类型且所有键值对一致
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -78,33 +72,24 @@ impl NbtCompound {
     }
 
     /// 获取指定键对应的 NBT 标签的不可变引用
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在时返回其引用，否则返回 `None`
     pub fn get(&self, key: &str) -> Option<&NbtType> {
         self.data.get(key)
     }
 
     /// 获取指定键对应的 NBT 标签的可变引用
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在时返回其可变引用，否则返回 `None`
     pub fn get_mut(&mut self, key: &str) -> Option<&mut NbtType> {
         self.data.get_mut(key)
     }
 
     /// 从 Compound 中提取 `&NbtByteArray`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 ByteArray 类型时返回该引用，否则返回 `None`
     pub fn get_byte_array(&self, key: &str) -> Option<&NbtByteArray> {
         match self.get(key) {
@@ -114,11 +99,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 `&mut NbtByteArray`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 ByteArray 类型时返回该可变引用，否则返回 `None`
     pub fn get_byte_array_mut(&mut self, key: &str) -> Option<&mut NbtByteArray> {
         match self.get_mut(key) {
@@ -128,11 +110,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 `&NbtLongArray`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 LongArray 类型时返回该引用，否则返回 `None`
     pub fn get_long_array(&self, key: &str) -> Option<&NbtLongArray> {
         match self.get(key) {
@@ -142,11 +121,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 `&mut NbtLongArray`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 LongArray 类型时返回该可变引用，否则返回 `None`
     pub fn get_long_array_mut(&mut self, key: &str) -> Option<&mut NbtLongArray> {
         match self.get_mut(key) {
@@ -156,11 +132,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取嵌套的 `&NbtCompound`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Compound 类型时返回该引用，否则返回 `None`
     pub fn get_compound(&self, key: &str) -> Option<&NbtCompound> {
         match self.get(key) {
@@ -170,11 +143,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取嵌套的 `&mut NbtCompound`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Compound 类型时返回该可变引用，否则返回 `None`
     pub fn get_compound_mut(&mut self, key: &str) -> Option<&mut NbtCompound> {
         match self.get_mut(key) {
@@ -184,11 +154,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 TAG_Long 的 `i64` 值
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Long 类型时返回该值，否则返回 `None`
     pub fn get_long(&self, key: &str) -> Option<i64> {
         match self.get(key) {
@@ -198,11 +165,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 TAG_Short 的 `i16` 值
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Short 类型时返回该值，否则返回 `None`
     pub fn get_short(&self, key: &str) -> Option<i16> {
         match self.get(key) {
@@ -212,11 +176,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 TAG_Int 的 `i32` 值
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Int 类型时返回该值，否则返回 `None`
     pub fn get_int(&self, key: &str) -> Option<i32> {
         match self.get(key) {
@@ -226,11 +187,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 TAG_Byte 的 `u8` 值
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 Byte 类型时返回该值，否则返回 `None`
     pub fn get_byte(&self, key: &str) -> Option<u8> {
         match self.get(key) {
@@ -240,11 +198,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 TAG_String 的 `String` 值，克隆返回
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 String 类型时返回克隆的值，否则返回 `None`
     pub fn get_string(&self, key: &str) -> Option<String> {
         match self.get(key) {
@@ -254,11 +209,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 `&NbtList`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 List 类型时返回该引用，否则返回 `None`
     pub fn get_list(&self, key: &str) -> Option<&NbtList> {
         match self.get(key) {
@@ -268,11 +220,8 @@ impl NbtCompound {
     }
 
     /// 从 Compound 中提取 `&mut NbtList`，自动进行类型匹配
-    ///
     /// - `key`: 键名
-    ///
     /// # 返回值
-    ///
     /// 键存在且是 List 类型时返回该可变引用，否则返回 `None`
     pub fn get_list_mut(&mut self, key: &str) -> Option<&mut NbtList> {
         match self.get_mut(key) {
@@ -282,9 +231,7 @@ impl NbtCompound {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Compound(self)

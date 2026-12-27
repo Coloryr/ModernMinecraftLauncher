@@ -80,7 +80,6 @@ pub fn scan_jar<P: AsRef<Path>>(path: P) -> Result<JarScanResult, Box<dyn std::e
         })
         .collect();
 
-    // 遍历所有 class 文件
     for (idx, _class_name) in entries {
         let mut entry = archive.by_index(idx)?;
         let mut class_bytes = Vec::new();
@@ -97,7 +96,6 @@ pub fn scan_jar<P: AsRef<Path>>(path: P) -> Result<JarScanResult, Box<dyn std::e
         }
     }
 
-    // 处理结果
     for mut mod_info in mod_annotations {
         if mod_info.modid.is_empty() {
             mod_info.modid = path

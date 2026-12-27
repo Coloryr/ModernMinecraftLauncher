@@ -185,8 +185,8 @@ pub(crate) struct FaceData {
 }
 
 /// bakeQuad 核心，无元素旋转，照 FaceBakery.bakeQuad：FaceInfo 角选点/16 → uv 角映射
-/// 即 Quadrant.R0，再做 calculateFacing 量化 + 规范角序重排。
-/// from/to 可为退化或翻转盒，extrude 裙边即是，照反编译原样传入即可
+/// （Quadrant.R0），再做 calculateFacing 量化 + 规范角序重排；from/to 可为退化或翻转盒，
+/// extrude 裙边即是，照反编译原样传入即可
 ///
 /// - `from`: 盒子最小角，0..16 坐标
 /// - `to`: 盒子最大角，0..16 坐标

@@ -177,10 +177,8 @@ pub(super) async fn load_bg_bytes(source: &str) -> Result<ImageBytes, String> {
 /// 源图字节 → 处理后的图片字节 + 实际 mime
 ///
 /// **始终重新编码，不透传原图**：落盘的永远是处理过的版本，percent=100 只压缩不缩放。
-/// JPEG 保持 JPEG 并用 q90，编码快；PNG 保持 PNG；WebP 解码后转 PNG，
-/// 因为 image 的 WebP 编码只支持无损，又大又慢。
-///
-/// CPU 密集，调用方放阻塞线程池。
+/// JPEG 保持 JPEG 用 q90；PNG 保持 PNG；WebP 解码后转 PNG，因为 image 的 WebP 编码只支持
+/// 无损，又大又慢。CPU 密集，调用方放阻塞线程池。
 ///
 /// - `bytes`: 源图原始字节
 /// - `mime`: 源图 mime，取 `image/png` / `image/jpeg` / `image/webp`
@@ -312,9 +310,8 @@ pub(super) fn cache_bg_original(source: &str, image: &ImageBytes) {
     });
 }
 
-/// 设置背景图：每次都按来源重新加载 → 缩放到 `percent` → 落盘 `bg_image` → 记入配置；
-/// 下载结果进 `BG_ORIGINAL` 供之后「调原始大小」复用。随机图网址每次拿到的是新图，
-/// 所以不能吃缓存。
+/// 设置背景图：按来源重新加载 → 缩放到 `percent` → 落盘 `bg_image` → 记入配置；下载结果进
+/// `BG_ORIGINAL` 供之后「调原始大小」复用。随机图网址每次拿到新图，所以不能吃缓存。
 ///
 /// - `app`: 应用句柄，落盘后广播背景变更
 /// - `source`: 背景图来源，网址或本地文件路径
@@ -360,9 +357,8 @@ pub async fn settings_set_bg(
 
 /// 调整原始大小：只按新 `percent` 重新缩放已设置的背景图，不改来源
 ///
-/// 网址来源用 `BG_ORIGINAL` 里缓存的原图重新缩放，就是当前显示这张，不重新下载；
-/// 缓存未命中即重启后才重新下载，随机图网址此时会换一张图。
-/// 本地文件来源直接重读文件，同一文件每次内容一致。
+/// 网址来源用 `BG_ORIGINAL` 缓存的原图重新缩放，不重新下载；缓存未命中（重启后）才重新下载，
+/// 随机图网址此时会换一张。本地文件来源直接重读文件。
 ///
 /// - `app`: 应用句柄，落盘后广播背景变更
 /// - `percent`: 缩放百分比，超出 10..=100 会被夹到边界
@@ -419,8 +415,8 @@ pub async fn settings_resize_bg(app: AppHandle, percent: u32) -> Result<String, 
 
 /// 把选中的源图复制进启动器目录，返回副本的相对路径
 ///
-/// 用在「先问要不要复制、再加载生效」这条路上：只落文件、不写配置，
-/// 配置由随后的 `settings_set_bg` 用这个相对路径写入。
+/// 用在「先问要不要复制、再加载生效」这条路上：只落文件、不写配置，配置由随后的
+/// `settings_set_bg` 用这个相对路径写入。
 ///
 /// - `source`: 刚选中的来源，本地路径或网址
 ///

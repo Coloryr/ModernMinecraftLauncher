@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // 手柄状态图：按外观画 Xbox / PlayStation 两套外形与记号，按键与摇杆实时高亮
 //
-// 两套外观共用一张模板，差别都在坐标表里：Xbox 是左上 / 右下错开的两只摇杆，
-// PlayStation 是下方对称的两只摇杆，中间多一块触摸板。
-// 只画状态，不负责轮询；快照由上层按固定间隔取好传进来。
+// 两套外观共用一张模板，差别都在坐标表里：Xbox 是左上 / 右下错开的两只摇杆，PlayStation 是下方对称的两只，
+// 中间多一块触摸板。只画状态，不负责轮询；快照由上层按固定间隔取好传进来。
 import type {
   GamepadAxisDto,
   GamepadButtonDto,

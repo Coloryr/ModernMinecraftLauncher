@@ -26,29 +26,22 @@ use mml_sys::path_helper;
 const PYTHON_VERSION: &str = "3.13.5";
 
 /// 自带的 Python 目录，`tools/python`
-///
 /// # 返回值
-///
 /// 目录路径，不保证存在
 pub fn python_dir() -> PathBuf {
     crate::tools_dir().join("python")
 }
 
 /// 找自带的 Python 解释器
-///
 /// # 返回值
-///
 /// 找到返回解释器路径；还没下载过返回 `None`
 pub fn find() -> Option<PathBuf> {
     find_in(&python_dir())
 }
 
 /// 在指定目录里找解释器
-///
 /// - `dir`: 解压出来的 Python 目录
-///
 /// # 返回值
-///
 /// 找到返回解释器路径，找不到返回 `None`
 pub fn find_in(dir: &Path) -> Option<PathBuf> {
     for rel in ["python.exe", "bin/python3", "bin/python", "python3"] {
@@ -64,9 +57,7 @@ pub fn find_in(dir: &Path) -> Option<PathBuf> {
 /// 下载并解出自带的 Python
 ///
 /// 只支持 Windows：用 python.org 的嵌入式包，解出来就能跑脚本。
-///
 /// # 返回值
-///
 /// 返回解释器路径；下载或解压失败时返回对应错误
 #[cfg(windows)]
 pub async fn download() -> CoreResult<PathBuf> {
@@ -104,11 +95,8 @@ pub async fn download() -> CoreResult<PathBuf> {
 }
 
 /// 把下载到的压缩包解到 `tools/python`
-///
 /// - `file`: 下载好的压缩包
-///
 /// # 返回值
-///
 /// 返回解出来的解释器路径
 #[cfg(windows)]
 fn extract(file: &Path) -> CoreResult<PathBuf> {

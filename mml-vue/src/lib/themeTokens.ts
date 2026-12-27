@@ -31,14 +31,11 @@ export const THEME_TOKENS: readonly string[] = [
   "--ctl-font",
 ];
 
-/**
- * 读出当前主题的变量值
+/** 读出当前主题的变量值
  *
  * 值一律现取：主题、强调色、纯色模式一变，同一批变量算出来的结果就不同。
  *
- * # 返回值
- *
- * 变量名 → 计算值；取不到或为空的不出现在结果里
+ * # 返回值 变量名 → 计算值；取不到或为空的不出现在结果里
  */
 export function readThemeTokens(): Record<string, string> {
   const style = getComputedStyle(document.documentElement);

@@ -7,14 +7,11 @@ import { onMounted, onUnmounted } from "vue";
 import { api, onCollectChange } from "./api";
 import type { ProjectItemDto } from "./bindings";
 
-/**
- * 让列表里的星标跟着收藏夹走
+/** 让列表里的星标跟着收藏夹走
  *
  * - `items`: 当前要同步的条目，事件到达时重新求值（列表 + 打开着的详情都在里面对得上）
  *
- * # 返回值
- *
- * - `sync`: 手动同步一次，窗口把新条目塞进列表后可以立刻调，省得等下一发事件
+ * # 返回值 - `sync`: 手动同步一次，窗口把新条目塞进列表后可以立刻调，省得等下一发事件
  */
 export function useCollectStars(items: () => ProjectItemDto[]) {
   let unlisten: (() => void) | null = null;

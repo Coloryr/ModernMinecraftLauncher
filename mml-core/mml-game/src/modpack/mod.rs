@@ -315,7 +315,6 @@ impl BaseModPackWorker {
                     });
                     return None;
                 }
-                // 跳过不需要解压的条目
                 if let Some(ref unselect) = unselect {
                     if unselect.iter().any(|u| u == &entry.name) {
                         return None;

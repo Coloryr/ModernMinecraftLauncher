@@ -29,8 +29,7 @@ export interface ListScrollState {
   height: Ref<number>;
   /** 当前那个滚动容器；行虚拟化要拿它算"行容器在哪儿" */
   container: Ref<HTMLElement | null>;
-  /**
-   * 布局代次
+  /** 布局代次
    *
    * 分组折叠 / 展开、搜索过滤、分组排序都会让**后面那些组整体挪位置**，
    * 而挪位置本身不触发滚动事件 —— 各分组的窗口得靠它重算，否则会留一片没渲染的空白。
@@ -46,15 +45,12 @@ export interface ListScrollState {
 /** 注入键；只有资源窗口的模组页会 provide，其它窗口直接用 `scroll` 参数传 */
 const LIST_SCROLL = Symbol("resource-list-scroll");
 
-/**
- * 建一份列表滚动状态，不 provide
+/** 建一份列表滚动状态，不 provide
  *
  * 给"容器与行都在自己手里"的组件用（[VirtualList]）；模组页那种一份状态管多个分组、
  * 靠 provide / inject 传的用法见 [`provideListScroll`]。
  *
- * # 返回值
- *
- * 见 [`ListScrollState`]；调用方把它绑到当前那个滚动容器上
+ * # 返回值 见 [`ListScrollState`]；调用方把它绑到当前那个滚动容器上
  */
 export function createListScroll(): ListScrollState {
   const top = ref(0);
@@ -102,15 +98,12 @@ export function createListScroll(): ListScrollState {
   return { top, height, container, version, attach, bump };
 }
 
-/**
- * 建立列表滚动状态并 provide 给同页的各分组
+/** 建立列表滚动状态并 provide 给同页的各分组
  *
  * 滚动事件很密，一帧只同步一次：各组分的窗口计算都读同一个 `top`，
  * 免得每个分组各自监听、各自算一遍。
  *
- * # 返回值
- *
- * 见 [`ListScrollState`]；调用方把它绑到当前视图的滚动容器上
+ * # 返回值 见 [`ListScrollState`]；调用方把它绑到当前视图的滚动容器上
  */
 export function provideListScroll(): ListScrollState {
   const state = createListScroll();
@@ -118,8 +111,7 @@ export function provideListScroll(): ListScrollState {
   return state;
 }
 
-/**
- * 量一行的高度
+/** 量一行的高度
  *
  * 行高不一致的列表（更新弹窗里名字会换行的那几条）用不了固定行高：渲染出来之后量第一行，
  * 拿它当行高的估值，见 VirtualList 的 `measure-row`。
@@ -127,9 +119,7 @@ export function provideListScroll(): ListScrollState {
  * - `root`: 行容器的根元素
  * - `fallback`: 量不到时用的值，单位 px
  *
- * # 返回值
- *
- * 第一行的高度，单位 px
+ * # 返回值 第一行的高度，单位 px
  */
 export function measureRowHeight(root: HTMLElement | null, fallback: number): number {
   const first = root?.firstElementChild as HTMLElement | null;
@@ -137,8 +127,7 @@ export function measureRowHeight(root: HTMLElement | null, fallback: number): nu
   return height > 0 ? height : fallback;
 }
 
-/**
- * 按行虚拟化取当前窗口
+/** 按行虚拟化取当前窗口
  *
  * 行容器的顶边每次重算时现量：分组折叠 / 展开、搜索过滤、分组排序都会让前面那些组的高度变。
  * 量的是"根元素相对滚动容器内容区"的位置，容器自己滚出去的那一段要算回来。
@@ -153,9 +142,7 @@ export function measureRowHeight(root: HTMLElement | null, fallback: number): nu
  *   被窗口裁掉的那一行会连元素一起销毁，正在写的草稿就丢了
  * - `scroll`: 滚动状态；不给就用上层 provide 的那份（模组页走 provide）
  *
- * # 返回值
- *
- * - `start` / `end`: 要渲染的下标区间，`end` 不含
+ * # 返回值 - `start` / `end`: 要渲染的下标区间，`end` 不含
  * - `padTop` / `padBottom`: 上下藏起来的行占的高度，单位 px
  * - `remeasure`: 本组行数变了就报一次布局变化，让后面各组重算位置
  */

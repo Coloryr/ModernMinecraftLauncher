@@ -29,12 +29,9 @@ pub(crate) struct R7zReader {
 
 impl R7zReader {
     /// 打开 7z 文件
-    ///
     /// - `file`: 已打开的压缩包文件句柄
     /// - `path`: 压缩包磁盘路径
-    ///
     /// # 返回值
-    ///
     /// 返回持有该句柄的读取器，此时尚未解析条目
     pub(crate) fn new(file: fs::File, path: PathBuf) -> CoreResult<Self> {
         Ok(Self { file, path })
@@ -43,9 +40,7 @@ impl R7zReader {
     /// 从持有的文件句柄克隆出独立文件描述符，构建 `ArchiveReader`
     ///
     /// 克隆句柄与原句柄共享文件偏移，读取前先定位到文件开头
-    ///
     /// # 返回值
-    ///
     /// 返回已定位到文件开头的读取器；克隆、定位或解析头部失败时返回相应错误
     fn reader(&self) -> CoreResult<ArchiveReader<fs::File>> {
         let mut file = self
@@ -58,15 +53,12 @@ impl R7zReader {
     }
 
     /// 压缩目录为 7z 文件
-    ///
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     pub(crate) fn compress(
         archive_file: &Path,
@@ -86,13 +78,10 @@ impl R7zReader {
     }
 
     /// 解压 7z 文件到指定目录
-    ///
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     pub(crate) fn decompress(
         archive_file: &Path,
@@ -104,15 +93,12 @@ impl R7zReader {
     }
 
     /// 压缩实现，逐条目写入并推进进度
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     fn r7z_compress(
         process: &ArchiveProcess,
@@ -160,13 +146,10 @@ impl R7zReader {
     }
 
     /// 解压实现，先预计算目标路径再逐条目落盘
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     fn r7z_decompress(
         process: &ArchiveProcess,

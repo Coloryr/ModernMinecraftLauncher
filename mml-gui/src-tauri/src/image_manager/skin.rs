@@ -1,6 +1,6 @@
 //! 皮肤渲染：2D / 3D 全身图、原始贴图、头像渲染选型
 //!
-//! 从 `image_manager/mod.rs` 拆出来的。纹理一律按**内容 SHA1** 取，与游戏 assets objects
+//! 纹理一律按**内容 SHA1** 取，与游戏 assets objects
 //! 同款布局，渲染缓存键也用 sha1，所以同一份贴图的渲染结果跨账户共享。
 
 use mml_auth::auths;

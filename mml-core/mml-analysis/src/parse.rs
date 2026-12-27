@@ -276,7 +276,7 @@ fn parse_environment(text: &str, lines: &[&str]) -> Environment {
 
 /// 解析 NeoForge 的模组加载问题段落
 ///
-/// 报告形如 `-- Mod loading issue for: ferritecore --`，段内的 `Mod version:` 给版本。
+/// 报告形如 `-- Mod loading issue for: ferritecore --`，段内的 `Mod version:` 给版本；
 /// NeoForge 的崩溃报告不带 Mod List 表，不解析这段就一个模组都拿不到。
 fn parse_mod_issues(lines: &[&str]) -> Vec<ModEntry> {
     let mut mods: Vec<ModEntry> = Vec::new();

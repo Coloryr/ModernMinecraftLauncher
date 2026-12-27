@@ -31,7 +31,6 @@ pub(super) fn abort_tasks() -> &'static std::sync::Mutex<Vec<tokio::task::AbortH
 }
 
 /// 登记一个在途任务
-///
 /// - `handle`: 该请求任务的取消句柄
 pub(super) fn register_task(handle: tokio::task::AbortHandle) {
     if let Ok(mut list) = abort_tasks().lock() {
@@ -49,9 +48,7 @@ pub(super) fn prune_tasks() {
 }
 
 /// 强制取消所有在途请求：遍历登记表逐个 `abort()`
-///
 /// # 返回值
-///
 /// 返回被取消的任务数，用于日志
 pub(super) fn abort_all_tasks() -> usize {
     let tasks: Vec<tokio::task::AbortHandle> = match abort_tasks().lock() {
@@ -82,11 +79,8 @@ pub(super) fn abort_rx() -> tokio::sync::watch::Receiver<u64> {
 }
 
 /// 构造"请求已中断"错误，并记一条日志
-///
 /// - `url`: 请求地址；中断发生在请求任务内部时取不到，传空串
-///
 /// # 返回值
-///
 /// 返回 [`ErrorType::Aborted`]
 pub(super) fn abort_error(url: &str) -> ErrorType {
     let err = ErrorType::Aborted {
@@ -108,11 +102,8 @@ const ABORT_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_milli
 /// 普通网络错误只是某一项查不到，按原有逻辑跳过即可。像加载器支持列表那种
 /// "六路并发、单路失败不算失败"的地方必须用这个判断，否则中断错误会被
 /// `unwrap_or(false)` 吞掉，外面既看不到错误、进度条也继续爬。
-///
 /// - `err`: 待判定的错误
-///
 /// # 返回值
-///
 /// 错误是 [`ErrorType::Aborted`] 时返回 `true`
 pub fn is_aborted(err: &ErrorType) -> bool {
     // 按变体判定而不是比文案：重建文案也不会漏判
@@ -125,11 +116,8 @@ pub fn is_aborted(err: &ErrorType) -> bool {
 /// [`ErrorType::Aborted`]。必须用 `spawn` + `AbortHandle`：写在 future 内部的检查都要求这个
 /// future 还被 poll，而实测出现过请求从未被调度的情况，只有 runtime 层面的强制取消
 /// 能覆盖它。卡死兜底仍交给 builder 上的 `read_timeout`，不加请求总超时。
-///
 /// - `fut`: 一次请求的 future，必须是 `'static`，因为它会被 spawn 成独立任务
-///
 /// # 返回值
-///
 /// 正常完成返回请求结果；收到中断或任务被强制取消时返回 [`ErrorType::Aborted`] 对应的错误
 pub(super) async fn abortable<F, T>(fut: F) -> CoreResult<T>
 where
@@ -180,7 +168,6 @@ where
 /// 等到世代号变得与 `entered_gen` 不同，可被 `abort_all` 唤醒
 ///
 /// 定时自查加通道通知双路：通道是快路径，定时器保证通知没送达时也一定能发现。
-///
 /// - `entered_gen`: 进入请求时的世代号
 pub(super) async fn wait_abort(entered_gen: u64) {
     let mut rx = abort_rx();

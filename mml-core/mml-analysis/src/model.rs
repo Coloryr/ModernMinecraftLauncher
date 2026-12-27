@@ -117,8 +117,8 @@ pub struct ModEntry {
 impl ModEntry {
     /// 列表是否把该模组标成 Errored，即状态字母含 `E`
     ///
-    /// 只有旧版 Forge 那串状态字母（`UDLCHIJAE`）才代表加载状态。新版报告的同一列
-    /// 是 `DONE` / `COMMON_SET` 这类阶段名，按字母猜会把正常模组判成出错。
+    /// 只有旧版 Forge 那串状态字母（`UDLCHIJAE`）才代表加载状态；新版同一列是 `DONE` /
+    /// `COMMON_SET` 这类阶段名，按字母猜会把正常模组判成出错。
     ///
     /// # 返回值
     ///

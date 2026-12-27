@@ -7,14 +7,11 @@
 /** 已经自动查过的实例 uuid */
 const checked = new Set<string>();
 
-/**
- * 这次要不要给实例自动查更新；要查就顺手记下，保证每个实例只查一次
+/** 这次要不要给实例自动查更新；要查就顺手记下，保证每个实例只查一次
  *
  * - `uuid`: 实例 uuid
  *
- * # 返回值
- *
- * `true` = 本次运行还没查过，调用方去查；`false` = 已经查过，别再查
+ * # 返回值 `true` = 本次运行还没查过，调用方去查；`false` = 已经查过，别再查
  */
 export function takeModpackAutoCheck(uuid: string): boolean {
   if (checked.has(uuid)) return false;

@@ -1,16 +1,12 @@
 <script setup lang="ts">
-// 游戏日志窗口：**一个实例一个**，打开时锁定，窗口内不再选择实例
+// 游戏日志窗口：一个实例一个，打开时锁定，窗口内不再选择实例。
 //
-// 多窗口模式下是独立真实窗口，标签形如 `mml-log-<实例uuid>`（身份由后端按实例派生，
-// 同一实例重复打开只聚焦）；单窗口模式下与别的窗口一样是应用内的一页，实例由
-// windowParams 带进来，已在本页上时参数变化就是换实例，见 lockedUuid 的 watch。
+// 多窗口模式是独立真实窗口，标签形如 `mml-log-<实例uuid>`（同一实例重复打开只聚焦）；
+// 单窗口模式是应用内一页，实例由 windowParams 带进来，参数变化即换实例（见 lockedUuid 的 watch）。
 //
-// 标题栏放日志来源与一排操作 / 开关图标键（换行、自动下拉、过滤等），内容区给日志正文占满；
-// 崩溃报告的分析有结论时，内容区分成上下两个分区：上面分析区、下面日志正文，中间分割线可拖。
-// 等级 / 线程 / 分组规则收在标题栏的过滤弹窗里：过滤默认不启用，启用后才按规则筛。
-// 等级与自动下拉存进实例的 `gui_setting.json`（一个实例一套）；自动打开日志窗口也存在那里，
-// 但开关在实例设置里，本窗口不再提供。**自动换行不跟实例走** —— 它是全局偏好（lib/editorWrap），
-// 与配置编辑器共用一份，Alt+Z 在任一处都能切。线程与分组只筛当前这份日志，不落盘。
+// 标题栏放日志来源与操作 / 开关图标键，内容区给正文占满；崩溃分析有结论时上下分区、分割线可拖。
+// 等级与自动下拉存实例的 `gui_setting.json`；自动换行是全局偏好（lib/editorWrap），
+// 线程与分组只筛当前日志、不落盘。
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -51,8 +47,7 @@ defineEmits<{ (e: "close"): void }>();
 /** 每个实例的日志内存上限，与内核 InstanceRuntimeLog 保持一致 */
 const MAX_LOG_LINES = 10000;
 
-/**
- * 本窗口锁定的实例 uuid
+/** 本窗口锁定的实例 uuid
  *
  * 多窗口模式按窗口标签，那是后端派生窗口身份时用的同一份实例；
  * 单窗口模式按本次跳转带入的 windowParams，已在本页上换个实例打开时它就是新值。
@@ -60,8 +55,7 @@ const MAX_LOG_LINES = 10000;
  */
 const lockedUuid = computed(() => familyInstanceFromLabel("log") ?? targetUuid() ?? "");
 
-/**
- * 锁定实例的信息，只用来在标题栏显示 chip
+/** 锁定实例的信息，只用来在标题栏显示 chip
  *
  * 与资源管理 / 添加资源 / 配置文件窗口同一个 chip：名字后面带游戏版本，几处窗口口径一致。
  * 窗口标题里不再重复实例名。
@@ -104,14 +98,11 @@ const LEVELS = [
   { key: "enableNone", label: "logWindow.levelNone" },
 ] as const;
 
-/**
- * 这一行该不该显示
+/** 这一行该不该显示
  *
  * - `level`: 日志行的等级，取自内核解析结果，可能是空串
  *
- * # 返回值
- *
- * 该等级开着时返回 true；解析不出等级的普通行归「其他」
+ * # 返回值 该等级开着时返回 true；解析不出等级的普通行归「其他」
  */
 function levelOn(level: string): boolean {
   if (level === "Info") return setting.value.enableInfo;
@@ -286,8 +277,7 @@ function clampAnalysisHeight() {
   analysisHeight.value = Math.min(bounds.max, Math.max(bounds.min, analysisHeight.value));
 }
 
-/**
- * 按下中间分割线：之后跟指针上下移动，松开 / 取消 / 失焦时收尾
+/** 按下中间分割线：之后跟指针上下移动，松开 / 取消 / 失焦时收尾
  *
  * 取消时回到按下前的高度，避免一次误触永久改了高度。
  */
@@ -365,14 +355,11 @@ watch(() => analysis.value, (now) => {
   if (now?.findings.length) analysisHeight.value = null;
 });
 
-/**
- * 分析当前日志文件
+/** 分析当前日志文件
  *
  * - `notifyError`: 手动触发时把失败提示出来，自动分析只在控制台留一行
  *
- * # 返回值
- *
- * 拿到分析结果时为 true；运行日志、请求被后来的分析取代或后端报错时为 false
+ * # 返回值 拿到分析结果时为 true；运行日志、请求被后来的分析取代或后端报错时为 false
  */
 async function analyzeCurrent(notifyError = false): Promise<boolean> {
   const seq = ++analyzeSeq;
@@ -453,8 +440,7 @@ async function loadSource() {
 
 watch(file, loadSource);
 
-/**
- * 应用本次打开带入的日志参数
+/** 应用本次打开带入的日志参数
  *
  * 指定了文件且列表里有就切过去，没有就回运行日志；要求滚到底时等来源加载完再滚。
  */
@@ -487,12 +473,10 @@ async function applyOpenParams() {
 /** 该实例当前是否在运行，以后端 getRunning 的结果为准 */
 const running = ref(false);
 
-/**
- * 启动中：进程还没起来的那一段
+/** 启动中：进程还没起来的那一段
  *
- * 后端要到**进程真正起来**才把实例算作运行中（内核 add_run_game），这期间 getRunning() 还是
- * false。所以启动态由本地顶住：**主窗口点的启动也算**，否则"检查文件"那几秒里这颗按钮
- * 仍然可点；进程起来时内核推 End / Post，据此换成停止，见 onLaunchState。
+ * 后端要到进程真正起来才算运行中（内核 add_run_game），这期间 getRunning() 仍是 false，
+ * 所以启动态由本地顶住，主窗口点的启动也算；进程起来时内核推 End / Post，见 onLaunchState。
  */
 const launching = ref(false);
 /** 当前阶段名与进度，来自 launch-state 事件 */
@@ -525,8 +509,7 @@ async function refreshRunning() {
   }
 }
 
-/**
- * 应用一条启动阶段事件
+/** 应用一条启动阶段事件
  *
  * - `e`: 后端 `launch-state` 的快照
  */
@@ -598,8 +581,7 @@ async function testLaunch() {
   }
 }
 
-/**
- * 启动中再点一次：取消这次启动
+/** 启动中再点一次：取消这次启动
  *
  * 进程还没起来时后端才有取消令牌；已经起来返回 `false`，那时按钮已换成停止键。
  */
@@ -714,8 +696,7 @@ async function copyUrl() {
 
 // ---------------- 初始化 ----------------
 
-/**
- * 补一次实例名、设置、文件列表与当前日志
+/** 补一次实例名、设置、文件列表与当前日志
  *
  * - `applyParams`: 是否应用本次打开带入的文件 / 滚底参数；切回面板时只刷新当前来源
  */
@@ -785,8 +766,8 @@ const FLUSH_INTERVAL = 100;
 
 /** 还没并入 sourceLogs 的行
  *
- * 事件是**逐行**来的，收一行就 push 一次的话，一次渲染的活儿（筛选、线程 / 分组去重、
- * Monaco 追加、滚到底）会跟着行数跑几千遍 —— 游戏一次性刷几千行时窗口就卡住了。
+ * 事件是逐行来的，逐行 push 会让筛选 / 去重 / Monaco 追加 / 滚到底跟着行数跑几千遍，
+ * 游戏一次性刷几千行时窗口就卡住。
  */
 let pendingLines: LogLine[] = [];
 let flushTimer = 0;
@@ -1158,9 +1139,7 @@ onBeforeUnmount(() => {
 .is-under-analysis :deep(.editor-host-wrap) {
   border-top: none;
 }
-/* 外壳排版（.log-window / .bar / .head-log / .sw / .lbl / .pick / .launch-busy）
-   已改到模板上的工具类，类名保留给主题与毛玻璃表。
-   这里只剩工具类表达不了的部分：悬停切换与 keyframes。 */
+/* 外壳排版已改到模板工具类，类名保留给主题与毛玻璃；这里只剩悬停切换与 keyframes。 */
 
 /* 过滤悬浮卡：固定在标题栏过滤按钮下方；层级与窗口内其它浮动卡一档（下拉 / 菜单 / 浮卡 20–40） */
 .log-filter-pop {

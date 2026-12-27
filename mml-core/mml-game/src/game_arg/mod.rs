@@ -1193,7 +1193,6 @@ impl InstanceSettingObj {
     pub async fn make_game_launch_obj(&self, arg: &GameLaunchArg) -> CoreResult<GameLaunchObj> {
         let mut obj = GameLaunchObj::default();
 
-        // 设置本地库路径
         obj.native_dir = libraries_path::get_native_dir(Some(&self.version));
 
         let is_custom_json = self.custom_loader.as_ref().is_some_and(|c| c.custom_json);

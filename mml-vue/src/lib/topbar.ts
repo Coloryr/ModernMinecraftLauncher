@@ -37,15 +37,12 @@ export const CUSTOM_HOME_TOPBAR: TopbarItem[] = [
 /** 每个入口算出来的显示状态 */
 export type TopbarVisibility = Record<TopbarItem, boolean>;
 
-/**
- * 计算顶部栏各入口是否显示
+/** 计算顶部栏各入口是否显示
  *
  * - `client`: 客户端设置，带 topbar 三态开关
  * - `customHomeActive`: 自定义主页面是否真正生效（开关开且包已安装）
  *
- * # 返回值
- *
- * 每个入口的最终显示状态；显式配置优先于自定义主页面的默认值
+ * # 返回值 每个入口的最终显示状态；显式配置优先于自定义主页面的默认值
  */
 export function resolveTopbar(
   client: ClientConfig,

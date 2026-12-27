@@ -19,14 +19,11 @@ const ORDER = ["curseforge", "modrinth", "mcmod"];
 /** 没存过偏好时选中的源 */
 const DEFAULT_SOURCE = "curseforge";
 
-/**
- * 排好序、带显示名的下载源，直接给 SegmentedTabs 用
+/** 排好序、带显示名的下载源，直接给 SegmentedTabs 用
  *
  * - `list`: 后端返回的下载源线串
  *
- * # 返回值
- *
- * `value` 是线串，`label` 是翻译好的名字
+ * # 返回值 `value` 是线串，`label` 是翻译好的名字
  */
 export function sourceOptions(list: string[]): Array<{ value: string; label: string }> {
   /** 排序名次：不在表里的整队排到最后 */
@@ -39,15 +36,12 @@ export function sourceOptions(list: string[]): Array<{ value: string; label: str
     .map((value) => ({ value, label: t(LABEL_KEYS[value] ?? value) }));
 }
 
-/**
- * 这次该选哪个下载源
+/** 这次该选哪个下载源
  *
  * - `list`: 已排序的下载源线串
  * - `saved`: 上次存的源，空串表示没存过
  *
- * # 返回值
- *
- * 存过的还在就用它，否则默认 CurseForge，再不支持就退第一个；列表为空时是空串
+ * # 返回值 存过的还在就用它，否则默认 CurseForge，再不支持就退第一个；列表为空时是空串
  */
 export function pickSource(list: string[], saved: string): string {
   if (saved && list.includes(saved)) return saved;

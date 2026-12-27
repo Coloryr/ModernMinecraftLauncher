@@ -1,38 +1,7 @@
 //! Microsoft OAuth 2.0 认证模块
 //!
-//! 本模块实现了 Microsoft 正版 Minecraft 的完整 OAuth 2.0 认证流程。
-//! 由于 Minecraft Java 版已迁移至微软账户体系，登录需要经过以下认证链：
-//!
-//! # 认证流程
-//!
-//! ```text
-//! Microsoft OAuth 设备码授权
-//!     │
-//!     ▼
-//! 获取 Microsoft Token ───► refresh_token 可用于续期
-//!     │
-//!     ▼
-//! Xbox Live 认证，换取 XBL Token
-//!     │
-//!     ▼
-//! XSTS 认证，换取 XSTS Token
-//!     │
-//!     ▼
-//! Minecraft 服务认证，换取 Minecraft Token
-//!     │
-//!     ▼
-//! 获取 Minecraft 玩家 Profile，即用户名 + UUID
-//! ```
-//!
-//! # 子模块
-//!
-//! - [`oauth_obj`] — OAuth 请求/响应的数据结构
-//! - [`xbox_obj`] — Xbox Live/XSTS 认证的数据结构
-//!
-//! # 认证状态
-//!
-//! [`AuthState`] 枚举表示了认证流程中的各个阶段：
-//! `OAuth` → `XBox` → `XSTS` → `Token` → `Profile`
+//! 微软账户登录链：设备码授权 → Microsoft Token（refresh_token 续期）→ Xbox Live →
+//! XSTS → Minecraft Token → 玩家 Profile。认证各阶段见 [`AuthState`]。
 
 use std::{sync::OnceLock, time::Duration};
 
@@ -78,16 +47,13 @@ pub enum AuthState {
 /// 设置 OAuth 客户端密钥
 ///
 /// 应在程序启动时调用，设置 Azure 应用程序的客户端 ID。
-///
 /// - `key`: Azure 应用程序注册 ID
 pub fn set_key(key: &str) {
     KEY.get_or_init(|| key.to_string());
 }
 
 /// 获取已设置的 OAuth 客户端密钥
-///
 /// # 返回值
-///
 /// 成功时返回密钥字符串，未设置时返回 `ErrorType::KeyIsNull`
 fn have_key() -> CoreResult<String> {
     match KEY.get() {
@@ -98,9 +64,7 @@ fn have_key() -> CoreResult<String> {
 
 /// 发起 OAuth 设备码授权——第一步：获取设备码与验证网址，
 /// 用户在浏览器中打开网址并输入设备码完成授权
-///
 /// # 返回值
-///
 /// 返回 `OAuthGetCodeResObj`，包含：
 /// - `code`: 用户需要输入的设备码
 /// - `url`: 用户需要访问的验证网址
@@ -137,12 +101,9 @@ pub async fn get_code() -> CoreResult<OAuthGetCodeResObj> {
 
 /// 轮询等待用户完成设备码授权——第二步：获取 Microsoft Token，
 /// 直到用户完成授权、超时或被取消，初始间隔 2 秒，收到 slow_down 加 5 秒
-///
 /// - `res`: 第一步返回的设备码信息
 /// - `cancel`: 取消令牌，用于用户主动终止等待
-///
 /// # 返回值
-///
 /// 成功时返回包含 `access_token` 和 `refresh_token` 的 `OAuthGetCodeObj`
 pub async fn run_get_code(
     res: &OAuthGetCodeResObj,
@@ -210,11 +171,8 @@ pub async fn run_get_code(
 }
 
 /// 用保存的 refresh_token 换取新令牌，无需用户重新授权
-///
 /// - `token`: 之前保存的 refresh_token
-///
 /// # 返回值
-///
 /// 成功时返回新的 `OAuthGetCodeObj`，其中含新的 access_token 和 refresh_token
 pub async fn refresh_oauth_token(token: &str) -> CoreResult<OAuthGetCodeObj> {
     let key = have_key()?;
@@ -245,11 +203,8 @@ pub async fn refresh_oauth_token(token: &str) -> CoreResult<OAuthGetCodeObj> {
 }
 
 /// Xbox Live 认证——第三步：用 Microsoft Token 换取 XBL Token 与用户哈希 UHS
-///
 /// - `token`: Microsoft OAuth access_token
-///
 /// # 返回值
-///
 /// 成功时返回 XBL Token 与用户哈希 UHS，令牌为空时返回 `ErrorType::OAuthGetTokenEmpty`
 pub async fn get_xbox(token: &str) -> CoreResult<XBoxLiveResObj> {
     let obj = XBoxLoginObj {
@@ -283,11 +238,8 @@ pub async fn get_xbox(token: &str) -> CoreResult<XBoxLiveResObj> {
 }
 
 /// XSTS 认证——第四步：用 XBL Token 换取 XSTS Token 与用户哈希 UHS
-///
 /// - `token`: XBL token
-///
 /// # 返回值
-///
 /// 成功时返回 XSTS Token 与用户哈希 UHS，令牌为空时返回 `ErrorType::OAuthGetTokenEmpty`
 pub async fn get_xsts(token: &str) -> CoreResult<XBoxLiveResObj> {
     let obj = XSTSLoginObj {
@@ -325,11 +277,8 @@ impl LoginObj {
     ///
     /// 快速验证成功时不更新凭据，token 仍有效，`expire_at` 保持原值；
     /// 完整刷新成功后按新令牌的 expires_in 重算 `expire_at`
-    ///
     /// - `cancel`: 取消令牌，用于中断异步操作
-    ///
     /// # 返回值
-    ///
     /// 刷新成功返回 `Ok(())`，此时账户凭据已被更新；认证链任一步失败或被取消时返回相应错误
     pub async fn refresh_oauth(&mut self, cancel: CancellationToken) -> CoreResult<()> {
         let profile = mojang_api::get_minecraft_profile(&self.access_token).await;

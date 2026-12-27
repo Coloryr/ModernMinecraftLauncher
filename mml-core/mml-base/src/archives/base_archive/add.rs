@@ -19,15 +19,11 @@ use crate::archives::{ArchiveAddFile, ArchiveType, BaseArchiveGui, fs_err, write
 
 impl BaseArchive {
     /// 向压缩包添加文件并原地保存，已有同路径条目会被覆盖
-    ///
     /// Zip 和 Tar 格式下文件直接追加，无需解压或重压缩已有条目；
     /// 7z 和压缩 tar 格式则先解压到临时目录，合并文件后重压缩
-    ///
     /// - `files`: 待追加的文件列表，见 [`ArchiveAddFile`]
     /// - `gui`: 可选的进度回调，仅在重压缩时使用
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误；成功后内部条目列表自动刷新
     pub fn add_files(&mut self, files: &[ArchiveAddFile], gui: BaseArchiveGui) -> CoreResult<()> {
         if files.is_empty() {
@@ -49,13 +45,10 @@ impl BaseArchive {
     ///
     /// 与一条条调 [`add_file`](Self::add_file) 的区别在开销：zip 每追加一条都要重写一次
     /// 中央目录并重读一遍，上千个文件就是平方级的开销；这里一次打开、写完、收尾。
-    ///
     /// - `files`: 待追加的文件列表，见 [`ArchiveAddFile`]
     /// - `gui`: 进度回调，`None` 时不上报也不检查取消
     /// - `offset`: 进度起点，回调里的序号加在它上面
-    ///
     /// # 返回值
-    ///
     /// 写入失败或被取消时返回相应错误
     pub fn add_files_reporting(
         &mut self,
@@ -78,12 +71,9 @@ impl BaseArchive {
     }
 
     /// 7z / tar.gz / tar.xz 的后备路径：解压到临时目录，写入文件后重压缩
-    ///
     /// - `files`: 待追加的文件列表，见 [`ArchiveAddFile`]
     /// - `gui`: 可选的进度回调，仅在重压缩时使用
-    ///
     /// # 返回值
-    ///
     /// 任一环节失败时返回相应错误
     fn add_files_extract_recompress(
         &mut self,
@@ -149,12 +139,9 @@ impl BaseArchive {
     ///
     /// Zip 和 Tar 格式下直接追加，无需解压或重压缩已有条目；
     /// 7z 和压缩 tar 格式则先解压到临时目录，写入数据后重压缩
-    ///
     /// - `name`: 条目在压缩包内的路径，如 `"subdir/readme.txt"`
     /// - `data`: 文件内容的原始字节
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误；成功后内部条目列表自动刷新
     pub fn add_data(&mut self, name: &str, data: &[u8]) -> CoreResult<()> {
         // Zip / Tar 支持就地追加；其余解压后重压缩
@@ -170,12 +157,9 @@ impl BaseArchive {
     }
 
     /// 7z / tar.gz / tar.xz 的后备路径：解压到临时目录，写入数据后重压缩
-    ///
     /// - `name`: 条目在压缩包内的路径，如 `"subdir/readme.txt"`
     /// - `data`: 文件内容的原始字节
-    ///
     /// # 返回值
-    ///
     /// 任一环节失败时返回相应错误
     fn add_data_extract_recompress(&mut self, name: &str, data: &[u8]) -> CoreResult<()> {
         // 创建临时目录用于解压和新文件
@@ -234,12 +218,9 @@ impl BaseArchive {
     ///
     /// Zip / Tar 格式下文件直接追加，无需解压或重压缩已有条目；
     /// 7z 和压缩 tar 格式则先解压到临时目录，复制文件后重压缩
-    ///
     /// - `name`: 条目在压缩包内的路径，如 `"subdir/readme.txt"`
     /// - `path`: 磁盘上的源文件路径
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误；成功后内部条目列表自动刷新
     pub fn add_file<P: AsRef<Path>>(&mut self, name: &str, path: P) -> CoreResult<()> {
         self.add_files(
@@ -255,12 +236,9 @@ impl BaseArchive {
     ///
     /// tar 系格式需要预知条目大小，因此统一先把流写入临时文件，
     /// 再按 [`add_file`](Self::add_file) 的路径追加，内存占用恒定
-    ///
     /// - `name`: 条目在压缩包内的路径，如 `"subdir/readme.txt"`
     /// - `stream`: 内容来源，读取到 EOF 为止
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误；成功后内部条目列表自动刷新
     pub fn add_stream(&mut self, name: &str, stream: &mut dyn Read) -> CoreResult<()> {
         let temp_file = std::env::temp_dir().join(format!("mml_stream_{}", Uuid::new_v4()));
@@ -277,9 +255,7 @@ impl BaseArchive {
     }
 
     /// 磁盘上的压缩包被替换后重新打开读取句柄并刷新条目
-    ///
     /// # 返回值
-    ///
     /// 重新打开或读条目失败时返回相应错误
     fn refresh_after_modify(&mut self) -> CoreResult<()> {
         let file = path_helper::open_read_write(&self.path)?;

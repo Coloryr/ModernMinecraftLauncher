@@ -1,12 +1,7 @@
 //! LittleSkin 皮肤站登录模块
 //!
-//! LittleSkin 是一个国内的 Minecraft 皮肤站服务，提供基于 Yggdrasil 协议的
-//! 账户认证和外置皮肤功能。
-//!
-//! # 支持的站点类型
-//!
-//! - **官方 LittleSkin** — 使用 `urls::LITTLE_SKIN_URL` 作为认证服务器
-//! - **自建皮肤站** — 用户提供自定义服务器地址，兼容 LittleSkin 的 API 布局
+//! 基于 Yggdrasil 协议的账户认证：官方站用 `urls::LITTLE_SKIN_URL`，
+//! 自建皮肤站用用户提供的地址（兼容 LittleSkin 的 API 布局）。
 
 use mml_names::i18_items::error_type::{CoreResult, ErrorType};
 use mml_net::urls;
@@ -19,15 +14,12 @@ use crate::{
 
 /// LittleSkin 皮肤站登录认证，支持官方站和自建站两种模式。
 /// `server` 为 `None` 时使用官方 LittleSkin
-///
 /// - `client_token`: 客户端标识令牌
 /// - `user`: 用户名
 /// - `password`: 密码
 /// - `server`: 自建皮肤站地址，`None` 表示使用官方 LittleSkin
 /// - `gui`: 可选的角色选择回调
-///
 /// # 返回值
-///
 /// 已认证并刷新令牌的 [`LoginObj`]，`auth_type` 为 `LittleSkin` 或 `SelfLittleSkin`
 pub async fn authenticate(
     client_token: String,
@@ -92,11 +84,8 @@ pub async fn authenticate(
 
 impl LoginObj {
     /// 刷新 LittleSkin 皮肤站登录令牌
-    ///
     /// - `cancel`: 取消令牌
-    ///
     /// # 返回值
-    ///
     /// 刷新成功返回 `Ok(())`，此时账户凭据已被更新；令牌失效返回 `ErrorType::AuthTokenTimeout`，被取消时返回取消错误
     pub async fn refresh_littleskin(&mut self, cancel: CancellationToken) -> CoreResult<()> {
         let mut server = if self.auth_type == AuthType::LittleSkin {
@@ -121,9 +110,7 @@ impl LoginObj {
     }
 
     /// 获取启动参数所需的 Yggdrasil 元数据
-    ///
     /// # 返回值
-    ///
     /// 认证服务器返回的元数据 JSON 文本
     pub async fn get_littleskin_key(&self) -> CoreResult<String> {
         let mut server = if self.auth_type == AuthType::LittleSkin {

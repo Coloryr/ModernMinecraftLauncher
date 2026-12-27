@@ -76,11 +76,8 @@ struct DownloadRow {
 }
 
 /// 取出下载页里全部 `<tr class="downloadLine">`
-///
 /// - `html`: 下载页原文
-///
 /// # 返回值
-///
 /// 按页面顺序排好的行；没写 class 的 `<tr>` 会被跳过
 fn download_rows(html: &str) -> Vec<DownloadRow> {
     let mut rows = Vec::new();
@@ -102,7 +99,6 @@ fn download_rows(html: &str) -> Vec<DownloadRow> {
 }
 
 /// 解析一行里的五个单元格
-///
 /// - `body`: 行内、`<tr>` 之后的原文
 fn parse_row(body: &str) -> DownloadRow {
     let mut row = DownloadRow::default();
@@ -130,7 +126,6 @@ fn parse_row(body: &str) -> DownloadRow {
 }
 
 /// 取单元格里第一个 `<a>` 的 href
-///
 /// - `cell`: 单元格内、`<td>` 之后的原文
 fn link(cell: &str) -> Option<String> {
     let (start, end) = find_tag(cell, 0, "a")?;
@@ -153,9 +148,7 @@ fn download_link(html: &str) -> Option<String> {
     None
 }
 /// 获取高清修复版本
-///
 /// # 返回值
-///
 /// 返回所有可用的 OptiFine 版本；官方源解析不出条目时返回 `DataNotFound`
 pub async fn get_optifine_version() -> CoreResult<Vec<GetOptifineObj>> {
     let url = url_helper::get_optifine_meta();
@@ -235,13 +228,10 @@ pub async fn get_optifine_version() -> CoreResult<Vec<GetOptifineObj>> {
 }
 
 /// 获取 OptiFine 下载地址
-///
 /// - `source`: 下载源，官方源需二次解析，镜像源直接返回 `url1`
 /// - `url1`: 一级地址，见 [`GetOptifineObj::url1`]
 /// - `url2`: 二级地址，见 [`GetOptifineObj::url2`]
-///
 /// # 返回值
-///
 /// 返回 JAR 文件直接下载地址；官方源解析不到链接时返回 `None`
 pub async fn get_optifine_download(
     source: &SourceLocal,
@@ -267,9 +257,7 @@ pub async fn get_optifine_download(
 }
 
 /// 获取支持的游戏版本
-///
 /// # 返回值
-///
 /// 返回支持 OptiFine 的 Minecraft 版本集合，首次查询后缓存
 pub async fn get_support_version() -> CoreResult<Option<HashSet<String>>> {
     match OPTIFINE_MC_VERSION.get() {

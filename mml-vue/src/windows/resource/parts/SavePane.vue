@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// 存档列表：编辑模式 / 难度 / 极限 / 名字 / 种子、备份、还原、打开目录、删除；
-// 数据包是同一分类下的子页，见 DatapackPane
+// 存档列表：编辑模式 / 难度 / 极限 / 名字 / 种子、备份、还原、打开目录、删除；数据包是同一分类下的子页
 //
-// 支持多选（与模组列表同一套口径）：行左端勾选框加选、Shift + 点整段选中，
-// 有选中项时顶栏换成批量操作条，右键则换成批量菜单 —— 两处**都只有「删除」**（用户口径）。
-// **行尾不排按钮**，单行动作全在右键菜单里，单行与批量共用一个菜单组件，见 RowMenu。
-// 批量备份与「还原」都不进批量：备份要一个一个来、还原得逐个挑备份，见 openRestore。
+// 支持多选（与模组列表同一套口径）：勾选框加选、Shift + 点整段选中，有选中项时顶栏与右键菜单
+// **都只有「删除」**（用户口径）。**行尾不排按钮**，单行动作全在右键菜单里，见 RowMenu。
+// 批量备份与「还原」都不进批量：备份要一个一个来、还原得逐个挑备份。
 import { computed, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { stripFormatting } from "../../../lib/formatting";
@@ -96,9 +94,8 @@ function backup(item: SaveItemDto) {
 
 // ---------- 搜索 ----------
 //
-// 只过滤**看得见的列表**，不动数据本身（云同步、自动进入那些行仍按全量算）。
-// 搜索框画在窗口层的子页顶栏里，由本组件 Teleport 过去，关键词也就留在这里：
-// 切到「数据包」时本组件卸载，搜索框跟着消失，两个子页不会互相带着对方的关键词。
+// 只过滤**看得见的列表**，不动数据本身。搜索框由本组件 Teleport 到窗口层的子页顶栏，
+// 关键词留在这里：切到「数据包」时本组件卸载，两个子页不会互相带着对方的关键词。
 
 /** 名字与目录都参与匹配，名字先去掉 `§` 格式码再比 */
 const { keyword, searching, filtered } = useListSearch(
@@ -108,8 +105,7 @@ const { keyword, searching, filtered } = useListSearch(
 
 // ---------- 多选（顶栏批量操作） ----------
 //
-// 与模组列表同一套口径，选中逻辑见 useRowSelect。存档只有列表视图，没有分组也没有排序，
-// 所以整段选择的顺序就是搜索后看得见的那一段 —— 被搜掉的行不该跨进 Shift 的范围。
+// 与模组列表同一套口径，选中逻辑见 useRowSelect。存档只有列表视图，整段顺序就是搜索后看得见的那一段。
 
 /** 选中键用**目录名**：它就是后端认的存档身份，备份 / 删除前后都不变 */
 const { selected, anchorKey, count, isSelected, toggle, onRowClick, clear } = useRowSelect<SaveItemDto>({
@@ -141,8 +137,7 @@ function batchRemove() {
 /**
  * 要还原的那个存档 + 它的备份列表，`null` 表示弹窗没开
  *
- * 列表在**点开弹窗时**才去后端取：备份数已经随存档列表给过来了，即 `item.backups`，
- * 所以"有没有备份"不用额外请求；具体文件列表只在真要还原时才需要。
+ * 列表在**点开弹窗时**才去后端取：备份数已随存档列表给过来（`item.backups`），有没有备份不用额外请求。
  */
 const restorePick = ref<{ item: SaveItemDto; list: SaveBackupDto[] } | null>(null);
 
@@ -303,14 +298,12 @@ function pickRestore(backupFile: string) {
 
 // ---------- 编辑存档 ----------
 //
-// 写的是存档里的 level.dat，后端 `resource_save_edit`：模式 / 难度 / 极限模式 / 名字 / 种子
-// 一次全部下发。实例正在运行时后端拒绝，前端在开弹窗前也拦一道，见 openEdit。
+// 写的是存档里的 level.dat，后端 `resource_save_edit` 一次全部下发。实例运行时后端拒绝。
 
 /**
  * 编辑弹窗的草稿；`null` 表示没开
  *
- * 初值取**列表里那一条**，不重新读盘：列表本来就来自 level.dat，两边一致。
- * 种子在列表里就是字符串，一路带着走，别在这里转成数字。
+ * 初值取**列表里那一条**，不重新读盘。种子在列表里就是字符串，一路带着走。
  */
 const editForm = ref<{
   item: SaveItemDto;
@@ -327,9 +320,7 @@ const editTouched = ref(false);
 /**
  * 打开编辑弹窗
  *
- * 实例跑着的时候**不开**：游戏退出时会用它内存里的值覆盖 level.dat，改了也白改，
- * 所以先查一次运行状态并给提示。
- *
+ * 实例跑着的时候**不开**：游戏退出时会用它内存里的值覆盖 level.dat，改了也白改，所以先查运行状态并给提示。
  * 运行标记取自 `main_get_instances`，使用内核的全局运行状态。
  *
  * - `item`: 要编辑的那条存档
@@ -360,8 +351,7 @@ async function openEdit(item: SaveItemDto) {
 /**
  * 取值能不能在下拉里摆出来，即 0–3
  *
- * 旧存档的 GameType 常见 -1，那时下拉里只画一条禁用的「未知」占位，
- * 必须重新选一个才能存 —— 直接存会把"认不出来"悄悄写成"生存"。
+ * 旧存档的 GameType 常见 -1，那时只画一条禁用的「未知」占位，必须重新选才能存。
  */
 function isKnownValue(value: number): boolean {
   return value >= 0 && value <= 3;
@@ -393,8 +383,7 @@ const editSeedError = computed(() => {
 /**
  * 随机一个种子填进输入框
  *
- * 用 `crypto` 取 8 个随机字节按 i64 解释：level.dat 里的种子就是这个范围，
- * 而 `Math.random` 只有 53 位有效位，凑不出完整的 64 位。
+ * 用 `crypto` 取 8 个随机字节按 i64 解释：level.dat 里的种子就是这个范围，`Math.random` 只有 53 位。
  */
 function randomSeed() {
   const form = editForm.value;
@@ -422,8 +411,7 @@ const editInvalid = computed(
 /**
  * 保存：写回 level.dat，然后重拉列表
  *
- * 模式与难度只在行的悬停提示里显示，重拉一次让它与新写进去的值对齐。
- * 实例正在运行时后端回 `err.instanceRunning`，这时弹窗**留着不关**，用户可以先去退游戏。
+ * 模式与难度只在行的悬停提示里显示，重拉一次让它们对齐；实例运行时后端回 `err.instanceRunning`，弹窗留着不关。
  */
 async function saveEdit() {
   const form = editForm.value;

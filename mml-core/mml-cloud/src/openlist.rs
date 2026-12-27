@@ -369,8 +369,8 @@ impl Client {
 
     /// 读取根目录所在存储的容量。
     ///
-    /// 存储详情默认关闭：管理员看 `hide_storage_details_in_manage_page`，
-    /// 普通账号看 `hide_storage_details`；任一没开都读不到，按没有容量处理。
+    /// 存储详情默认关闭：管理员看 `hide_storage_details_in_manage_page`，普通账号看
+    /// `hide_storage_details`；任一没开都读不到，按没有容量处理。
     ///
     /// # 返回值
     ///

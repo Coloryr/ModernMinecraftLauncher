@@ -74,8 +74,7 @@ pub async fn resource_list_saves(uuid: String) -> Result<Vec<SaveItemDto>, Strin
 
 /// 某个存档的备份列表，按时间倒序，最近的在最上面
 ///
-/// 索引是按**存档名**存的，见 `game_saves::backup`，这里按**目录名**反查 ——
-/// 目录名才是稳定的键，存档可以改名，改名后索引会另起一条。
+/// 索引是按**存档名**存的，见 `game_saves::backup`，这里按**目录名**反查 ——目录名才是稳定的键，存档可以改名，改名后索引会另起一条。
 ///
 /// - `uuid`: 实例 uuid
 /// - `dir`: 存档目录名，即 saves 下的一级目录
@@ -184,8 +183,7 @@ pub async fn resource_delete_save(uuid: String, dir: String) -> Result<(), Strin
 pub async fn resource_backup_save(uuid: String, dir: String) -> Result<String, String> {
     let instance = parse_instance(&uuid)?;
 
-    // 压缩耗时较长，**不在持锁状态下跑**：只短暂加读锁克隆一份设置快照，取存档列表与
-    // 压缩都在这份快照上做；原来的实现整个 zip 期间都持着读锁，`get_saves().await` 还跨了 await
+    // 压缩耗时较长，**不在持锁状态下跑**：只短暂加读锁克隆一份设置快照，取存档列表与压缩都在它上面做。
     let name = tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
         let game = instance.read().unwrap().clone();
         let saves = tokio::runtime::Handle::current().block_on(async { game.get_saves().await });
@@ -219,9 +217,8 @@ pub async fn resource_backup_save(uuid: String, dir: String) -> Result<String, S
 ///
 /// # 返回值
 ///
-/// 只表示成功 / 失败：实例在运行返回 `err.instanceRunning`，名字为空返回
-/// `err.saveNameEmpty`，种子不是整数返回 `err.saveSeed`，存档找不到返回
-/// `err.saveNotFound`，其余是内核错误串
+/// 只表示成功 / 失败：实例在运行 `err.instanceRunning`、名字为空 `err.saveNameEmpty`、
+/// 种子不是整数 `err.saveSeed`、存档找不到 `err.saveNotFound`，其余是内核错误串
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_save_edit(

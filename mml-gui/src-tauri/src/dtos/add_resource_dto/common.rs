@@ -1,6 +1,6 @@
 //! 添加资源窗口 DTO 的公共小件：下载源定位、作者 / 标签 / 截图、Modrinth 链接
 //!
-//! 从 `add_resource_dto/mod.rs` 拆出来的：这些类型被文件列表、项目列表、项目详情三处共用。
+//! 这些类型被文件列表、项目列表、项目详情三处共用。
 
 use serde::{Deserialize, Serialize};
 

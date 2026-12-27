@@ -7,14 +7,11 @@
 /** 本地整合包压缩包的后缀 */
 const ARCHIVE_EXTS = [".zip", ".mrpack", ".modpack"];
 
-/**
- * 这个本地路径是不是整合包压缩包
+/** 这个本地路径是不是整合包压缩包
  *
  * - `path`: 本机绝对路径
  *
- * # 返回值
- *
- * 是压缩包返回 `true`；其余类型交给后端探测
+ * # 返回值 是压缩包返回 `true`；其余类型交给后端探测
  */
 export function isArchivePath(path: string): boolean {
   const lower = path.trim().toLowerCase();

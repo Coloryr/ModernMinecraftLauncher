@@ -14,16 +14,12 @@ use mml_sys::path_helper;
 use zip::ZipArchive;
 
 /// 解压 Minecraft native 库
-///
 /// - `native`: 解压目标目录
 /// - `read`: 可读取 + 可定位的输入流，通常是下载的 jar 文件
-///
 /// 把 jar 里的原生库（.dll / .so / .dylib）解到 `native` 目录，目录层级展平。
 /// **跳过 `META-INF/`**：Mojang 的库用 `extract.exclude: ["META-INF/"]` 表达同一件事，
 /// 原生库要么在包根、要么在 `windows/x64` 这类平台目录下 —— 只解 META-INF 会一个库都解不出来。
-///
 /// # 返回值
-///
 /// 解压成功返回 `Ok(())`；jar 打不开或条目解压失败返回对应错误
 pub fn unpack_native<R: Read + Seek>(native: &Path, read: R) -> CoreResult<()> {
     let mut archive = ZipArchive::new(read).map_err(|err| {
@@ -72,9 +68,7 @@ mod tests {
     use super::*;
 
     /// 在内存中构造一个包含 native 库结构的 zip 包
-    ///
     /// # 返回值
-    ///
     /// 返回完整 zip 字节，含包根的原生库、平台子目录里的原生库与 META-INF 元数据
     fn make_test_zip() -> Vec<u8> {
         let buf = Cursor::new(Vec::new());

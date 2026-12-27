@@ -60,8 +60,8 @@ pub fn is_supported_path(path: impl AsRef<Path>) -> bool {
 
 /// 读取并分析一个日志文件
 ///
-/// 只接受 [`is_supported_path`] 认的日志；文件按 UTF-8 解码，非法字节会被替换，
-/// GBK 日志请调用方先解码再走 [`analyze`]。
+/// 只接受 [`is_supported_path`] 认的日志；按 UTF-8 解码、非法字节被替换，GBK 日志请调用方
+/// 先解码再走 [`analyze`]。
 ///
 /// - `path`: 日志文件路径
 ///

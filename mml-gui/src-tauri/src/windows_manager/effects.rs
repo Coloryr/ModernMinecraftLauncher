@@ -1,15 +1,11 @@
 //! 窗口材质：给窗口铺系统级的毛玻璃效果
 //!
-//! 口径是**按能力逐个降级**，而不是先探测系统版本再选：版本判断容易过时，而库在能力不足时
-//! 会返回错误，直接按返回值降级更稳。
+//! 口径是**按能力逐个降级**，不探测系统版本：库在能力不足时返回错误，按返回值降级更稳。
 //!
-//! - Windows 11：云母 Mica；
-//! - Windows 10 1809 及以上：亚克力 Acrylic；
-//! - 更老的 Windows：Blur；
-//! - macOS：Vibrancy，取侧栏材质；
-//! - Linux：不支持，什么都不做。
+//! - Windows 11：云母 Mica；Windows 10 1809+：亚克力 Acrylic；更老 Windows：Blur
+//! - macOS：Vibrancy，取侧栏材质；Linux：不支持，什么都不做
 //!
-//! 注意：效果要**透明窗口**才看得见，被不透明的窗口底色盖住时它仍在生效但看不出来。
+//! 效果要**透明窗口**才看得见，被不透明的窗口底色盖住时仍在生效但看不出。
 
 use tauri::WebviewWindow;
 
@@ -20,8 +16,8 @@ use tauri::WebviewWindow;
 pub fn apply(window: &WebviewWindow, mode: &str) {
     #[cfg(target_os = "windows")]
     {
-        // 换材质直接写 DWM 的背景类型即可；先 clear 再 apply 会在同一窗口上连续改两次，
-        // Win11 新版本会把第二次丢掉，表现就是云母 / 亚克力突然没了。只有关掉时才清。
+        // 直接写 DWM 背景类型：先 clear 再 apply 会连改两次，Win11 会把第二次丢掉，
+        // 云母 / 亚克力就突然没了。只有关掉时才清。
         let applied = match mode {
             "none" => {
                 let _ = window_vibrancy::clear_mica(window);
@@ -31,15 +27,12 @@ pub fn apply(window: &WebviewWindow, mode: &str) {
             }
             "mica" => window_vibrancy::apply_mica(window, None),
             "acrylic" => window_vibrancy::apply_acrylic(window, None),
-            // 模糊是 Win11 22H1 的老路径，22H2 起铺上去就是整窗全黑（crate 的 README 标着
-            // 22H1 only，我们在 build 26220 上实测过）。老配置里可能还留着 blur，按亚克力铺，
-            // 别让它把窗口变黑
+            // 模糊是 Win11 22H1 的老路径，22H2 起铺上去整窗全黑。老配置里的 blur 按亚克力铺
             "blur" => window_vibrancy::apply_acrylic(window, None),
             // 不认的值（含已删除的 auto）不铺：宁可没有材质，也别在旧系统上乱试
             _ => Ok(()),
         };
-        // 铺不上就退回不透明底色：原因留给用户贴日志，光看界面分不清是系统不支持
-        // 还是「透明效果」被关了
+        // 铺不上就退回不透明底色：光看界面分不清是系统不支持还是「透明效果」被关了
         if let Err(err) = applied {
             mml_log::error(
                 crate::log_text::LogText::WindowEffectFailed {

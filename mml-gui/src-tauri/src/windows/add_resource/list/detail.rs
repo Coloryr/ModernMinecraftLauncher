@@ -64,8 +64,7 @@ fn is_downloaded_in_pool(
 
 /// 获取项目详情：简介 + 正文 + 作者 + 标签 + 截图
 ///
-/// 与整合包窗口的 `add_modpack_detail` 同一口径，只是缓存改用本窗口的
-/// `CURSEFOGRE_INFO` / `MODRINTH_INFO`（列表页请求时填充）。
+/// 与整合包窗口的 `add_modpack_detail` 同一口径，只是缓存改用本窗口的`CURSEFOGRE_INFO` / `MODRINTH_INFO`（列表页请求时填充）。
 ///
 /// - `source`: 下载源，取 `curseforge` 或 `modrinth`
 /// - `pid`: 项目 ID

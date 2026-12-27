@@ -27,8 +27,7 @@ use tauri::AppHandle;
 ///
 /// # 返回值
 ///
-/// 已验证的大厅视图；未登录、不是正版账户、取消、超时或刷新失败时
-/// 释放本次账户锁并返回错误
+/// 已验证的大厅视图；未登录、不是正版账户、取消、超时或刷新失败时释放本次账户锁并返回错误
 #[gui_macros::command]
 pub async fn lobby_prepare(app: AppHandle) -> Result<LobbyViewDto, String> {
     let id = crate::windows_manager::registry::uuid_for_kind("lobby").unwrap();

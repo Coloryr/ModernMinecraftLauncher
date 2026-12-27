@@ -62,8 +62,7 @@ pub async fn get_support_loaders(mc: &str, gui: ProgressGui) -> CoreResult<Vec<S
         }
     }
 
-    // 目的：`try_join!` 只要有一路不返回，整体就卡住。这里每 500ms 打印一次
-    // "哪几路还没完成"，一次就能看出是哪一路永远不返回，之前只能看到"整体卡住"。
+    // `try_join!` 有一路不返回就整体卡住；这里每 500ms 打印还没完成的路，便于定位是哪一路
     let finished: std::sync::Arc<[std::sync::atomic::AtomicBool; SUPPORT_LOAD_STEPS]> =
         std::sync::Arc::new(std::array::from_fn(|_| {
             std::sync::atomic::AtomicBool::new(false)
@@ -250,10 +249,8 @@ async fn liteloader_supports(mc: &str) -> CoreResult<bool> {
 /// Forge：官方源为 maven-metadata.xml，全量，按 `{mc}-` 前缀筛选并去前缀；
 /// BMCLAPI 源为按游戏版本的 JSON 数组，直接是构建号；两者都取新版本在前
 ///
-/// **回退方向是单向的**，这是业务约定：
-/// - 配置为 **BMCLAPI** 源时，镜像不可达可以回退官方源，镜像只是加速，官方才是权威；
-/// - 配置为**官方**源时**绝不回退 BMCLAPI**：用户明确选了官方源，私自换镜像会让人以为
-///   自己在用官方数据，实际拿到的是镜像快照。
+/// **回退方向是单向的**：BMCLAPI 源不可达可回退官方；官方源**绝不回退 BMCLAPI**，
+/// 否则用户以为在用官方数据，实际拿到的是镜像快照。
 ///
 /// - `mc`: 游戏版本号
 ///
@@ -384,11 +381,9 @@ async fn parse_neoforge_offical(mc: &str, data: &str) -> CoreResult<Vec<String>>
 
 /// NeoForge：按配置源拉取版本列表
 ///
-/// 配置为官方源时**只走官方源**，全量列表按游戏版本过滤，失败就失败；
-/// 配置为 BMCLAPI 镜像时镜像按游戏版本返回，镜像不可达时**可以回退官方源**。
+/// 官方源失败就失败；BMCLAPI 镜像不可达时**可以回退官方源**。
 ///
-/// 回退**单向**，与 [`forge_versions`] 同一约定：BMCLAPI → 官方允许，
-/// 官方 → BMCLAPI 禁止。
+/// 回退**单向**，与 [`forge_versions`] 同一约定：BMCLAPI → 官方允许，官方禁止。
 ///
 /// - `mc`: 游戏版本号
 ///

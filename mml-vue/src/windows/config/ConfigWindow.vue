@@ -53,9 +53,7 @@ const emit = defineEmits<{ (e: "close"): void }>();
 /** 使用文本编辑器的文件类型；NBT 与区域文件由各自视图编辑 */
 const TEXT_TYPES = ["json", "json5", "toml", "yaml", "properties", "xml", "javascript", "snbt", "text"];
 
-/**
- * Monaco 语言映射；TOML / SNBT 使用本地注册的 Monarch 着色器
- */
+/** Monaco 语言映射；TOML / SNBT 使用本地注册的 Monarch 着色器 */
 const LANG_OF_TYPE: Record<string, string> = {
   json: "json",
   json5: "json",
@@ -127,12 +125,9 @@ const busy = computed(() => saving.value || nbtSaving.value || deleting.value);
 
 const pendingDiscard = ref<((discard: boolean) => void) | null>(null);
 
-/**
- * 确认是否放弃文本改动；保存、删除或已有确认在等时拒绝切换
+/** 确认是否放弃文本改动；保存、删除或已有确认在等时拒绝切换
  *
- * # 返回值
- *
- * 可以继续切换为 `true`；被拒绝为 `false`
+ * # 返回值 可以继续切换为 `true`；被拒绝为 `false`
  */
 async function allowTextLoss(): Promise<boolean> {
   if (busy.value || pendingDiscard.value || configClosePrompt.value) return false;
@@ -190,8 +185,7 @@ function onTreeScroll() {
   treeScrollTop.value = treeScrollEl.value?.scrollTop ?? 0;
 }
 
-/**
- * 视口顶部那一行的下标
+/** 视口顶部那一行的下标
  *
  * 行高与行间距都按实际布局量（读 offsetTop 二分），不按常量换算：行高由 --row-h 给、
  * 间距来自容器的 gap，写死数字迟早和样式对不上。
@@ -199,9 +193,7 @@ function onTreeScroll() {
  * - `el`: 滚动容器，子元素顺序与 rows 一致
  * - `top`: 当前的滚动距离
  *
- * # 返回值
- *
- * 顶部那一行的下标；容器里没有行时为 0
+ * # 返回值 顶部那一行的下标；容器里没有行时为 0
  */
 function topRowIndex(el: HTMLElement, top: number): number {
   let lo = 0;
@@ -220,8 +212,7 @@ function topRowIndex(el: HTMLElement, top: number): number {
   return found;
 }
 
-/**
- * 吸顶的那一层目录，以及它该贴的位置
+/** 吸顶的那一层目录，以及它该贴的位置
  *
  * 位置贴着这一行自己的轨迹走：这一行还没滚出视野时，吸顶行与它重合（看不出多了一条）；
  * 它往上滚多少，吸顶行就跟着往上挪多少，到顶后停住。不写死 top，才不会出现
@@ -499,8 +490,7 @@ const mcaFiles = computed(() =>
   files.value.filter((item) => item.fileType === "mca").map((item) => item.name),
 );
 
-/**
- * 在存档里按坐标找实体 / 方块，命中就打开那个区域文件并定位
+/** 在存档里按坐标找实体 / 方块，命中就打开那个区域文件并定位
  *
  * - `form`: 弹窗填的那几项，坐标是字符串，这里解析
  */
@@ -638,8 +628,7 @@ const rowMenuItems = computed<RowMenuItem[]>(() => [
   { id: "delete", label: t("config.deleteFile"), danger: true, separated: true },
 ]);
 
-/**
- * 右键一个文件：记下坐标与路径，弹出菜单
+/** 右键一个文件：记下坐标与路径，弹出菜单
  *
  * - `event`: 右键事件，取点击处坐标
  * - `name`: 文件在来源内的相对路径
@@ -648,8 +637,7 @@ function openRowMenu(event: MouseEvent, name: string) {
   rowMenu.value = { x: event.clientX, y: event.clientY, name };
 }
 
-/**
- * 执行右键菜单项
+/** 执行右键菜单项
  *
  * - `id`: 菜单项 id，见 [`rowMenuItems`]
  */

@@ -15,15 +15,12 @@ export const serverPackModsInstall = ref(false);
 /** 等待回答的 promise 回调 */
 let pending: ((skip: string[] | null) => void) | null = null;
 
-/**
- * 打开可选模组选择弹窗并等待用户确认
+/** 打开可选模组选择弹窗并等待用户确认
  *
  * - `mods`: 这次会变的可选模组，取更新检查结果里的 mods
  * - `install`: 首次导入时为 true，弹窗换成"要下载哪些"的说法
  *
- * # 返回值
- *
- * 这次不下载 / 不更新的文件路径；用户取消返回 null
+ * # 返回值 这次不下载 / 不更新的文件路径；用户取消返回 null
  */
 export function askServerPackMods(
   mods: ServerPackModDto[],
@@ -41,8 +38,7 @@ export function askServerPackMods(
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `skip`: 这次不更新的文件路径；取消传 null
  */

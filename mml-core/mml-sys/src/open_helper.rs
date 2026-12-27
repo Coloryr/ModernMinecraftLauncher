@@ -4,7 +4,6 @@ use std::path::Path;
 use std::process::Command;
 
 /// 在浏览器打开网址
-///
 /// - `url`: 目标网址
 #[inline(always)]
 pub fn open_url(url: &str) {
@@ -49,7 +48,6 @@ fn open_url_inner(url: &str) {
 }
 
 /// 在资源管理器打开文件并选中该文件
-///
 /// - `path`: 目标文件路径
 #[inline(always)]
 pub fn open_file_with_explorer<P: AsRef<Path>>(path: P) {
@@ -87,7 +85,6 @@ fn open_file_with_explorer_inner<P: AsRef<Path>>(path: P) {
 }
 
 /// 以系统默认方式打开文件
-///
 /// - `path`: 目标文件路径
 #[inline(always)]
 pub fn open_file<P: AsRef<Path>>(path: P) {
@@ -99,7 +96,6 @@ pub fn open_file<P: AsRef<Path>>(path: P) {
 /// 与 [`open_file_with_explorer`] 的差别就在这一步：那个是"打开父目录并把这个路径选中"，
 /// 用来**定位**一个文件 / 文件夹；要**进到**目录里看里面的东西用这个 ——
 /// 否则用户看到的是上一层目录里选中着目标，而不是目录已经打开（实例目录踩过这个）。
-///
 /// - `path`: 目标目录路径
 #[inline(always)]
 pub fn open_dir<P: AsRef<Path>>(path: P) {

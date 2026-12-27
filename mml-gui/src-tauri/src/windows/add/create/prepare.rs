@@ -95,13 +95,11 @@ pub fn add_list_dir(path: String) -> Result<Vec<DirEntry>, String> {
 
 /// 扫描文件夹里可导入的实例，覆盖官方启动器 `versions/*` 与 MMC `instances/*`
 ///
-/// 选到 `.minecraft` 这类**装着若干实例**的目录时用：一个目录一个实例，
-/// 由前端列出来让用户勾选要导入哪些，而不是把整个 `.minecraft` 当成一个实例。
-/// 扫描规则见 `mml_game::scan_game_from_path`。
+/// 选到 `.minecraft` 这类**装着若干实例**的目录时用：一个目录一个实例，由前端列出让用户
+/// 勾选要导入哪些。扫描规则见 `mml_game::scan_game_from_path`。
 ///
-/// **必须异步**：扫描是纯磁盘活，要读并解析各候选目录里的 json，modded 实例的
-/// `config/` 下可能几百个；同步命令会占着主线程，窗口直接卡死 ——
-/// 放 `spawn_blocking` 里跑，界面照常响应。
+/// **必须异步**：扫描是纯磁盘活，要读并解析各候选目录里的 json（modded 的 `config/` 下
+/// 可能几百个）；放 `spawn_blocking` 里跑，否则占着主线程窗口直接卡死。
 ///
 /// - `path`: 待扫描的目录路径
 ///
@@ -129,8 +127,7 @@ pub async fn add_scan_folder(path: String) -> Result<Vec<FolderInstanceDto>, Str
 
 /// 列出压缩包内的条目路径，目录以 `/` 结尾，添加实例窗口预览内容树用
 ///
-/// **必须异步**：要打开压缩包并读出全部条目，整合包里几千个文件时会明显耗时，
-/// 同步命令占主线程会把窗口冻住。
+/// **必须异步**：要打开压缩包并读出全部条目，整合包里几千个文件时会明显耗时，同步命令占主线程会把窗口冻住。
 ///
 /// - `path`: 压缩包路径
 ///

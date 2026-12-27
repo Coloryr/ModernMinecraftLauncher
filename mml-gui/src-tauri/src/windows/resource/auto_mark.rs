@@ -1,11 +1,8 @@
 //! 资源管理窗口的「自动标记」：按文件 SHA512 去 Modrinth 认模组，回填在线信息
 //!
-//! 在线信息是更新检查的底座：没有它就认不出项目号与文件号。手动放进 mods 目录的包
-//! 只能按文件哈希认人，走 Modrinth 的 `version_files`（一次一批哈希）。
-//!
-//! 认不出来的（不在 Modrinth 上、或哈希对不上）只计数，不当失败 —— 一个整合包里
-//! 总有几个只在 CurseForge 发的包。SHA512 得现读每个 jar，与扫描 mods 目录同一代价，
-//! 所以逐条报进度，关窗时在两条之间收手。
+//! 在线信息是更新检查的底座。手动放进 mods 的包只能按哈希认，走 Modrinth 的
+//! `version_files`；认不出来的只计数（整合包里总有几个只在 CurseForge 发的）。
+//! SHA512 要现读每个 jar，代价同扫目录，故逐条报进度、关窗时在两条之间收手。
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;

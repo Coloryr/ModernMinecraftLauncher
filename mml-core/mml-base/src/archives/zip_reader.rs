@@ -29,15 +29,12 @@ pub(crate) struct ZipReader {
 
 impl ZipReader {
     /// 压缩目录为 zip 文件
-    ///
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     pub(crate) fn compress(
         archive_file: &Path,
@@ -57,13 +54,10 @@ impl ZipReader {
     }
 
     /// 解压 zip 文件到指定目录
-    ///
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     pub(crate) fn decompress(
         archive_file: &Path,
@@ -75,15 +69,12 @@ impl ZipReader {
     }
 
     /// 压缩实现，逐条目写入并推进进度
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     fn zip(
         process: &ArchiveProcess,
@@ -140,13 +131,10 @@ impl ZipReader {
     }
 
     /// 解压实现，逐条目落盘并推进进度
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     fn unzip(process: &ArchiveProcess, archive_file: &Path, output_dir: &Path) -> CoreResult<()> {
         let file = path_helper::open_read(archive_file)?;
@@ -251,12 +239,9 @@ impl ZipReader {
     }
 
     /// 打开 zip 文件并缓存中央目录
-    ///
     /// - `file`: 已打开的 zip 文件句柄
     /// - `path`: 压缩包磁盘路径
-    ///
     /// # 返回值
-    ///
     /// 中央目录解析失败时返回相应错误
     pub(crate) fn new(file: fs::File, path: PathBuf) -> CoreResult<Self> {
         let zip = ZipArchive::new(file.try_clone().map_err(|err| fs_err(path.clone(), err))?)
@@ -265,9 +250,7 @@ impl ZipReader {
     }
 
     /// 追加后用持有的读写句柄重新解析中央目录
-    ///
     /// # 返回值
-    ///
     /// 重新解析失败时返回相应错误
     fn reload(&mut self) -> CoreResult<()> {
         let mut file = self
@@ -462,12 +445,9 @@ fn datetime_to_systemtime(time: &DateTime) -> Option<std::time::SystemTime> {
 }
 
 /// 创建符号链接，各平台各自实现
-///
 /// - `target_path`: 符号链接的创建路径
 /// - `link_target`: 链接目标
-///
 /// # 返回值
-///
 /// 创建失败时返回相应错误
 #[cfg(unix)]
 fn make_symlink(target_path: &Path, link_target: &str, _resolved: &Path) -> CoreResult<()> {
@@ -533,12 +513,9 @@ fn resolve_link_target(root: &Path, link: &Path, target: &str) -> CoreResult<Pat
 }
 
 /// 设置文件或目录的 Unix 权限，仅 Unix 下编译
-///
 /// - `path`: 目标文件或目录路径
 /// - `mode`: 权限位，如 `0o644`
-///
 /// # 返回值
-///
 /// 设置失败时返回相应错误
 #[cfg(unix)]
 fn set_perms(path: &Path, mode: u32) -> io::Result<()> {

@@ -20,12 +20,9 @@ export type AccountLockAnswer = {
 /** 等待回答的 promise 回调 */
 let pending: ((answer: AccountLockAnswer) => void) | null = null;
 
-/**
- * 打开账户占用弹窗并等待用户选择
+/** 打开账户占用弹窗并等待用户选择
  *
- * # 返回值
- *
- * 继续 / 换账户 / 取消，以及是否继续检测
+ * # 返回值 继续 / 换账户 / 取消，以及是否继续检测
  */
 export function askAccountLock(): Promise<AccountLockAnswer> {
   // 上一问还没回答就来了新的一问：按「取消、继续检测」放掉旧的，避免它的 Promise 永远不落地
@@ -38,8 +35,7 @@ export function askAccountLock(): Promise<AccountLockAnswer> {
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `answer`: 用户在弹窗里做的选择
  */

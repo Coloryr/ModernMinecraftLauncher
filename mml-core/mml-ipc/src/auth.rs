@@ -8,33 +8,25 @@ use mml_base::hash_helper::gen_hmac_sha256;
 use uuid::Uuid;
 
 /// 生成本次连接的挑战串
-///
 /// # 返回值
-///
 /// 32 位小写十六进制串，取自随机 UUID，每次调用都不同
 pub(crate) fn new_nonce() -> String {
     Uuid::new_v4().simple().to_string()
 }
 
 /// 计算挑战应答
-///
 /// - `key`: 启动时随启动参数下发给游戏的验证密钥
 /// - `nonce`: 本次连接的挑战串
-///
 /// # 返回值
-///
 /// 64 位小写十六进制串；结果不可反推密钥
 pub(crate) fn proof(key: &str, nonce: &str) -> String {
     gen_hmac_sha256(key, nonce)
 }
 
 /// 常量时间比较两个应答串
-///
 /// - `expected`: 启动器自己算出的应答
 /// - `got`: 游戏发回的应答
-///
 /// # 返回值
-///
 /// 完全一致返回 `true`；长度不同或任一字节不同返回 `false`
 pub(crate) fn verify(expected: &str, got: &str) -> bool {
     let (expected, got) = (expected.as_bytes(), got.as_bytes());

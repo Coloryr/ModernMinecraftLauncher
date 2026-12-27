@@ -2,8 +2,7 @@
 // 通用行虚拟列表：只渲染视口附近那几行，其余用上下内边距撑住高度，滚动条位置与长度不变
 //
 // 容器由本组件给（调用方用 class 传 `.item-list` / `.group-list` 这类滚动样式），需要固定头
-// （存档下拉那种）放 `#header` 插槽，它不参与窗口计算。行放默认插槽，用作用域参数
-// 拿要渲染的下标区间：
+// （存档下拉那种）放 `#header` 插槽，它不参与窗口计算。行放默认插槽，用作用域参数拿要渲染的下标区间：
 //
 //     <VirtualList class="item-list" :count="items.length" :row-gap="RESOURCE_ROW_GAP">
 //       <template #default="{ start, end }">
@@ -11,11 +10,9 @@
 //       </template>
 //     </VirtualList>
 //
-// 两种行高口径：
-// - **定高**，默认口径：窗口按下标算，行高由 CSS 的 `.vlist-rows .item-row` 钉死。名字会换行、
-//   高度真的不齐的列表把 `measure-row` 打开，本组件量第一行当估值；
-// - **变高**（`heights`）：分组列表那种"分组标题 / 添加行 / 实例行各一档高"的列表用，
-//   每行高度由调用方按行种给，同样是 CSS 里钉死的常量。
+// 两种行高口径：**定高**（默认）窗口按下标算，行高由 CSS 的 `.vlist-rows .item-row` 钉死；
+// 高度真的不齐的列表把 `measure-row` 打开，本组件量第一行当估值；**变高**（`heights`）
+// 由调用方按行种给每行高度（同样是 CSS 里钉死的常量）。
 import { nextTick, onMounted, ref, watch } from "vue";
 import {
   LIST_ROW_GAP,

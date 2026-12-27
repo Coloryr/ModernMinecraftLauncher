@@ -43,9 +43,8 @@ function remove(item: PackItemDto) {
 /**
  * 启用 / 禁用
  *
- * **不重拉列表**：启用状态只写在 options.txt 的 `resourcePacks` 里，包本身一个字节都没动。
- * 重拉一次要把每个包重新算 SHA1 / SHA256 并解一遍 `pack.mcmeta`，模组那边是重扫 jar，
- * 同一条理由。所以就地改这一行的 `enable`，走 `actLocal`：串行化 + 失败提示，不刷新。
+ * **不重拉列表**：启用状态只写在 options.txt 的 `resourcePacks` 里，包本身没动；重拉要重算每个包的
+ * SHA1 / SHA256 并解 `pack.mcmeta`。所以就地改这一行的 `enable`，走 `actLocal`：串行化 + 失败提示，不刷新。
  */
 async function toggle(item: PackItemDto) {
   const next = !item.enable;
@@ -96,8 +95,7 @@ const canDisable = computed(() => selectedItems.value.some((item) => item.enable
 /**
  * 批量启用 / 禁用
  *
- * 与单行同一套：走 `actLocal` **不重拉列表**，成功一条就地改一条的 `enable`；
- * 只对当前状态与目标相反的那些下手，已经是目标状态的跳过。
+ * 与单行同一套：走 `actLocal` **不重拉列表**，成功一条就地改一条的 `enable`；已经是目标状态的跳过。
  *
  * - `enable`: 目标状态，`true` 启用、`false` 禁用
  */

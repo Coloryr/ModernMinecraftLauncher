@@ -15,8 +15,7 @@ use super::{KIND_RESOURCEPACKS, block_on_instance, data_url, parse_instance, res
 ///
 /// - `uuid`: 实例 uuid
 /// - `lang`: 界面语言代码，取值 `zh_cn` / `en_us`，与前端 `locale` 同值。简介写成
-///   `translate` 组件时按它去查资源包自带的 `assets/<命名空间>/lang/<语言>.json`，
-///   见 `mml_game::game_resourcepacks`
+///   `translate` 组件时按它去查资源包自带的 `assets/<命名空间>/lang/<语言>.json`，  见 `mml_game::game_resourcepacks`
 ///
 /// # 返回值
 ///
@@ -81,12 +80,10 @@ pub async fn resource_delete_resourcepack(uuid: String, file: String) -> Result<
 
 /// 启用材质包：把这一条加进 options.txt 的 `resourcePacks`
 ///
-/// **薄封装**：改 options.txt 的逻辑在 `mml_game::game_resourcepacks` 的
-/// `InstanceSettingObj::enable_resourcepacks` 里，这里只做两件事 —— 按文件名定位包
-/// 以防路径穿越，见 [`resource_file`]，再把结果转成 IPC 错误串。
+/// **薄封装**：改 options.txt 的逻辑在 `InstanceSettingObj::enable_resourcepacks` 里，这里只
+/// 按文件名定位包以防路径穿越（见 [`resource_file`]），再把结果转成 IPC 错误串。
 ///
-/// 给内核的 `ResourcepackObj` 只填了 `path`：开 / 关一个包只需要知道是哪一个文件，
-/// 而文件全名从路径就能推出来，不必为一次改名把整份列表的哈希重算一遍。
+/// 给内核的 `ResourcepackObj` 只填了 `path`：开 / 关一个包只需要知道是哪一个文件，而文件全名从路径就能推出来，不必为一次改名把整份列表的哈希重算一遍。
 ///
 /// - `uuid`: 实例 uuid
 /// - `file`: 材质包文件名，options.txt 里记的是 `file/<文件名>`

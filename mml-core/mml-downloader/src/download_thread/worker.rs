@@ -20,11 +20,8 @@ pub(crate) struct DownloadThread {
 
 impl DownloadThread {
     /// 创建并启动下载线程
-    ///
     /// - `index`: 线程序号，用于 UI 更新标识
-    ///
     /// # 返回值
-    ///
     /// 新建的下载线程，后台线程已启动并在信号量上等待唤醒
     pub fn new(index: u32) -> Self {
         let sem = Arc::new(Sem::new(0).unwrap());
@@ -103,11 +100,8 @@ impl DownloadThread {
 }
 
 /// 从 panic 载荷里取一句可读的原因
-///
 /// - `payload`: `catch_unwind` 返回的载荷
-///
 /// # 返回值
-///
 /// panic 时给出的 `String` / `&str`；都不是时返回一句兜底文案
 fn panic_text(payload: Box<dyn std::any::Any + Send>) -> String {
     match payload.downcast::<String>() {

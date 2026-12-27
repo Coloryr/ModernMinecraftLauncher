@@ -1,10 +1,8 @@
 <script setup lang="ts">
 // 添加资源窗口：模组 / 材质包 / 光影包 / 存档 / 数据包 在线搜索 + 下载
 //
-// 从主界面「添加资源」按钮打开，目标实例取 gui_config.json 里主窗口
-// 当前选中的实例（与资源管理窗口一致）。数据包下载前必须先选存档。
-// 下载走全局下载器：命令立即返回，进度在下载窗口里看。
-//
+// 从主界面「添加资源」按钮打开，目标实例取 gui_config.json 里主窗口当前选中的实例。
+// 数据包下载前必须先选存档；下载走全局下载器，命令立即返回，进度在下载窗口里看。
 // 项目详情与下载整合包窗口共用 components/ProjectDetailPage.vue。
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -114,7 +112,7 @@ watch(source, (value) => {
 /**
  * 当前类型可用的下载源值
  *
- * source 的恢复早于 shownSources 的声明，先把判断抽成函数，避免在 setup 里踩 TDZ。
+ * source 的恢复早于 shownSources 的声明，先抽成函数，避免在 setup 里踩 TDZ。
  */
 function allowedSourceValues(): string[] {
   if (type.value === "save") {
@@ -173,7 +171,7 @@ const loaderChoices = computed(() => {
  * 模组加载器筛选的默认值：跟着目标实例走
  *
  * 从实例进来时用户就是给这个实例装东西，默认落在实例自己的加载器上；
- * 浏览模式、原版实例、自定义加载器，或该加载器不在本版本的候选里，都还是「全部」。
+ * 浏览模式、原版实例、自定义加载器，或该加载器不在本版本候选里，都还是「全部」。
  *
  * # 返回值
  *
@@ -326,9 +324,8 @@ async function loadSources() {
 }
 
 /**
- * 重载代次：换源 / 换类型会连着跑几发 loadSource（收藏跳转会同时改源与类型），
- * 旧的一发**后回来**会把新的排序表覆盖掉 —— 后续搜索就会带着上一个源的排序名
- * 发出去，后端报 err.sortTypeNotFound。每发记下编号，回来时不是最新就丢掉。
+ * 重载代次：换源 / 换类型会连着跑几发 loadSource，旧的一发**后回来**会把新的排序表覆盖掉 ——
+ * 后续搜索就会带着上一个源的排序名发出去，后端报 err.sortTypeNotFound。回来时不是最新就丢掉。
  */
 let sourceSeq = 0;
 
@@ -391,10 +388,9 @@ let searchSeq = 0;
 let mcmodSeq = 0;
 
 async function search() {
-  // 没有实例也照搜：那是"先逛、下载时再选实例"的模式，后端按空实例处理（没有已装标记）
-  // 排序列表还没拉回来时别发请求：换下载源 / 换类型时它是**异步**拉回来的
-  // loadSource 里 await 三个请求，这中间发出去必然带不上合法排序
-  // —— 空串后端也不认，报 err.sortTypeNotFound。那次 loadSource 拉完会自己再搜一次。
+  // 没有实例也照搜：那是"先逛、下载时再选实例"的模式，后端按空实例处理（没有已装标记）。
+  // 排序列表还没拉回来时别发请求：它是**异步**拉回来的，这中间发出去必然带上非法排序
+  // （空串后端也不认，报 err.sortTypeNotFound）；那次 loadSource 拉完会自己再搜一次。
   if (sorts.value.length === 0) {
     return;
   }
@@ -545,9 +541,8 @@ function showProject(item: ProjectItemDto) {
 /**
  * 点开列表项
  *
- * mcmod 页签的条目先看两个源：都有时让用户选，只有一个时直接进对应项目；
- * 两个都没有时没有可打开的详情，改为打开百科页面。
- * 其他页签的项目已经确定了源，百科 ID 只用来在详情页加入口，不再询问。
+ * mcmod 页签的条目先看两个源：都有时让用户选，只有一个直接进；都没有就打开百科页面。
+ * 其他页签的项目已经确定了源，百科 ID 只用来在详情页加入口。
  */
 function openDetail(item: ProjectItemDto) {
   if (item.source.source === "mcmod") {
@@ -576,8 +571,8 @@ function openDetail(item: ProjectItemDto) {
 /**
  * 进入指定的项目源
  *
- * 选中的源与条目现有的源不同时，按源 + 项目 ID 现取一份：详情页头部要的图标、
- * 下载量、更新时间跟着换，不能拿另一个源的数据凑。
+ * 选中的源与条目现有的源不同时，按源 + 项目 ID 现取一份：详情页头部要的图标、下载量、
+ * 更新时间跟着换，不能拿另一个源的数据凑。
  *
  * - `source`: 要进入的源
  * - `item`: 待打开的条目；缺省取弹窗里那一条
@@ -620,8 +615,7 @@ function closeDetail() {
 /**
  * 详情 / 文件 / 下载实际使用的源
  *
- * mcmod 条目在打开详情前已经落到用户选中的 CurseForge 或 Modrinth，
- * 这里直接用条目自己的源；列表页的 mcmod 页签只用于搜索。
+ * mcmod 条目在打开详情前已经落到用户选中的 CurseForge 或 Modrinth，这里直接用条目自己的源。
  */
 function activeSource(): string {
   return detailItem.value?.source.source || source.value;
@@ -635,8 +629,7 @@ function loadDetail(pid: string) {
 /**
  * 详情页取版本列表；资源接口按实例取数
  *
- * 加载器跟列表页同一份：模组只列当前加载器（默认跟着目标实例）的版本，
- * 否则详情的「版本列表」会把 Fabric / Forge 的版本混在一起。
+ * 加载器跟列表页同一份：模组只列当前加载器（默认跟着目标实例）的版本，否则详情里会混着别的加载器。
  */
 function loadFiles(pid: string, pageNo: number, fileVersion: string | null) {
   return api.getResourceFiles(
@@ -653,8 +646,7 @@ function loadFiles(pid: string, pageNo: number, fileVersion: string | null) {
 /**
  * 详情页点下载
  *
- * 实例是**在这时候**才定的：窗口可以不带实例打开（先逛），点下载才问装进哪个实例；
- * 打开时带过实例 uuid 的窗口直接用它，不再多问一步。
+ * 实例是**在这时候**才定的：窗口可以不带实例打开（先逛），点下载才问装进哪个实例；带过 uuid 的直接用。
  * 定了实例之后：数据包先选存档，模组先解析前置，其余类型直接下载。
  */
 async function download(file: FileListItemDto) {
@@ -725,9 +717,8 @@ let depsSeq = 0;
 /**
  * 打开前置勾选弹窗
  *
- * 解析在后端做（递归拉前置的前置，并剔除实例里已经装了的），这里只负责把它列出来：
- * 必选默认勾上、可选默认不勾，版本默认用后端自动挑的那个、可以改选。
- * 一个前置都没有时不弹空窗，直接下主文件。
+ * 解析在后端做（递归拉前置的前置，并剔除实例里已经装了的），这里只负责列出来：
+ * 必选默认勾上、可选默认不勾，版本默认用后端挑的那个、可以改选。一个前置都没有时直接下主文件。
  *
  * - `pid`: 主文件的项目 ID
  * - `file`: 主文件
@@ -949,9 +940,8 @@ useInstanceChange(() => {
 /**
  * 读本窗口该锁定的实例，更新 uuid 与标题栏 chip 用的名字 / 版本
  *
- * 多窗口模式按窗口标签，那是窗口身份的一部分；单窗口 / 浏览器按本次跳转参数，收藏窗口
- * 点非整合包卡片时那边会先让用户选好实例再跳过来。都没有就是浏览模式，不锁定实例，
- * 等点下载时再让用户选。
+ * 多窗口模式按窗口标签，单窗口 / 浏览器按本次跳转参数（收藏窗口会先让用户选好实例再跳）。
+ * 都没有就是浏览模式，不锁定实例，等点下载时再让用户选。
  */
 async function refreshInstance() {
   let locked = familyInstanceFromLabel("add_resource") ?? targetUuid() ?? "";
@@ -991,12 +981,9 @@ async function refreshInstance() {
 /**
  * 收藏窗口点「下载」跳进来的项目
  *
- * 本窗口是"按实例取数"的（没实例拉不出版本列表），所以参数先存着：
- * 实例已选就直接打开详情，没选就等用户选好实例再打开（见下面的 watch）。
- *
- * 进去之前**先把上一次留下的视图状态清掉**，避免带着旧项目的版本列表 / 搜索词跳转。
- * 清完还要等一轮 —— 改 type / source 会触发各自的 watch 去刷新列表，
- * 紧接着就开详情的话可能被那批刷新顺手盖掉。
+ * 本窗口按实例取数（没实例拉不出版本列表），所以参数先存着：实例已选就直接打开详情，
+ * 没选就等用户选好实例再打开。进去之前**先清掉上一次的视图状态**，避免带着旧项目的版本列表 /
+ * 搜索词跳转；清完还要等一轮 —— 改 type / source 会触发各自的 watch 刷新，紧接着开详情可能被盖掉。
  */
 const pendingProject = ref<WindowProjectParam | null>(null);
 

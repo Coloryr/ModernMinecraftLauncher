@@ -48,12 +48,9 @@ export const ACCENTS: AccentPreset[] = [
   { id: "indigo", color: "#818cf8", check: "#fff" },
 ];
 
-/**
- * 系统当前的应用深浅色，无显式选择时的默认来源
+/** 系统当前的应用深浅色，无显式选择时的默认来源
  *
- * # 返回值
- *
- * `Dark` 或 `Light`
+ * # 返回值 `Dark` 或 `Light`
  */
 export function systemTheme(): Theme {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "Dark" : "Light";
@@ -102,8 +99,7 @@ function shade(hex: string, ratio: number): string {
   return rgbToHex(r + (target - r) * k, g + (target - g) * k, b + (target - b) * k);
 }
 
-/** 用自定义色推导一套和预设同构的强调色变量，直接内联到 <html> 上
- *  内联样式优先级最高，能盖过 themes.css 里的 data-accent 预设块 */
+/** 用自定义色推导一套和预设同构的强调色变量，直接内联到 <html> 上 */
 function applyCustomAccentVars(hex: string) {
   const root = document.documentElement;
   root.style.setProperty("--accent", hex);
@@ -126,12 +122,9 @@ function clearCustomAccentVars() {
   }
 }
 
-/**
- * 当前实际生效的主题，System 解析成系统当前的深浅色
+/** 当前实际生效的主题，System 解析成系统当前的深浅色
  *
- * # 返回值
- *
- * `Dark` 或 `Light`
+ * # 返回值 `Dark` 或 `Light`
  */
 export function resolvedTheme(): Theme {
   return theme.value === "System" ? systemTheme() : theme.value;
@@ -158,8 +151,7 @@ export function applyTheme() {
   }
 }
 
-/**
- * 显式设置主题，设置窗口用，主页面不再提供切换入口
+/** 显式设置主题，设置窗口用，主页面不再提供切换入口
  *
  * - `v`: 主题
  */
@@ -170,8 +162,7 @@ export function setTheme(v: Theme) {
   void saveGuiConfig({ theme: v });
 }
 
-/**
- * 设置强调色
+/** 设置强调色
  *
  * - `a`: 预设 id 或 `custom`；`custom` 时用已存的自定义色
  */
@@ -182,8 +173,7 @@ export function setAccent(a: AccentId) {
   void saveGuiConfig({ accent: a });
 }
 
-/**
- * 设置自定义强调色：存色值并把当前强调色切到 custom
+/** 设置自定义强调色：存色值并把当前强调色切到 custom
  *
  * - `hex`: 颜色，`#rrggbb`
  */
@@ -196,8 +186,7 @@ export function setCustomAccent(hex: string) {
   saveCustomAccentLater();
 }
 
-/**
- * 自定义色的落盘延后一拍
+/** 自定义色的落盘延后一拍
  *
  * `<input type="color">` 在系统取色器里拖动时连续发 input，每帧都存一次配置（读一次配置 +
  * 写一次盘 + 广播一轮）太重。localStorage 那份仍是即时写的，首绘不受影响。
@@ -211,8 +200,7 @@ function saveCustomAccentLater() {
   }, 300);
 }
 
-/**
- * 用配置里的强调色初始化（启动引导用）
+/** 用配置里的强调色初始化（启动引导用）
  *
  * 只同步内存状态与首绘缓存，不回写配置。
  *
@@ -228,8 +216,7 @@ export function restoreAccent(id: string, custom: string) {
   applyTheme();
 }
 
-/**
- * 设置渐变色模式
+/** 设置渐变色模式
  *
  * - `v`: 是否启用；关掉后强调色渐变与实例图标渐变换成纯色
  */
@@ -240,8 +227,7 @@ export function setGradientMode(v: boolean) {
   void saveGuiConfig({ gradient: v });
 }
 
-/**
- * 用配置里的渐变色模式初始化（启动引导用）
+/** 用配置里的渐变色模式初始化（启动引导用）
  *
  * 只同步内存状态与首绘，不回写配置。
  *

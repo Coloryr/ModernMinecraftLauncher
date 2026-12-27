@@ -462,7 +462,6 @@ impl InstanceSettingObj {
         let records = skipped_markers(&game_path, old.as_ref(), &new_pack.online_list, &skip_set);
         self.save_skipped_state(&records);
 
-        // 保存新版本信息，清理旧文件
         self.save_serverpack(&new_pack);
         self.save_applied_pack_version(&new_pack.pack_version_info);
         path_helper::delete(self.get_server_pack_old_file())?;

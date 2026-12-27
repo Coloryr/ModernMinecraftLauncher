@@ -20,8 +20,7 @@ use crate::windows::add_resource::{CURSEFOGRE_INFO, MODRINTH_INFO};
 
 /// 获取项目列表，支持搜索与分类翻页
 ///
-/// 参数就是 IPC 契约，见 AGENTS.md §4：`bindings.ts` 由 Rust 源码生成，
-/// 不能为了少几个参数把它们并成结构体 —— 那等于改前端调用方式。
+/// 参数就是 IPC 契约，见 AGENTS.md §4：`bindings.ts` 由 Rust 源码生成，不能为了少几个参数把它们并成结构体 —— 那等于改前端调用方式。
 ///
 /// - `game`: 实例 uuid，用来标记"已下载 / 正在下载 / 已收藏"
 /// - `source`: 下载源，取 `curseforge` 或 `modrinth`

@@ -18,29 +18,23 @@ const WEEK = 7;
 /** 固定 6 行：月份在 5 行与 6 行之间跳会让弹层高度忽高忽低 */
 const CELLS = WEEK * 6;
 
-/**
- * 数字补前导零
+/** 数字补前导零
  *
  * - `n`: 整数
  *
- * # 返回值
- *
- * 至少两位的字符串
+ * # 返回值 至少两位的字符串
  */
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * 年月日拼成 YYYY-MM-DD
+/** 年月日拼成 YYYY-MM-DD
  *
  * - `year`: 四位年份
  * - `month`: 月份，1..12
  * - `day`: 日号，1..31
  *
- * # 返回值
- *
- * YYYY-MM-DD
+ * # 返回值 YYYY-MM-DD
  */
 export function formatDate(year: number, month: number, day: number): string {
   return String(year).padStart(4, "0") + "-" + pad(month) + "-" + pad(day);
@@ -56,16 +50,13 @@ export interface DateParts {
   day: number;
 }
 
-/**
- * 解析 YYYY-MM-DD
+/** 解析 YYYY-MM-DD
  *
  * 只认这个格式，且要真的是那一天（2026-02-30 返回 null）。用本地日历校验，不做时区换算。
  *
  * - `value`: 待解析的字符串
  *
- * # 返回值
- *
- * 解析成功给 [DateParts]，格式不对或日期不存在给 null
+ * # 返回值 解析成功给 [DateParts]，格式不对或日期不存在给 null
  */
 export function parseDate(value: string): DateParts | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -79,17 +70,14 @@ export function parseDate(value: string): DateParts | null {
   return { year, month, day };
 }
 
-/**
- * 取某月要显示的 42 格
+/** 取某月要显示的 42 格
  *
  * 周一起始：第一格是包含 1 号的那一周的周一，前几格是上个月的月末。
  *
  * - `year`: 四位年份
  * - `month`: 月份，1..12
  *
- * # 返回值
- *
- * 42 个 [DayCell]，按行优先排列
+ * # 返回值 42 个 [DayCell]，按行优先排列
  */
 export function monthCells(year: number, month: number): DayCell[] {
   const first = new Date(year, month - 1, 1);
@@ -107,16 +95,13 @@ export function monthCells(year: number, month: number): DayCell[] {
   return cells;
 }
 
-/**
- * 前 / 后挪一个月
+/** 前 / 后挪一个月
  *
  * - `year`: 四位年份
  * - `month`: 月份，1..12
  * - `delta`: 挪几个月，负数往前
  *
- * # 返回值
- *
- * 挪完的年月；月份已归一化到 1..12
+ * # 返回值 挪完的年月；月份已归一化到 1..12
  */
 export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const index = year * MONTHS + (month - 1) + delta;

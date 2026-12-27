@@ -113,8 +113,7 @@ pub(super) fn key_of(item: &ModObj) -> String {
 
 /// 这个前置是不是游戏 / 加载器提供的，以及它的版本
 ///
-/// 与内核 `provided_version` 同一份名单：命中返回它的版本（版本未知时是空串），
-/// 由模组包提供的返回 `None`。
+/// 与内核 `provided_version` 同一份名单：命中返回它的版本（版本未知时是空串），由模组包提供的返回 `None`。
 pub(super) fn virtual_version(game: &InstanceSettingObj, id: &str) -> Option<String> {
     match provided_version(game, id) {
         ProvidedVersion::Known(version) => Some(version.to_string()),

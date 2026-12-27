@@ -14,19 +14,15 @@ interface PendingRow {
   index: number;
 }
 
-/**
- * 行焦点辅助
+/** 行焦点辅助
  *
- * # 返回值
- *
- * - `focusNew`: 记下"新加的是哪一组第几行"，等它挂载后聚焦
+ * # 返回值 - `focusNew`: 记下"新加的是哪一组第几行"，等它挂载后聚焦
  * - `setRowRef`: 行容器的 ref 回调，命中待聚焦行时把焦点送进它的第一个 input
  */
 export function useRowFocus() {
   const pending = ref<PendingRow | null>(null);
 
-  /**
-   * 标记下一行要聚焦
+  /** 标记下一行要聚焦
    *
    * - `kind`: 组名，与 `setRowRef` 传入的一致
    * - `index`: 行下标
@@ -35,8 +31,7 @@ export function useRowFocus() {
     pending.value = { kind, index };
   }
 
-  /**
-   * 行容器的 ref 回调
+  /** 行容器的 ref 回调
    *
    * - `kind`: 组名
    * - `index`: 行下标

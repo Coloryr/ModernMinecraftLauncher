@@ -319,8 +319,6 @@ fn create_tran(pitch: f32, yaw: f32) -> Mat4 {
 
 /// 渲染 3D 等距全身图，角度由调用方指定
 ///
-/// 渲染 3D 等距全身图，角度由调用方指定
-///
 /// TypeA / TypeA下 的内置实现，只在本 crate 内按固定角度调用。
 ///
 /// - `image`: 皮肤贴图，支持 64x64 与 64x32，其它尺寸按原样取贴图
@@ -426,7 +424,7 @@ pub fn typea_down(image: &Pixmap, skin_type: Option<SkinType>) -> Option<Pixmap>
 
 /// 渲染 TypeB 风格的 3D 全身图：透视视角、透明背景、含顶层
 ///
-/// 与 TypeA / TypeA下 的正交等距图不同，这一档走内置的透视渲染引擎，画布是边长
+/// 与 TypeA / TypeA下 的正交等距图不同，这一档走内置透视引擎，画布是边长
 /// `SIZE_TYPEB` 的正方形，模型居中且不铺满画布。
 ///
 /// - `image`: 皮肤贴图，宽度须为 64

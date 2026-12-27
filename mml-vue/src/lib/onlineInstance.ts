@@ -6,14 +6,11 @@
 /** 压缩包类地址的后缀：这些走"下载压缩包"那条导入路径 */
 const ARCHIVE_EXTS = [".zip", ".mrpack", ".7z", ".rar", ".tar", ".gz", ".tgz"];
 
-/**
- * 这个地址是不是整合包压缩包
+/** 这个地址是不是整合包压缩包
  *
  * - `url`: 用户填的地址
  *
- * # 返回值
- *
- * 是压缩包地址返回 `true`，其余按服务器包清单处理
+ * # 返回值 是压缩包地址返回 `true`，其余按服务器包清单处理
  */
 export function isArchiveUrl(url: string): boolean {
   // 查询串与锚点不算扩展名，`pack.zip?raw=1` 仍是压缩包
@@ -21,14 +18,11 @@ export function isArchiveUrl(url: string): boolean {
   return ARCHIVE_EXTS.some((ext) => path.endsWith(ext));
 }
 
-/**
- * 把在线实例地址补成清单地址
+/** 把在线实例地址补成清单地址
  *
  * - `url`: 发布目录，或已经是 server.json 的地址
  *
- * # 返回值
- *
- * 以 server.json 结尾的地址；空串原样返回
+ * # 返回值 以 server.json 结尾的地址；空串原样返回
  */
 export function serverPackUrl(url: string): string {
   const value = url.trim().replace(/\/+$/, "");

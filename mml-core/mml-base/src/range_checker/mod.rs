@@ -1,11 +1,7 @@
 //! 范围检查器
-//! 支持maven和fabric的范围检查
 //!
-//! 按职责拆成几个子模块：
-//! - `version`：版本号记号切分与比较
-//! - `range`：版本范围类型、区间边界与命中判断
-//! - `maven`：Maven 写法（方括号区间）的解析
-//! - `syntax`：semver/Fabric 写法的解析，以及统一解析入口
+//! Maven 方括号区间与 semver / Fabric 写法的版本范围检查，拆成 `version` 记号比较、
+//! `range` 区间类型、`maven` 与 `syntax` 两种写法解析。
 
 pub(crate) use std::{cmp::Ordering, fmt};
 

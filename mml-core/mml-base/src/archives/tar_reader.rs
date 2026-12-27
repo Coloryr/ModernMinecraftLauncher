@@ -34,13 +34,10 @@ pub(crate) struct TarReader {
 
 impl TarReader {
     /// 打开 tar/tar.gz/tar.xz 文件
-    ///
     /// - `file`: 已打开的压缩包文件句柄
     /// - `archive_type`: 压缩包类型，取 Tar / TarGz / TarXz
     /// - `path`: 压缩包磁盘路径
-    ///
     /// # 返回值
-    ///
     /// 返回持有该句柄的读取器，此时尚未解析条目
     pub(crate) fn new(
         file: fs::File,
@@ -57,9 +54,7 @@ impl TarReader {
     /// 从持有的文件句柄克隆出独立文件描述符，构建对应的 tar 读取器
     ///
     /// 克隆句柄与原句柄共享文件偏移，读取前先定位到文件开头
-    ///
     /// # 返回值
-    ///
     /// 返回已定位到文件开头的读取器；克隆或定位失败时返回相应错误
     fn reader(&self) -> CoreResult<Archive<Box<dyn Read>>> {
         let mut file = self
@@ -83,16 +78,13 @@ impl TarReader {
     }
 
     /// 压缩目录为 tar/tar.gz/tar.xz 文件
-    ///
     /// - `mode`: 压缩模式，`None` 表示纯 tar
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     pub(crate) fn compress(
         mode: Option<TarMode>,
@@ -114,14 +106,11 @@ impl TarReader {
     }
 
     /// 解压 tar/tar.gz/tar.xz 文件到指定目录
-    ///
     /// - `mode`: 压缩模式，`None` 表示纯 tar
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     pub(crate) fn decompress(
         mode: Option<TarMode>,
@@ -134,16 +123,13 @@ impl TarReader {
     }
 
     /// 压缩实现，逐条目写入并推进进度
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包输出路径
     /// - `pack_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `mode`: 压缩模式，`None` 表示纯 tar
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     fn tar(
         process: &ArchiveProcess,
@@ -216,14 +202,11 @@ impl TarReader {
     }
 
     /// 解压实现，先数一遍条目数再逐条落盘
-    ///
     /// - `process`: 进度追踪器
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
     /// - `mode`: 压缩模式，`None` 表示纯 tar
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误
     fn un_tar(
         process: &ArchiveProcess,

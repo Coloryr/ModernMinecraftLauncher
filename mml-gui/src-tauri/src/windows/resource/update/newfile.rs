@@ -18,8 +18,7 @@ use crate::log_text::LogText;
 
 /// 一批更新里的一条：待下载的新文件 + 下完之后收尾要用的信息
 ///
-/// 下载是**整批**一个任务，所以准备与收尾分成两步，中间隔着那一次下载，
-/// 见 [`resource_mods_update_apply`]。
+/// 下载是**整批**一个任务，所以准备与收尾分成两步，中间隔着那一次下载，见 [`resource_mods_update_apply`]。
 pub(super) struct PendingUpdate {
     /// 待下载的新文件
     pub(super) obj: FileItemObj,
@@ -39,8 +38,7 @@ pub(super) struct PendingUpdate {
 
 /// 批量取回来的新文件数据，按来源分家
 ///
-/// 两份结构不一样，但下一步都只是"造下载项 + 造在线信息"，在这里收一下，
-/// 逐条准备时就不用再管来源的差别
+/// 两份结构不一样，但下一步都只是"造下载项 + 造在线信息"，在这里收一下，逐条准备时就不用再管来源的差别
 pub(super) enum NewFileData {
     /// CurseForge 的文件信息
     CurseForge(CurseForgeFileDataObj),
@@ -61,8 +59,7 @@ pub(super) struct NewFileIds {
 
 /// 一次批量问多少个文件号
 ///
-/// Modrinth 的版本号拼在 URL 上，太多会让请求行过长；CurseForge 虽然走 POST 体，
-/// 但接口对 `fileIds` 的长度也有上限，两边都按这个值分批，别赌上限
+/// Modrinth 的版本号拼在 URL 上，太多会让请求行过长；CurseForge 虽然走 POST 体，但接口对 `fileIds` 的长度也有上限，两边都按这个值分批，别赌上限
 pub(super) const FILE_IDS_PER_REQUEST: usize = 50;
 
 /// 把这一批条目按来源分成两组文件号，各自去重
@@ -106,8 +103,7 @@ pub(super) fn split_new_file_ids(items: &[ModUpdateApplyDto]) -> NewFileIds {
 ///
 /// # 返回值
 ///
-/// 新文件号 → 平台数据；某一类请求失败时只记日志、返回这一类的空表，
-/// 由逐条准备报"文件找不到"，不连累另一类
+/// 新文件号 → 平台数据；某一类请求失败时只记日志、返回这一类的空表，由逐条准备报"文件找不到"，不连累另一类
 pub(super) async fn fetch_new_files(items: &[ModUpdateApplyDto]) -> NewFileMap {
     let NewFileIds {
         curseforge,

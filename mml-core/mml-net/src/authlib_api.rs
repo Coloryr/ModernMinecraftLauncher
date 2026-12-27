@@ -63,9 +63,7 @@ pub static LOCAL_AUTHLIB: LazyLock<AuthlibInjectorObj> = LazyLock::new(|| Authli
 });
 
 /// 获取最新 AuthlibInjector 信息
-///
 /// # 返回值
-///
 /// 返回最新构建的下载信息；找不到对应构建号时返回 `DataNotFound`
 pub async fn get_obj() -> CoreResult<AuthlibInjectorObj> {
     let url = url_helper::get_authlib_injector_meta();

@@ -1,8 +1,8 @@
 // 设置窗口 · 网络与下载标签
 //
-// 保存模型：
-// - **非代理项**即改即存：下载源 / 线程 / 校验开关 / DNS；
-// - **代理项是"草稿 + 显式保存"**：草稿独立，只有点「保存」才合并进 `network` 并落盘。
+// 保存模型：**非代理项**即改即存（下载源 / 线程 / 校验开关 / DNS）；**代理项是"草稿 + 显式保存"**，
+// 草稿独立，只有点「保存」才合并进 `network` 并落盘 —— 直接改 `network` 的话，任一处 `applyNetwork()`
+// 都会整份提交，把没点保存的代理地址顺带写盘。
 //   直接改 `network` 的话，任一处 `applyNetwork()` 都会整份提交，把没点保存的代理地址顺带写盘。
 import { useLineKeys } from "../../../composables/useLineKeys";
 import { computed, reactive, ref } from "vue";

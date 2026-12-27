@@ -4,10 +4,9 @@
 //! 整次迁移，记进报告的 `failed` 里。
 //!
 //! 两处例外：
-//! - `minecraft/instances`：实例不能原样覆盖，见 [`super::import`]。重名时导入的那个改名、
-//!   两份都留；uuid 冲突只给导入的那个换新；ColorMC 的组名并进 `group_save.json`；
-//! - `count.dat`：统计不能原样覆盖。先落到 `count.import.dat`，下次启动由内核按 uuid
-//!   合并进 M²L 自己的统计，见 `mml_game::game_count::merge_pending`。
+//! - `minecraft/instances`：实例不能原样覆盖，见 [`super::import`]；
+//! - `count.dat`：统计不能原样覆盖，先落到 `count.import.dat`，下次启动由内核按 uuid 合并进
+//!   M²L 自己的统计，见 `mml_game::game_count::merge_pending`。
 
 use std::fs;
 use std::io;

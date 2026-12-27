@@ -1,23 +1,15 @@
 //! 图像管理：`mml-image` 自定义协议的后端
 //!
 //! 前端用 `image_base_url()` 拼地址，请求经 [`url_image`] 按首段路由：
-//! `instance`：实例图标；
-//! `head`：账户头像；`skin`：皮肤全身图——这两条的渲染方式由后端读配置决定，
-//! 前端只挑"要哪种图"，不挑"怎么渲染"；
-//! `cape` / `capeback`：披风 2D 正 / 背面；`cape3d`：披风 3D（角度读配置）；
-//! `elytrafolded` / `elytraflying`：鞘翅 2D 收拢 / 张开；`elytra3d`：鞘翅 3D 收拢
-//! ——披风这几条一路一档，前端按"披风显示"配置挑地址；
-//! `skinraw` / `caperaw`：原始皮肤 / 披风贴图，供前端 skinview3d 数据用；
-//! `icon`：远程图片，带内存 + 磁盘 + ETag 缓存；
-//! `block`：方块贴图；`item`：物品贴图；`screenshot`：实例截图。
+//! `instance` 实例图标；`head` / `skin` 头像与全身图，渲染方式由后端读配置，前端只挑"要哪种图"；
+//! `cape` / `capeback` / `cape3d` 与 `elytrafolded` / `elytraflying` / `elytra3d` 披风与鞘翅，
+//! 一路一档，前端按"披风显示"配置挑地址；`skinraw` / `caperaw` 原始贴图供 skinview3d；
+//! `icon` 远程图片带内存 + 磁盘 + ETag 三级缓存；`block` / `item` 贴图、`screenshot` 实例截图。
 //!
-//! 皮肤 / 披风纹理一律按**内容 SHA1** 取，与游戏 assets objects 同款布局，
-//! 同一份贴图跨账户只存一份：`skinraw/<sha1>`、`caperaw/<sha1>`、
-//! `skin/<sha1>[/<skin_type>]`、`cape/<sha1>`、`capeback/<sha1>`、`cape3d/<sha1>`、
-//! `elytrafolded/<sha1>`、`elytraflying/<sha1>`、`elytra3d/<sha1>`。
-//! 账户型 URI `head/skin/cape*/<账户类型>/<uuid>` 保留给账户列表的
-//! "当前选中"预览：解析账户 → 下载定 sha1 → 转调 sha1 型渲染。
-//! 渲染缓存键也用内容 sha1，同一贴图的渲染结果跨账户共享。
+//! 纹理一律按**内容 SHA1** 取，与游戏 assets objects 同款布局，同一份贴图跨账户只存一份：
+//! `skinraw/<sha1>`、`caperaw/<sha1>`、`skin/<sha1>[/<skin_type>]`、`cape*/<sha1>`、`elytra*/<sha1>`。
+//! 账户型 URI `head/skin/cape*/<账户类型>/<uuid>` 留给账户列表的"当前选中"预览：解析账户 →
+//! 下载定 sha1 → 转调 sha1 型渲染。渲染缓存键也用内容 sha1，跨账户共享。
 
 use std::{
     collections::HashMap,

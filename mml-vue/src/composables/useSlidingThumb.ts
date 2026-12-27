@@ -4,16 +4,13 @@
 // 首次挂载先量好再显示，避免从左上角滑进来那一下。
 import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 
-/**
- * 给竖向导航挂一块跟随选中项的色块
+/** 给竖向导航挂一块跟随选中项的色块
  *
  * - `root`: 导航容器
  * - `selector`: 导航项选择器，如 `.tab-item`
  * - `activeIndex`: 当前选中项下标，返回 -1 时隐藏色块
  *
- * # 返回值
- *
- * - `thumbStyle`: 色块的内联位置与尺寸
+ * # 返回值 - `thumbStyle`: 色块的内联位置与尺寸
  * - `thumbReady`: 首次测量是否完成
  * - `refresh`: 列表顺序 / 文案变化后手动重量
  */

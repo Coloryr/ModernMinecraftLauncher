@@ -17,8 +17,7 @@ export const errorDialogs = ref<ErrorItem[]>([]);
 
 let nextId = 1;
 
-/**
- * 弹出一个错误对话框
+/** 弹出一个错误对话框
  *
  * - `msg`: 已翻译的错误文案；同一条已经在队列里时不再重复入队
  */
@@ -27,8 +26,7 @@ export function showError(msg: string) {
   errorDialogs.value.push({ id: nextId++, msg });
 }
 
-/**
- * 关掉一条错误弹窗
+/** 关掉一条错误弹窗
  *
  * - `id`: [`showError`] 分配的 id；关掉当前这条后，队列里的下一条自动顶上来
  */

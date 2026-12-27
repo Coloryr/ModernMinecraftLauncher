@@ -12,12 +12,9 @@ const MIN_WIDTH = 160;
 /** 上限：左边栏不该吃掉半个窗口 */
 const MAX_WIDTH = 360;
 
-/**
- * 可拖动改宽度的左侧分类栏
+/** 可拖动改宽度的左侧分类栏
  *
- * # 返回值
- *
- * - `railStyle`: 挂到栏上的样式，覆盖 `--rail-w`
+ * # 返回值 - `railStyle`: 挂到栏上的样式，覆盖 `--rail-w`
  * - `onResizeStart`: 右边缘拖动把手的 `pointerdown` 处理器
  */
 export function useRailWidth() {

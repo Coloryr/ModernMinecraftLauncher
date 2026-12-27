@@ -1,31 +1,18 @@
 // 界面本地存储：**全仓唯一的 localStorage 出入口**
 //
-// 为什么要收成一个文件：
-// - 各家自己 `localStorage.getItem(...)` 时，"键长什么样""默认值是什么""非法值怎么兜"
-//   全靠约定，同一份数据在两处口径不一致就会出现"设置里改了、主界面没变"；
-// - 键名散在十几个文件里，改一处漏一处。guiConfig.ts 的浏览器回退分支就是手工重列了
-//   一整份键，漏一个就静默丢设置；
-// - 将来要换掉 localStorage，比如换 IndexedDB 或走后端文件，只有这一个文件要改。
+// 键名一律 `mml.` 前缀 + 小驼峰，集中登记在 [`KEYS`]；别处不再写字符串字面量，
+// 否则改一处漏一处。将来换存储后端（IndexedDB / 后端文件）也只改这一个文件。
 //
-// 键名一律 `mml.` 前缀 + 小驼峰，集中登记在 [`KEYS`]；**不要在别处再写字符串字面量**。
-//
-// 跨窗口同步：原来靠 `window.addEventListener("storage")`——那是 localStorage 的事件，
-// **只有"另一个文档"改了值才触发**，同一个文档里写不触发。换成后端文件后没有这个事件，
-// 所以这里自己派发同名事件，见 [`emitChange`]，行为与原来一致：
-// 同源（同一窗口）不触发，其它窗口都触发。
-//
-// WebView2 的用户数据目录已经搬到 `<cache>/webview`，见 mml-gui 的 windows/mod.rs，
-// 所以 localStorage 本身也跟着运行目录走了 —— 这一层不再需要额外落盘一份镜像。
+// 跨窗口同步：原生 `storage` 事件只在别的文档改值时触发，所以这里自己派发同名事件，
+// 见 [`emitChange`]，口径与原来一致：同窗口不触发，其它窗口都触发。
 import { isTauri } from "./util";
 
 /** 自派发的变更事件名，与原生 `storage` 分开，避免和真事件混淆 */
 const CHANGE_EVENT = "mml:storage";
 
-/**
- * 全部存储键（**唯一登记处**）
+/** 全部存储键（唯一登记处）
  *
- * 命名口径：`mml.<域>[.<子项>]`，小驼峰。新增键一律加在这里，
- * 不要在业务代码里写 `localStorage.getItem("mml.xxx")`。
+ * 命名口径：`mml.<域>[.<子项>]`，小驼峰。新增键一律加在这里，业务代码不写字符串键名。
  */
 export const KEYS = {
   // ---- 外观 / 主题 ----
@@ -75,8 +62,7 @@ export const KEYS = {
   locale: "mml.locale",
   /** 设置窗口上次所在的页签 */
   settingsTab: "mml.settingsTab",
-  /**
-   * 云同步窗口每台实例上次选中的服务器（JSON，键是实例 uuid，值是服务器 id）
+  /** 云同步窗口每台实例上次选中的服务器（JSON，键是实例 uuid，值是服务器 id）
    *
    * 选择本身不改绑定，所以不记一份的话，窗口每次打开都会按绑定回到原来那台服务器。
    */
@@ -137,8 +123,7 @@ export const KEYS = {
   editorWordWrap: "mml.editor.wordWrap",
 
   // ---- 各窗口视图偏好（JSON） ----
-  /**
-   * 方块窗口：分类 / 搜索词 / 图标尺寸档
+  /** 方块窗口：分类 / 搜索词 / 图标尺寸档
    *
    * **资源窗口**的分类顺序 / 上次类别 / 模组展示方式**不在这里** —— 那三项跟着实例走，
    * 存在实例自己的 `gui_setting.json`，见 `windows/resource/composables/useResourceView`。
@@ -168,16 +153,13 @@ function store(): Storage | null {
   }
 }
 
-/**
- * 读原始字符串
+/** 读原始字符串
  *
- * 想区分"没存过"和"存了空串"时必须用这个，否则直接用下面那几个带默认值的便捷函数。
+ * 想区分"没存过"和"存了空串"时必须用它，否则用下面带默认值的便捷函数。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  *
- * # 返回值
- *
- * 没有存过或存储不可用时为 `null`
+ * # 返回值 没有存过或存储不可用时为 `null`
  */
 export function readRaw(key: StorageKey): string | null {
   try {
@@ -187,8 +169,7 @@ export function readRaw(key: StorageKey): string | null {
   }
 }
 
-/**
- * 写原始字符串
+/** 写原始字符串
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `value`: 要写入的字符串
@@ -201,8 +182,7 @@ export function writeRaw(key: StorageKey, value: string): void {
   }
 }
 
-/**
- * 删掉一个键
+/** 删掉一个键
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  */
@@ -214,24 +194,20 @@ export function remove(key: StorageKey): void {
   }
 }
 
-/**
- * 读字符串
+/** 读字符串
  *
  * 空串是**合法值**，不会被当成"没存过"。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `dflt`: 没存过时的返回值
  *
- * # 返回值
- *
- * 存过的字符串，没存过时为 `dflt`
+ * # 返回值 存过的字符串，没存过时为 `dflt`
  */
 export function readString(key: StorageKey, dflt = ""): string {
   return readRaw(key) ?? dflt;
 }
 
-/**
- * 写字符串
+/** 写字符串
  *
  * 传空串时按"删掉这个键"处理，与全仓 `if (v) set else remove` 的老口径一致。
  *
@@ -243,19 +219,15 @@ export function writeString(key: StorageKey, value: string): void {
   else remove(key);
 }
 
-/**
- * 读布尔
+/** 读布尔
  *
- * `"1"` / `"true"` 为真，其余为假。
- * 注意默认值：`readFlag(key, true)` 表示"**没存过时算开**"，并且 `"0"` 表示关 ——
- * 这正是本仓 `localStorage.getItem(x) !== "0"` 的老口径。
+ * `"1"` / `"true"` 为真，`"0"` 为假；`readFlag(key, true)` 表示没存过时算开，
+ * 与全仓 `getItem(x) !== "0"` 的老口径一致。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `dflt`: 没存过时的返回值
  *
- * # 返回值
- *
- * 存过的布尔值，没存过时为 `dflt`
+ * # 返回值 存过的布尔值，没存过时为 `dflt`
  */
 export function readFlag(key: StorageKey, dflt = false): boolean {
   const raw = readRaw(key);
@@ -263,8 +235,7 @@ export function readFlag(key: StorageKey, dflt = false): boolean {
   return raw === "1" || raw === "true";
 }
 
-/**
- * 写布尔，落盘为 `"1"` / `"0"`
+/** 写布尔，落盘为 `"1"` / `"0"`
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `value`: 要写入的布尔值
@@ -273,15 +244,12 @@ export function writeFlag(key: StorageKey, value: boolean): void {
   writeRaw(key, value ? "1" : "0");
 }
 
-/**
- * 读数字
+/** 读数字
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `dflt`: 没存过或存了非数字时的返回值
  *
- * # 返回值
- *
- * 存过的数字，非法时为 `dflt`
+ * # 返回值 存过的数字，非法时为 `dflt`
  */
 export function readNumber(key: StorageKey, dflt: number): number {
   const raw = readRaw(key);
@@ -290,8 +258,7 @@ export function readNumber(key: StorageKey, dflt: number): number {
   return Number.isFinite(v) ? v : dflt;
 }
 
-/**
- * 写数字
+/** 写数字
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `value`: 要写入的数字
@@ -300,16 +267,13 @@ export function writeNumber(key: StorageKey, value: number): void {
   writeRaw(key, String(value));
 }
 
-/**
- * 读 JSON 对象
+/** 读 JSON 对象
  *
  * 只读"对象形态"的偏好，数组 / 数字之类的偏好用 [`readRaw`] 自己解析。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  *
- * # 返回值
- *
- * 解析出的对象；解析失败或存的不是对象时为 `{}`
+ * # 返回值 解析出的对象；解析失败或存的不是对象时为 `{}`
  */
 export function readJson<T extends object>(key: StorageKey): Partial<T> {
   const raw = readRaw(key);
@@ -324,8 +288,7 @@ export function readJson<T extends object>(key: StorageKey): Partial<T> {
   }
 }
 
-/**
- * 写 JSON
+/** 写 JSON
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `value`: 要序列化的值
@@ -338,18 +301,14 @@ export function writeJson(key: StorageKey, value: unknown): void {
   }
 }
 
-/**
- * 值变更监听，跨窗口同步
+/** 值变更监听，跨窗口同步
  *
- * 无 Tauri（浏览器预览）时退回原生 `storage` 事件；Tauri 下由 [`emitChange`] 派发同名事件。
- * 回调收到 `newValue`，键被删除时为 `null`。
+ * 浏览器预览退回原生 `storage` 事件；Tauri 下由 [`emitChange`] 派发同名事件。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `handler`: 变更回调
  *
- * # 返回值
- *
- * 退订函数
+ * # 返回值 退订函数
  */
 export function onStorageChange(
   key: StorageKey,
@@ -375,11 +334,10 @@ export function onStorageChange(
   };
 }
 
-/**
- * 广播一次值变更，让**其它窗口**知道
+/** 广播一次值变更，让其它窗口知道
  *
- * 在 [`writeRaw`] 之外单独调：写值的语义由业务决定，有的键只是镜像、不需要同步。
- * 同源（本窗口）不触发 —— 与原生 `storage` 事件口径一致，调用方自己已经更新过内存状态了。
+ * 与 [`writeRaw`] 分开调：有的键只是镜像、不需要同步。本窗口不触发，与原生 `storage`
+ * 口径一致，调用方自己已经更新过内存状态。
  *
  * - `key`: 存储键，只能取 [`KEYS`] 里登记过的
  * - `newValue`: 变更后的值，键被删除时传 `null`

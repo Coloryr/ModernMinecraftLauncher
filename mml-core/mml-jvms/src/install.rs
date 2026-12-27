@@ -3,13 +3,10 @@
 use super::*;
 
 /// 解压 Java 压缩包并注册其中的 Java
-///
 /// - `name`: Java 显示名称，`None` 时取压缩包文件名
 /// - `path`: 压缩包路径
 /// - `gui`: 解压进度回调
-///
 /// # 返回值
-///
 /// 解压并注册成功返回该 Java 的信息；格式不支持时返回 `Err`，其中找不到 Java 或测试不通过时返回 `None`
 pub async fn unzip_java<P: AsRef<Path>>(
     name: Option<String>,
@@ -23,13 +20,10 @@ pub async fn unzip_java<P: AsRef<Path>>(
 /// 只解压 Java 压缩包到 `java/<名字>`，不识别也不注册
 ///
 /// 下载器只负责把 zip 拿到本地，解压单独作为一步，界面按阶段显示进度。
-///
 /// - `name`: 解压目录名；`None` 时取压缩包文件名
 /// - `path`: 压缩包路径
 /// - `gui`: 解压进度回调
-///
 /// # 返回值
-///
 /// 解压出来的目录路径；格式不支持时返回 `Err`
 pub async fn extract_java<P: AsRef<Path>>(
     name: Option<String>,
@@ -44,11 +38,8 @@ pub async fn extract_java<P: AsRef<Path>>(
 }
 
 /// 从已解压目录识别并注册 Java
-///
 /// - `dir`: 解压出来的目录
-///
 /// # 返回值
-///
 /// 注册成功的 Java；目录里找不到 Java 时返回 `Ok(None)`
 pub async fn register_java_dir(dir: PathBuf) -> CoreResult<Option<Arc<JavaInfoObj>>> {
     // 探测要跑一次 java -version，同样是阻塞操作

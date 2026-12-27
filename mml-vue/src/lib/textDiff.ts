@@ -22,27 +22,21 @@ export interface LineHunk {
   lines: string[];
 }
 
-/**
- * 文本按 `\n` 切行；与后端同一口径
+/** 文本按 `\n` 切行；与后端同一口径
  *
  * - `text`: 要切的文本
  *
- * # 返回值
- *
- * 切出的行列表；末尾的 `\n` 会多切出一个空串
+ * # 返回值 切出的行列表；末尾的 `\n` 会多切出一个空串
  */
 export function splitLines(text: string): string[] {
   return text.split("\n");
 }
 
-/**
- * 行列表按 `\n` 拼回文本；与 [`splitLines`] 互为逆运算
+/** 行列表按 `\n` 拼回文本；与 [`splitLines`] 互为逆运算
  *
  * - `lines`: 要拼的行列表
  *
- * # 返回值
- *
- * 拼回的文本；末尾不补换行
+ * # 返回值 拼回的文本；末尾不补换行
  */
 export function joinLines(lines: string[]): string {
   return lines.join("\n");
@@ -53,8 +47,7 @@ function sequence(lines: string[]) {
   return { getElements: () => lines };
 }
 
-/**
- * 差异最多算多少轮，超了就退回"整段替换"
+/** 差异最多算多少轮，超了就退回"整段替换"
  *
  * Myers 是 O(行数 × 改动数)：把一个大文件整份换掉要好几秒，界面就那么卡着。
  * 每轮问一次够不够（Monaco 的 `continueProcessingPredicate`），超过这个轮数就收工。
@@ -62,8 +55,7 @@ function sequence(lines: string[]) {
  */
 const MAX_DIFF_STEPS = 4000;
 
-/**
- * 用一段替换盖住改动的那一片：掐掉两侧相同的行，中间整段换掉
+/** 用一段替换盖住改动的那一片：掐掉两侧相同的行，中间整段换掉
  *
  * 前后缀逐行相同，所以拿这一段替换回去必然得到 `edited` —— 与逐行算出来的结果等价，
  * 只是改动分散时发回去的行会多一些。
@@ -86,8 +78,7 @@ function windowHunk(origin: string[], edited: string[]): LineHunk {
   };
 }
 
-/**
- * 算出行级差异
+/** 算出行级差异
  *
  * 改动大到算不完（见 [`MAX_DIFF_STEPS`]）时给一段整段替换：改一整片时结果本来就是这样，
  * 没必要让界面卡上几秒。
@@ -95,9 +86,7 @@ function windowHunk(origin: string[], edited: string[]): LineHunk {
  * - `origin`: 原文的行列表，即打开文件时读到的内容
  * - `edited`: 编辑后的行列表
  *
- * # 返回值
- *
- * 行替换列表，行号相对原文、按 `start` 升序；没有改动时是空数组
+ * # 返回值 行替换列表，行号相对原文、按 `start` 升序；没有改动时是空数组
  */
 export function diffLines(origin: string[], edited: string[]): LineHunk[] {
   let steps = 0;
@@ -115,8 +104,7 @@ export function diffLines(origin: string[], edited: string[]): LineHunk[] {
   }));
 }
 
-/**
- * 把差异套回原文，得到新的行列表
+/** 把差异套回原文，得到新的行列表
  *
  * 发出去之前用它自检一次：套回来的结果必须与编辑中的内容逐字相同，否则宁可退回
  * "整段替换"，也不能让后端按错的差异改盘上的文件。
@@ -124,9 +112,7 @@ export function diffLines(origin: string[], edited: string[]): LineHunk[] {
  * - `origin`: 原文的行列表
  * - `hunks`: 行替换列表
  *
- * # 返回值
- *
- * 新的行列表
+ * # 返回值 新的行列表
  */
 export function applyHunks(origin: string[], hunks: LineHunk[]): string[] {
   const lines = origin.slice();

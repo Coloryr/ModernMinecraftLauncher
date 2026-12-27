@@ -11,14 +11,11 @@ let seq = 0;
 /** 新的行 key；同一会话内唯一即可 */
 const newKey = () => "row-" + ++seq;
 
-/**
- * 给一份可编辑数组维护稳定 key
+/** 给一份可编辑数组维护稳定 key
  *
  * - `list`: 要渲染的数组，增删都在调用方做
  *
- * # 返回值
- *
- * `keys` 与 `list` 等长的 key 数组；`sync` 在手动追加后补齐；
+ * # 返回值 `keys` 与 `list` 等长的 key 数组；`sync` 在手动追加后补齐；
  * `drop` 删除某一行时同步把它的 key 去掉
  */
 export function useRowKeys<T>(list: Ref<T[]>) {

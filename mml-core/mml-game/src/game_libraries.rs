@@ -218,7 +218,6 @@ fn process_one_library(
     native: &Path,
     game: &Option<GameInstance>,
 ) {
-    // 检查规则是否允许
     if !mojang::check_allow(&item.rules) {
         return;
     }
@@ -262,7 +261,6 @@ fn process_one_library(
         });
     }
 
-    // 全系统 artifact 处理
     // 只要求 artifact 存在（path / url / sha1 任一非空）：MMC / Forge 的 profile 常只写 url + sha1，
     // 路径靠 Maven 坐标推。ColorMC 判的也是"Downloads.Artifact != null"；
     // 我们之前要求 path 非空，会把 org.lwjgl3.json 那类整批库丢掉（实测 72 个声明产出 0 个）
@@ -283,7 +281,6 @@ fn process_one_library(
 
         isadd = true;
 
-        // Natives 追踪
         if item.name.contains("natives") {
             if let Some(index) = item.name.rfind(':') {
                 let key = &item.name[..index];
@@ -296,7 +293,6 @@ fn process_one_library(
             }
         }
 
-        // 确定文件路径
         let file = if item.downloads.artifact.path.is_empty() {
             maven_utils::version_name_to_path(&item.name)
         } else {
@@ -345,7 +341,6 @@ fn process_one_library(
         }
 
         if !lib.path.is_empty() {
-            // SHA1 去重
             {
                 let keys = keys.lock().unwrap();
                 if keys.contains(&lib.sha1) {

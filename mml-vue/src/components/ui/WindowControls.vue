@@ -4,9 +4,7 @@
 // - windows 样式：右端三个小图标按钮（最小化 / 最大化 / 关闭），参照网易云音乐
 // - macos 样式：左端三个圆点（关闭 / 最小化 / 最大化），符号只在悬停整组时显示
 //
-// 最大化按钮的右键菜单拆在 WindowMaximizeMenu：这里只管按钮、开关状态与动作，
-// 定位 / Esc / 点外面收起都由菜单自己处理。
-// 自包含：命令与 quitWindow() 都在内部调用，宿主只需传 style。
+// 最大化按钮的右键菜单拆在 WindowMaximizeMenu。自包含：命令与 quitWindow() 都在内部调用，宿主只需传 style。
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "../../lib/i18n";
@@ -95,8 +93,7 @@ const menuAnchor = ref<HTMLElement | null>(null);
 /**
  * 在最大化按钮上右键：记下锚点并打开菜单
  *
- * 原生贴靠热区会吃掉热区内的鼠标消息，那种情况下由 lib/decoration.ts 派发一个
- * 合成 contextmenu 事件到这里，`currentTarget` 仍是按钮。
+ * 原生贴靠热区会吃掉热区内的鼠标消息，那种情况下由 lib/decoration.ts 派发一个合成 contextmenu 事件到这里。
  */
 function onMaximizeContextMenu(e: MouseEvent) {
   const btn = e.currentTarget as HTMLElement | null;
@@ -136,8 +133,7 @@ async function onMenuFillScreen() {
 /**
  * 窗口尺寸监听的退订函数
  *
- * 赋值与注册分开：`onUnmounted` 只能在 setup 的**同步阶段**注册 —— 写在 `await`
- * 之后就注册不上了，监听会一直挂着摘不掉 —— 所以退订函数存这里、由同步钩子调用。
+ * 赋值与注册分开：`onUnmounted` 只能在 setup 的**同步阶段**注册，写在 `await` 之后就注册不上、监听摘不掉。
  */
 let unlistenResize: (() => void) | null = null;
 
@@ -232,11 +228,9 @@ onUnmounted(() => {
 }
 
 /* 贴靠热区接管时的悬停态（主窗口）
- *
- * 原生命中区是个真实的 Win32 子窗口，盖在 webview 之上并吃掉 WM_NCMOUSEMOVE，
- * 所以鼠标进到最大化按钮上时 **DOM 的 :hover 不会触发**。插件把该事件转发给我们，
- * 由 decoration.ts 给按钮打上 .snap-hover —— 外观与 :hover 完全一致，两条并列写。
- * 关闭键的红色悬停同理。 */
+*
+* 原生命中区是个真实的 Win32 子窗口，吃掉 WM_NCMOUSEMOVE，所以鼠标进到按钮上时 **DOM 的 :hover 不会触发**。
+* 插件转发该事件，由 decoration.ts 给按钮打上 .snap-hover —— 外观与 :hover 完全一致，两条并列写。 */
 .window-controls.windows .wc-btn.snap-hover {
   background: var(--bg-hover);
   color: var(--text);

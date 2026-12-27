@@ -50,13 +50,11 @@ pub fn read_options<R: Read>(buffer: R, sp: Option<char>) -> CoreResult<Instance
             break;
         }
 
-        // 去除 # 注释
         let line_trimmed = line.trim();
         if line_trimmed.starts_with('#') || line_trimmed.is_empty() {
             line.clear();
             continue;
         }
-        // 处理行内注释
         let line_content = if let Some(pos) = line_trimmed.find('#') {
             line_trimmed[..pos].trim()
         } else {

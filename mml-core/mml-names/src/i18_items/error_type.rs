@@ -11,11 +11,8 @@ pub struct ErrorData {
 
 impl ErrorData {
     /// 由任意可显示的出错值构造错误数据
-    ///
     /// - `error`: 出错原因，取它的 `Display` 输出
-    ///
     /// # 返回值
-    ///
     /// 见 [`ErrorData`]
     pub fn from_error(error: impl std::fmt::Display) -> Self {
         Self {

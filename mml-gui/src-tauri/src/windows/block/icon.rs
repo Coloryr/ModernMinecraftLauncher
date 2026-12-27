@@ -18,8 +18,7 @@ use super::super::main::{core_instance, emit_instance_change};
 
 /// 图标边长的默认值，单位 px
 ///
-/// 图标框是圆角方块，显示最大 84px；256 已足够清晰，需要更锐利时由前端在
-/// [`ICON_SIZE_MIN`] ~ [`ICON_SIZE_MAX`] 之间另选，比如给整合包做缩略图。
+/// 图标框是圆角方块，显示最大 84px；256 已足够清晰，需要更锐利时由前端在[`ICON_SIZE_MIN`] ~ [`ICON_SIZE_MAX`] 之间另选，比如给整合包做缩略图。
 pub(super) const ICON_SIZE_DEFAULT: u32 = 256;
 
 /// 图标边长下限，再小就糊了
@@ -30,15 +29,13 @@ pub(super) const ICON_SIZE_MAX: u32 = 1024;
 
 /// 裁剪预览的最长边，单位 px
 ///
-/// 预览只用于选范围，**不参与最终裁剪**：选区坐标会按「原图 / 预览」比例换算回原图，
-/// 裁的仍是原图，清晰度不受影响。降采样是为了不把十几 MB 的原图 PNG 塞进 IPC 与 `<img>`
-/// —— 那正是"打开弹窗就卡死"的原因。
+/// 预览只用于选范围，**不参与最终裁剪**：选区坐标按「原图 / 预览」比例换算回原图，裁的仍是
+/// 原图。降采样是为了不把十几 MB 的原图 PNG 塞进 IPC 与 `<img>`，那正是打开弹窗就卡死的原因。
 pub(super) const PREVIEW_MAX: u32 = 1024;
 
 /// 解码前的像素数上限，防解压炸弹
 ///
-/// 文件头里声明一个 5 万见方的尺寸是几 KB 的事，真去解码却要 10GB 内存。
-/// 64MP 已高于常见手机照片的 12~50MP，只挡病态输入。
+/// 文件头声明一个 5 万见方的尺寸只要几 KB，真去解码却要 10GB；64MP 只挡病态输入。
 pub(super) const MAX_SOURCE_PIXELS: u64 = 64 * 1024 * 1024;
 
 /// 把前端给的图标边长夹到合法范围，0 或越界都回落到默认值
@@ -58,15 +55,14 @@ pub(super) fn clamp_icon_size(size: u32) -> u32 {
 
 /// 读图 → 生成预览 data URL + 原图尺寸；**阻塞**，调用方负责放到阻塞线程上跑
 ///
-/// 只把降采样后的预览编成 PNG：原图直接编 PNG 又慢又大，12MP 照片要几秒、出来几十 MB，
-/// 这一步以前跑在主线程上，界面会整片冻住。
+/// 只把降采样后的预览编成 PNG：原图直接编又慢又大（12MP 要几秒、几十 MB），放阻塞线程池免得冻住界面。
 ///
 /// - `path`: 本地图片路径
 ///
 /// # 返回值
 ///
-/// 预览 data URL，形如 `data:image/png;base64,...`，以及原图宽高；读不到 / 解不出 /
-/// 超过 [`MAX_SOURCE_PIXELS`] 时返回 `Err`，内容为 i18n 键
+/// 预览 data URL（`data:image/png;base64,...`）与原图宽高；读不到 / 解不出 / 超过
+/// [`MAX_SOURCE_PIXELS`] 时返回 `Err`，内容为 i18n 键
 pub(super) fn read_icon_preview(path: &str) -> Result<IconSourceDto, String> {
     let bytes = std::fs::read(path).map_err(|_| err_keys::FILE_NOT_FOUND.to_string())?;
     let format = image::guess_format(&bytes).map_err(|_| err_keys::IMAGE_INVALID.to_string())?;
@@ -104,11 +100,9 @@ pub(super) fn read_icon_preview(path: &str) -> Result<IconSourceDto, String> {
 
 /// 读本地图片的**预览图**与原图尺寸，供"修改图标"的裁剪界面用
 ///
-/// 与资源图标同一套编码 `data:image/png;base64,`，前端可直接放进 `<img src>`。
-/// 只认 `image` crate 已启用特性的格式，即 png / jpeg / webp，解不出来的按无效图片处理。
+/// `data:image/png;base64,` 编码，可直接放进 `<img src>`；只认 png / jpeg / webp，解不出的按无效图片处理。
 ///
-/// 必须是 `async` 命令 + 阻塞线程池：同步命令会直接在**主线程**上解码 / 编码，
-/// 大图会让界面完全没响应，这个坑踩过一次。
+/// 必须是 `async` 命令 + 阻塞线程池：同步命令会直接在**主线程**上解码 / 编码，大图会让界面完全没响应，这个坑踩过一次。
 ///
 /// - `path`: 本地图片路径
 ///
@@ -186,11 +180,8 @@ pub(super) fn render_icon_png(
 /// - `size`: 图标边长，单位 px；`0` 或越界都回落到 [`ICON_SIZE_DEFAULT`]，
 ///   夹在 [`ICON_SIZE_MIN`] ~ [`ICON_SIZE_MAX`] 之间
 ///
-/// 解码 / 裁剪 / 缩放都用 Lanczos3，放阻塞线程池，不占 async 运行时；
-/// 写盘前先把终图编码好，不持锁 `await`，std 锁跨 await 会破坏 `Send`。
-/// `icon.png` 就是 [`InstanceSettingObj::get_icon_file`] 的默认名，
-/// 这里同时把配置里的 `Icon` 显式指过去，实例目录里一眼能看出图标文件是谁。
-/// 参数是 IPC 契约，见 AGENTS.md §4：`bindings.ts` 由 Rust 源码生成，不能合并成结构体。
+/// 解码 / 裁剪 / 缩放用 Lanczos3，放阻塞线程池；写盘前先编码好终图，不持锁 `await`（std 锁跨 await 会破坏 `Send`）。
+/// `icon.png` 是 [`InstanceSettingObj::get_icon_file`] 的默认名，这里显式指过去；参数是 IPC 契约，不能合并成结构体。
 ///
 /// # 返回值
 ///
@@ -243,10 +234,7 @@ pub async fn block_set_icon_area(
 
 /// 把方块/物品设为实例图标：**记方块 ID**，不再复制贴图
 ///
-/// 图标与方块 ID 二选一，见 `InstanceSettingObj::get_icon_file`：这里把 `Block` 写上、
-/// `Icon` 清空，之后 `mml-image://instance/<uuid>` 按 ID 现渲染。
-/// 这样图标会跟随方块渲染结果更新，换材质包 / 重新渲染后自动变，
-/// 而不是像以前那样定格一张 PNG。
+/// 图标与方块 ID 二选一（`get_icon_file`）：写 `Block`、清 `Icon`，`mml-image://instance/<uuid>` 按 ID 现渲染。
 ///
 /// - `app`: 窗口句柄，写完广播实例变更事件
 /// - `uuid`: 实例 uuid
@@ -295,8 +283,7 @@ pub async fn block_set_icon(app: AppHandle, uuid: String, id: String, face: Stri
 
 /// 移除实例的方块图标设置。
 ///
-/// 只清 `gui_setting.json` 里的方块 ID 与所用面；`Icon` 不动，之后图标读取按默认的
-/// `icon.png` 回落，没有图片时显示占位图。
+/// 只清 `gui_setting.json` 里的方块 ID 与所用面；`Icon` 不动，之后图标读取按默认的`icon.png` 回落，没有图片时显示占位图。
 ///
 /// - `app`: 窗口句柄，清理后广播图标变更
 /// - `uuid`: 实例 uuid
@@ -319,8 +306,7 @@ pub fn block_clear_icon(app: AppHandle, uuid: String) -> Result<(), String> {
 
 /// 移除实例的自定义图片图标。
 ///
-/// 清空实例配置里的 `Icon`，把当前图标文件和默认 `icon.png` 回落文件一起移进回收站；
-/// 之后图标按加载器显示占位图。方块图标设置不受影响。
+/// 清空配置里的 `Icon`，把当前图标文件与默认 `icon.png` 一起移进回收站；之后按加载器显示占位图，方块图标不受影响。
 ///
 /// - `app`: 窗口句柄，清理后广播图标变更
 /// - `uuid`: 实例 uuid

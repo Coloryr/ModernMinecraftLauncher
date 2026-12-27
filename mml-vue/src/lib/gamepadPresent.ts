@@ -10,12 +10,9 @@ import { isTauri } from "../windows/windowManager";
 /** 采样间隔，单位毫秒 */
 const TICK = 1000;
 
-/**
- * 手柄是否已连接
+/** 手柄是否已连接
  *
- * # 返回值
- *
- * - `present`: 连着手柄时为 `true`
+ * # 返回值 - `present`: 连着手柄时为 `true`
  */
 export function useGamepadPresent() {
   const present = ref(false);

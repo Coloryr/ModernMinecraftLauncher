@@ -12,9 +12,7 @@ pub mod renderdoc;
 use std::path::PathBuf;
 
 /// 工具链根目录，启动器目录下的 `tools`
-///
 /// # 返回值
-///
 /// 目录路径，不保证存在
 pub fn tools_dir() -> PathBuf {
     mml_base::get_base_dir().join("tools")

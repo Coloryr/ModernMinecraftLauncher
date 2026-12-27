@@ -1,18 +1,7 @@
 //! Xbox Live / XSTS 认证数据模型
 //!
-//! 本模块定义了与 Xbox Live 认证服务 XBL 和 Xbox 安全令牌服务 XSTS
-//! 通信所需的 JSON 数据结构。
-//!
-//! # 认证流程中的位置
-//!
-//! Microsoft Token → **Xbox Live** → **XSTS** → Minecraft Token → Profile
-//!
-//! # 核心类型
-//!
-//! - [`XBoxLoginObj`] — XBL 认证请求
-//! - [`XSTSLoginObj`] — XSTS 认证请求
-//! - [`XBoxLoginResObj`] — 统一的认证响应结构
-//! - [`XBoxLiveResObj`] — 提取后的认证结果，含 token 与 UHS
+//! 与 XBL、XSTS 通信的 JSON 结构，位于 Microsoft Token → Xbox Live → XSTS → Minecraft Token
+//! → Profile 这条链的中间两环。
 
 use serde::{Deserialize, Serialize};
 

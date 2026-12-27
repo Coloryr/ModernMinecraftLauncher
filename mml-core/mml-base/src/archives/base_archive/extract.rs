@@ -25,13 +25,10 @@ use crate::archives::{
 
 impl BaseArchive {
     /// 将压缩包中单个文件提取到指定输出路径
-    ///
     /// - `name`: 条目在压缩包内的名称/路径，如 `"subdir/readme.txt"`
     /// - `output_path`: 目标磁盘路径，父目录会自动创建
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 条目不存在或提取失败时返回相应错误
     pub fn extract_file<P: AsRef<Path>>(
         &self,
@@ -47,13 +44,10 @@ impl BaseArchive {
     /// 解析最终输出路径，文件名非法时替换非法字符为 `_` 并询问 GUI 是否同意
     ///
     /// 仅替换目标路径的最后一个名称段
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
     /// - `output`: 原始目标磁盘路径
     /// - `gui`: 可选的重命名确认回调
-    ///
     /// # 返回值
-    ///
     /// 返回替换后的目标路径；GUI 不同意替换时返回 `TaskCancel`
     fn resolve_output_path(
         &self,
@@ -88,13 +82,10 @@ impl BaseArchive {
     }
 
     /// 提取单个条目到已解析的目标路径，并按需创建父目录
-    ///
     /// - `name`: 条目在压缩包内的名称/路径
     /// - `output_path`: 已解析的目标磁盘路径
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 提取失败时返回相应错误
     fn extract_resolved(
         &self,
@@ -115,12 +106,9 @@ impl BaseArchive {
     ///
     /// 整个包只 mmap 一次，各线程在内存里各自解析一份中央目录 —— 不是每个线程去开一次文件，
     /// 所以没有"重开包、重读中央目录"的磁盘开销，解压本身（DEFLATE）才是并行的大头
-    ///
     /// - `tasks`: 待提取任务列表，见 [`ExtractTask`]
     /// - `gui`: 可选的进度回调，每提取完一个文件触发一次
-    ///
     /// # 返回值
-    ///
     /// 任一任务失败时返回相应错误；映射失败时退回顺序解压
     fn extract_tasks_zip_parallel(
         &self,
@@ -213,12 +201,9 @@ impl BaseArchive {
     }
 
     /// 顺序提取一组条目
-    ///
     /// - `tasks`: 待提取任务列表，见 [`ExtractTask`]
     /// - `gui`: 可选的进度回调，每提取完一个文件触发一次
-    ///
     /// # 返回值
-    ///
     /// 任一任务失败时返回相应错误
     fn extract_tasks_sequential(
         &self,
@@ -245,16 +230,13 @@ impl BaseArchive {
     }
 
     /// 将压缩包中所有文件提取到指定输出目录
-    ///
     /// - `output_dir`: 目标目录
     /// - `unselect`: 可选的排除条目名列表，名字完全匹配的条目将被跳过
     /// - `strip_dir`: 可选的顶层包裹目录名；压缩包整体被 `dir/` 包裹时去掉该目录直接提取，
     ///   `dir/file.txt` 落到 `output_dir/file.txt`，避免多套一层文件夹；
     ///   条目不在该目录下时保持原路径
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 提取失败时返回相应错误
     pub fn extract_all<P: AsRef<Path>>(
         &self,
@@ -299,12 +281,9 @@ impl BaseArchive {
     ///
     /// Zip 格式下并行解压，每个线程持有独立读取句柄随机访问，其余格式流式解压保持顺序。
     /// 文件名非法时的 GUI 询问发生在任务收集阶段，保持串行
-    ///
     /// - `map`: 将条目映射为可信输出路径；调用方负责限制输出目录
     /// - `gui`: 可选的进度回调，每提取完一个文件触发一次
-    ///
     /// # 返回值
-    ///
     /// 提取失败时返回相应错误
     pub fn extract_where<F: FnMut(&ArchiveEntryInfo) -> Option<PathBuf>>(
         &self,

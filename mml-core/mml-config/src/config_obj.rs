@@ -1,19 +1,7 @@
 //! 配置数据结构定义
 //!
-//! 本模块定义了启动器配置文件中所有可配置项的 Rust 数据结构。
-//! 这些结构体通过 `serde` 序列化为 JSON 格式存储到 `config.json` 中。
-//!
-//! # 主要配置项
-//!
-//! | 结构体 | 用途 |
-//! |--------|------|
-//! | [`ConfigObj`] | 顶层配置文件 |
-//! | [`HttpObj`] | 网络/代理设置 |
-//! | [`DnsObj`] | 自定义 DNS 设置 |
-//! | [`RunArgObj`] | JVM 启动参数 |
-//! | [`WindowSettingObj`] | 游戏窗口设置 |
-//! | [`GameCheckObj`] | 游戏文件校验设置 |
-//! | [`JvmConfigObj`] | Java 运行时配置 |
+//! `config.json` 的各项配置结构体，经 `serde` 序列化为 JSON：顶层 [`ConfigObj`]，
+//! 及网络 / 代理、DNS、JVM 参数、游戏窗口、文件校验、Java 运行时等子结构。
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
@@ -306,9 +294,7 @@ impl RunArgObj {
     /// 创建带合理默认值的启动参数
     ///
     /// 内存 512–4096 MB，GC 自动，预启动命令与游戏同时运行
-    ///
     /// # 返回值
-    ///
     /// 新建的启动参数，各字段都是 `Some`，GC 模式为 `Auto`
     pub fn new() -> Self {
         RunArgObj {
@@ -366,9 +352,7 @@ pub struct WindowSettingObj {
 
 impl WindowSettingObj {
     /// 创建默认窗口设置：1280×720，窗口模式
-    ///
     /// # 返回值
-    ///
     /// 新建的窗口设置：窗口模式、1280×720，其余字段为 `None`
     pub fn new() -> Self {
         Self {

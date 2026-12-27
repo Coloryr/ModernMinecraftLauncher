@@ -82,14 +82,11 @@ function applyParams(state: AnsiState, params: string[]) {
   }
 }
 
-/**
- * 剥掉 ANSI 转义并算出要着色的区间
+/** 剥掉 ANSI 转义并算出要着色的区间
  *
  * - `raw`: 原始日志行，可能带色码
  *
- * # 返回值
- *
- * 正文与区间；没有色码时正文原样返回、区间为空
+ * # 返回值 正文与区间；没有色码时正文原样返回、区间为空
  */
 export function parseAnsi(raw: string): AnsiText {
   if (!raw.includes(ESC)) return { text: raw, segments: [] };

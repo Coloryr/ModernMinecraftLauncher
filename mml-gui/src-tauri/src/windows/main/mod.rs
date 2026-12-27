@@ -1,9 +1,6 @@
 //! 主窗口：遗留实例与启动参数的窗口模型、窗口间事件、IPC 命令
 //!
-//! `MainWindowModel` 只是内存里的兜底存储，核心实例 / 分组 / 运行态一律以 mml-game 为准；
-//! 前端通过 IPC 调用本模块命令。
-//!
-//! **分组不在这里**：组名归属与两种顺序都由内核分组表
+//! `MainWindowModel` 只是内存兜底，实例 / 分组 / 运行态以 mml-game 为准；分组表由
 //! `mml_game::game_group` 的 `group_save.json` 持有，本模块只转发。
 
 mod args;
@@ -19,8 +16,8 @@ pub(crate) mod proxy;
 pub(crate) mod query {
     //! 主窗口的查询类命令：实例 / 分组 / 参数 / Java / 内存 / 版本 / 新闻 / MOTD
     //!
-    //! 从 `main/mod.rs` 拆出来的。命令带分组标记，值填原始组名 main，把组键钉回
-    //! `main` —— 否则组键会跟着文件名变成 `query`，前端 `commands.main.*` 全断，见 AGENTS.md §4。
+    //! 命令带分组标记并填原始组名 `main`，把组键钉回 `main`；否则组键会变成
+    //! `query`，前端 `commands.main.*` 全断，见 AGENTS.md §4。
 
     pub(crate) mod instance;
     pub(crate) mod runtime;
@@ -98,13 +95,9 @@ impl Default for MainWindowModel {
 
 // ================= IPC 命令 =================
 
-/// 取主窗口模型，模型跟随主窗口生命周期，开窗创建、关窗销毁，见 `windows`
+/// 取主窗口模型，跟随主窗口生命周期，开窗创建、关窗销毁，见 `windows`
 ///
-/// 模型缺失说明主窗口还没建，此时返回 `err.modelMissing` 由调用方降级，不 panic。
-///
-/// **调用方不一定是主窗口**：日志窗口也要读运行列表、启动 / 停止实例（标题栏的
-/// 「测试启动 / 停止」）。所以先按调用窗口取，拿不到再退到 kind 为 `main` 的那一份 ——
-/// 按窗口解析在别的窗口上必然拿不到 `MainWindowModel`，命令会静默返回空列表或报模型缺失。
+/// 模型缺失返回 `err.modelMissing`，由调用方降级，不 panic。日志窗口也要读运行列表，故先按调用窗口取，拿不到再退到 kind 为 `main` 的那一份。
 ///
 /// - `window`: 调用方窗口
 ///

@@ -1,31 +1,7 @@
 //! 启动器配置管理模块
 //!
-//! 本模块负责启动器的全局配置管理，包括：
-//!
-//! # 核心功能
-//!
-//! - **配置文件读写** — 以 JSON 格式存储在程序目录的 `config.json` 中
-//! - **线程安全访问** — 使用 `RwLock` 保护全局配置，支持多线程并发读取
-//! - **延迟保存** — 通过 [`config_save`] 模块实现后台异步保存，避免频繁 IO
-//! - **版本迁移** — 启动时自动检测配置文件版本，版本不匹配时更新
-//!
-//! # 使用方式
-//!
-//! ```ignore
-//! // 初始化，程序启动时调用一次
-//! mml_config::init(&run_dir);
-//!
-//! // 读取配置
-//! let config = mml_config::read_config();
-//!
-//! // 修改配置
-//! let mut config = mml_config::write_config();
-//! config.http.source = SourceLocal::Bmclapi;
-//! drop(config); // 释放锁
-//!
-//! // 触发保存
-//! mml_config::save();
-//! ```
+//! 全局配置以 JSON 存在程序目录的 `config.json`，用 `RwLock` 保护；改完由 [`config_save`]
+//! 后台延迟落盘。启动时校验配置文件版本，不匹配则迁移。
 
 pub mod config_obj;
 pub mod config_save;
@@ -52,11 +28,8 @@ static FILE: OnceLock<PathBuf> = OnceLock::new();
 /// 初始化配置系统
 ///
 /// 设置配置文件路径并从磁盘加载配置，文件不存在则创建默认配置；应在程序启动时调用一次。
-///
 /// - `dir`: 程序运行目录，配置文件保存在 `{dir}/config.json`
-///
 /// # 返回值
-///
 /// 加载成功返回 `Ok(())`；创建默认配置失败只记日志不返回错误，JSON 解析失败时返回相应错误
 pub fn init<P: AsRef<Path>>(dir: P) -> CoreResult<()> {
     FILE.get_or_init(|| dir.as_ref().join(names::CONFIG_FILE));
@@ -67,9 +40,7 @@ pub fn init<P: AsRef<Path>>(dir: P) -> CoreResult<()> {
 ///
 /// 返回一个 RAII 守卫，持有期间阻塞写操作。
 /// 使用完毕后应尽快 drop，以免阻塞保存。
-///
 /// # 返回值
-///
 /// 配置的只读守卫；未初始化会 panic
 pub fn read_config() -> RwLockReadGuard<'static, ConfigObj> {
     CONFIG.get().unwrap().read().unwrap()
@@ -79,9 +50,7 @@ pub fn read_config() -> RwLockReadGuard<'static, ConfigObj> {
 ///
 /// 返回一个 RAII 守卫，持有期间阻塞所有读写操作。
 /// 修改配置后，需调用 [`save()`] 将更改持久化。
-///
 /// # 返回值
-///
 /// 配置的读写守卫；未初始化会 panic
 pub fn write_config() -> RwLockWriteGuard<'static, ConfigObj> {
     CONFIG.get().unwrap().write().unwrap()
@@ -100,12 +69,9 @@ pub fn save_now() {
 }
 
 /// 原子写入配置：先写同目录的临时文件再改名替换
-///
 /// - `config`: 要落盘的配置
 /// - `file`: 目标路径
-///
 /// # 返回值
-///
 /// 序列化或写盘失败时返回对应错误，目标文件保持原样
 fn write_config_file(config: &ConfigObj, file: &Path) -> CoreResult<()> {
     let bytes = serialize_tools::json_to_bytes(config)?;
@@ -136,11 +102,8 @@ pub fn save() {
 ///
 /// 如果文件不存在则创建默认配置文件。
 /// 如果配置文件版本与当前启动器版本不匹配，则自动更新版本号。
-///
 /// - `file`: 配置文件路径
-///
 /// # 返回值
-///
 /// 成功加载或创建默认配置返回 `Ok(())`；创建失败只记日志，
 /// JSON 解析失败时返回相应错误
 pub fn load<P: AsRef<Path>>(file: P) -> CoreResult<()> {

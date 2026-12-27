@@ -62,14 +62,10 @@ fn link_type(file_type: FileType) -> Option<ResourceType> {
 
 /// 下载资源到实例
 ///
-/// 模组 / 资源包 / 光影包直接放入实例对应目录；数据包必须指定存档 `world`，
-/// zip 原样放入其 datapacks 目录；存档先下到下载目录，
-/// 下载完成后再走 `import_save` 解压导入。
+/// 模组 / 资源包 / 光影包放进实例对应目录；数据包要指定存档 `world`，zip 放入其 datapacks；存档先下再 `import_save` 解压导入。
 ///
-/// 开启资源映射时，模组 / 资源包先落到公共目录，再硬链接进实例；公共目录已有同一份文件
-/// 时直接链接，不再下载。下载走全局下载器，进度在下载窗口可见，命令立即返回；
-/// 进度按目标文件路径匹配后经 add-resource-status 事件推给前端，
-/// 终态条目留在任务表里不自动移除，由「清除已完成」手动清，窗口顶部进度条停在「完成」
+/// 开启资源映射时先落公共目录再硬链接进实例，已有同一份就直接链接。走全局下载器，命令立即返回；
+/// 进度按目标文件路径匹配后经 add-resource-status 推前端。终态条目不自动移除，由「清除已完成」手动清。
 ///
 /// - `app`: 窗口句柄，用于广播下载状态事件
 /// - `game`: 实例 uuid
@@ -81,8 +77,7 @@ fn link_type(file_type: FileType) -> Option<ResourceType> {
 ///
 /// # 返回值
 ///
-/// 参数非法、类型不受支持或该文件已在下载中时返回 `Err`，内容为 i18n 键；
-/// 占位并交给下载器后立即返回 `Ok(())`，真实进度靠事件推
+/// 参数非法、类型不支持或文件已在下载中返回 `Err`（i18n 键）；占位交给下载器后立即返回 `Ok(())`，进度靠事件推
 #[gui_macros::ipc_group("add_resource")]
 #[gui_macros::command]
 pub async fn add_resource_download(
@@ -202,9 +197,7 @@ pub async fn add_resource_download(
                     .await
                     .map_err(|err| err.to_string())?;
                 let obj = modrinth::make_download_obj(&data, &dir);
-                // 取 primary 文件，没有 primary 退回第一个。
-                // **不能 unwrap**：Modrinth 偶尔返回一个 files 都不带的版本，
-                // 原来那句 `files.first().unwrap()` 会直接把整个进程 panic 掉。
+                // 取 primary 文件，没有 primary 退回第一个。**不能 unwrap**：Modrinth 偶尔返回一个 files 都不带的版本。
                 let file = data
                     .files
                     .iter()

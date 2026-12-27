@@ -14,14 +14,11 @@ export const launchCancelStage = ref("");
 /** 等待回答的 promise 回调 */
 let pending: ((answer: LaunchCancelAnswer) => void) | null = null;
 
-/**
- * 打开「取消更新」询问弹窗
+/** 打开「取消更新」询问弹窗
  *
  * - `stage`: 当前启动阶段，如 downloadserverpack
  *
- * # 返回值
- *
- * 用户的选择，见 LaunchCancelAnswer
+ * # 返回值 用户的选择，见 LaunchCancelAnswer
  */
 export function askLaunchCancel(stage: string): Promise<LaunchCancelAnswer> {
   // 上一问未回答时按"继续更新"放掉，避免旧 Promise 永远不 settle
@@ -35,8 +32,7 @@ export function askLaunchCancel(stage: string): Promise<LaunchCancelAnswer> {
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `answer`: 用户的选择
  */

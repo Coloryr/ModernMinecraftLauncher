@@ -393,7 +393,7 @@ impl Client {
     ///
     /// # 返回值
     ///
-    /// 当前客户端配额、实例启用状态、配置信息与存档列表；未启用时配置为空且存档列表为空，云端没有配置时配置为 `None`，网络、协议或数据解析失败时返回错误
+    /// 当前客户端配额、启用状态、配置与存档列表；未启用时后两者为空，云端没有配置时为 `None`，网络 / 协议 / 解析失败返回错误
     pub async fn snapshot(&self, uuid: &str) -> Result<Snapshot> {
         // 状态页一次要问服务端好几件事，并发的部分别串行等
         let (storage, state) = tokio::join!(self.storage(), self.state(uuid));
@@ -402,8 +402,7 @@ impl Client {
         let mut config = None;
         let mut worlds = Vec::new();
         if state.have {
-            // 存档列表取 getworldlist：比 getsaves 多带图标、文件清单与备份份数，
-            // 界面要显示存档图片与大小，少这一个接口就得再问一次
+            // 存档列表取 getworldlist：比 getsaves 多带图标、文件清单与备份份数，界面要显示存档图片与大小
             let (info, list) = tokio::join!(self.config_info(uuid), self.worlds(uuid));
             config = match info {
                 Ok(info) => Some(info),
@@ -825,7 +824,7 @@ impl Client {
 
     /// 分批上传一份存档：第一包重建云端副本，其余包追加增量。
     ///
-    /// 几 GB 的大存档走这里：单个请求有体积上限，按文件把差异切成多个包依次上传。
+    /// 几 GB 的大存档走这里：单请求有体积上限，按文件把差异切成多个包依次上传。
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `save`: 存档 UUID
@@ -1118,8 +1117,7 @@ impl Client {
 
     /// 把本地打包好的一份存档备份上传到云端
     ///
-    /// 与服务端存云端副本的版本不同：这里传的是调用方自己打好的 ZIP，
-    /// 不读取云端当前存档，只追加一份历史备份。
+    /// 与服务端存云端副本的版本不同：传的是调用方打好的 ZIP，不读云端当前存档，只追加一份历史备份。
     ///
     /// - `uuid`: 云端实例 UUID
     /// - `save`: 存档 UUID

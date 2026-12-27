@@ -51,8 +51,7 @@ export const viewMode = ref<ViewMode>(normalizeViewMode(readString(KEYS.viewMode
 // 启动器启动时先显示哪一屏：默认启动器主页；用户改过后用用户的值
 export const startupPage = ref<StartupPage>(normalizeStartupPage(readString(KEYS.startupPage)));
 
-/**
- * 设置启动器启动时先显示哪一屏
+/** 设置启动器启动时先显示哪一屏
  *
  * - `v`: 启动页
  */
@@ -62,8 +61,7 @@ export function setStartupPage(v: StartupPage) {
   saveGuiConfig({ mainWindow: { startupPage: v } });
 }
 
-/**
- * 启动恢复：同步启动页
+/** 启动恢复：同步启动页
  *
  * - `v`: 启动页
  */
@@ -72,8 +70,7 @@ export function restoreStartupPage(v: StartupPage) {
   writeString(KEYS.startupPage, v);
 }
 
-/**
- * 设置侧栏在左还是在右
+/** 设置侧栏在左还是在右
  *
  * - `side`: 侧栏位置
  */
@@ -83,8 +80,7 @@ export function setSidebarSide(side: SidebarSide) {
   saveGuiConfig({ mainWindow: { sidebarSide: side } });
 }
 
-/**
- * 设置侧栏是否收起
+/** 设置侧栏是否收起
  *
  * - `v`: 是否收起
  */
@@ -94,8 +90,7 @@ export function setSidebarCollapsed(v: boolean) {
   saveGuiConfig({ mainWindow: { sidebarCollapsed: v } });
 }
 
-/**
- * 设置实例列表显示模式
+/** 设置实例列表显示模式
  *
  * - `v`: 显示模式
  */
@@ -108,8 +103,7 @@ export function setViewMode(v: ViewMode) {
 /** 当前选中实例 uuid（空串 = 未选中） */
 export const selectedInstance = ref(readString(KEYS.selectedInstance));
 
-/**
- * 启动引导：从 gui_config 恢复选中实例
+/** 启动引导：从 gui_config 恢复选中实例
  *
  * - `uuid`: 选中实例 uuid，空串 = 未选中
  */
@@ -118,8 +112,7 @@ export function restoreSelectedInstance(uuid: string) {
   writeString(KEYS.selectedInstance, uuid);
 }
 
-/**
- * 选中实例变化：写本地存储 + gui_config.json
+/** 选中实例变化：写本地存储 + gui_config.json
  *
  * uuid 未变则直接返回，避免无谓的 IPC 与落盘。
  *
@@ -139,8 +132,7 @@ export const skinDisplay = ref<SkinDisplay>(normalizeSkinDisplay(readString(KEYS
 export const skinPitch = ref(readNumber(KEYS.skinPitch, DEFAULT_SKIN_PITCH));
 export const skinYaw = ref(readNumber(KEYS.skinYaw, DEFAULT_SKIN_YAW));
 
-/**
- * 设置皮肤显示模式，3D 旋转档附带 X / Y 角度
+/** 设置皮肤显示模式，3D 旋转档附带 X / Y 角度
  *
  * - `display`: 显示模式
  * - `pitch`: 3D 旋转 X 角度，缺省用当前值
@@ -157,8 +149,7 @@ export function setSkinConfig(display: SkinDisplay, pitch = skinPitch.value, yaw
   bumpImageVersion();
 }
 
-/**
- * 启动恢复：同步皮肤显示模式与角度
+/** 启动恢复：同步皮肤显示模式与角度
  *
  * - `display`: 显示模式
  * - `pitch`: 3D 旋转 X 角度
@@ -180,8 +171,7 @@ export const capeDisplay = ref<CapeDisplay>(normalizeCapeDisplay(readString(KEYS
 export const capePitch = ref(readNumber(KEYS.capePitch, DEFAULT_CAPE_PITCH));
 export const capeYaw = ref(readNumber(KEYS.capeYaw, DEFAULT_CAPE_YAW));
 
-/**
- * 设置披风显示模式，3D 档附带 X / Y 角度
+/** 设置披风显示模式，3D 档附带 X / Y 角度
  *
  * - `display`: 显示模式
  * - `pitch`: 3D 旋转 X 角度，缺省用当前值
@@ -198,8 +188,7 @@ export function setCapeConfig(display: CapeDisplay, pitch = capePitch.value, yaw
   bumpImageVersion();
 }
 
-/**
- * 启动恢复：同步披风显示模式与角度
+/** 启动恢复：同步披风显示模式与角度
  *
  * - `display`: 显示模式
  * - `pitch`: 3D 旋转 X 角度
@@ -221,8 +210,7 @@ export const headType = ref<HeadType>(normalizeHeadType(readString(KEYS.headType
 export const headX = ref(readNumber(KEYS.headX, 15));
 export const headY = ref(readNumber(KEYS.headY, 65));
 
-/**
- * 设置头像渲染模式，3D 旋转模式附带 X / Y 角度
+/** 设置头像渲染模式，3D 旋转模式附带 X / Y 角度
  *
  * - `type`: 头像渲染模式
  * - `x`: 3D 旋转 X 角度，缺省用当前值
@@ -239,8 +227,7 @@ export function setHeadConfig(type: HeadType, x = headX.value, y = headY.value) 
   bumpImageVersion();
 }
 
-/**
- * 启动恢复：同步头像渲染模式与角度
+/** 启动恢复：同步头像渲染模式与角度
  *
  * - `type`: 头像渲染模式
  * - `x`: 3D 旋转 X 角度

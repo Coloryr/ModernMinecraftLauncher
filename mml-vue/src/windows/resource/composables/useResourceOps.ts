@@ -1,8 +1,5 @@
 // 资源管理窗口的共用操作：忙碌标记 / 确认弹窗 / 打开目录 / 操作后重拉
-//
-// 各分类的增删改在各自的 parts/*Pane.vue 里（它们知道该调哪个命令），
-// 这里只放"所有分类都要走一遍"的那几件：串行化、失败提示、确认、刷新列表、
-// 以及"打开目录不重拉列表"这条容易写错的边界（见 openFolder）。
+// 各分类的增删改在各自的 parts/*Pane.vue；这里只放所有分类都要走一遍的那几件
 import { ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showError } from "../../../lib/errorDialog";
@@ -91,8 +88,7 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
     try {
       await box.run();
       confirmBox.value = null;
-      // 动作改的是磁盘上的列表：不重拉的话，删掉的那一行还留在界面上。
-      // 分组数据不在列表里，askConfirm 会明确传 reload: false
+      // 动作改的是磁盘上的列表：不重拉的话删掉的那行还留在界面上
       if (box.reload) await reloadCurrent();
     } catch (e) {
       showError(tErr(e));
@@ -158,16 +154,12 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
   }
 
   /**
-   * 只做"串行化 + 失败提示"，**不重拉列表**
-   *
-   * 给那些"改完之后调用方自己就地更新"的操作用：打开目录只读，启用 / 禁用模组
-   * 只改文件名、元数据一个字没变，调用方拿后端回的新身份改那一行即可。
-   *
-   * 重拉一次模组要把每个 jar 的元数据重新解析一遍（几百个包要好几秒），
-   * 这两种操作都不需要它。
-   *
-   * - `run`: 要执行的动作
-   */
+  * 只做"串行化 + 失败提示"，**不重拉列表**
+  *
+  * 给改完后调用方自己就地更新的操作用；重拉一次模组要重新解析每个 jar 的元数据（数秒）。
+  *
+  * - `run`: 要执行的动作
+  */
   async function actLocal(run: () => Promise<void>) {
     if (busy.value) return;
     busy.value = true;
@@ -181,15 +173,14 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
   }
 
   /**
-   * 在文件管理器里打开目录
-   *
-   * **不重拉列表**：这是只读操作，列表不会变；而重拉一次模组要重新解析每个 jar 的元数据
-   * （数秒），原先它和增删走同一条 act()，点一下"打开文件夹"整个列表就白转一圈。
-   *
-   * - `kind`: 后端认的目录名，见 types.ts 的 `CATEGORY_KIND`
-   * - `name`: 具体条目名；`null` 表示打开该分类目录本身
-   * - `parent`: 只有数据包子页要传，即存档目录名，落点 `saves/<parent>/datapacks`
-   */
+  * 在文件管理器里打开目录
+  *
+  * **不重拉列表**：只读操作，列表不会变；重拉要重新解析每个 jar 的元数据（数秒）。
+  *
+  * - `kind`: 后端认的目录名，见 types.ts 的 `CATEGORY_KIND`
+  * - `name`: 具体条目名；`null` 表示打开该分类目录本身
+  * - `parent`: 只有数据包子页要传，即存档目录名，落点 `saves/<parent>/datapacks`
+  */
   async function openFolder(kind: string, name: string | null, parent: string | null = null) {
     await actLocal(() => openResourceFolder(instanceUuid.value, kind, name, parent));
   }

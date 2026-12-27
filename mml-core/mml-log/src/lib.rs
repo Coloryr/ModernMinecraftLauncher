@@ -1,27 +1,7 @@
 //! 启动器日志系统
 //!
-//! 本模块实现了启动器的异步日志系统，支持多级别日志记录和
-//! 基于信号量的后台写入。
-//!
-//! # 日志级别
-//!
-//! | 级别 | 函数 | 用途 |
-//! |------|------|------|
-//! | Info | [`info()`] / [`info_type()`] | 一般信息 |
-//! | Warn | [`warn()`] | 警告信息 |
-//! | Error | [`error()`] / [`error_type()`] | 错误信息 |
-//! | Fault | [`failt()`] | 严重错误/崩溃 |
-//!
-//! # 工作原理
-//!
-//! 1. 业务代码调用日志函数，将日志项加入无锁队列 [`SegQueue`]
-//! 2. 通过信号量唤醒后台日志线程
-//! 3. 日志线程批量将队列中的日志写入文件，带缓冲 [`BufWriter`]
-//!
-//! # 生命周期
-//!
-//! - [`start()`] — 程序初始化时调用，启动日志线程
-//! - [`stop()`] — 程序退出时调用，停止线程并执行最终刷写
+//! 异步日志：日志项进无锁队列 [`SegQueue`]，信号量唤醒后台线程，批量经 [`BufWriter`] 写文件。
+//! [`start()`] 在初始化时启动线程，[`stop()`] 在退出时停线程并刷写。
 
 pub mod log_item;
 
@@ -63,11 +43,8 @@ static SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
 /// 启动日志系统
 ///
 /// 创建日志文件，追加模式，并启动后台日志写入线程。
-///
 /// - `local`: 日志文件存储目录
-///
 /// # 返回值
-///
 /// 日志文件打不开时返回 `ErrorType::Panic`；重复调用会 panic
 pub fn start<P: AsRef<Path>>(local: P) -> CoreResult<()> {
     SEM.get_or_init(|| Arc::new(Semaphore::new(0)));
@@ -138,7 +115,6 @@ fn save() {
 }
 
 /// 记录信息级别日志
-///
 /// - `text`: 日志内容
 pub fn info(text: String) {
     QUEUE
@@ -149,7 +125,6 @@ pub fn info(text: String) {
 }
 
 /// 记录信息级别日志，内容取自国际化类型
-///
 /// - `info`: 预定义的国际化信息类型
 pub fn info_type(info: InfoType) {
     QUEUE
@@ -160,7 +135,6 @@ pub fn info_type(info: InfoType) {
 }
 
 /// 记录警告级别日志
-///
 /// - `text`: 日志内容
 pub fn warn(text: String) {
     QUEUE
@@ -171,7 +145,6 @@ pub fn warn(text: String) {
 }
 
 /// 记录警告级别日志，内容取自国际化类型
-///
 /// - `info`: 预定义的国际化信息类型
 pub fn warn_type(info: InfoType) {
     QUEUE
@@ -182,7 +155,6 @@ pub fn warn_type(info: InfoType) {
 }
 
 /// 记录错误级别日志
-///
 /// - `text`: 日志内容
 pub fn error(text: String) {
     QUEUE
@@ -193,7 +165,6 @@ pub fn error(text: String) {
 }
 
 /// 记录错误级别日志，内容取自国际化错误类型
-///
 /// - `error`: 预定义的国际化错误类型
 pub fn error_type(error: ErrorType) {
     QUEUE
@@ -206,7 +177,6 @@ pub fn error_type(error: ErrorType) {
 /// 记录严重错误 Fault 级别日志
 ///
 /// 用于记录启动器崩溃等严重事件。
-///
 /// - `text`: 日志内容
 pub fn failt(text: String) {
     QUEUE

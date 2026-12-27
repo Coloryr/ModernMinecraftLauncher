@@ -21,29 +21,22 @@ impl Default for NbtEnd {
 
 impl NbtEnd {
     /// 创建空的 End 标签
-    ///
     /// # 返回值
-    ///
     /// 新建的空 `NbtEnd` 实例
     pub fn new() -> Self {
         Self {}
     }
 
     /// 判断另一个 NBT 标签是否也是 End 类型
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         matches!(nbt, NbtType::End(_))
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::End(self)
@@ -75,22 +68,16 @@ pub struct NbtByte {
 
 impl NbtByte {
     /// 创建 Byte 标签
-    ///
     /// - `data`: 字节数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtByte` 实例
     pub fn new(data: u8) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Byte 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -100,9 +87,7 @@ impl NbtByte {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Byte(self)
@@ -140,22 +125,16 @@ pub struct NbtShort {
 
 impl NbtShort {
     /// 创建 Short 标签
-    ///
     /// - `data`: 短整型数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtShort` 实例
     pub fn new(data: i16) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Short 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -165,9 +144,7 @@ impl NbtShort {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Short(self)
@@ -205,22 +182,16 @@ pub struct NbtInt {
 
 impl NbtInt {
     /// 创建 Int 标签
-    ///
     /// - `data`: 整型数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtInt` 实例
     pub fn new(data: i32) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Int 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -230,9 +201,7 @@ impl NbtInt {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Int(self)
@@ -270,22 +239,16 @@ pub struct NbtLong {
 
 impl NbtLong {
     /// 创建 Long 标签
-    ///
     /// - `data`: 长整型数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtLong` 实例
     pub fn new(data: i64) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Long 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -295,9 +258,7 @@ impl NbtLong {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Long(self)
@@ -335,22 +296,16 @@ pub struct NbtFloat {
 
 impl NbtFloat {
     /// 创建 Float 标签
-    ///
     /// - `data`: 浮点数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtFloat` 实例
     pub fn new(data: f32) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Float 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -360,9 +315,7 @@ impl NbtFloat {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Float(self)
@@ -400,22 +353,16 @@ pub struct NbtDouble {
 
 impl NbtDouble {
     /// 创建 Double 标签
-    ///
     /// - `data`: 双精度浮点数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtDouble` 实例
     pub fn new(data: f64) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 Double 类型且值相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -425,9 +372,7 @@ impl NbtDouble {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::Double(self)

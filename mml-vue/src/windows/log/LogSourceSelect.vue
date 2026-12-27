@@ -202,8 +202,7 @@ async function toggle() {
   searchRef.value?.focus();
 }
 
-/**
- * 收起浮层
+/** 收起浮层
  *
  * - `restoreFocus`: 选完 / 按 Esc 时把焦点还给触发按钮；点外面收起时不抢焦点
  */

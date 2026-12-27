@@ -1,8 +1,7 @@
-// 模组依赖关系：**关系在后端算**（窗口模型那份扫描结果上，见 AGENTS.md §12.1），
-// 这里只是两个命令的包装 + 把后端回的 uuid 对回列表项。
+// 模组依赖关系：**关系在后端算**（窗口模型那份扫描结果上，见 AGENTS.md §12.1），这里只是两个命令的包装 + 把 uuid 对回列表项。
 //
 // - 依赖图的节点 / 连线：`resource_mods_dep_tree`，前端只做 dagre 布局（modDepGraph.ts）；
-// - "要和哪几个模组一起改"：`resource_mods_related_mods`，禁用方向找"谁还需要它"，
+// - "要和哪几个模组一起改"：`resource_mods_related_mods`，禁用方向找"谁还需要它"，启用方向找"它要的强制前置里被禁用着的"。
 //   启用方向找"它要的强制前置里现在被禁用着的"。
 import type { Ref } from "vue";
 import { modsDepTree, modsRelatedMods } from "../../../lib/api";

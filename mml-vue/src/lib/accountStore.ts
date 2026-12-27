@@ -29,28 +29,22 @@ export const ACCOUNT_TYPES: Array<{ value: string; labelKey: string }> = [
   { value: "offline", labelKey: "account.typeOffline" },
 ];
 
-/**
- * 取账户类型对应的 i18n 文案键
+/** 取账户类型对应的 i18n 文案键
  *
  * - `type`: 账户添加类型
  *
- * # 返回值
- *
- * 文案键；未知类型回落离线账户那一档
+ * # 返回值 文案键；未知类型回落离线账户那一档
  */
 export function typeLabelKey(type: string): string {
   if (type === "custom") return "account.typeCustom";
   return ACCOUNT_TYPES.find((t) => t.value === type)?.labelKey ?? "account.typeOffline";
 }
 
-/**
- * 账户类型的显示文本：自定义类型优先用主页给的类型名
+/** 账户类型的显示文本：自定义类型优先用主页给的类型名
  *
  * - `account`: 带 authType 与 customType 的账户
  *
- * # 返回值
- *
- * 已翻译的类型名；没有自定义名时回落到「自定义」
+ * # 返回值 已翻译的类型名；没有自定义名时回落到「自定义」
  */
 export function accountTypeLabel(account: Pick<AccountStoreDto, "authType" | "customType">): string {
   if (account.authType === "custom") {
@@ -74,38 +68,29 @@ export async function loadAccounts(): Promise<void> {
     /* 浏览器环境：保持为空 */
   }
 }
-/**
- * 设置当前账户，后端拒绝时保持原选择
+/** 设置当前账户，后端拒绝时保持原选择
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 后端确实切换了返回 true
+ * # 返回值 后端确实切换了返回 true
  */
 export async function setCurrentAccount(acc: AccountStoreDto): Promise<boolean> {
   return updateSelection(acc.uuid);
 }
 
-/**
- * 按 uuid 切换当前账户
+/** 按 uuid 切换当前账户
  *
  * - `uuid`: 目标账户 uuid
  *
- * # 返回值
- *
- * 后端确实切换了返回 true
+ * # 返回值 后端确实切换了返回 true
  */
 export async function setCurrentAccountByUuid(uuid: string): Promise<boolean> {
   return updateSelection(uuid);
 }
 
-/**
- * 清除当前选择，联机大厅锁定期间由后端拒绝
+/** 清除当前选择，联机大厅锁定期间由后端拒绝
  *
- * # 返回值
- *
- * 后端确实清掉了返回 true
+ * # 返回值 后端确实清掉了返回 true
  */
 export async function clearCurrentAccount(): Promise<boolean> {
   return updateSelection("");
@@ -122,14 +107,11 @@ async function updateSelection(uuid: string): Promise<boolean> {
   }
 }
 
-/**
- * 删除成功后重拉账户，保持选择与后端一致
+/** 删除成功后重拉账户，保持选择与后端一致
  *
  * - `uuid`: 账户 uuid
  *
- * # 返回值
- *
- * 删除成功返回 true
+ * # 返回值 删除成功返回 true
  */
 export async function removeAccount(uuid: string): Promise<boolean> {
   try {
@@ -142,8 +124,7 @@ export async function removeAccount(uuid: string): Promise<boolean> {
   }
 }
 
-/**
- * 刷新账户 Token
+/** 刷新账户 Token
  *
  * 失败静默忽略；成功由后端广播 account-change 重拉真实状态，含过期标记。
  *
@@ -157,17 +138,14 @@ export async function refreshAccountToken(uuid: string): Promise<void> {
   }
 }
 
-/**
- * 添加账户，真实由 Rust 创建
+/** 添加账户，真实由 Rust 创建
  *
  * - `type`: 账户添加类型
  * - `name`: 账户显示名
  * - `server`: 认证服务器地址或服务器 ID，缺省为不指定
  * - `password`: 密码，缺省为不传
  *
- * # 返回值
- *
- * 新创建的账户；失败抛出后端错误文案
+ * # 返回值 新创建的账户；失败抛出后端错误文案
  */
 export async function addAccount(
   type: string,
@@ -188,8 +166,7 @@ export async function addAccount(
   return acc;
 }
 
-/**
- * 微软登录：触发后端设备码流程
+/** 微软登录：触发后端设备码流程
  *
  * 弹窗交互与结果经 account-oauth / account-oauth-state 事件通知；失败时抛出后端错误，
  * 如网络不通，由调用方提示

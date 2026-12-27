@@ -17,8 +17,7 @@ const messages: Record<Locale, Record<string, string>> = {
   en_us: enUS as Record<string, string>,
 };
 
-/**
- * 切换语言
+/** 切换语言
  *
  * - `l`: 目标语言
  * - `persist`: 是否立刻写进 gui_config；首启向导里先只改界面，走完最后一步再一起落盘
@@ -30,8 +29,7 @@ export function setLocale(l: Locale, persist = true) {
   if (persist) void saveGuiConfig({ locale: l });
 }
 
-/**
- * 把当前语言写到 `<html lang>`
+/** 把当前语言写到 `<html lang>`
  *
  * 取值保持 `zh_cn` / `en_us`：styles 里按 `:root[lang="en_us"]` 选字体，
  * 不要改成 `zh-CN` 这类 BCP 47 写法。
@@ -48,15 +46,12 @@ onStorageChange(KEYS.locale, (value) => {
   }
 });
 
-/**
- * 翻译
+/** 翻译
  *
  * - `key`: 点号分隔的扁平键
  * - `params`: 插值参数，键对应文案里的 `{param}` 占位
  *
- * # 返回值
- *
- * 译文；键不存在时原样返回 `key`
+ * # 返回值 译文；键不存在时原样返回 `key`
  */
 export function t(key: string, params?: Record<string, string | number>): string {
   const msg = messages[locale.value][key];
@@ -67,8 +62,7 @@ export function t(key: string, params?: Record<string, string | number>): string
   );
 }
 
-/**
- * 翻译后端命令返回的错误
+/** 翻译后端命令返回的错误
  *
  * 后端 `Err(...)` 返回的是 i18n 键（`err.*`）；`t()` 对不认识的键原样返回，
  * 所以网络 / 第三方返回的普通错误串传进来也不会有副作用。
@@ -78,9 +72,7 @@ export function t(key: string, params?: Record<string, string | number>): string
  *
  * - `e`: 后端返回的错误，通常是 i18n 键，可带 `|细节`
  *
- * # 返回值
- *
- * 译文；不是已知键时原样返回
+ * # 返回值 译文；不是已知键时原样返回
  */
 export function tErr(e: unknown): string {
   const text = String(e);
@@ -92,28 +84,22 @@ export function tErr(e: unknown): string {
   return `${t(key)} ${t("common.detailSep")} ${detail}`;
 }
 
-/**
- * 按当前语言简化下载量这类大数字，见 `formatCountIn`
+/** 按当前语言简化下载量这类大数字，见 `formatCountIn`
  *
  * 与 `t()` 同一处导入：界面里凡是显示下载量的地方都该用它，
  * 各处自己拼"万 / K"迟早会拼出两套口径。
  *
  * - `n`: 原始数字
  *
- * # 返回值
- *
- * 形如 `1万+` / `10K+`
+ * # 返回值 形如 `1万+` / `10K+`
  */
 export function formatCount(n: number): string {
   return formatCountIn(n, locale.value);
 }
 
-/**
- * 取本模块的国际化入口
+/** 取本模块的国际化入口
  *
- * # 返回值
- *
- * `t` / `tErr` 两个翻译函数、`formatCount` 大数字简化，
+ * # 返回值 `t` / `tErr` 两个翻译函数、`formatCount` 大数字简化，
  * `locale` 是当前语言的 ref，`setLocale` 用来切换语言
  */
 export function useI18n() {

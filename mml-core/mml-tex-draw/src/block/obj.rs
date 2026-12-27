@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 一组共用同一张贴图的 2D 面
 ///
-/// 顶面和底面用同一张图很常见（石头、原木的年轮面），这时它们合成一组，
-/// 界面上只给一个选项，而不是两个一模一样的。
+/// 顶面和底面用同一张图很常见（石头、原木的年轮面），这时合成一组，界面只给一个选项。
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct BlockFace2d {

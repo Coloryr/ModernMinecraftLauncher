@@ -59,6 +59,12 @@ pub async fn window_open_window(
     instance: Option<String>,
     query: Option<String>,
 ) -> Result<(), String> {
+    // 兼容模式不提供按实例同步 / 发布的能力：云同步、在线实例与服务器包三个窗口一律拦掉
+    if mml_game::launcher_path::legacy_game_root().is_some()
+        && matches!(kind.as_str(), "cloud" | "server_instance" | "server_pack")
+    {
+        return Err(crate::err_keys::COMPAT_OFF.to_string());
+    }
     kind_parse_check(&kind, &instance)?;
     // 新窗口的目标参数只能靠 URL 送达：前端组装好了就用它，里面带 uuid / 项目参数；
     // 没给就退回按 kind 拼 URL：窗口族、导出、服务器包与生成服务器实例可带 uuid

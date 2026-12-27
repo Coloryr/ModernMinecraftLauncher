@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // 输出动作选择器：点开是键盘 + 鼠标的简易图，支持按顺序组合（LeftAlt+E）
 //
-// 选中规则与后端一致：修饰键按 Control → Shift → Alt 的顺序排在前面，主键放最后，
-// 存成加号连接的字符串；后端按下按这个顺序发、松开按反序发。
-// 键盘键可以直接按物理键盘选中，按住修饰键再按主键就是组合；鼠标与滚轮只能点选。
+// 选中规则与后端一致：修饰键按 Control → Shift → Alt 的顺序排在前面，主键放最后，存成加号连接的字符串；
+// 后端按下按这个顺序发、松开按反序发。键盘键可直接按物理键盘选中，鼠标与滚轮只能点选。
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../components/ui/BaseModal.vue";

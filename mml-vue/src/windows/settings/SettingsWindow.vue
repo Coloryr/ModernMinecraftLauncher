@@ -2,8 +2,7 @@
 // 启动器设置窗口：左侧标签导航 + 右侧内容区
 // 标签：界面 / Java / 网络与下载 / 游戏启动 / 手柄 / 皮肤与头像 / 客户端设置 / 本地文件 / 实验性功能
 //
-// 这里只做编排：状态与保存逻辑全在 composables/（每个标签一份），
-// 排版在 parts/tabs/，每个标签一个组件；窗口级样式在 settings.css，非 scoped、子组件共用。
+// 这里只做编排：状态与保存逻辑全在 composables/（每个标签一份），排版在 parts/tabs/，窗口级样式在 settings.css。
 // 本文件负责：标签切换（记忆上次所在页）、Esc 关窗、分组级「恢复默认」的派发与高亮。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -132,9 +131,8 @@ const LOCKED_GROUPS = [
 /**
  * 搜索跳转时额外按锁定处理的组
  *
- * `window` 组里只有材质 / 不透明度被 `v-if="!locked"` 藏掉，`launchCheck` 组里只有
- * 自动进入存档那两条；整组不在 LOCKED_GROUPS 里，搜索命中时必须先解锁，
- * 否则会跳到一个控件已被藏掉的分组。
+ * `window` 组里只有材质 / 不透明度被 `v-if="!locked"` 藏掉，`launchCheck` 组里只有自动进入存档那两条；
+ * 整组不在 LOCKED_GROUPS 里，搜索命中时必须先解锁，否则会跳到控件已被藏掉的分组。
  */
 const SEARCH_LOCKED_GROUPS = [...LOCKED_GROUPS, "window", "launchCheck"];
 
@@ -267,8 +265,7 @@ const canResetPage = computed(() => pageGroups.value.some((id) => RESETTABLE_GRO
 /**
  * 恢复本页默认
  *
- * 只在内容区右上角保留这一个重置入口：分组级按钮撤掉了，原来皮肤页会同时出现"整页"与
- * "分组"两个重置按钮，分不清该点哪个。范围＝本页包含的分组，其它页不受影响。
+ * 只在内容区右上角保留这一个重置入口：范围是本页包含的分组，其它页不受影响。
  */
 const confirmResetPage = ref(false);
 

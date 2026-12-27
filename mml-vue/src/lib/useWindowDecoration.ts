@@ -10,14 +10,11 @@ import { isTauri } from "./util";
 import { detectOs } from "./titlebar";
 import { pluginDecorated, registerSnapTarget, waitForSnapTarget } from "./decoration";
 
-/**
- * 给当前窗口接上插件装饰
+/** 给当前窗口接上插件装饰
  *
  * - `rootEl`: 该窗口的根元素，贴靠热区在它范围内查找最大化按钮
  *
- * # 返回值
- *
- * - `decorated`: 装饰是否已由插件接管
+ * # 返回值 - `decorated`: 装饰是否已由插件接管
  */
 export function useWindowDecoration(rootEl: Ref<HTMLElement | null>) {
   const decorated = ref(false);

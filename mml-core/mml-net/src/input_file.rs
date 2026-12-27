@@ -41,19 +41,14 @@ pub enum InputFile {
 
 impl InputFile {
     /// 将输入文件内容保存到指定路径
-    ///
     /// - `path`: 目标文件路径
-    ///
     /// # 行为
-    ///
     /// - `Path` → 异步文件复制
     /// - `Url` → HTTP 流式下载
     /// - `Data` → 直接写入字节
     /// - `Stream` → 同步流写入
     /// - `StreamAsync` → 异步流写入
-    ///
     /// # 返回值
-    ///
     /// 保存成功返回 `Ok(())`，源缺失、下载失败或写盘失败返回相应错误
     pub async fn save_file<P: AsRef<Path>>(self, path: P) -> CoreResult<()> {
         match self {

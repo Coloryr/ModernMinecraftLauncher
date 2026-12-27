@@ -95,13 +95,16 @@ impl InstanceSettingObj {
             }
         }
 
-        self.dir = path_helper::replace_path_name(&self.name);
+        // 兼容模式跟 HMCL 一致：实例就是 `.minecraft/versions/<版本号>`，目录名取版本号，
+        // 名字只作显示；普通模式仍按名字派生目录名
+        let compat = crate::launcher_path::legacy_game_root();
+        self.dir = match &compat {
+            Some(_) => path_helper::replace_path_name(&self.version),
+            None => path_helper::replace_path_name(&self.name),
+        };
 
-        // 兼容模式：新实例的游戏目录落在 .minecraft/versions/<dir>，与 PCL / HMCL 共用
-        // 同一份游戏文件；MML 的 game.json、备份等元数据仍在实例目录
-        if self.game_dir.is_none()
-            && let Some(root) = crate::launcher_path::legacy_game_root()
-        {
+        if let Some(root) = &compat {
+            // 游戏数据就在这个版本目录里，和 PCL / HMCL 共用同一份
             self.game_dir = Some(
                 root.join(names::VERSION_DIR)
                     .join(&self.dir)
@@ -112,7 +115,15 @@ impl InstanceSettingObj {
 
         let dir = self.get_base_path();
         if dir.exists() {
-            path_helper::move_to_trash(&dir)?
+            // 兼容模式下这个目录很可能是别的启动器装好的版本：不能删，已登记过实例就报错，
+            // 没有登记则就地接管
+            if compat.is_some() {
+                if dir.join(names::GAME_FILE).is_file() {
+                    return Err(ErrorType::InstanceNameExists(self.name.clone()));
+                }
+            } else {
+                path_helper::move_to_trash(&dir)?
+            }
         }
 
         path_helper::create_dir_all(dir)?;

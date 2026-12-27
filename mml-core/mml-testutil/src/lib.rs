@@ -1,24 +1,19 @@
 //! 测试专用工具：把临时目录统一放到仓库的 `target/temp` 下
 //!
-//! **为什么不用 `std::env::temp_dir()`**，即系统 `%TEMP%` / `/tmp`：
-//! - 项目约定就是"临时文件放 `target/temp`"，见 AGENTS.md §6，不放系统盘 ——
-//!   系统临时目录会被清理，测试留下的样本下次就找不到了；
-//! - 测试产物散在 `%TEMP%` 里，一个用例一个随机名，排查时根本找不到；
-//! - `target/` 已在 `.gitignore` 里，放这儿天然不会被误提交。
+//! 不用 `std::env::temp_dir()`，即系统 `%TEMP%` / `/tmp`：项目约定临时文件放 `target/temp`，
+//! 见 AGENTS.md §6；系统临时目录会被清理，散在那儿的测试样本排查时找不到，而 `target/`
+//! 已在 `.gitignore` 里。
 //!
-//! **为什么单开一个 crate**：本仓没有"所有 crate 都依赖"的那个内核 crate
-//! `mml-log` / `mml-names` / `mml-nbt` / `mml-skin*` 都不依赖 `mml-base`，
-//! 而"仓库根在哪"这件事必须只有一份实现 —— 各处自己拼 `CARGO_MANIFEST_DIR/../..`
-//! 迟早写歪，且改目录结构时要满仓找。所以用一个零依赖的小 crate，各 crate 按
-//! `[dev-dependencies]` 引入，只进测试，不进正式产物。
+//! 单开一个 crate 是因为「仓库根在哪」必须只有一份实现：各处自己拼 `CARGO_MANIFEST_DIR/../..`
+//! 迟早写歪。零依赖小 crate，各 crate 按 `[dev-dependencies]` 引入，只进测试。
 
 use std::path::{Path, PathBuf};
 
 /// 仓库根目录
 ///
-/// 编译期算好：本 crate 固定在 `<仓库根>/mml-core/mml-testutil`，
-/// 所以往上两级就是仓库根。用 [`Path::parent`] 而不是拼 `"../.."` ——
-/// 这样得到的路径**不含 `..`**，写进日志、做前缀比较、喂给 `mml_base::init` 都干净。
+/// 编译期算好：本 crate 固定在 `<仓库根>/mml-core/mml-testutil`，往上两级就是仓库根。
+/// 用 [`Path::parent`] 而不是拼 `"../.."`，得到的路径**不含 `..`**，写进日志、做前缀比较、
+/// 喂给 `mml_base::init` 都干净。
 fn repo_root() -> PathBuf {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     manifest

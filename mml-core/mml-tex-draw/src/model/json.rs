@@ -168,9 +168,9 @@ pub(crate) struct Resolved {
     pub(crate) generated: bool,
 }
 
-/// 沿 parent 链向上收集：textures 逐层合并，子优先；elements 取第一个带定义的祖先；
-/// display.gui 与 gui_light 取离当前模型最近的祖先。findTop 必须走完整条链：
-/// block/block 的 gui 旋转在 cube 找到 elements 之后仍在更上层
+/// 沿 parent 链向上收集：textures 逐层合并、子优先；elements 取第一个带定义的祖先；
+/// display.gui 与 gui_light 取最近的祖先。findTop 必须走完整条链：block/block 的 gui
+/// 旋转在 cube 找到 elements 之后仍在更上层
 ///
 /// - `archive`: 客户端 jar 归档
 /// - `rel`: 模型文件相对路径，如 `block/stone.json`

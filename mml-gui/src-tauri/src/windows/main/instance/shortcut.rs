@@ -34,9 +34,8 @@ pub fn main_create_shortcut(uuid: String) -> Result<String, String> {
 
 /// 取快捷方式要用的图标：把实例图标转成 `.ico` 放在旁边
 ///
-/// `.lnk` 的 `SetIconLocation` 只认 PE / `.ico`，PNG 指过去只会得到一个空白图标，
-/// 所以这里就地把实例图标转成单条 256×256 的 ICO（PNG 内嵌，Vista 起支持）。
-/// 已经是 `.ico`、或者转好的那份比原图新，就直接复用。
+/// `.lnk` 的 `SetIconLocation` 只认 PE / `.ico`，PNG 指过去只会得到空白图标，所以这里就地
+/// 转成单条 256×256 的 ICO（PNG 内嵌，Vista 起支持）；已是 `.ico` 或比原图新就直接复用。
 ///
 /// - `source`: 实例图标文件，通常是 `icon.png`
 ///

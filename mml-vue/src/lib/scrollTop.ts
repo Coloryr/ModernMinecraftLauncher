@@ -2,14 +2,11 @@
 
 import { animations } from "./appearance";
 
-/**
- * 找最近的纵向滚动容器
+/** 找最近的纵向滚动容器
  *
  * - `el`: 起点元素
  *
- * # 返回值
- *
- * 第一个 `overflow-y` 为 auto / scroll 的祖先；找不到返回 `null`
+ * # 返回值 第一个 `overflow-y` 为 auto / scroll 的祖先；找不到返回 `null`
  */
 function scrollParent(el: HTMLElement): HTMLElement | null {
   let node = el.parentElement;
@@ -21,8 +18,7 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/**
- * 把元素滚到它所在滚动容器的**内容区**顶部
+/** 把元素滚到它所在滚动容器的**内容区**顶部
  *
  * 翻页后「回到列表开头」用。别直接 `scrollIntoView({ block: "start" })`：它对齐的是
  * 滚动容器边框内侧，会把窗口正文的上内边距（22px）一起滚出去 —— 明明已经在顶部，
@@ -45,8 +41,7 @@ export function scrollToContentTop(el: HTMLElement | null) {
 /** 每个滚动容器当前的滚动动画序号；新的动画一开始，旧的立刻停手 */
 const scrollSeq = new WeakMap<HTMLElement, number>();
 
-/**
- * 平滑滚到某个元素，按它所在滚动容器的内容区顶部对齐
+/** 平滑滚到某个元素，按它所在滚动容器的内容区顶部对齐
  *
  * 每帧自己算位置，不用 `scrollIntoView({ behavior: "smooth" })`：WebView 里那条
  * 平滑滚动不一定生效（实测会直接跳过去），而且它不认本应用的"界面动画"开关。

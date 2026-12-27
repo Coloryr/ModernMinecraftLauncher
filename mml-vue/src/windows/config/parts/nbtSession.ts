@@ -45,8 +45,7 @@ const MAX_SESSIONS = 8;
 /** 会话表，键见 [`sessionKey`]；Map 的顺序就是打开顺序 */
 const sessions = new Map<string, NbtSession>();
 
-/**
- * 会话的键：同一个文件在不同实例 / 来源下是两份，区域文件里不同区块也各算一份
+/** 会话的键：同一个文件在不同实例 / 来源下是两份，区域文件里不同区块也各算一份
  *
  * 后端那份会话按「绝对路径 # 表项下标」存（见 windows/nbt_session.rs），这里必须同口径 ——
  * 少一段，一个区块的会话就会被另一个区块拿去用。
@@ -54,9 +53,7 @@ const sessions = new Map<string, NbtSession>();
  * - `uuid` / `source` / `file`: 三段定位
  * - `chunk`: 区域文件的区块表项下标；普通 NBT 文件传 null 或不传
  *
- * # 返回值
- *
- * 该文件的会话键
+ * # 返回值 该文件的会话键
  */
 export function sessionKey(
   uuid: string,
@@ -90,15 +87,12 @@ function blankSession(
   };
 }
 
-/**
- * 取某个文件的会话，没有就现建一份
+/** 取某个文件的会话，没有就现建一份
  *
  * - `uuid` / `source` / `file`: 与 [`sessionKey`] 的三段一致
  * - `chunk`: 区域文件的区块表项下标；普通 NBT 文件传 null 或不传
  *
- * # 返回值
- *
- * 该文件的会话；同一个文件多次调用给的是同一个对象，所以改动天然留在会话里
+ * # 返回值 该文件的会话；同一个文件多次调用给的是同一个对象，所以改动天然留在会话里
  */
 export function openSession(
   uuid: string,
@@ -116,36 +110,27 @@ export function openSession(
   return session;
 }
 
-/**
- * 取出有未保存改动的会话
+/** 取出有未保存改动的会话
  *
- * # 返回值
- *
- * 当前所有 `dirty` 的会话数组
+ * # 返回值 当前所有 `dirty` 的会话数组
  */
 export function dirtySessions(): NbtSession[] {
   return [...sessions.values()].filter((session) => session.dirty);
 }
 
-/**
- * 有没有会话正在保存
+/** 有没有会话正在保存
  *
- * # 返回值
- *
- * 存在 `saving` 会话时为 `true`
+ * # 返回值 存在 `saving` 会话时为 `true`
  */
 export function hasSavingSessions(): boolean {
   return [...sessions.values()].some((session) => session.saving);
 }
 
-/**
- * 把会话里待保存的改动写盘，并在没有新改动时刷新工作树与 SHA1
+/** 把会话里待保存的改动写盘，并在没有新改动时刷新工作树与 SHA1
  *
  * - `session`: 要保存的会话
  *
- * # 返回值
- *
- * 保存成功为 `true`；正在保存或没有待保存改动时直接返回 `false`；写入失败会 reject
+ * # 返回值 保存成功为 `true`；正在保存或没有待保存改动时直接返回 `false`；写入失败会 reject
  */
 export async function saveSession(session: NbtSession): Promise<boolean> {
   if (session.saving || !session.ops.length) return false;
@@ -189,24 +174,20 @@ function trimSessions() {
   }
 }
 
-/**
- * 清掉没有未保存改动的会话，连后端的文件句柄一起关
+/** 清掉没有未保存改动的会话，连后端的文件句柄一起关
  *
  * 刷新（重列文件）与换来源 / 换实例时调用：这些时候盘上那一份可能已经不是缓存里的样子，
  * 再打开应当重新读。**要等关完再往下走** —— 关是异步的，抢在它前面打开同一个文件的话，
  * 后到的关闭会把刚建好的会话又摘掉。
  *
- * # 返回值
- *
- * 全部关完（或关失败）后 resolve
+ * # 返回值 全部关完（或关失败）后 resolve
  */
 export async function clearCleanSessions() {
   const clean = [...sessions].filter(([, session]) => !session.dirty && !session.saving);
   await Promise.all(clean.map(([key, session]) => dropSession(key, session)));
 }
 
-/**
- * 关掉全部会话：配置窗口没了，打开过的文件都该放手
+/** 关掉全部会话：配置窗口没了，打开过的文件都该放手
  *
  * 有未保存改动的也一并关 —— 窗口都走了，那份树留着也没人能用。改动因此会丢，
  * 与"关窗口前没点保存"是同一回事。

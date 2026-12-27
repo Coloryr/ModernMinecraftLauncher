@@ -31,8 +31,7 @@ pub fn add_resource_source_type() -> Result<Vec<String>, String> {
 ///
 /// # 返回值
 ///
-/// 分类名到显示名的映射；CurseForge 的数据包走固定 categoryId、不支持再按分类过滤，
-/// 这里返回空表；类型非法或源不受支持时返回 `Err`
+/// 分类名到显示名的映射；CurseForge 的数据包走固定 categoryId、不支持再按分类过滤，这里返回空表；类型非法或源不受支持时返回 `Err`
 #[gui_macros::ipc_group("add_resource")]
 #[gui_macros::command]
 pub async fn add_resource_categories(

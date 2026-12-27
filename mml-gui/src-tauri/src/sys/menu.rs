@@ -1,12 +1,11 @@
 //! 应用菜单（macOS）
 //!
 //! macOS 的菜单栏是**应用级**的：`WebviewWindow::set_menu` 在 macOS 上不生效，全应用只有一份。
-//! 所以这里关掉 Tauri 的默认菜单（见 lib.rs 的 `enable_macos_default_menu`），改成
-//! **焦点窗口变化时按窗口类型重建一份**。主窗口按功能分组（实例 / 账户 / 收藏 / 设置 / 统计），
-//! 其余窗口只有应用菜单。Windows / Linux 不设原生菜单，窗口操作都在各自标题栏上，
-//! [`sync`] 与 [`on_event`] 直接返回。
+//! 所以关掉 Tauri 的默认菜单（见 lib.rs 的 `enable_macos_default_menu`），改成
+//! **焦点窗口变化时按窗口类型重建一份**：主窗口按功能分组，其余窗口只有应用菜单。
+//! Windows / Linux 不设原生菜单，[`sync`] 与 [`on_event`] 直接返回。
 //!
-//! 点击菜单项时把动作 id 发给当前窗口，见 `windows_manager::emit_menu_action`；前端按 id 分发。
+//! 点击菜单项时把动作 id 发给当前窗口，见 `windows_manager::emit_menu_action`。
 
 use std::sync::Mutex;
 
@@ -219,7 +218,7 @@ fn action_menu(
 /// 建编辑菜单
 ///
 /// macOS 文本框的复制 / 粘贴 / 撤销快捷键由菜单项转发，没有这一栏 Cmd+C 不响应；
-/// 条目全部是系统预定义项，点中由系统处理，不走我们的动作事件。
+/// 条目全部是系统预定义项，点中由系统处理。
 ///
 /// - `app`: 应用句柄，菜单项挂在它上面
 /// - `lang`: 界面语言

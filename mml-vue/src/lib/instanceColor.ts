@@ -13,14 +13,11 @@ const PALETTE: readonly (readonly [string, string])[] = [
   ["#06b6d4", "#6366f1"],
 ];
 
-/**
- * uuid → 色组下标
+/** uuid → 色组下标
  *
  * - `uuid`: 实例标识
  *
- * # 返回值
- *
- * 0 到 `PALETTE.length - 1` 之间的稳定下标
+ * # 返回值 0 到 `PALETTE.length - 1` 之间的稳定下标
  */
 function indexOf(uuid: string): number {
   let h = 0;
@@ -28,28 +25,22 @@ function indexOf(uuid: string): number {
   return h % PALETTE.length;
 }
 
-/**
- * 实例图标的兜底渐变
+/** 实例图标的兜底渐变
  *
  * - `uuid`: 实例标识
  *
- * # 返回值
- *
- * 可直接给 `background` 的 linear-gradient 值
+ * # 返回值 可直接给 `background` 的 linear-gradient 值
  */
 export function instanceGradient(uuid: string): string {
   const [a, b] = PALETTE[indexOf(uuid)];
   return `linear-gradient(135deg, ${a}, ${b})`;
 }
 
-/**
- * 实例的纯色（图表色块用）
+/** 实例的纯色（图表色块用）
  *
  * - `uuid`: 实例标识
  *
- * # 返回值
- *
- * 十六进制颜色，与同实例图标的渐变起点同色
+ * # 返回值 十六进制颜色，与同实例图标的渐变起点同色
  */
 export function instanceColor(uuid: string): string {
   return PALETTE[indexOf(uuid)][0];

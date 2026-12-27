@@ -26,14 +26,11 @@ pub struct InstanceLangObj {
 
 /// 获取实例的游戏内语言列表，从资源索引里查 `minecraft/lang/*.json`
 ///
-/// 1.7.10 及更早的语言文件是 `minecraft/lang/*.lang`（代码大写，如 `zh_CN`），
-/// 1.13 起才改成 `*.json`（代码小写）；两种都收，代码原样保留 —— 写进 `options.txt`
-/// 的 `lang:` 必须和游戏认的那个完全一致。
+/// 1.7.10 及更早是 `*.lang`（代码大写如 `zh_CN`），1.13 起是 `*.json`（小写）；
+/// 两种都收，代码原样保留 —— 写进 `options.txt` 的 `lang:` 必须和游戏认的完全一致。
 ///
-/// 每项的显示名就写在该语言文件里，即 `language.name`，如 zh_CN 对应“简体中文”，
-/// 与游戏内语言菜单同一份数据；资源没下全或文件里没有这个键时回落为语言代码本身。
-///
-/// 资源索引未下载或版本数据缺失时返回空列表，由前端回退默认语言，即中文与英文。
+/// 显示名取自语言文件的 `language.name`，读不到时回落为语言代码；资源索引未下载或
+/// 版本数据缺失时返回空列表，由前端回退默认语言。
 ///
 /// - `uuid`: 实例 UUID
 ///
@@ -127,9 +124,8 @@ pub fn game_lang_code(version: &str, want: &str) -> Option<String> {
 
 /// 已解析出的语言显示名缓存，键为语言代码
 ///
-/// 打开一次实例设置要把上百个语言文件的 `language.name` 读出来，单个 500KB 上下，
-/// 而这份名单在所有实例之间是共用的，读到的名字缓存起来，之后再开就直接命中。
-/// **只缓存真读到名字的项**：回落成代码的不进缓存，等资源下全了还能再补上。
+/// 上百个语言文件各 500KB 上下，且名单跨实例共用，读到就缓存。
+/// **只缓存真读到名字的项**：回落成代码的不进缓存，等资源下全了还能补上。
 static LANG_NAMES: LazyLock<RwLock<HashMap<String, String>>> =
     LazyLock::new(|| RwLock::new(HashMap::new()));
 
@@ -147,10 +143,8 @@ fn read_lang_name(hash: &str, code: &str, legacy: bool) -> Option<String> {
         return Some(name.clone());
     }
 
-    // 两个来源按可靠性排序：一是游戏资源对象 `assets/…/objects/<sha1>`，与游戏内语言菜单
-    // 同一来源，资源下全时最权威；二是本地语言文件缓存 `langs/<code>.json`，
-    // mml-tex-draw 从客户端 jar 提取或按资源索引下载，方块与物品名单也用它。
-    // **玩家还没启动过游戏时资源对象是空的**，就得靠后者，否则下拉里只会看到一堆 zh_cn 这样的代码。
+    // 先查游戏资源对象 `assets/…/objects/<sha1>`，再查本地缓存 `langs/<code>.json`：
+    // **玩家还没启动过游戏时资源对象是空的**，只能靠后者，否则下拉里只剩一堆 zh_cn 代码
     let name = read_object_lang_name(hash, legacy).or_else(|| read_cached_lang_name(code))?;
     LANG_NAMES
         .write()

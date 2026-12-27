@@ -50,8 +50,7 @@ const { track } = useUnlisteners();
 /**
  * 实例重名确认：安装流程在后台暂停等这条答复
  *
- * 后端会把发起安装的窗口提到前台，弹窗在这里渲染；点关闭按拒绝处理，
- * 避免安装 future 一直挂着。
+ * 后端会把发起安装的窗口提到前台，弹窗在这里渲染；点关闭按拒绝处理，避免安装 future 一直挂着。
  */
 const nameConflict = ref<{ id: number; kind: string; name: string } | null>(null);
 

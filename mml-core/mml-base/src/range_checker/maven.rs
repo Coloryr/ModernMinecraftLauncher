@@ -11,11 +11,8 @@ use super::*;
 ///   把允许的版本逐个列了出来，同样按并集处理
 ///
 /// 解析失败返回 `Err`，调用方按"不限版本"处理。
-///
 /// - `s`: Maven 版本范围串，前后空白会被去掉
-///
 /// # 返回值
-///
 /// 解析后的范围；空串返回 [`VersionRange::Any`]，格式错误返回 `ErrorType::InvalidOperation`
 pub fn parse_maven_version_range(s: &str) -> CoreResult<VersionRange> {
     let s = s.trim();

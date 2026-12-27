@@ -59,6 +59,7 @@ pub mod sys {
     pub mod start_arg;
     pub mod tray;
 }
+pub mod update;
 pub mod windows;
 pub mod windows_manager;
 

@@ -231,8 +231,7 @@ export function useSettingsGamepad() {
   /**
    * 把内置默认键位套到当前编辑内容
    *
-   * 只替换键位与摇杆：生效状态、选中的手柄与外观保持原样；结果仍是未保存状态，
-   * 用户点保存后才落盘，反悔可以直接切走配置。
+   * 只替换键位与摇杆：生效状态、选中的手柄与外观保持原样；结果仍是未保存状态，用户点保存后才落盘。
    */
   async function doReset() {
     if (!config.value || resetBusy.value) return;
@@ -296,8 +295,7 @@ export function useSettingsGamepad() {
   /**
    * 把输入框可能留下的空串归一成数字
    *
-   * `<input type="number">` 清空时 `v-model.number` 给的是空串，先由 `validate` 拒绝；
-   * 归一放在校验之后，只处理校验通过的数值。
+   * `<input type="number">` 清空时 `v-model.number` 给的是空串，先由 `validate` 拒绝；归一放在校验之后。
    */
   function normalize(data: GamepadConfigDto) {
     data.mouse.cursorSpeed = Number(data.mouse.cursorSpeed);

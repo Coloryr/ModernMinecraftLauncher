@@ -76,11 +76,8 @@ static UUIDS: LazyLock<Vec<Uuid>> = LazyLock::new(|| {
 });
 
 /// 检查是否是内置配置文件的保留 UUID
-///
 /// - `uuid`: 需要检查的 uuid
-///
 /// # 返回值
-///
 /// 命中任一内置保留 UUID 时为 `true`
 pub fn check_uuid(uuid: Uuid) -> bool {
     for item in UUIDS.iter() {
@@ -93,12 +90,9 @@ pub fn check_uuid(uuid: Uuid) -> bool {
 }
 
 /// 由两个 UUID 派生出混合 UUID
-///
 /// - `uuid1`: 第一个 UUID，作为 UUIDv5 的命名空间
 /// - `uuid2`: 第二个 UUID，作为 UUIDv5 的名称数据
-///
 /// # 返回值
-///
 /// 派生出的 UUIDv5，同参数结果确定，参数顺序会影响结果
 pub fn mix_uuid(uuid1: Uuid, uuid2: Uuid) -> Uuid {
     Uuid::new_v5(&uuid1, uuid2.as_bytes())

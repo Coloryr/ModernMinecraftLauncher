@@ -25,6 +25,8 @@ const props = defineProps<{
   versions: VersionInfoDto[];
   /** 实例锁定生效：隐藏版本 / 加载器与整合包设置，只留游戏内语言、渲染器、日志编码与自动打开日志窗口 */
   locked?: boolean;
+  /** .minecraft 兼容模式：版本与加载器由外部版本目录决定、改不得，只用一行只读文本展示 */
+  compatMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -38,6 +40,18 @@ const emit = defineEmits<{
 function change(patch: Partial<InstanceInfoDto>) {
   emit("update", patch);
 }
+
+/** 兼容模式下版本与加载器合成一行展示：`1.20.1 · Forge 47.2.0` */
+const compatVersionText = computed(() => {
+  const parts = [props.instance.version];
+  if (props.instance.loader && props.instance.loader !== "normal") {
+    const loader = [loaderLabel(props.instance.loader), props.instance.loaderVersion]
+      .filter(Boolean)
+      .join(" ");
+    parts.push(loader);
+  }
+  return parts.filter(Boolean).join(" · ");
+});
 
 /**
  * 是不是整合包实例：整合包类型选了具体平台，"" / "none" 表示不是
@@ -592,7 +606,13 @@ function onPlatformChange(value: string) {
     <!-- 版本与加载器：实例锁定时整块隐藏，避免玩家改掉整合包作者选定的版本；
          整合包实例同样整块隐藏 —— 版本 / 加载器 / 加载器版本都由整合包 manifest
          决定，这里给了也没法改对 —— 版本类型跟着一起隐，它只服务于那个版本下拉 -->
-    <template v-if="!locked && !isModpack">
+    <!-- 兼容模式：版本与加载器由外部 .minecraft 的版本目录决定，只读展示 -->
+    <template v-if="compatMode && !locked">
+      <span class="meta-label">{{ t("meta.version") }}</span>
+      <p class="meta-readonly">{{ compatVersionText }}</p>
+    </template>
+
+    <template v-else-if="!locked && !isModpack">
       <!-- 版本类型 + 版本 -->
       <span class="meta-label">{{ t("meta.versionType") }}</span>
       <select class="field-select" :value="typeFilter" :disabled="verLoading || loadersLoading || lvLoading"
@@ -697,8 +717,8 @@ function onPlatformChange(value: string) {
       <span>{{ t("meta.logWindowAutoOpen") }}</span>
     </label>
 
-    <!-- 整合包类型：同样是整合包作者的设定，锁定时整块隐藏 -->
-    <template v-if="!locked">
+    <!-- 整合包类型：同样是整合包作者的设定，锁定时整块隐藏；兼容模式不认这套，也隐藏 -->
+    <template v-if="!locked && !compatMode">
       <!-- 整合包类型：最底部，不占整行；ID 平台填项目 / 文件 ID，在线平台填网址 -->
       <span class="meta-label">{{ t("meta.modpack") }}</span>
       <!-- 查更新期间整块锁住：类型、网址都不能改，按钮转圈表示正在检测 -->
@@ -815,6 +835,20 @@ function onPlatformChange(value: string) {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px 16px;
+}
+
+/* 兼容模式的只读版本 / 加载器：与输入框同高同底，一眼看出这一项不让改 */
+.meta-readonly {
+  margin: 0;
+  padding: 6px 8px;
+  min-height: var(--ctl-h);
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--ctl-radius);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: var(--ctl-font);
 }
 
 .meta-label {

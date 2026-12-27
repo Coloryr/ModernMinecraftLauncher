@@ -273,15 +273,12 @@ const stateLabel: Record<SaveState, string> = {
   synced: "cloud.stateSynced",
 };
 
-/**
- * 判断一行存档的同步状态
+/** 判断一行存档的同步状态
  *
  * - `local`: 本地副本，没有云端副本时为空
  * - `remote`: 云端副本，没有云端副本时为空
  *
- * # 返回值
- *
- * 见 `SaveState`。两边都有时比「最后游玩时间」与云端更新时间：云端那份生成之后本地又玩过，
+ * # 返回值 见 `SaveState`。两边都有时比「最后游玩时间」与云端更新时间：云端那份生成之后本地又玩过，
  * 就是本地有更新。云端在别处变新的情况要等云端版本号落进本地存档身份才分得出来。
  */
 function stateOf(local?: SaveItemDto, remote?: CloudWorldDto): SaveState {
@@ -551,8 +548,7 @@ const syncModeOptions = computed(() => [
   { value: "bundle", label: t("cloud.syncModeBundle") },
 ]);
 
-/**
- * 写回上传方式
+/** 写回上传方式
  *
  * - `next`: true 整包上传，false 逐文件
  */
@@ -630,8 +626,7 @@ async function bindExisting() {
   });
 }
 
-/**
- * 记住待确认的操作
+/** 记住待确认的操作
  *
  * - `name`: 本地存档目录名
  * - `kind`: 操作类型
@@ -682,8 +677,7 @@ async function uploadBackup(name: string, local: boolean, remote = "") {
   });
 }
 
-/**
- * 没有可覆盖的一侧时直接传，不弹确认框
+/** 没有可覆盖的一侧时直接传，不弹确认框
  *
  * 本地没有这份存档就没东西会被删，云端没有就更谈不上覆盖云端。
  *

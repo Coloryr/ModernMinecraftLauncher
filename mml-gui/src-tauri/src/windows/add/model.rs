@@ -1,10 +1,7 @@
 //! 添加实例窗口的模型与进度回调：窗口模型、重名确认对话框、进度桥
 //!
-//! 从 `add/mod.rs` 拆出来的。这一层是"窗口运行态"：`AddWindowModel` 持有取消令牌与关闭保护，
-//! 另有重名确认与进度上报两个 `IAdd*Gui` 实现。
-//! 重名确认的应答通道是**进程级**的：添加实例与下载整合包两个窗口都可能发起，
-//! 而答复只带事件 id，不能绑在某个窗口的模型上，见 `CONFLICT_WAITERS`。
-//! `AddWindowModel` 与 `instance_gui` 按原路径再导出，窗口生命周期、下载整合包窗口在用。
+//! `AddWindowModel` 持有取消令牌与关闭保护；重名确认的应答通道是**进程级**的
+//! （答复只带事件 id），见 `CONFLICT_WAITERS`。
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -56,8 +53,7 @@ impl AddWindowModel {
 
     /// 记录当前安装任务的取消令牌
     ///
-    /// 覆盖旧令牌前**先取消它**：同窗口连着起两次安装时，旧任务的令牌会被悄悄换掉，
-    /// 之后 `add_cancel` 取到的只有新令牌 —— 旧任务就再也取消不掉，只能等它跑完。
+    /// 覆盖旧令牌前**先取消它**：同窗口连着起两次安装时，旧任务的令牌会被悄悄换掉，之后 `add_cancel` 取到的只有新令牌 —— 旧任务就再也取消不掉，只能等它跑完。
     ///
     /// - `token`: 新任务的取消令牌
     pub(crate) fn set_cancel(&self, token: CancellationToken) {
@@ -94,9 +90,8 @@ impl AddWindowModel {
 
 /// 取添加实例窗口模型
 ///
-/// 按 kind 取而不是按调用方窗口：单窗口模式下"添加实例"只是主窗口里的一页，
-/// 命令的调用方窗口是主窗口，按窗口取会拿到主窗口模型。
-/// 模型由页面挂载时的 `window_ensure_model` 建立、切走时 `window_drop_model` 释放。
+/// 按 kind 取而不是按调用方窗口：单窗口模式下“添加实例”只是主窗口里的一页，按窗口取会
+/// 拿到主窗口模型。模型由 `window_ensure_model` 建立、`window_drop_model` 释放。
 ///
 /// - `_window`: 调用方窗口，这里不参与取值，只为与其它取模型的函数保持同一签名
 ///
@@ -118,8 +113,7 @@ struct ConflictWaiter {
     tx: oneshot::Sender<bool>,
 }
 
-/// 进程级的重名确认应答表：添加实例与下载整合包两个窗口都可能发起，
-/// 答复只带事件 id，不能绑在某个窗口的模型上
+/// 进程级的重名确认应答表：添加实例与下载整合包两个窗口都可能发起，答复只带事件 id，不能绑在某个窗口的模型上
 static CONFLICT_WAITERS: LazyLock<Mutex<HashMap<u32, ConflictWaiter>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -287,8 +281,7 @@ impl PackProgressGui {
 
     /// 更新子进度快照；100ms 内只发一次
     ///
-    /// `force` 用于"这一批刚开始"（0 / 总数）：它紧跟在上一条子进度之后发，
-    /// 被节流吞掉的话界面要等到第一个文件解压完才知道有子进度
+    /// `force` 用于"这一批刚开始"（0 / 总数）：它紧跟在上一条子进度之后发，被节流吞掉的话界面要等到第一个文件解压完才知道有子进度
     ///
     /// - `force`: 无视节流立即发出
     /// - `f`: 就地改快照字段的闭包

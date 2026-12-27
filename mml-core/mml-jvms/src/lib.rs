@@ -1,23 +1,7 @@
 //! Java 运行时管理模块
 //!
-//! 本模块负责管理启动器中配置的 Java 运行时环境，即 JRE / JDK。
-//!
-//! # 核心功能
-//!
-//! - **自动扫描** — Windows 查系统注册表，Linux / macOS 查标准路径
-//! - **手动添加** — 用户可手动指定 Java 可执行文件路径
-//! - **版本匹配** — 根据 Minecraft 版本自动选择兼容的 Java 版本
-//! - **架构匹配** — 自动过滤与系统架构一致的 Java，即 x86_64 / aarch64
-//! - **变更通知** — 通过事件回调通知 UI 层 Java 列表已变更
-//!
-//! # 文件结构
-//!
-//! - `model`: Java 运行时信息类型
-//! - `state`: 全局状态与变更事件
-//! - `list`: 列表增删查与配置同步
-//! - `scan`: 系统 Java 扫描
-//! - `install`: 压缩包解压与目录注册
-//! - `java_helper`: 可执行文件探测
+//! 管理启动器配置的 JRE / JDK：自动扫描（Windows 查注册表，Linux / macOS 查标准路径）、
+//! 手动添加、按 Minecraft 版本与系统架构匹配、变更经事件回调通知 UI。
 
 pub(crate) use std::{
     collections::{HashMap, HashSet},

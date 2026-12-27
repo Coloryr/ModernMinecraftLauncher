@@ -477,8 +477,8 @@ const SYNC_INTERNAL: [&str; 5] = [
 ///
 /// # 返回值
 ///
-/// 勾选的相对路径；没选过时返回 `None`，界面据此默认全选。
-/// 新建实例上传身份文件也会写出清单，那份清单里没有勾选，同样按没选过处理
+/// 勾选的相对路径；没选过时返回 `None`，界面据此默认全选。新建实例上传身份文件时写出的
+/// 清单也没有勾选，同样按没选过处理。
 #[gui_macros::ipc_group("cloud")]
 #[gui_macros::command]
 pub fn resource_cloud_checked(uuid: String) -> Result<Option<Vec<String>>, String> {
@@ -580,7 +580,7 @@ pub async fn resource_cloud_upload_config(
     upload_config_inner(Some(app), uuid, config, paths).await
 }
 
-/// 上传进度的回报入口，没有窗口句柄时什么都不做（自动同步就是这种）
+/// 上传进度的回报入口，没有窗口句柄时什么都不做（自动同步）
 ///
 /// - `app`: 窗口句柄，空表示没有界面在等
 /// - `stage`: pack / upload / finish

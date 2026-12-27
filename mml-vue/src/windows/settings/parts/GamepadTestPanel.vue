@@ -2,8 +2,7 @@
 // 手柄面板：设备下拉 + 重新扫描 + 外观 + 实时状态图
 //
 // 复用内核采样快照，本身不发送输入，也不启动第二套设备线程。
-// 外观优先用后端按手柄认出来的那份，认不出才回落到配置里手动选的那个；
-// A / B 交换始终按配置来，由调用方传下来、改完再 emit 回去。
+// 外观优先用后端按手柄认出来的那份，认不出才回落到配置里手动选的那个；A / B 交换始终按配置来。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   commands,
@@ -76,8 +75,7 @@ function layoutName(value: GamepadLayoutDto): string {
 /**
  * 下拉项的文字
  *
- * 系统名后面带上认出来的外观：名字是 Windows 给的通用名（HID-compliant game controller）
- * 时，用户也能一眼看出有没有被认成 Xbox / PlayStation。
+ * 系统名后面带上认出来的外观：名字是 Windows 给的通用名时，用户也能一眼看出有没有被认成 Xbox / PlayStation。
  *
  * - `item`: 手柄
  */

@@ -2,9 +2,7 @@
 //!
 //! 兼容目标是把一个现有 `.minecraft` 直接当作游戏管理文件夹：PCL / HMCL 的
 //! `versions/<id>/` 对应 M²L 的实例，版本隔离时游戏数据在版本目录里，否则在
-//! `.minecraft` 根目录。第一阶段先把「找目录、认版本、找游戏数据」从 GUI 层收到
-//! 内核层：只读检查目录布局，不修改文件，也不负责实例配置写入与启动。
-//! 后续直接接管外部 `.minecraft` 时，由这里的版本与游戏数据映射给 mml-game 提供路径。
+//! `.minecraft` 根目录。这里只读检查目录布局，不修改文件，也不负责实例配置写入与启动。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,8 +16,7 @@ use uuid::Uuid;
 
 /// 不搬、也不当作游戏数据的 `.minecraft` 顶层条目。
 ///
-/// 前几条是官方启动器的版本清单与运行产物，M²L 会自行补齐；
-/// 后几条是 HMCL / PCL 的启动器私有文件，不属于游戏数据。
+/// 官方启动器的版本清单与运行产物由 M²L 自行补齐；HMCL / PCL 的私有文件不算游戏数据。
 pub const SKIP_ENTRIES: &[&str] = &[
     "versions",
     "libraries",
@@ -37,6 +34,20 @@ pub const SKIP_ENTRIES: &[&str] = &[
     "PCL",
     "PCL.ini",
     "LatestLaunch.bat",
+];
+
+/// MML 自己写进实例目录的文件与子目录，判断版本隔离时要当成不存在
+///
+/// 兼容模式下实例目录就是 `.minecraft/versions/<id>`，`game.json` 这类元数据会跟着
+/// 落到版本目录里；不排掉它们，只有版本 json 的原版版本会被误判成「版本隔离」。
+const INSTANCE_OWN_ENTRIES: &[&str] = &[
+    names::GAME_FILE,
+    names::GUI_SETTING_FILE,
+    names::BACKUP_DIR,
+    names::CACHE_DIR,
+    names::TEMP_DIR,
+    names::JSON_DIR,
+    names::LIBRARIES_DIR,
 ];
 
 /// 一个可从 `.minecraft` 目录识别的版本。
@@ -93,10 +104,9 @@ pub fn resolve_root(folder: &str) -> Option<PathBuf> {
 
 /// 把一个旧版 `.minecraft` 版本转成 MML 实例配置（仅内存，不落盘）。
 ///
-/// 兼容模式按 `.minecraft` 原布局运行：实例的 `game_dir` 就是他原来的游戏目录 ——
-/// 版本隔离的版本是 `.minecraft/versions/<id>`，没有隔离数据的版本直接用 `.minecraft`
-/// 根目录，与官方启动器 / HMCL 共用 mods、saves、config；游戏数据不复制也不搬动，
-/// MML 只在内部实例目录存 game.json 这类元数据。
+/// 兼容模式按 `.minecraft` 原布局运行：`game_dir` 就是原游戏目录（版本隔离的版本是
+/// `.minecraft/versions/<id>`，否则是 `.minecraft` 根目录），与官方启动器 / HMCL 共用
+/// mods、saves、config，游戏数据不复制也不搬动，MML 只在内部实例目录存 `game.json`。
 /// 只接管 `OfficialObj` 能识别的版本，未收录的自定义加载器版本返回错误。
 ///
 /// - `root`: `.minecraft` 根目录
@@ -173,7 +183,9 @@ pub fn build_instance(root: &Path, version: &LegacyVersion) -> Result<InstanceSe
     let uuid = Uuid::new_v5(&Uuid::NAMESPACE_URL, identity.as_bytes());
     instance.uuid = uuid;
     instance.name = version.id.clone();
-    instance.dir = format!("legacy-{}", uuid.simple());
+    // 兼容模式下实例目录就是 `.minecraft/versions/<id>`：配置与游戏数据同处一处，
+    // 不再另建 MML 的实例文件夹
+    instance.dir = version.id.clone();
     // 游戏目录按 `.minecraft` 原布局给：版本目录里本来就有游戏数据（HMCL / PCL 的版本隔离）
     // 才用 `versions/<id>`，否则直接用 `.minecraft` 根目录，与官方启动器 / 关闭隔离时共用
     // mods、saves、config，不做强制隔离
@@ -194,9 +206,9 @@ pub struct SyncReport {
 
 /// 把外部 `.minecraft/versions` 同步成 MML 实例元数据。
 ///
-/// 元数据写在 MML 的 `instances` 目录（`instances/<legacy-uuid>/game.json`），
-/// 其中 `GameDir` 按 `.minecraft` 原布局指向他原来的游戏目录，见 [`build_instance`]；
-/// 不向外部版本目录写 MML 配置，也不改已存在的 MML 实例配置（保留用户设置）。
+/// 元数据写进 MML 的 `instances/<legacy-uuid>/game.json`，`GameDir` 按 `.minecraft`
+/// 原布局指向原游戏目录，见 [`build_instance`]；不向外部版本目录写 MML 配置，也不改
+/// 已存在的 MML 实例配置。
 ///
 /// - `root`: 外部 `.minecraft` 根目录
 /// - `instances_dir`: MML 的实例根目录，即 `instance_path::get_instance_dir()` 的返回值
@@ -265,12 +277,10 @@ fn push_unique(list: &mut Vec<PathBuf>, path: PathBuf) {
 
 /// 按可信度排列的 `.minecraft` 候选目录。
 ///
-/// 先看程序自己所在的位置：便携版常被直接放进 HMCL / PCL 的启动器文件夹，
-/// 旁边那份 `.minecraft` 才是用户要的，见 [`portable_dirs`]。
-/// 再看平台默认位置：
-/// Windows 上官方启动器与常见第三方启动器在 `%APPDATA%\\.minecraft`，
-/// 微软商店版在 `Packages` 下的私有目录；Linux 在用户主目录，macOS 在
-/// `~/Library/Application Support/minecraft`。只列出路径，不检查是否存在。
+/// 先看程序自己所在的位置：便携版常被直接放进 HMCL / PCL 的启动器文件夹，旁边那份
+/// `.minecraft` 才是用户要的，见 [`portable_dirs`]。再看平台默认位置：Windows 在
+/// `%APPDATA%\\.minecraft`（微软商店版在 `Packages` 下的私有目录），Linux 在用户主目录，
+/// macOS 在 `~/Library/Application Support/minecraft`。只列路径，不检查是否存在。
 ///
 /// # 返回值
 ///
@@ -387,9 +397,8 @@ fn probe_version(json: &Path) -> (bool, String) {
 
 /// 这个版本的「游戏数据根目录」在哪里，以及要接管的条目。
 ///
-/// HMCL / PCL 默认开启版本隔离，`mods`、`saves`、`config` 会放在
-/// `versions/<id>/` 里；版本目录里有游戏数据就按版本隔离处理，否则按官方启动器
-/// 的布局使用 `.minecraft` 根目录。
+/// HMCL / PCL 默认开启版本隔离，`mods`、`saves`、`config` 放在 `versions/<id>/` 里；
+/// 版本目录里有游戏数据就按版本隔离处理，否则按官方启动器的布局用 `.minecraft` 根目录。
 ///
 /// - `root`: `.minecraft` 根目录
 /// - `version`: 版本 id
@@ -467,10 +476,11 @@ pub fn game_entries(root: &Path) -> Vec<PathBuf> {
 ///
 /// # 返回值
 ///
-/// 命中 [`SKIP_ENTRIES`] 时为 `true`
+/// 命中 [`SKIP_ENTRIES`] 或 [`INSTANCE_OWN_ENTRIES`] 时为 `true`
 fn is_skipped(name: &str) -> bool {
     SKIP_ENTRIES
         .iter()
+        .chain(INSTANCE_OWN_ENTRIES)
         .any(|skip| skip.eq_ignore_ascii_case(name))
 }
 
@@ -507,6 +517,23 @@ mod tests {
         let (root, entries) = game_data_root(&dir, "1.20.1");
         assert_eq!(root, version);
         assert_eq!(entries, vec![version.join("mods")]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+
+    /// 只有版本 json 与 MML 自己写的 `game.json` 时，仍算未隔离（元数据不能改变布局判定）
+    #[test]
+    fn instance_metadata_does_not_mark_isolation() {
+        let dir = mml_testutil::temp_path(format!("legacy-meta-{}", uuid::Uuid::new_v4()));
+        let version = dir.join(names::VERSION_DIR).join("1.21.4");
+        std::fs::create_dir_all(&version).unwrap();
+        std::fs::write(version.join("1.21.4.json"), r#"{"id":"1.21.4"}"#).unwrap();
+        std::fs::write(version.join(names::GAME_FILE), "{}").unwrap();
+        std::fs::create_dir_all(version.join(names::BACKUP_DIR)).unwrap();
+
+        let (root, _) = game_data_root(&dir, "1.21.4");
+        assert_eq!(root, dir);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

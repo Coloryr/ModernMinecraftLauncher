@@ -1,21 +1,12 @@
 //! Minecraft 版本号解析模块
-//! 支持所有 Minecraft 版本格式：
-//! - 旧格式正式版: 1.20.4, 1.7.10
-//! - 旧格式快照: 24w13a, 25w08a
-//! - 旧格式预发布: 1.20.4-pre1, 1.20.4-pre4
-//! - 旧格式 RC: 1.20.4-rc1
-//! - 新格式正式版: 26.1, 26.1.1，2026 年起
-//! - 新格式快照: 26.1-snapshot-1
-//! - 新格式预发布: 26.1-pre-1
-//! - 新格式 RC: 26.1-rc-2
-//! - 远古版本: a1.0.16, b1.7.3, rd-160052
+//!
+//! 旧格式：正式版 1.20.4 / 1.7.10，快照 24w13a，预发布 1.20.4-pre1，RC 1.20.4-rc1。
+//! 新格式（2026 年起）：正式版 26.1 / 26.1.1，快照 26.1-snapshot-1，预发布 26.1-pre-1，RC 26.1-rc-2。
+//! 远古版本：a1.0.16、b1.7.3、rd-160052。
 
 /// 将 Minecraft 版本号转换为可比较的整数向量，按格式依次尝试各解析分支
-///
 /// - `version`: 版本号字符串，首尾空白会被忽略
-///
 /// # 返回值
-///
 /// 返回可比较的整数向量；所有分支都匹配不上时返回 `None`
 pub fn parse_game_version(version: &str) -> Option<Vec<i32>> {
     let v = version.trim();
@@ -66,11 +57,8 @@ pub fn parse_game_version(version: &str) -> Option<Vec<i32>> {
 /// 解析旧格式正式版并标准化为三段式 `[major, minor, patch]`
 ///
 /// 例如 `1.20` 得到 `[1, 20, 0]`，`1.7.10` 得到 `[1, 7, 10]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 首段不是 1 或完全无法解析时返回 `None`
 fn parse_old_release(s: &str) -> Option<Vec<i32>> {
     let parts: Vec<i32> = s.split('.').filter_map(|p| p.parse().ok()).collect();
@@ -93,11 +81,8 @@ fn parse_old_release(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析新格式正式版，输出 `[100 + year, release_num, hotfix_num]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 不足两段或年份小于 25 时返回 `None`
 fn parse_new_release(s: &str) -> Option<Vec<i32>> {
     let parts: Vec<&str> = s.split('.').collect();
@@ -121,11 +106,8 @@ fn parse_new_release(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析新格式快照，输出 `[10, 100 + year, release_num, snapshot_num]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 形如 `26.1-snapshot-11` 才解析成功，其余返回 `None`
 fn parse_new_snapshot(s: &str) -> Option<Vec<i32>> {
     let parts: Vec<&str> = s.split('-').collect();
@@ -154,11 +136,8 @@ fn parse_new_snapshot(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析新格式预发布，输出 `[30, 100 + year, release_num, pre_num]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 形如 `26.1-pre-1` 才解析成功，其余返回 `None`
 fn parse_new_pre_release(s: &str) -> Option<Vec<i32>> {
     let parts: Vec<&str> = s.split('-').collect();
@@ -187,11 +166,8 @@ fn parse_new_pre_release(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析新格式 RC，输出 `[20, 100 + year, release_num, rc_num]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 形如 `26.1-rc-2` 才解析成功，其余返回 `None`
 fn parse_new_rc(s: &str) -> Option<Vec<i32>> {
     let parts: Vec<&str> = s.split('-').collect();
@@ -220,11 +196,8 @@ fn parse_new_rc(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析旧格式快照，输出 `[-10, 2000 + year, week, sub]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 形如 `24w13a` 才解析成功，其余返回 `None`
 fn parse_old_snapshot(s: &str) -> Option<Vec<i32>> {
     // 格式: YYwWWx
@@ -252,11 +225,8 @@ fn parse_old_snapshot(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析旧格式预发布与 RC，输出 `[tag, major, minor, patch, num]`
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// 不含 `-pre` / `-rc` 后缀时返回 `None`
 fn parse_old_prerelease(s: &str) -> Option<Vec<i32>> {
     let (base_part, tag, num) = if let Some(idx) = s.find("-pre") {
@@ -298,11 +268,8 @@ fn parse_old_prerelease(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 解析远古版本，前缀决定排序标记
-///
 /// - `s`: 版本号字符串
-///
 /// # 返回值
-///
 /// `a` 前缀得 `-30`，`b` 前缀得 `-20`，`rd-` / `inf-` 得 `-40`；其余返回 `None`
 fn parse_ancient_version(s: &str) -> Option<Vec<i32>> {
     // Alpha: a1.0.16
@@ -345,12 +312,9 @@ fn parse_ancient_version(s: &str) -> Option<Vec<i32>> {
 }
 
 /// 判断第一个版本号是否大于第二个
-///
 /// - `v1`: 版本号字符串
 /// - `v2`: 版本号字符串
-///
 /// # 返回值
-///
 /// `v1` 大于 `v2` 时为 `true`；任一无法解析时返回 `false`
 pub fn is_game_version_greater(v1: &str, v2: &str) -> bool {
     let parts1 = parse_game_version(v1);
@@ -363,12 +327,9 @@ pub fn is_game_version_greater(v1: &str, v2: &str) -> bool {
 }
 
 /// 判断两个版本号是否相等
-///
 /// - `v1`: 版本号字符串
 /// - `v2`: 版本号字符串
-///
 /// # 返回值
-///
 /// 任一无法解析时返回 `false`
 pub fn is_game_version_equal(v1: &str, v2: &str) -> bool {
     let parts1 = parse_game_version(v1);
@@ -381,12 +342,9 @@ pub fn is_game_version_equal(v1: &str, v2: &str) -> bool {
 }
 
 /// 判断第一个版本号是否大于等于第二个
-///
 /// - `v1`: 版本号字符串
 /// - `v2`: 版本号字符串
-///
 /// # 返回值
-///
 /// `v1` 不小于 `v2` 时为 `true`；任一无法解析时返回 `false`
 pub fn is_game_version_greater_equal(v1: &str, v2: &str) -> bool {
     let parts1 = parse_game_version(v1);
@@ -399,33 +357,24 @@ pub fn is_game_version_greater_equal(v1: &str, v2: &str) -> bool {
 }
 
 /// 判断是否为 1.17 及以上版本
-///
 /// - `version`: 版本号字符串
-///
 /// # 返回值
-///
 /// 无法解析时返回 `false`
 pub fn is_game_version_117(version: &str) -> bool {
     is_game_version_greater_equal(version, "1.17")
 }
 
 /// 判断是否为 1.20 及以上版本
-///
 /// - `version`: 版本号字符串
-///
 /// # 返回值
-///
 /// 无法解析时返回 `false`
 pub fn is_game_version_120(version: &str) -> bool {
     is_game_version_greater_equal(version, "1.20")
 }
 
 /// 判断是否为 1.20.2 及以上版本
-///
 /// - `version`: 版本号字符串
-///
 /// # 返回值
-///
 /// 无法解析时返回 `false`
 pub fn is_game_version_1202(version: &str) -> bool {
     is_game_version_greater_equal(version, "1.20.2")

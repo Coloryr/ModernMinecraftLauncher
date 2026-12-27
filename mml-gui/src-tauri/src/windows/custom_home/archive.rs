@@ -1,6 +1,6 @@
 //! 自定义主页的整包句柄：打开 / 常驻 / 重载 / 导入
 //!
-//! 从 `custom_home/mod.rs` 拆出来的。整包是 zip，里面有 `index.html` 或 `custom.js` 与资源，句柄常驻在
+//! 整包是 zip，里面有 `index.html` 或 `custom.js` 与资源，句柄常驻在
 //! `HANDLE` 里以免每次请求重开；`reload` 在配置变更后被 `lib.rs` 调用。
 //!
 //! 条目索引与读取在 `windows/web_assets.rs`，与自定义界面的整页包共用一份；

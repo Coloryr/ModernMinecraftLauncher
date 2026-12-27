@@ -37,6 +37,10 @@ const props = withDefaults(
     page?: number;
     /** 新闻是否还有下一页 */
     hasMore?: boolean;
+    /** 当前是否以 .minecraft 兼容模式运行；为 true 时主页顶部多一条迁移提示 */
+    compatMode?: boolean;
+    /** 发现的新版本号；非空时主页顶部多一条更新提示 */
+    updateVersion?: string;
     /**
      * 页头返回按钮的文案键
      *
@@ -56,6 +60,8 @@ const props = withDefaults(
     canLaunchMenu: false,
     launchMenuOpen: false,
     offlineBlocked: false,
+    compatMode: false,
+    updateVersion: "",
   },
 );
 
@@ -98,6 +104,10 @@ const emit = defineEmits<{
   (e: "next"): void;
   /** 打开新闻里的链接 */
   (e: "open", url: string): void;
+  /** 兼容模式提示里的「迁移实例」：交给窗口层确认并执行 */
+  (e: "migrate-compat"): void;
+  /** 更新提示里的「更新」：交给窗口层弹确认并下载 */
+  (e: "update"): void;
 }>();
 
 /** 联机大厅：账户验证与会话准备由 windowManager 统一处理 */
@@ -109,6 +119,31 @@ function onLobby() {
 
 <template>
   <div class="home-page">
+    <!-- 兼容模式提示：与构建通道提示同一套样式，整条压在主页最上方 -->
+    <div v-if="compatMode" class="build-notice compat">
+      <svg class="build-notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+        stroke-width="1.5" stroke-linecap="round">
+        <path d="M12 8v5M12 16.5h.01" />
+        <path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      </svg>
+      <span class="compat-text">{{ t("compatMode.notice") }}</span>
+      <button type="button" class="compat-migrate" @click="emit('migrate-compat')">
+        {{ t("compatMode.migrate") }}
+      </button>
+    </div>
+    <!-- 发现新版本：与兼容模式提示同一套版式，换一套颜色 -->
+    <div v-if="updateVersion" class="build-notice update">
+      <svg class="build-notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+        stroke-width="1.5" stroke-linecap="round">
+        <path d="M12 16V4M7 9l5-5 5 5" />
+        <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+      </svg>
+      <span class="compat-text">{{ t("update.available", { version: updateVersion }) }}</span>
+      <button type="button" class="compat-migrate" @click="emit('update')">
+        {{ t("update.action") }}
+      </button>
+    </div>
+
     <!-- 测试版 / 预发布版提示：压在主页最上方，打开启动器第一眼就能看到 -->
     <div v-if="isTestBuild" class="build-notice" :class="buildChannelClass">
       <svg class="build-notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
@@ -243,6 +278,39 @@ function onLobby() {
 .build-notice.frontend-debug {
   color: var(--green);
   background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+
+.build-notice.compat {
+  color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 12%, transparent);
+}
+
+/* 新版本提示：绿色，与兼容模式的黄色、构建通道的黄 / 蓝区分开 */
+.build-notice.update {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+
+/* 提示文案占满剩余宽度，按钮贴右端，窄窗口下按钮不换行 */
+.compat-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.compat-migrate {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.compat-migrate:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .build-notice-icon {

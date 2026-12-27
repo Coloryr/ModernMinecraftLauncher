@@ -60,9 +60,7 @@ impl FileHash {
     ///
     /// 上游没公布哈希时会声明了算法但值是空串（Fabric 的 loader jar 就没有 `sha256`）。
     /// 这种情况按"没什么可校验"处理，否则文件会被判校验失败、反复重下。
-    ///
     /// # 返回值
-    ///
     /// 没有任何可校验的值时为 `true`
     pub fn is_empty(&self) -> bool {
         match self {
@@ -77,11 +75,8 @@ impl FileHash {
     }
 
     /// 检查给定校验值是否命中自身记录的哈希，区分大小写
-    ///
     /// - `check`: 目标校验值
-    ///
     /// # 返回值
-    ///
     /// [`FileHash::None`] 恒为 `true`；组合变体命中任一个即为 `true`
     pub fn eq(&self, check: &str) -> bool {
         match self {
@@ -96,9 +91,7 @@ impl FileHash {
     }
 
     /// 获取记录的 SHA1 值
-    ///
     /// # 返回值
-    ///
     /// 变体不含 SHA1 时返回 `None`
     pub fn get_sha1(&self) -> Option<String> {
         match self {
@@ -113,9 +106,7 @@ impl FileHash {
     }
 
     /// 获取记录的 SHA512 值
-    ///
     /// # 返回值
-    ///
     /// 变体不含 SHA512 时返回 `None`
     pub fn get_sha512(&self) -> Option<String> {
         match self {
@@ -147,9 +138,7 @@ pub struct FileItemObj {
 
 impl FileItemObj {
     /// 按 [`FileHash`] 校验磁盘上的文件是否完整
-    ///
     /// # 返回值
-    ///
     /// 文件不存在、读取失败或校验不通过时为 `false`；[`FileHash::None`] 下文件存在即为 `true`
     pub fn check_hash(&self) -> bool {
         if self.file.exists() && self.file.is_file() {

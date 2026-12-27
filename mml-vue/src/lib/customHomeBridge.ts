@@ -24,8 +24,7 @@ import { readThemeTokens } from "./themeTokens";
 /** 与 custom_home_bridge.js 约定的协议版本 */
 const PROTOCOL = 1;
 
-/**
- * 事件白名单（一处，要扩就改这里）
+/** 事件白名单（一处，要扩就改这里）
  *
  * 常量来自 `listens.ts`（值即 wire 事件名）：启动状态 / 启动失败 / 游戏退出 / 游戏日志 / 实例变更。
  */
@@ -38,8 +37,7 @@ const ALLOWED_EVENTS: ReadonlySet<string> = new Set<string>([
   AccountChange,
 ]);
 
-/**
- * 事件转发的攒批窗口（ms）
+/** 事件转发的攒批窗口（ms）
  *
  * `game-log` 是流式的且量大，每条都立刻 postMessage 会是「父→iframe」的双跳开销；
  * 攒一个窗口再逐条发出，既限住消息速率又不丢事件、不改 payload 形状。
@@ -56,16 +54,13 @@ interface BridgeRequest {
   event?: unknown;
 }
 
-/**
- * 给一个自定义主页面的 iframe 挂上桥接
+/** 给一个自定义主页面的 iframe 挂上桥接
  *
  * 只认 `event.source === iframe.contentWindow` 且带协议标记的消息，其余一律忽略。
  *
  * - `iframe`: 目标 iframe
  *
- * # 返回值
- *
- * 解绑函数，组件卸载时调用：移除监听、清掉攒批、取消全部事件订阅
+ * # 返回值 解绑函数，组件卸载时调用：移除监听、清掉攒批、取消全部事件订阅
  */
 export function attachCustomHomeBridge(iframe: HTMLIFrameElement): () => void {
   /** 订阅 id → 事件名 */

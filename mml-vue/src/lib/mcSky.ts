@@ -46,14 +46,11 @@ export interface McSky {
   clouds: McCloud[];
 }
 
-/**
- * 生成一片云：上窄下宽，两边各收一格，看着是朵云而不是方块
+/** 生成一片云：上窄下宽，两边各收一格，看着是朵云而不是方块
  *
  * - `rand`: 随机流
  *
- * # 返回值
- *
- * 逐行形状
+ * # 返回值 逐行形状
  */
 function cloudShape(rand: () => number): string[] {
   const w = 4 + Math.floor(rand() * 4);
@@ -62,8 +59,7 @@ function cloudShape(rand: () => number): string[] {
   return [top, bottom];
 }
 
-/**
- * 生成天空
+/** 生成天空
  *
  * 白天：天顶是正蓝、往地平线越浅（原版也是这么过渡的）；
  * 太阳放在右上，云按种子散在天空里，避开太阳那一块。
@@ -72,9 +68,7 @@ function cloudShape(rand: () => number): string[] {
  * - `cols`: 宽，单位格
  * - `rows`: 高，单位格
  *
- * # 返回值
- *
- * 见 [`McSky`]
+ * # 返回值 见 [`McSky`]
  */
 export function generateSky({ seed, cols, rows }: McSkyOptions): McSky {
   const rand = mulberry32(seed);

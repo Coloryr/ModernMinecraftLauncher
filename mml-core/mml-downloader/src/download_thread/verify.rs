@@ -6,24 +6,18 @@
 use super::*;
 
 /// 读流出错转 StreamError
-///
 /// - `err`: 底层读流错误
-///
 /// # 返回值
-///
 /// 包装后的 `ErrorType::StreamError`
 pub(crate) fn stream_err(err: impl std::fmt::Display) -> ErrorType {
     ErrorType::StreamError(ErrorData::from_error(err))
 }
 
 /// 文件哈希不匹配转 DownloadFileHashError
-///
 /// - `file`: 被校验的文件路径
 /// - `now`: 实际算出的哈希值
 /// - `hash`: 期望的哈希值
-///
 /// # 返回值
-///
 /// 包装后的 `ErrorType::DownloadFileHashError`
 fn hash_error(file: PathBuf, now: String, hash: String) -> ErrorType {
     ErrorType::DownloadFileHashError(DownloadFileHashErrorData { file, now, hash })
@@ -33,13 +27,10 @@ fn hash_error(file: PathBuf, now: String, hash: String) -> ErrorType {
 ///
 /// 支持 MD5、SHA1、SHA256、SHA512 及组合校验：SHA1+SHA256、SHA1+SHA512，
 /// 比较时忽略大小写。
-///
 /// - `file`: 文件路径
 /// - `hash`: 期望的哈希值
 /// - `stream`: 文件读取流
-///
 /// # 返回值
-///
 /// 校验通过返回 `Ok(())`；不匹配或哈希计算失败时返回相应错误
 pub(crate) fn check_hash<R: Read + Seek>(
     file: &PathBuf,

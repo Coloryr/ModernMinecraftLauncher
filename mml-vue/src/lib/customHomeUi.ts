@@ -36,12 +36,9 @@ function installHomeRegistry() {
   (window as unknown as { __mmlHomePages?: HomePageRegistry }).__mmlHomePages = registry;
 }
 
-/**
- * 取自定义主页组件
+/** 取自定义主页组件
  *
- * # 返回值
- *
- * 第一个非空组件；没有时返回 null，回落到 iframe / 内置主页
+ * # 返回值 第一个非空组件；没有时返回 null，回落到 iframe / 内置主页
  */
 export function resolveHomePage(): Component | null {
   void homePageVersion.value;

@@ -96,7 +96,6 @@ impl InstanceSettingObj {
         let mut list = Vec::new();
         let libraries_path = libraries_path::get_lib_dir();
 
-        // 收集两个对象中的所有运行库
         let all_libraries: Vec<&ForgeLibrariesObj> =
             obj1.libraries.iter().chain(obj2.libraries.iter()).collect();
 
@@ -126,7 +125,6 @@ impl InstanceSettingObj {
                 let zip_path = format!("maven/{}", item.downloads.artifact.path);
                 if let Ok(zip_file) = zip.by_name(&zip_path) {
                     let local = libraries_path.join(&item.downloads.artifact.path);
-                    // 检查本地文件是否已存在且哈希正确
                     let mut need_extract = true;
                     if let Ok(mut read) = path_helper::open_read(&local) {
                         if let Ok(sha1) =
@@ -138,7 +136,6 @@ impl InstanceSettingObj {
                         }
                     }
                     if need_extract {
-                        // 从 zip 解压到本地
                         path_helper::write_stream(&local, zip_file)?;
                     }
                 }
@@ -146,14 +143,12 @@ impl InstanceSettingObj {
             }
         }
 
-        // 构建加载器名称
         let name = if !obj2.version.starts_with(&obj2.profile) {
             format!("{}-{}", obj2.profile, obj2.version)
         } else {
             obj2.version.clone()
         };
 
-        // 保存自定义加载器信息
         version_path::add_custom_loader(CustomLoaderType::ForgeLaunch(obj1), self.uuid);
 
         Ok(CutsomLoaderResObj { name, libs: list })

@@ -33,8 +33,8 @@ pub fn emit_colormc_progress(app: &AppHandle, data: ColorMcProgressDto) {
 
 /// 推一次进度
 ///
-/// `app` 为 `None` 时不推，测试里没有界面句柄 —— 进度是"有界面就报"的东西，
-/// 不该为了测试往引擎里塞一个假的 AppHandle，所以它一路是 `Option`。
+/// `app` 为 `None` 时不推：进度是"有界面就报"的东西，不为测试往引擎里塞假的 AppHandle，
+/// 所以它一路是 `Option`。
 ///
 /// - `app`: 窗口句柄，`None` 表示不推
 /// - `stage`: 阶段名，取 `scan` / `copy` / `move` / `check`
@@ -62,8 +62,8 @@ pub(crate) fn progress(app: Option<&AppHandle>, stage: &str, done: u32, total: u
 ///
 /// # 返回值
 ///
-/// 探测到的 ColorMC 工作目录信息，含路径 / 来源 / 实例数 / 顶层条目；
-/// 已经问过、没探测到、或探测结果就是运行目录时返回 `None`
+/// 探测到的 ColorMC 工作目录信息，含路径 / 来源 / 实例数 / 顶层条目；已问过、没探测到或
+/// 结果就是运行目录时返回 `None`
 #[gui_macros::ipc_group("colormc")]
 #[gui_macros::command]
 pub fn window_check_colormc() -> Option<ColorMcInfoDto> {

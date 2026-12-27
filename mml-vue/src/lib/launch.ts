@@ -14,8 +14,7 @@ import { askServerPackMods } from "./serverPackMods";
 import { loadGuiConfig, saveGuiConfig } from "./guiConfig";
 import { openWindow } from "../windows/windowManager";
 
-/**
- * 启动实例；启动命令、自动进入存档与账户占用都要先问，实例开了「自动打开日志窗口」时启动后把日志带出来
+/** 启动实例；启动命令、自动进入存档与账户占用都要先问，实例开了「自动打开日志窗口」时启动后把日志带出来
  *
  * - `uuid`: 实例 uuid
  * - `world`: 启动后直接进入的存档目录名，可选；这是用户明确点的「进入存档」，不再问自动进入
@@ -23,9 +22,7 @@ import { openWindow } from "../windows/windowManager";
  * - `nsight`: 是否用本机安装的 Nsight Graphics 启动
  * - `jvmDebug`: JVM 远程调试端口；不给就不加 JDWP 参数
  *
- * # 返回值
- *
- * 启动请求已交给后端时返回 `true`；用户在任一弹窗里取消返回 `false`；
+ * # 返回值 启动请求已交给后端时返回 `true`；用户在任一弹窗里取消返回 `false`；
  * 其它失败抛出后端错误文案
  */
 export async function launchGame(
@@ -174,17 +171,14 @@ type ServerPackAnswer = {
   skip: string[];
 };
 
-/**
- * 启动前查服务器包有没有新版本，有就问用户
+/** 启动前查服务器包有没有新版本，有就问用户
  *
  * 只对填了发布地址的在线服务器包实例查；其它实例直接返回 `undefined`，不发请求。
  * 选「更新并启动」时再问一次可选模组：没勾的这次不下载新版本。
  *
  * - `uuid`: 实例 uuid
  *
- * # 返回值
- *
- * 见 [`ServerPackAnswer`]；用户取消启动返回 `null`，不用问返回 `undefined`
+ * # 返回值 见 [`ServerPackAnswer`]；用户取消启动返回 `null`，不用问返回 `undefined`
  */
 async function askServerPack(uuid: string): Promise<ServerPackAnswer | null | undefined> {
   const list = await api.getInstances().catch(() => []);

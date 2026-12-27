@@ -288,8 +288,7 @@ function pingOpenfrpNodes() {
   return pingList(openfrpNodes.value, openfrpLatency);
 }
 
-/**
- * 应用一帧大厅快照
+/** 应用一帧大厅快照
  *
  * - `next`: 后端返回的最新快照
  *
@@ -307,8 +306,7 @@ function applyView(next: LobbyViewDto) {
   view.value = next;
 }
 
-/**
- * 轮询一次大厅状态，结束后再排下一轮
+/** 轮询一次大厅状态，结束后再排下一轮
  *
  * - `ticket`: 本次激活的世代号，与 generation 不符说明页面已切走或换过会话，直接停
  */
@@ -365,14 +363,11 @@ function deactivate() {
   if (!multiWindow.value && isTauri()) releaseLobby();
 }
 
-/**
- * 执行一个大厅操作，随后刷新一次快照
+/** 执行一个大厅操作，随后刷新一次快照
  *
  * - `operation`: 要执行的后端命令
  *
- * # 返回值
- *
- * 成功返回 `true`；失败已弹错误框，返回 `false`
+ * # 返回值 成功返回 `true`；失败已弹错误框，返回 `false`
  */
 async function run(operation: () => Promise<unknown>): Promise<boolean> {
   if (busy.value) return false;
@@ -393,8 +388,7 @@ async function run(operation: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
-/**
- * 房间操作：建房 / 加入 / 离开
+/** 房间操作：建房 / 加入 / 离开
  *
  * - `action`: 后端认识的房间动作名
  */
@@ -402,8 +396,7 @@ function roomAction(action: string) {
   return run(() => commands.lobby.roomAction(action, room.value.trim(), selectedNodes.value));
 }
 
-/**
- * 开 / 关本机实时扫描
+/** 开 / 关本机实时扫描
  *
  * - `enable`: 新的开关状态
  */
@@ -429,8 +422,7 @@ function start() {
   return run(() => commands.lobby.start());
 }
 
-/**
- * 获取某个平台的隧道列表
+/** 获取某个平台的隧道列表
  *
  * NATFRP 顺带把节点列表与账户信息也拉回来：节点按 VIP 等级分组，账户等级决定哪些能用。
  *
@@ -475,8 +467,7 @@ async function fetchTunnels(kind: "natfrp" | "openfrp") {
   }
 }
 
-/**
- * 重新拉一次账户信息，不重拉隧道与节点
+/** 重新拉一次账户信息，不重拉隧道与节点
  *
  * - `kind`: natfrp / openfrp
  */
@@ -501,8 +492,7 @@ async function refreshAccount(kind: "natfrp" | "openfrp") {
 /** 映射前待选本地游戏的动作；点一条游戏时把端口交给它 */
 const mapPick = ref<{ apply: (port: number) => void } | null>(null);
 
-/**
- * 真正发起映射
+/** 真正发起映射
  *
  * - `kind`: natfrp / openfrp
  * - `tunnel`: 选中的隧道
@@ -515,8 +505,7 @@ function doMap(kind: "natfrp" | "openfrp", tunnel: LobbyTunnelDto, localPort: nu
   return run(() => commands.lobby.frpMap(kind, credential, tunnel.id, localPort));
 }
 
-/**
- * 映射一条隧道：本机有几个本地游戏就带着它的端口，多个时先让用户选
+/** 映射一条隧道：本机有几个本地游戏就带着它的端口，多个时先让用户选
  *
  * OpenFRP 用简易启动，本地端口由平台上的隧道决定，这里不传。
  *
@@ -532,8 +521,7 @@ function mapTunnel(kind: "natfrp" | "openfrp", tunnel: LobbyTunnelDto) {
   mapPick.value = { apply: (port) => void map(port) };
 }
 
-/**
- * 选中的本地游戏：映射到它的端口
+/** 选中的本地游戏：映射到它的端口
  *
  * - `game`: 用户选的本地游戏
  */
@@ -632,8 +620,7 @@ async function saveFrpKeys() {
   }
 }
 
-/**
- * 用当前选中的节点建一条 TCP 隧道
+/** 用当前选中的节点建一条 TCP 隧道
  *
  * 平台要求隧道名是 3–20 位字母、数字或下划线，所以按「mml_端口_随机」生成；
  * 本地端口固定 25565，和「本地游戏」的实时扫描无关。
@@ -830,8 +817,7 @@ watch(
   },
 );
 
-/**
- * 复制房间码 / 地址到剪贴板
+/** 复制房间码 / 地址到剪贴板
  *
  * - `value`: 要复制的文本
  */

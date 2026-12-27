@@ -1,14 +1,10 @@
 <script setup lang="ts">
 // 服务器列表（servers.dat）：添加 / 编辑 / 删除、打开目录 + **每行的连接状态**
 //
-// 添加/编辑的表单状态属于本分类，就放在这一层（草稿 + 保存中标记），
-// 弹窗排版在 ServerFormModal。
+// 添加 / 编辑的表单状态属于本分类，放在这一层（草稿 + 保存中标记），弹窗排版在 ServerFormModal。
+// MOTD 卡片只在主窗口主页面上方显示，这里只把结果**落进每一行**：连接状态 + 地址 + 图标 + 人数。
 //
-// MOTD 卡片只在主窗口主页面上方那一处显示，这个窗口不再画卡；这里只把结果
-// **落进每一行**：连接状态 + 地址 + 图标 + 人数，扫一眼就知道哪台连得上。
-//
-// MOTD 查询在这一层：进分类 / 刷新列表时**并发查全部服务器**，结果填进对应那一行。
-// 并发是必须的 —— 连不上的服要等到超时，串行的话后面的行全被它堵住。
+// MOTD 查询在这一层：进分类 / 刷新列表时**并发查全部服务器**；连不上的服要等到超时，串行会被它堵住。
 import { computed, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
@@ -55,8 +51,7 @@ function keyOf(item: ServerItemDto): string {
 /**
  * MOTD 查询结果：`keyOf(item)` → 结果
  *
- * 值可能是 `null`（查过但失败），而"键不存在"表示**还没回来** ——
- * 两者在界面上不一样（"查询中…" vs "离线"），所以不能都塞成 null。
+ * 值可能是 `null`（查过但失败），而"键不存在"表示**还没回来** —— 两者在界面上不一样。
  */
 const motds = ref(new Map<string, MotdDto | null>());
 
@@ -117,8 +112,7 @@ function isOnline(item: ServerItemDto): boolean {
 /**
  * 行图标：**只用服务器查询带回来的 favicon**
  *
- * `servers.dat` 里存的那个直接跳过，即 `item.icon`，后端已转成 data URL —— 用户口径。
- * 查不到 / 还在查时为 `""`，`ResourceRow` 对空图标是"整块不渲染"，不留占位框
+ * `servers.dat` 里存的那个直接跳过（用户口径）。查不到 / 还在查时为 `""`，`ResourceRow` 对空图标整块不渲染。
  */
 function iconOf(item: ServerItemDto): string {
   return faviconOf(motdOf(item)) || "";
@@ -179,8 +173,7 @@ function remove(item: ServerItemDto) {
 // ---------- 多选 ----------
 //
 // 与其它分类同一套口径（见 useRowSelect / RowMenu），身份键就是 keyOf。
-// 唯一的差别在行点击：这里点行原来是"切换上方 MOTD 卡显示哪一台"，
-// 所以只有多选状态下点行才是加选。
+// 差别在行点击：只有多选状态下点行才是加选。
 
 // 多选的集合改名，避免和 server 自己的 selected 混淆
 const {

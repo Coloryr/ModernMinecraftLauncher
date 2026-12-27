@@ -360,8 +360,8 @@ impl GpuCtx {
 
         let slot = size as f32;
 
-        // 完整变换链 + 正交投影，NDC z∈[0,1]；屏幕像素空间里离观察者越近像素 z 越大，
-        // 深度需反向映射 z_ndc = 0.5 - z_pix/2000，否则 LessEqual 会永远保留最远的面
+        // 完整变换链 + 正交投影，NDC z∈[0,1]；像素空间里离观察者越近 z 越大，深度需反向
+        // 映射 z_ndc = 0.5 - z_pix/2000，否则 LessEqual 永远保留最远的面
         // MVP = P · T(slot/2) · S(slot,-slot,slot) · Tt·R·Ss·T(-0.5)
         let model_m = Mat4::from_translation(Vec3::new(slot / 2.0, slot / 2.0, 0.0))
             * Mat4::from_scale(Vec3::new(slot, -slot, slot))
@@ -648,9 +648,8 @@ impl GpuCtx {
             }
         }
 
-        // 提交到读回这一段必须串行：rayon 多线程共用一台设备，wgpu 的 poll 在等待期间
-        // 占着资源回收锁，并行提交 + 轮询会互等（见 mml_gpu::gpu_lock）。
-        // 只有这一段进锁，模型烘焙与贴图准备仍在各自线程里并行
+        // 提交到读回这一段必须串行：rayon 多线程共用一台设备，wgpu 的 poll 等待期间占着
+        // 资源回收锁，并行提交 + 轮询会互等（见 mml_gpu::gpu_lock）；只有这一段进锁
         let _gpu = mml_gpu::gpu_lock();
         self.queue.submit(Some(encoder.finish()));
 

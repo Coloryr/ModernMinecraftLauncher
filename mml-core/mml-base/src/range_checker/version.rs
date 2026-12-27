@@ -39,12 +39,9 @@ fn compare_token(a: &Token, b: &Token) -> Ordering {
 }
 
 /// 简化版 Maven 版本比较。
-///
 /// - `a`: 左操作数版本串
 /// - `b`: 右操作数版本串
-///
 /// # 返回值
-///
 /// `a` 相对 `b` 的先后，逐段比较；`a` 小返回 `Ordering::Less`
 pub fn compare_versions(a: &str, b: &str) -> Ordering {
     let ta = tokenize(a);

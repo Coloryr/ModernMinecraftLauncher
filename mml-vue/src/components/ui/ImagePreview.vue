@@ -4,13 +4,10 @@
 // 展开与收起走 FLIP：图从被点的那张缩略图的位置、尺寸出发，飞到浮层中央，期间底衬逐渐变暗；
 // 关掉时反向飞回缩略图。调用方把缩略图的视口矩形当 `origin` 传进来，不传就退回"整张图淡入放大"。
 //
-// 从「下载整合包」的项目详情搬过来的 —— 那边原本写死在页面里，
-// 资源窗口的截图预览也要同一套观感，所以抽成组件，两边共用一份。
-// 两处各写一遍迟早会漂移成"一个能拖一个不能"。
+// 项目详情页与资源窗口的截图预览共用这一份。
 //
-// **Esc 不在这里处理**：上层可能还有别的 Esc 语义 —— 项目详情页是
-// "先关预览、再关详情页"，两个 window 级 keydown 监听同时挂着时谁先跑取决于挂载顺序，
-// 很容易变成"一次 Esc 把详情页也关了"。所以 Esc 留给调用方。
+// **Esc 不在这里处理**：上层可能还有别的 Esc 语义（项目详情页是"先关预览、再关详情页"），
+// 两个 window 级 keydown 监听同时挂着时谁先跑取决于挂载顺序，很容易一次 Esc 把详情页也关了。
 import { onUnmounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { animations } from "../../lib/appearance";
@@ -105,8 +102,7 @@ function onWheel(e: WheelEvent) {
 /**
  * 能不能做动画
  *
- * 关掉界面动画、环境没有 Web Animations、或窗口没焦点（WebKit 会暂停动画）时都不做，
- * 直接完成切换 —— 否则内容会停在动画起点，等兜底超时才出现。
+ * 关掉界面动画、环境没有 Web Animations、或窗口没焦点（WebKit 会暂停动画）时都不做，直接完成切换。
  */
 function animatable(): boolean {
   return animations.value && typeof Element.prototype.animate === "function" && document.hasFocus();
@@ -115,8 +111,8 @@ function animatable(): boolean {
 /**
  * 图在浮层里的**未缩放**盒子
  *
- * 放大后 `getBoundingClientRect()` 给的是缩放后的框，拿它算归位会从放大的位置往回缩。
- * 图是浮层里唯一在流的子元素、又是居中摆放的，所以用 offset 尺寸加浮层中心推回来。
+ * 放大后 `getBoundingClientRect()` 给的是缩放后的框，拿它算归位会从放大的位置往回缩；
+ * 图是浮层里唯一在流的子元素、又居中摆放，所以用 offset 尺寸加浮层中心推回来。
  *
  * - `el`: 浮层根节点
  * - `img`: 大图元素

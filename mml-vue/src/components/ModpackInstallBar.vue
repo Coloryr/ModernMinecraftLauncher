@@ -139,9 +139,8 @@ async function clearDone() {
           <div v-else-if="task.failed && task.error" class="mp-task-error">
             {{ tErr(task.error) }}
           </div>
-          <!-- 任务进度：失败 / 取消的任务不再画条。原来兜底给 100%，失败的任务下面就
-               挂着一条满格的灰条，看着像"下载完了"，与旁边的"失败"标签自相矛盾。
-               已完成才走 100%。进行中有子进度时让位，避免一条阶段条压在子进度条上面不动 -->
+          <!-- 任务进度：失败 / 取消的任务不再画条（否则下面挂着一条满格灰条，像"下载完了"）。
+          已完成才走 100%。进行中有子进度时让位，避免阶段条压在子进度条上面不动 -->
           <div v-if="!task.failed && !task.cancelled && !(isRunning(task) && task.subTotal > 0)"
             class="progress-track sub">
             <div class="progress-fill" :class="{ 'is-roll': taskRolling(task) }"
@@ -190,7 +189,7 @@ async function clearDone() {
   border: 1px solid var(--border);
 }
 
-/* 标题与总进度条的间距，原来由 .mp-bar 的 gap 提供 */
+/* 标题与总进度条的间距 */
 .mp-bar>.progress-track {
   margin-top: 6px;
 }
@@ -306,7 +305,7 @@ async function clearDone() {
   border-color: var(--accent);
 }
 
-/* 展开指示：用 SVG 画的箭头。原来是 12px 的字符「▾」，太小且粗细随字体变形 */
+/* 展开指示：用 SVG 画的箭头（字符「▾」太小且粗细随字体变形） */
 .mp-bar-chevron {
   display: flex;
   align-items: center;
@@ -323,8 +322,7 @@ async function clearDone() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  /* 10px = 原来 .mp-bar 的 6px gap 加这里的 4px。间距放进内层，
-     收起时才会跟着被裁掉，不在卡片底部留下空白 */
+  /* 间距放进内层，收起时才会跟着被裁掉，不在卡片底部留下空白 */
   padding-top: 10px;
 }
 

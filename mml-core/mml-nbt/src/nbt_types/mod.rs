@@ -1,30 +1,7 @@
 //! NBT 标签类型定义模块
 //!
-//! 本模块定义了 Minecraft NBT 规范中的全部 13 种标签类型。
-//! 每种类型都是一个独立的 Rust 结构体，封装了具体的数据和二进制序列化/反序列化逻辑。
-//!
-//! # 类型列表
-//!
-//! | 类型 | Rust 结构体 | 对应数据 | 二进制大小 |
-//! |------|-----------|---------|-----------|
-//! | TAG_End | [`NbtEnd`] | 无数据 | 0 字节 |
-//! | TAG_Byte | [`NbtByte`] | `u8` | 1 字节 |
-//! | TAG_Short | [`NbtShort`] | `i16` | 2 字节，大端序 |
-//! | TAG_Int | [`NbtInt`] | `i32` | 4 字节，大端序 |
-//! | TAG_Long | [`NbtLong`] | `i64` | 8 字节，大端序 |
-//! | TAG_Float | [`NbtFloat`] | `f32` | 4 字节，IEEE 754 大端序 |
-//! | TAG_Double | [`NbtDouble`] | `f64` | 8 字节，IEEE 754 大端序 |
-//! | TAG_Byte_Array | [`NbtByteArray`] | `Vec<u8>` | 4 字节长度 + 数据 |
-//! | TAG_String | [`NbtString`] | `String` | 2 字节长度 + UTF-8 数据 |
-//! | TAG_List | [`NbtList`] | `Vec<NbtType>` | 1 字节元素类型 + 4 字节长度 + 数据 |
-//! | TAG_Compound | [`NbtCompound`] | `HashMap<String, NbtType>` | 键值对循环，以 End 结束 |
-//! | TAG_Int_Array | [`NbtIntArray`] | `Vec<i32>` | 4 字节长度 + 数据，每元素 4 字节 |
-//! | TAG_Long_Array | [`NbtLongArray`] | `Vec<i64>` | 4 字节长度 + 数据，每元素 8 字节 |
-//!
-//! # 工厂函数
-//!
-//! 模块底部提供了 `end()`、`byte(data)`、`short(data)` 等便捷构造器函数，
-//! 用于快速创建各类型实例。
+//! Minecraft NBT 规范的全部 13 种标签各是一个 Rust 结构体，负责数据与二进制编解码；
+//! 模块底部有 `end()`、`byte(data)`、`short(data)` 等便捷构造器。
 
 use std::io::Read;
 

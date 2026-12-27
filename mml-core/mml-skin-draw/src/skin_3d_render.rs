@@ -1,9 +1,7 @@
 //! 皮肤 3D 渲染参数模块
 //!
-//! [`SkinRenderWgpu`] 的参数方法、错误类型、渲染档位与部件矩阵；结构体本身与渲染管线
-//! 在 [`crate::skin_3d_gpu`]。
-//!
-//! 本模块与几个兄弟模块只服务 [`crate::skin_3d_draw`] 的 TypeB 档位，不对外。
+//! [`SkinRenderWgpu`] 的参数方法、错误类型、渲染档位与部件矩阵，结构体本身与渲染管线在
+//! [`crate::skin_3d_gpu`]；本模块与几个兄弟模块只服务 [`crate::skin_3d_draw`] 的 TypeB 档位。
 
 use glam::{
     Mat4, Vec3,

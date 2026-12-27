@@ -98,12 +98,9 @@ struct SelectOption {
 }
 
 /// 取指定 id 的 `<select>` 下的全部 `<option>`
-///
 /// - `html`: 页面原文
 /// - `id`: select 的 id
-///
 /// # 返回值
-///
 /// 找不到该 select、或标签没闭合时返回 `None`
 fn select_options(html: &str, id: &str) -> Option<Vec<SelectOption>> {
     let rest = &html[find_select(html, id)?..];
@@ -128,7 +125,6 @@ fn select_options(html: &str, id: &str) -> Option<Vec<SelectOption>> {
 }
 
 /// 找指定 id 的 `<select>` 开标签，返回标签之后的下标
-///
 /// - `html`: 页面原文
 /// - `id`: select 的 id
 fn find_select(html: &str, id: &str) -> Option<usize> {
@@ -222,11 +218,8 @@ async fn init() -> CoreResult<OpenJ9ListObj> {
 ///
 /// 页面给的是 `let sourceDataJson = {...}`：字符串一律单引号、键不加引号，标准 JSON 解析器读不了。
 /// 这里只处理这两种差异与尾随逗号，其余原样保留。
-///
 /// - `script`: 页面内嵌脚本，函数定义之前的部分
-///
 /// # 返回值
-///
 /// 第一个 `{` 到最后一个 `}` 之间的 JSON 文本；找不到对象时为 `None`
 fn js_object_to_json(script: &str) -> Option<String> {
     let bytes = script.as_bytes();
@@ -314,9 +307,7 @@ fn is_ident(b: u8) -> bool {
 }
 
 /// 获取 IBM Semeru 的 Java 列表
-///
 /// # 返回值
-///
 /// 首次调用抓取并解析下载页，之后直接返回缓存
 pub async fn get_java_list() -> CoreResult<OpenJ9ListObj> {
     match OPENJ9.get() {

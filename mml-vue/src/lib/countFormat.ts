@@ -14,8 +14,7 @@ interface CountUnit {
   unit: number;
   /** 跟着数字的单元名；空串表示只显示数字本身 */
   label: string;
-  /**
-   * 显示值 = `floor(n / unit) × scale`
+  /** 显示值 = `floor(n / unit) × scale`
    *
    * 中文各档都是 1，如 1万、12万；英文只有百位档要 ×100，如 200+，K / M / B 都是 1
    */
@@ -41,15 +40,12 @@ const UNITS: Record<string, CountUnit[]> = {
   ],
 };
 
-/**
- * 按指定语言简化大数字
+/** 按指定语言简化大数字
  *
  * - `n`: 原始数字；非有限数或负数按 0 处理
  * - `lang`: 语言，取值 `zh_cn` / `en_us`；不认识的语言按中文
  *
- * # 返回值
- *
- * 形如 `1万+` / `10K+`；不到 100 时是原数的十进制写法
+ * # 返回值 形如 `1万+` / `10K+`；不到 100 时是原数的十进制写法
  */
 export function formatCountIn(n: number, lang: string): string {
   const value = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;

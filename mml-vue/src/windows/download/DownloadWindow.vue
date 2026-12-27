@@ -36,9 +36,7 @@ const IDLE_MS = 600;
 /**
  * 外壳两用：多窗口模式下是独立窗口 `WindowFrame`；单窗口模式下是**悬浮弹窗** `BaseModal`，
  * 后者带遮罩、标题与右上角 ✕，浮在当前页面之上，不把页面换掉。
- * 两者同形，title + close 事件 + 默认插槽，所以下面那整块下载内容两种形态共用一份。
- * 四周留白随外壳走：独立窗口是 `.frame-body` 的 22/26，弹窗是 `BaseModal` 的 `.modal`
- * （上下 22、左右 15 再加两侧滚动条槽）—— 弹窗那一档是它自己的口径，不按页面外壳对齐。
+ * 两者同形（title + close + 默认插槽），所以下载内容两种形态共用一份；四周留白随外壳走。
  */
 const shell = computed(() => (multiWindow.value ? WindowFrame : BaseModal));
 const shellProps = computed(() =>
@@ -170,8 +168,7 @@ function sizeText(now: number, all: number): string {
 /**
  * 线程状态 → 标签文案，键为 winDownload.state.*
  *
- * 认不出的状态原样显示：`t()` 对未知键返回键名本身，标签里就成了
- * 一截 `winDownload.state.xxx` 的英文，比不显示还不如
+ * 认不出的状态原样显示：`t()` 对未知键返回键名本身，比不显示还不如。
  */
 function stateLabel(state: string): string {
   const key = `winDownload.state.${state}`;
@@ -215,10 +212,8 @@ async function refresh() {
     lastFailed = status.value.tasks.some((x) => x.failed > 0);
     return;
   }
-  // 任务全部结束（下载完成后清空）：自动关窗，不用手动点关闭；
-  // 有失败或用户主动停止时保留窗口。
-  // 页面已切走时不发这条关闭，见 lib/pageActive.ts：此刻"关窗"会被当成关掉当前页面，
-  // 而在主页面就是退出启动器 —— 轮询虽已停，收尾那一发仍可能落到这里
+  // 任务全部结束（下载完成后清空）：自动关窗；有失败或用户主动停止时保留窗口。
+  // 页面已切走时不发这条关闭，见 lib/pageActive.ts：此刻"关窗"会被当成关掉当前页面，在主页面就是退出启动器
   const had = hadTasks;
   hadTasks = false;
   if (had && !keepOpen && !lastFailed) {
@@ -278,10 +273,8 @@ async function confirmStopAll() {
 /**
  * 点关闭：直接收起弹窗 / 关掉窗口，不打断下载
  *
- * 单窗口模式下它只是浮在当前页上的一层壳，收起 ≠ 停止下载：任务照跑，
- * 顶栏的入口 DownloadTitleIndicator 还在。真正会连带停掉下载的是"关下载窗口"和
- * "退出启动器"，那两种情况由 Rust 侧的关闭保护拦下，再由根组件弹确认框，
- * 见 src-tauri 的 windows/lifecycle/create.rs 的 close_guarded 与 App.vue
+ * 单窗口模式下它只是浮在当前页上的一层壳，收起 ≠ 停止下载：任务照跑，顶栏的 DownloadTitleIndicator 还在。
+ * 真正会连带停掉下载的是"关下载窗口"和"退出启动器"，那两种情况由 Rust 侧的关闭保护拦下。
  */
 function requestClose() {
   emit("close");

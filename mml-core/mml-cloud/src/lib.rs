@@ -74,15 +74,15 @@ impl Error {
 
     /// 按服务端回的错误键生成错误
     ///
-    /// 服务端在 JSON 里带 `key`：res 码只覆盖协议层那几种，内部错误（解析失败、
-    /// 设置不对）只能靠这个键区分，否则界面一律显示「请求格式无效」。
+    /// res 码只覆盖协议层那几种，内部错误（解析失败、设置不对）只能靠服务端的 `key`
+    /// 区分，否则界面一律显示「请求格式无效」。
     ///
     /// - `value`: 服务端返回的 JSON
     /// - `code`: 其中的 res 码
     ///
     /// # 返回值
     ///
-    /// 带服务端 `detail` 的错误；`key` 为已知错误键时沿用（`err.cloudLimit` 归为 `err.cloudQuota`），否则按 res 码映射
+    /// 带服务端 `detail` 的错误；`key` 是已知错误键时沿用（`err.cloudLimit` 归为 `err.cloudQuota`），否则按 res 码映射
     pub fn from_response(value: &serde_json::Value, code: i64) -> Self {
         let key = value["key"].as_str().unwrap_or_default();
         let known = match key {
@@ -110,8 +110,8 @@ impl Error {
 
     /// 交给界面的错误文本
     ///
-    /// 形如 `err.cloudProtocol` 或 `err.cloudProtocol|细节`：界面的 tErr 按 `|` 拆开，
-    /// 前半段翻译、后半段原样附在后面。
+    /// 形如 `err.cloudProtocol` 或 `err.cloudProtocol|细节`，界面 tErr 按 `|` 拆开：
+    /// 前半段翻译、后半段原样附上。
     ///
     /// # 返回值
     ///

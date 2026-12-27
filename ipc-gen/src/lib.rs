@@ -1,17 +1,10 @@
 //! M²L 的 IPC 源生成器
 //!
-//! 扫 Rust 源码，收集 IPC 命令、事件与跨 IPC 类型，产出：
+//! 扫 Rust 源码收集 IPC 命令、事件与跨 IPC 类型，产出 `mml-ipc/src/` 下的
+//! `types/`、`bindings.ts`、`listens.ts`，以及 `$OUT_DIR/invokes_gen.rs`。
 //!
-//! - `mml-ipc/src/types/`：按来源 .rs 拆开的 DTO，一个文件一个模块，外加 barrel
-//! - `mml-ipc/src/bindings.ts`：解耦传输层的命令包装，再导出全部类型
-//! - `mml-ipc/src/listens.ts`：事件名常量、`EventPayloads` 与订阅函数
-//! - `$OUT_DIR/invokes_gen.rs`：`tauri_commands!` 注册宏 + `listens` 常量
-//!
-//! [`generate`] 只读源码并返回生成文本，不碰环境变量也不写文件。
-//! 写文件与 cargo 指令由调用方 `src-tauri/build.rs` 负责。
-//!
-//! 命令与事件的属性标记均按裸文本匹配；
-//! 在扫描范围的注释中写出完整标记也会被识别。
+//! [`generate`] 只读源码并返回文本，写文件与 cargo 指令由调用方负责；
+//! 属性标记按裸文本匹配，扫描范围内的注释写出完整标记也会被识别。
 
 mod emit_rs;
 mod emit_ts;
@@ -31,9 +24,7 @@ use ts::{TsParam, result_ok, ts_params, ts_type};
 /// 抓命令的标记，本仓约定，不做成配置
 const CMD_MARK: &str = "#[gui_macros::command]";
 
-/// TS 类型的来源：只有这些位置的类型会进 `types/`
-///
-/// 刻意收窄范围：`collect_utils.rs` 那种磁盘类型不该出现在 IPC 类型里。
+/// TS 类型的来源：只有这些位置的类型会进 `types/`，如 `collect_utils.rs` 的磁盘类型不收
 #[derive(Debug, Clone)]
 pub struct TypeSources {
     /// 目录前缀，相对 `src_dir` 且带结尾 `/`；其下所有类型都收
@@ -152,10 +143,7 @@ pub(crate) struct Sig {
 }
 
 impl Sig {
-    /// 生效的组键：显式分组优先，否则取来源模块最后一段，即 .rs 文件名或目录名
-    ///
-    /// 拆文件时靠它把子模块的命令并回原来的组：`windows::resource::mods` 加上
-    /// 给命令加上分组标记之后组键仍是 `resource`，前端调用点不用改。
+    /// 生效的组键：显式分组优先，否则取来源模块最后一段
     ///
     /// # 返回值
     ///
@@ -287,9 +275,8 @@ fn type_module(rel: &str) -> String {
 
 /// 只在内容变化时写，返回是否真的写了
 ///
-/// 落盘固定用 CRLF：生成文本统一 `\n`，写文件前再转行尾；
-/// 比较也按 CRLF 做，磁盘上还是 LF 的旧文件会被改写一次。
-/// 内容相同就跳过：否则每次 cargo 构建都会改动 mtime，触发前端重跑。
+/// 落盘固定 CRLF，比较也按 CRLF 做；内容相同就跳过，避免每次构建改动
+/// mtime 触发前端重跑。
 ///
 /// - `path`: 目标文件，父目录不存在会自动建
 /// - `content`: 要写入的文本，`\n` 行尾

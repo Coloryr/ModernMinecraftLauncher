@@ -5,25 +5,15 @@
 //   - **一级节点 = 分组行**（折叠箭头 + 组名 + 数量）：收起时整组的模组行都不渲染；
 //   - **二级 = 模组行**；内置模组和 Mixin / ASM 目标沿用列表视图的展开层级。
 //
-// 左起两列就是"树"：**缩进 / 折叠箭头**（都在最左，用户要求）｜名字。
-// 箭头一律放在最左边那一列，层级靠 16px 一级的缩进表达：
-//
-//     > 分组名
-//       > [√] 模组名
-//         > 内置模组名
-//             内置的内置模组名
+// 左起两列就是"树"：**缩进 / 折叠箭头**（都在最左，用户要求）｜名字，层级靠 16px 一级的缩进表达。
 //
 // 列宽与排序：
-//   - 列宽**由 JS 给**，`MOD_COLS` 一处定义 + 用户拖出来的宽度，所以整表是**固定宽**：
-//     总宽超出容器时由外层 `.item-list` 横向滚动，不再把列挤成省略号；
-//   - **名字右边的每一列**都能拖右边缘改宽度、点表头在「正序 → 倒序 → 不排序」之间切换，
-//     这是用户要求；不排序时回到与列表视图一致的 modid 正序。
+//   - 列宽**由 JS 给**，`MOD_COLS` 一处定义 + 用户拖出来的宽度，所以整表是**固定宽**，
+//     总宽超出容器时由外层 `.item-list` 横向滚动；
+//   - **名字右边的每一列**都能拖右边缘改宽度、点表头在「正序 → 倒序 → 不排序」之间切换。
 //
-// 列序（14 列 + 多选）：
-//   分组名 | 名字 | 备注 | modid | 版本 | 加载器类型 | 加载侧
-//          | 下载源 | 项目编号 | 文件编号 | 路径 | 作者 | 网页链接
-//   - 备注紧挨名字右边；没有操作列，删除 / 打开文件夹在列表视图里，备注双击就地编辑。
-//   - 启用不占列：切换走行的右键菜单（启用 / 禁用）与工具栏的批量按钮。
+// 列序（14 列 + 多选）：分组名 | 名字 | 备注 | modid | 版本 | 加载器类型 | 加载侧 | 下载源 |
+// 项目编号 | 文件编号 | 路径 | 作者 | 网页链接。备注紧挨名字右边，没有操作列，启用不占列。
 import { computed, nextTick, ref, watch } from "vue";
 import { t } from "../../../../lib/i18n";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -106,8 +96,7 @@ const emit = defineEmits<
 
 // ---------- 列宽与排序：**状态都在 useResourceView** ----------
 //
-// 表格视图里分组是多个块、每块一个 ModTable 实例 —— 宽度 / 排序若各自持有一份，
-// 改一组其它组不跟着变，列就不齐了。所以这两项由外层持有、这里只读 props + 发事件。
+// 每块一个 ModTable 实例 —— 宽度 / 排序各自持有一份的话，改一组其它组不跟着变，列就不齐了。
 
 /** 本列的当前宽度；props 里没有就用 `MOD_COLS` 的默认值 */
 function widthOf(col: ModCol): number {
@@ -137,7 +126,7 @@ const someSelected = computed(
 /**
  * 按住表头右边缘拖动改宽度
  *
- * 监听挂在 window 上，与分组头排序那套拖拽同一做法：指针移出表头、甚至移出窗口也不会丢。
+ * 监听挂在 window 上，与分组头排序同一做法：指针移出表头甚至移出窗口也不会丢。
  * 每次移动只发事件，真正的宽度与落盘防抖都在 `useResourceView`。
  */
 function startResize(event: PointerEvent, col: ModCol) {
@@ -202,8 +191,7 @@ function toggleExpand(key: string) {
 /**
  * 这一行是不是展开的
  *
- * 搜索时，内置模组（含更深一层）里命中的行**自动展开** —— 否则父行虽然因为内置命中
- * 被保留下来，命中的那一行却还收着，用户看不出搜到的是什么。
+ * 搜索时，内置模组（含更深一层）里命中的行**自动展开** —— 否则父行保留了、命中行还收着，看不出搜到的是什么。
  */
 function isOpen(key: string, item: ModItemDto): boolean {
   if (props.query && hasHitChild(item, props.query)) return true;
@@ -233,9 +221,8 @@ function onRowClick(row: ModTreeRow, event: MouseEvent) {
 /**
  * 正在编辑的备注（同时只能有一个）
  *
- * **不弹输入框**：双击直接把这一格变成 `contenteditable` 的可书写区域，文字原地编辑 ——
- * 用户口径"不需要显示输入框，直接可以写文字"。提交（回车 / 失焦）时从单元格读文本，
- * 取消（Esc）把原文写回去。
+ * **不弹输入框**：双击直接把这一格变成 `contenteditable`，用户口径"直接可以写文字"。
+ * 提交（回车 / 失焦）时从单元格读文本，取消（Esc）把原文写回去。
  */
 const editing = ref<{ key: string; item: ModItemDto } | null>(null);
 
@@ -326,10 +313,9 @@ function isEditing(row: TableModRow): boolean {
 }
 
 /**
- * 双击备注格：这一格进入可书写状态，并把光标放到**末尾**（接着写最自然）
+ * 双击备注格：这一格进入可书写状态，并把光标放到**末尾**
  *
- * 用 `event.currentTarget` 拿单元格，而不是模板 ref：`contenteditable` 只是切属性、
- * 元素不会重建，函数 ref 不会重新触发（拿到的会是旧的 / 空的）。
+ * 用 `event.currentTarget` 拿单元格而不是模板 ref：`contenteditable` 只切属性、元素不重建，ref 不会重新触发。
  */
 async function startEdit(item: ModItemDto, event: MouseEvent) {
   if (props.busy) return;
@@ -348,10 +334,9 @@ async function startEdit(item: ModItemDto, event: MouseEvent) {
 }
 
 /**
- * 提交：文本没变就不落盘（省一次写配置）
+ * 提交：文本没变就不落盘
  *
- * 注意**不能**指望 Vue 复原 DOM：内容没变时 `item.note` 与 vnode 文本都没变，
- * Vue 不会去动那个文本节点，用户敲进去的草稿会留在界面上 —— 得自己写回去。
+ * 别指望 Vue 复原 DOM：内容没变时 vnode 文本也没变，Vue 不动那个文本节点，用户敲进去的草稿会留在界面上。
  */
 function commitEdit(event: Event) {
   const cur = editing.value;

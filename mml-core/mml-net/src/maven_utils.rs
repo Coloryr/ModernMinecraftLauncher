@@ -20,12 +20,9 @@ const SHA256_HEX_LEN: usize = 64;
 const SHA512_HEX_LEN: usize = 128;
 
 /// 将 Maven 坐标名转换为相对文件路径
-///
 /// # 转换规则
-///
 /// - `"group:artifact:version"` → `"group/artifact/version/artifact-version.jar"`
 /// - `"group:artifact:version:ext"` → `"group/artifact/version/artifact-version-ext.jar"`
-///
 /// # 示例
 ///
 /// ```
@@ -39,11 +36,8 @@ const SHA512_HEX_LEN: usize = 128;
 /// version_name_to_path("com.example:artifact:1.0:sources");
 /// // -> "com/example/artifact/1.0/artifact-1.0-sources.jar"
 /// ```
-///
 /// - `name`: Maven 坐标，形如 `com.example:artifact:1.0`；段数不足 3 时按 `组.名` 直接换路径
-///
 /// # 返回值
-///
 /// 返回 Maven 仓库内的相对路径
 pub fn version_name_to_path(name: &str) -> String {
     let parts: Vec<&str> = name.split(':').collect();
@@ -80,11 +74,8 @@ pub struct UrlHashObj {
 }
 
 /// 测试这个 jar 文件是否能从网上下载
-///
 /// - `dir`: jar 文件在 Maven 仓库内的相对路径
-///
 /// # 返回值
-///
 /// 返回校验值与完整下载 URL；所有校验文件都拿不到时返回 `None`
 pub async fn test_hash(dir: &str) -> Option<UrlHashObj> {
     let url = match url_helper::get_source() {
@@ -120,11 +111,8 @@ enum HashProbe {
 ///
 /// 主机连不上时不再试后面的：三种校验文件都在同一台机器上，网络不通时继续问
 /// 只会再等满一次超时。
-///
 /// - `url`: 文件 URL
-///
 /// # 返回值
-///
 /// 返回第一个能拿到的校验值；全部拿不到或主机不通时返回 [`FileHash::None`]
 pub async fn try_get_hash(url: &str) -> FileHash {
     let client = crate::get_work_client();
@@ -154,13 +142,10 @@ pub async fn try_get_hash(url: &str) -> FileHash {
 ///
 /// 要分开"这份文件不存在"与"主机不通"：前者换下一种算法，后者后面的也在同一台
 /// 机器上，继续问只是再等一次超时。
-///
 /// - `client`: 网络客户端
 /// - `url`: 校验文件 URL
 /// - `len`: 该算法的十六进制长度
-///
 /// # 返回值
-///
 /// 见 [`HashProbe`]
 async fn fetch_hash(client: &crate::Client, url: &str, len: usize) -> HashProbe {
     match client.get_text_success(url).await {
@@ -178,12 +163,9 @@ async fn fetch_hash(client: &crate::Client, url: &str, len: usize) -> HashProbe 
 ///
 /// 正文一般就是一个十六进制串，少数仓库会在后面跟一个文件名，所以只看第一个空白分隔的词。
 /// 光看状态码挡不住仓库用 200 回错误页的情况，这里再按长度与字符集卡一道。
-///
 /// - `text`: 校验文件正文
 /// - `len`: 该算法的十六进制长度
-///
 /// # 返回值
-///
 /// 形状对得上返回小写校验值，否则返回 `None`
 fn parse_hash_text(text: &str, len: usize) -> Option<String> {
     let hash = text.split_whitespace().next()?;

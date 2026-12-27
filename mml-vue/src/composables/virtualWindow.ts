@@ -33,8 +33,7 @@ export interface VirtualWindow {
   padBottom: number;
 }
 
-/**
- * 算当前该渲染哪几行
+/** 算当前该渲染哪几行
  *
  * 行容器在滚动容器内容坐标里的顶边是 `rootTop`，第 i 行的顶边就是 `rootTop + i * (rowH + gap)`；
  * 可见区间就是"视口 ± overscan"与这个序列的交集。上下留白**精确**补回隐藏行的高度：
@@ -50,9 +49,7 @@ export interface VirtualWindow {
  * - `gap`: 行间距，单位 px；默认 0
  * - `overscan`: 上下各多渲染多少，单位 px
  *
- * # 返回值
- *
- * 见 [`VirtualWindow`]
+ * # 返回值 见 [`VirtualWindow`]
  */
 export function visibleWindow(options: {
   scrollTop: number;
@@ -90,8 +87,7 @@ export function visibleWindow(options: {
   return { start, end, padTop: Math.max(padTop, 0), padBottom: Math.max(padBottom, 0) };
 }
 
-/**
- * 算当前该渲染哪几行，**每行高度可以不同**
+/** 算当前该渲染哪几行，**每行高度可以不同**
  *
  * 分组列表那种"分组标题 / 添加行 / 实例行各一档高"的列表用这个：先把各行的
  * 顶边累加成前缀和，再二分找出可见区间。留白按"藏起来的那些行的高度之和"精确补回，
@@ -107,9 +103,7 @@ export function visibleWindow(options: {
  * - `gap`: 行间距，单位 px；默认 0
  * - `overscan`: 上下各多渲染多少，单位 px
  *
- * # 返回值
- *
- * 见 [`VirtualWindow`]
+ * # 返回值 见 [`VirtualWindow`]
  */
 export function visibleWindowOfHeights(options: {
   scrollTop: number;

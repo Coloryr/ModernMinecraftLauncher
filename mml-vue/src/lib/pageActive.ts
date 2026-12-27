@@ -28,16 +28,13 @@ function isDeactivated(instance: ComponentInternalInstance | null): boolean {
   return false;
 }
 
-/**
- * 所属页面是否在前台，响应式，须在 setup 里调用
+/** 所属页面是否在前台，响应式，须在 setup 里调用
  *
  * 初始值按**当下**判定：浮层可能在页面已经切走之后才出现（异步流程回来了），
  * 那它一开始就不该渲染。之后跟着切页变化。
  * 未缓存的页面在整个挂载期间为 true，卸载后变 false；App.vue 直接渲染的全局浮层不在页面里，恒为 true。
  *
- * # 返回值
- *
- * 本页是否在前台，随切页变化的响应式布尔值
+ * # 返回值 本页是否在前台，随切页变化的响应式布尔值
  */
 export function usePageActive(): Ref<boolean> {
   const instance = getCurrentInstance();

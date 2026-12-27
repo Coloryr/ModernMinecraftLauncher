@@ -1,31 +1,16 @@
 /* ================= 控件样式：全 app 唯一来源 =================
  *
  * 高度 / 圆角 / 字号只有这里一套，**窗口里不要再写这三个数字**：
- *   --ctl-h       32px    控件高度（主操作大按钮 lg 除外）
- *   --ctl-radius   8px    控件圆角
- *   --ctl-font  12.5px    控件字号（lg 主操作按钮 15px）
+ *   --ctl-h 32px（lg 主操作按钮除外） / --ctl-radius 8px / --ctl-font 12.5px（lg 15px）
  *
- * 新界面照这张表写，别再自造一套外观：
- *   文本输入      <input class="field-input">
- *   多行命令      <textarea class="cmd-text">（可拖高）
- *   下拉          <select class="field-select">
- *   工具条小下拉  <select class="field-select filter-select">（用系统原生弹层，更省地方）
- *   按钮          <BaseButton variant="primary|accent|plain|danger|ghost" size="sm|md|lg">
- *                 裸标签等价写法：<button class="ui-btn v-plain s-sm">
- *   图标按钮      <button class="ui-btn-icon">…</button>
- *   开关 / 分段 / 步进器 / 弹窗 / 窗口内容：用组件 BaseSwitch / SegmentedTabs / NumberStepper /
- *                 BaseModal / CollapsePanel
- *   表单行        .field-label 标签 + .field-hint 说明 + .field-row-2 两列 + .path-row 输入框与按钮同行
- *   校验红边      .is-invalid
+ * 新界面照这里写，别自造外观：输入 / 下拉 / 文本域用 .field-input / .field-select / .cmd-text；
+ * 按钮用 BaseButton（.ui-btn + .v-* + .s-*），图标按钮 .ui-btn-icon；开关 / 分段 / 步进器 /
+ * 弹窗 / 折叠用对应组件；表单行 .field-label / .field-hint / .field-row-2 / .path-row；
+ * 校验红边 .is-invalid。
  *
- * 存量类名（各窗口手写的小按钮外观，与上面同一角色；改到所在文件时请换成上面的写法，
- * 新代码不要再出现）：
- *   .mini-btn .files-btn .install-btn .mp-cancel .mp-clear-btn .res-clear-btn
- *   .refresh-btn .pack-star .retry-btn .line-add .line-del .icon-btn .card-act
- *
- * 它们**尺寸与字面已经对齐**（高度一律 --ctl-h，字号 --ctl-font，字重 600，圆角 --ctl-radius，
- * 禁用 0.5），差的是悬停反馈：这一批走"描边变强调色"，.ui-btn 走"底色变 hover"。
- * 分页按钮已收编：`.page-btn` 只在本文件定义一份（原先三个窗口各写一份，字号 / 圆角 / 禁用态都不同）。
+ * 存量类名（.mini-btn / .refresh-btn / .icon-btn / .card-act 等）尺寸与字面已对齐，差的是悬停
+ * 反馈：这一批走"描边变强调色"，.ui-btn 走"底色变 hover"；改到所在文件时换成上面的写法。
+ * 分页按钮 `.page-btn` 只在本文件定义一份。
  */
 
 /* 控件高度：全 app 一档 32px = 行高 20 + 上下内边距 5×2 + 上下边框 1×2。

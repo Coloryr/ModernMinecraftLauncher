@@ -1,10 +1,8 @@
 <script setup lang="ts">
-// 帮助窗口：启动器信息（右上角挂仓库 / 问题反馈两枚图标按钮）+ FAQ 手风琴 +
-// 开源许可 + 第三方服务，文案取当前语言的 locale 包
+// 帮助窗口：启动器信息（右上角挂仓库 / 问题反馈两枚图标按钮）+ FAQ 手风琴 + 开源许可 + 第三方服务，文案取当前语言的 locale 包
 //
 // 启动器信息里的 exe SHA1 是打开窗口时现读可执行文件算出来的，见 src-tauri/src/build_info.rs。
-// 开源许可只给**上游地址**：许可全文不随安装包分发，点按钮由系统浏览器打开
-// （见 ./thirdParty.ts 的说明）。
+// 开源许可只给**上游地址**：许可全文不随安装包分发，点按钮由系统浏览器打开（见 ./thirdParty.ts）。
 import { computed, onMounted, ref } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";

@@ -2,15 +2,13 @@
 //!
 //! # 为什么要这么绕
 //!
-//! 框架 wry 的 Windows 拖放实现会顶掉 WebView2 自己的拖放目标，而且只认 `CF_HDROP`：
-//! 网页上拖下来的卡片是文本 / 链接，会被直接拒绝，webview 连 `dragenter` 都收不到，
-//! 拖动时鼠标显示"禁止"。上游把这条限制定性为 "internal, alternative, file-focused,
-//! **exclusive**"，见 tauri#14373；维护者也说 Windows 上"没法直接修"。
+//! 框架 wry 的 Windows 拖放实现会顶掉 WebView2 自己的拖放目标，而且只认 `CF_HDROP`：文本 /
+//! 链接会被直接拒绝，webview 连 `dragenter` 都收不到。上游把这条限制定性为 "internal,
+//! alternative, file-focused, **exclusive**"，见 tauri#14373。
 //!
-//! 但这不是 Windows 的限制：只要不装 wry 那一份，WebView2 自己的拖放目标就还在，
-//! **DOM 拖放全功能**，文本、`text/uri-list`、`text/html` 都能读。剩下的唯一问题是
-//! DOM 拿不到文件的**真实路径** —— 浏览器的安全设计，这一处用 WebView2 官方的
-//! "附加对象"通道补上：
+//! 但这不是 Windows 的限制：不装 wry 那一份，WebView2 自己的拖放目标就还在，**DOM 拖放全功能**，
+//! 文本、`text/uri-list`、`text/html` 都能读。剩下的唯一问题是 DOM 拿不到文件的**真实路径**
+//! （浏览器的安全设计），这一处用 WebView2 官方的"附加对象"通道补上：
 //!
 //! ```text
 //! 页面 drop ──► chrome.webview.postMessageWithAdditionalObjects(msg, files)
@@ -27,8 +25,8 @@
 //! # 与框架的关系
 //!
 //! 建窗时用 `disable_drag_drop_handler()` 关掉 wry 那一份，见 `windows/lifecycle/create.rs`；
-//! 于是 `tauri://drag-drop` **不再触发**，前端只走本模块这条路径事件 + DOM 事件。
-//! 两套不能并存，否则遮罩会闪两次。
+//! 于是 `tauri://drag-drop` **不再触发**，前端只走本模块的路径事件 + DOM 事件。两套不能并存，
+//! 否则遮罩会闪两次。
 
 use crate::log_text::LogText;
 use tauri::AppHandle;

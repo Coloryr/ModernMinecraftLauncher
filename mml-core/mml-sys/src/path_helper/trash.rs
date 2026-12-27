@@ -24,9 +24,7 @@ use mml_names::i18_items::error_type::ErrorType;
 use super::fs_error;
 
 /// 获取回收站路径
-///
 /// # 返回值
-///
 /// 返回回收站 files 目录路径，不存在时自动创建
 #[cfg(any(target_os = "linux", test))]
 pub(super) fn get_trash_files_path() -> PathBuf {
@@ -43,9 +41,7 @@ pub(super) fn get_trash_files_path() -> PathBuf {
 }
 
 /// 获取回收站路径
-///
 /// # 返回值
-///
 /// 返回回收站 info 目录路径，不存在时自动创建
 #[cfg(any(target_os = "linux", test))]
 pub(super) fn get_trash_info_path() -> PathBuf {
@@ -62,11 +58,8 @@ pub(super) fn get_trash_info_path() -> PathBuf {
 }
 
 /// 将文件或目录移入系统回收站
-///
 /// - `dir`: 要移入回收站的文件或目录路径
-///
 /// # 返回值
-///
 /// 路径不存在时直接返回 `Ok(())`；挪入回收站成功返回 `Ok(())`；
 /// 用户中止返回 `ErrorType::TaskCancel`，其他失败返回相应错误
 pub fn move_to_trash<P: AsRef<Path>>(dir: P) -> CoreResult<()> {

@@ -1,14 +1,11 @@
 <script setup lang="ts">
 // 实例导出窗口：完整 M²L 实例包与通用整合包。
 //
-// 目标实例按优先级取：openWindow 带入的目标参数 → `export-focus` 事件 → 实例下拉。
-// 目标参数单窗口模式走 windowParams，多窗口走 URL uuid；
-// `export-focus` 是窗口已存在时再次打开，由壳层推送。
-// 打包在 Rust 侧后台任务执行，即 export_run，进度经 export-progress 事件上报。
+// 目标实例按优先级取：openWindow 带入的目标参数 → `export-focus` 事件 → 实例下拉；
+// 前两者单窗口走 windowParams、多窗口走 URL uuid。打包在 Rust 侧后台任务执行（export_run）。
 //
-// 勾选分两块：**模组**取 `mods` 目录，数据来自 export_get_info；**文件**是按格式以实例或游戏目录为根的懒加载树。
-// 每一条都能填下载地址：Modrinth 格式下填了地址的写进 index 的下载清单，没填的与目录一起打进
-// overrides；CurseForge 的清单格式里只有项目号 / 文件号，地址那一块在那个格式下不作数。
+// 勾选分两块：**模组**取 `mods` 目录；**文件**是按格式以实例或游戏目录为根的懒加载树。
+// 每一条都能填下载地址：Modrinth 格式下填了地址的写进 index 下载清单，没填的与目录一起打进 overrides。
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -461,8 +458,7 @@ async function applyDefaults(data: ExportInfoDto, uuid: string, request: number)
 /**
  * 按当前格式挑出能走下载清单的模组
  *
- * 只有 CurseForge / Modrinth 有清单；整包格式（直接压缩、MMC、HMCL）里模组就是普通文件，
- * 由文件树决定，这里不给勾选。
+ * 只有 CurseForge / Modrinth 有清单；整包格式（直接压缩、MMC、HMCL）里模组就是普通文件。
  *
  * # 返回值
  *
@@ -485,9 +481,8 @@ let picksSeq = 0;
 /**
  * 按当前格式铺文件树的默认勾选
  *
- * 先全勾、再把运行期目录单独取消：直接压缩与 MMC 以实例目录为根，`.minecraft` 整目录勾上，
- * 里面的内容靠继承一起算上；MMC 只不带 MML 自己的 game.json / icon.png；
- * 其余格式以游戏目录为根，根下逐项勾。
+ * 先全勾、再把运行期目录单独取消：直接压缩与 MMC 以实例目录为根，`.minecraft` 整目录勾上；
+ * MMC 只不带 MML 自己的 game.json / icon.png；其余格式以游戏目录为根，根下逐项勾。
  *
  * - `uuid`: 目标实例
  */
@@ -756,8 +751,7 @@ function picksOf(picked: Map<string, ExportEntryDto>) {
 /**
  * 文件页的勾选 → 后端入参
  *
- * 勾上的在前，取消掉的作为排除项跟在后面。文件页的条目一律不带在线来源：下载清单只由
- * 模组页决定；已按模组勾上的也不再报排除，否则后端只会看到它被取消，清单和包两边都落空。
+ * 勾上的在前，取消掉的作为排除项跟在后面。文件页的条目一律不带在线来源：下载清单只由模组页决定。
  */
 function filePicks() {
   const picks = [...pickedFiles.value.keys()].map((path) => ({

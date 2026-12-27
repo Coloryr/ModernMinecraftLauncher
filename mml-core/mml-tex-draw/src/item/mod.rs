@@ -1,15 +1,12 @@
 //! 物品渲染：items/*.json 图标定义 → 模型解析 → extrude 挤出/元素烘焙 → GPU 出图
 //!
-//! 与方块共用烘焙与渲染管线，即 model.rs/block::render_baked，差异在：
-//! - items/*.json 的 model 节点为类型分派：model/composite/condition/select/range_dispatch，
-//!   special 为实体渲染，箱子/头颅/旗帜等，与 empty 一并跳过；
-//!   引用3D模型的物品形态，如 items/stone.json → block/stone，也跳过——只输出2D平面图标，
-//!   3D外观由方块表渲染；block表已有的ID，即icons.rs非Skip条目，同样不重复渲染
-//! - builtin/generated 链无 elements，按反编译 ItemModelGenerator 挤出：
-//!   front/back 全幅面 + 不透明像素边界裙边，gui_light=front
-//! - tintindex 索引 items/*.json 的 tint 表，extrude 按层号索引
-//! - glint 附魔光效：vanilla 默认注册带 ENCHANTMENT_GLINT_OVERRIDE 的物品
-//! - 创造分组取自 icons.rs，与方块表同一套 itemGroup 分类，随渲染写入 Cat 字段
+//! 与方块共用烘焙与渲染管线（model.rs / block::render_baked），差异在：model 节点为类型
+//! 分派（model/composite/condition/select/range_dispatch），special（箱子/头颅/旗帜）与
+//! empty 跳过，引用 3D 模型的形态（items/stone.json → block/stone）与 block 表已有 ID 也跳过，
+//! 只输出 2D 平面图标；builtin/generated 链无 elements，按 ItemModelGenerator 挤出
+//! front/back 全幅面加不透明像素边界裙边（gui_light=front），tintindex 索引 tint 表、
+//! extrude 按层号索引；glint 附魔光效取 vanilla 默认注册带 ENCHANTMENT_GLINT_OVERRIDE 的物品；
+//! 创造分组取自 icons.rs，与方块表同一套 itemGroup 分类，随渲染写入 Cat 字段
 
 pub mod icons;
 

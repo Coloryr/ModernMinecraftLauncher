@@ -7,11 +7,8 @@ static REGEX_NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^0-9]+").u
 static REGEX_WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9]+$").unwrap());
 
 /// 检查输入是否包含非数字字符
-///
 /// - `input`: 需要检查的内容
-///
 /// # 返回值
-///
 /// 空串与纯空白串视为含非数字字符
 pub fn check_is_not_number(input: &str) -> bool {
     if input.trim().is_empty() {
@@ -21,24 +18,18 @@ pub fn check_is_not_number(input: &str) -> bool {
 }
 
 /// 检查是否为英文数字
-///
 /// - `input`: 需要检查的内容
-///
 /// # 返回值
-///
 /// 仅由 ASCII 字母与数字组成时为 `true`，空串为 `false`
 pub fn check_is_word(input: &str) -> bool {
     REGEX_WORD.is_match(input)
 }
 
 /// 截取起始标记与结束标记之间的内容
-///
 /// - `input`: 输入内容
 /// - `start`: 起始标记
 /// - `end`: 结束标记
-///
 /// # 返回值
-///
 /// 返回起始标记后一个字符到结束标记之间的内容；任一标记缺失时原样返回 `input`
 pub fn get_string(input: &str, start: &str, end: &str) -> String {
     if let Some(start_byte) = input.find(start) {
@@ -62,11 +53,8 @@ pub fn get_string(input: &str, start: &str, end: &str) -> String {
 /// 将字符串列表转换为以换行符分隔的单个字符串
 ///
 /// 每个原始字符串后附加平台对应的换行符，Windows 为 `\r\n`，其余平台为 `\n`
-///
 /// - `vec`: 输入数据
-///
 /// # 返回值
-///
 /// 列表为空时返回空串
 pub fn build_vec_string(vec: &Vec<String>) -> String {
     let mut str = String::new();
@@ -90,11 +78,8 @@ pub struct PathPart {
 /// 将输入路径拆分为父目录与文件名两段
 ///
 /// 例如 `home/user/text.txt` 拆成 `home/user` 与 `text.txt`
-///
 /// - `input`: 输入路径
-///
 /// # 返回值
-///
 /// 没有上级目录时返回的 `parent` 为空串
 pub fn get_path_part(input: &str) -> PathPart {
     let path = Path::new(input);
@@ -113,11 +98,8 @@ pub fn get_path_part(input: &str) -> PathPart {
 }
 
 /// 按空白切分命令行字符串，双引号内的空白保留
-///
 /// - `input`: 命令行字符串
-///
 /// # 返回值
-///
 /// 返回切分后的参数列表；空串与纯空白串返回空列表
 pub fn arg_parse(input: &str) -> Vec<String> {
     let quote_char = '"';

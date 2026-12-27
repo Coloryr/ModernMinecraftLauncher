@@ -27,14 +27,11 @@ interface TaskSnapshot {
   tasks: TaskItem[];
 }
 
-/**
- * 挂上角标判定，须在 setup 里调用
+/** 挂上角标判定，须在 setup 里调用
  *
  * - `status`: 本窗口的任务快照；传 null 表示还没有拉到任务快照
  *
- * # 返回值
- *
- * - `projectInstalled`: 项目是否已装，判据见文件头
+ * # 返回值 - `projectInstalled`: 项目是否已装，判据见文件头
  * - `projectRunning`: 项目是否有文件正在下载
  * - `fileInstalled`: 版本文件是否已装
  * - `fileRunning`: 版本文件是否正在下载

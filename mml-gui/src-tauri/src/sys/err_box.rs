@@ -1,7 +1,7 @@
 //! 致命错误弹窗
 //!
 //! 用在进程必须立刻终止的场合。日志系统可能还没起来（核心 init 失败时就是这样），
-//! 所以同时写 stderr 与运行目录的 `logs.log`：release 没有控制台，只写 stderr 等于没写。
+//! 所以同时写 stderr 与运行目录的 `logs.log`：release 没有控制台。
 
 use std::io::Write;
 use std::path::Path;
@@ -10,8 +10,7 @@ use mml_names::{i18, i18_items::error_type::ErrorType, names};
 
 /// 把致命错误追加进运行目录的 `logs.log`
 ///
-/// 不走 `mml_log`：日志系统正是可能还没起来的那一环。写不进去就只留 stderr，
-/// 不能因为记日志再崩一次。
+/// 不走 `mml_log`：日志系统正是可能还没起来的那一环。写不进去就只留 stderr。
 ///
 /// - `dir`: 运行目录
 /// - `msg`: 已经翻好的错误文本

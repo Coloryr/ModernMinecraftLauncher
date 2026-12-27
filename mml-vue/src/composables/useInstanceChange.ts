@@ -12,8 +12,7 @@ import { onMounted } from "vue";
 import { onInstanceChange } from "../lib/api";
 import { useUnlisteners } from "./useUnlisteners";
 
-/**
- * 订阅实例变更事件
+/** 订阅实例变更事件
  *
  * 只负责订阅 / 退订的时机，重拉什么由调用方决定：各窗口的列表结构不同，
  * 有的还要顺带回退当前选中项。

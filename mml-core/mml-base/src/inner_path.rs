@@ -1,16 +1,7 @@
 //! 内部数据存储路径模块
 //!
-//! 根据操作系统自动确定启动器的内部数据存储目录：
-//!
-//! | 平台 | 路径 |
-//! |------|------|
-//! | Windows | `%LOCALAPPDATA%\mml\` |
-//! | Linux / macOS | `$HOME/.local/share/mml/` |
-//!
-//! macOS 与 Linux 同一口径：内部数据落在当前账户的 `~/.local/share`。
-//! 运行目录在 macOS 上也改成了 `~/.mml`，两者分开才不会把账户文件写进运行目录。
-//!
-//! 目录在首次访问时自动创建。
+//! 按平台定内部数据目录：Windows `%LOCALAPPDATA%\mml\`，Linux / macOS `~/.local/share/mml/`，
+//! 首次访问时自动创建。macOS 的运行目录是 `~/.mml`，与内部数据分开，免得账户文件写进运行目录。
 
 use std::{env, fs, path::PathBuf, sync::LazyLock};
 
@@ -29,9 +20,7 @@ static INNER: LazyLock<PathBuf> = LazyLock::new(|| {
 });
 
 /// 获取内部数据存储路径
-///
 /// # 返回值
-///
 /// 返回进程内缓存的同一路径，首次调用时创建目录
 pub fn get_inner_path() -> PathBuf {
     INNER.clone()

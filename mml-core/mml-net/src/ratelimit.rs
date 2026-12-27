@@ -29,7 +29,6 @@ pub(super) struct RateLimiter {
 
 impl RateLimiter {
     /// 创建新的速率限制器
-    ///
     /// - `max_requests`: 每分钟允许的最大请求数
     fn new(max_requests: u32) -> Self {
         Self {
@@ -40,7 +39,6 @@ impl RateLimiter {
     }
 
     /// 更新最大请求数限制
-    ///
     /// - `max_requests`: 每分钟允许的最大请求数
     fn update_limit(&mut self, max_requests: u32) {
         self.max_requests = max_requests;
@@ -73,12 +71,9 @@ impl Client {
     /// 限速等待，可被全局中断打断
     ///
     /// 抽出来给三个 `*_limited` 共用：改代理时如果卡在配额等待上，也应该立刻放弃。
-    ///
     /// - `url`: 中断时写进错误里的请求地址
     /// - `max_per_minute`: 每分钟最大请求数，与上次不同则就地更新限制器
-    ///
     /// # 返回值
-    ///
     /// 等到配额返回 `Ok(())`；等待期间发生中断则返回中断错误
     pub(super) async fn acquire_quota(&self, url: &str, max_per_minute: u32) -> CoreResult<()> {
         let mut guard = self.rate_limiter.lock().await;
@@ -111,12 +106,9 @@ impl Client {
     }
 
     /// 发送带速率限制的 GET 请求，返回反序列化的 JSON
-    ///
     /// - `url`: 请求地址
     /// - `max_per_minute`: 每分钟最大请求数
-    ///
     /// # 返回值
-    ///
     /// 响应体反序列化成 `T`
     pub async fn get_json_limited<T: DeserializeOwned + Send + 'static>(
         &self,
@@ -132,12 +124,9 @@ impl Client {
     }
 
     /// 发送带速率限制的 GET 请求，返回响应体文本
-    ///
     /// - `url`: 请求地址
     /// - `max_per_minute`: 每分钟最大请求数
-    ///
     /// # 返回值
-    ///
     /// 返回响应体文本
     pub async fn get_text_limited(&self, url: &str, max_per_minute: u32) -> CoreResult<String> {
         self.acquire_quota(url, max_per_minute).await?;
@@ -147,12 +136,9 @@ impl Client {
     }
 
     /// 发送带速率限制的 GET 请求，返回响应体字节
-    ///
     /// - `url`: 请求地址
     /// - `max_per_minute`: 每分钟最大请求数
-    ///
     /// # 返回值
-    ///
     /// 返回响应体字节
     pub async fn get_bytes_limited(&self, url: &str, max_per_minute: u32) -> CoreResult<Vec<u8>> {
         self.acquire_quota(url, max_per_minute).await?;

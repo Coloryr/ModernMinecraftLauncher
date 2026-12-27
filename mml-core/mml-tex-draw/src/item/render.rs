@@ -24,10 +24,9 @@ use super::*;
 
 /// 按jar内items/*.json渲染全部物品图标
 ///
-/// 渲染流程与render_blocks一致：rayon并发，各工作线程thread_local持有只读jar句柄
-/// 与贴图缓存；GPU优先逐图标回退CPU。物品定义解析失败，如special/empty/引用缺失，即跳过
-///
-/// `gui`可选：按已处理的物品数上报进度，约每1%一次
+/// 渲染流程与render_blocks一致：rayon并发，各线程thread_local持有只读jar句柄与贴图缓存，
+/// GPU优先逐图标回退CPU；物品定义解析失败（special / empty / 引用缺失）即跳过。
+/// `gui`可选，按已处理的物品数上报进度，约每1%一次
 ///
 /// - `archive`: 客户端 jar 归档，只读枚举与渲染
 /// - `gui`: 进度回调，传 `None` 不上报

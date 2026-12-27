@@ -20,11 +20,8 @@ pub struct EnUs;
 
 impl I18Lang for EnUs {
     /// 取英文一般信息文案
-    ///
     /// - `info`: 信息条目
-    ///
     /// # 返回值
-    ///
     /// 英文成品字符串
     fn get_info(&self, info: &InfoType) -> String {
         match info {
@@ -127,11 +124,8 @@ impl I18Lang for EnUs {
     }
 
     /// 取英文错误文案
-    ///
     /// - `error`: 错误条目，部分条目自带运行时数据
-    ///
     /// # 返回值
-    ///
     /// 英文成品字符串
     fn get_error(&self, error: &ErrorType) -> String {
         match error {
@@ -452,11 +446,8 @@ impl I18Lang for EnUs {
     }
 
     /// 取英文严重错误文案
-    ///
     /// - `panic`: 严重错误条目
-    ///
     /// # 返回值
-    ///
     /// 英文成品字符串
     fn get_panic(&self, panic: &PanicType) -> String {
         match panic {
@@ -469,11 +460,8 @@ impl I18Lang for EnUs {
     }
 
     /// 取英文线程名
-    ///
     /// - `thread`: 线程条目
-    ///
     /// # 返回值
-    ///
     /// 英文线程名
     fn get_thread(&self, thread: &ThreadType) -> String {
         match thread {

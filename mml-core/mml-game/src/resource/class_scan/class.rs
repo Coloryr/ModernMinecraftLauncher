@@ -41,14 +41,12 @@ pub(super) fn scan_class_for_annotations(
     // 跳过访问标志、this_class、super_class
     offset += 2 + 2 + 2;
 
-    // 跳过 interfaces
     let interfaces_count = read_u16(bytes, offset)? as usize;
     offset += 2 + interfaces_count * 2;
 
     let mut class_side = LoadSideType::Unknown;
     let mut mod_info = None;
 
-    // 扫描字段
     if let Some(info) = scan_fields(bytes, &mut offset, &cp)? {
         class_side = info.side;
         if info.mod_info.is_some() {
@@ -56,7 +54,6 @@ pub(super) fn scan_class_for_annotations(
         }
     }
 
-    // 扫描方法
     if let Some(info) = scan_methods(bytes, &mut offset, &cp)? {
         if class_side == LoadSideType::Unknown {
             class_side = info.side;

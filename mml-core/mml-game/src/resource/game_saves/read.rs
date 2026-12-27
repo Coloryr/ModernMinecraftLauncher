@@ -25,7 +25,6 @@ pub(crate) fn read_save<R: Read + Seek>(stream: &mut R) -> CoreResult<SaveObj> {
         return Ok(obj);
     };
 
-    // 基础字段提取
     obj.last_played = data.get_long("LastPlayed").unwrap_or(0);
     obj.random_seed = data.get_long("RandomSeed").unwrap_or(0);
     obj.game_type = data.get_int("GameType").unwrap_or(0);

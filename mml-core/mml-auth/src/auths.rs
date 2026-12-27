@@ -1,19 +1,7 @@
 //! 账户持久化存储模块
 //!
-//! 本模块管理启动器中所有账户的全局存储，提供账户的加载、保存、
-//! 查询、导入和删除功能。
-//!
-//! # 存储方式
-//!
-//! - 内存中：使用 `LazyLock<RwLock<HashMap<UserKeyObj, LoginObj>>>` 作为全局单例存储
-//! - 磁盘上：以 JSON 格式序列化为 `Vec<LoginObj>`，保存到程序内部目录的 `auth.json` 文件中
-//!
-//! # 使用流程
-//!
-//! 1. 启动时调用 [`init()`] 从磁盘加载已有账户
-//! 2. 登录成功后调用 `LoginObj::save()` 保存新账户
-//! 3. 登录前通过 [`get()`] 查找已保存的账户
-//! 4. 切换账户调用 `set_current()`，删除账户调用 `LoginObj::delete()`
+//! 内存是 `LazyLock<RwLock<HashMap<UserKeyObj, LoginObj>>>` 全局单例，磁盘落成 `Vec<LoginObj>`
+//! 的 `auth.json`。启动时 [`init()`] 加载，登录后 `LoginObj::save()`，查询用 [`get()`]。
 
 use std::{
     collections::HashMap,
@@ -75,7 +63,6 @@ pub fn current_is_locked() -> bool {
 /// 从磁盘加载账户列表到内存
 ///
 /// 读取失败时会打印错误日志并触发一次保存操作。
-///
 /// - `path`: 账户数据文件的路径
 fn load<P: AsRef<Path>>(path: P) {
     match import(path) {
@@ -94,7 +81,6 @@ fn load<P: AsRef<Path>>(path: P) {
 ///
 /// 文件内容即 `Option<UserKeyObj>` 的直接序列化，`None` 时为 `null`，不包外层结构；
 /// 历史上曾按包一层 `user` 字段的结构解析，与写入格式不符导致重启后选中账户静默丢失。
-///
 /// - `path`: 选中账户数据文件的路径
 fn load_select<P: AsRef<Path>>(path: P) {
     let json = serialize_tools::json_from_file::<Option<UserKeyObj>>(path);
@@ -148,12 +134,9 @@ pub fn init() {
 }
 
 /// 根据 UUID 和认证类型查询已保存的账户
-///
 /// - `uuid`: 账户标识，Minecraft UUID
 /// - `auth_type`: 账户认证类型
-///
 /// # 返回值
-///
 /// 找到则返回 `Some(LoginObj)` 克隆，未找到则返回 `None`
 pub fn get(uuid: &str, auth_type: AuthType) -> Option<LoginObj> {
     let auths = AUTHS.read().unwrap();
@@ -170,11 +153,8 @@ pub fn get(uuid: &str, auth_type: AuthType) -> Option<LoginObj> {
 /// 文件内容应为 `Vec<LoginObj>` 格式的 JSON 数组。
 /// 导入的账户按 `UserKeyObj` 为唯一键合并到已有存储中；
 /// 同一个键下有多条记录时保留最近登录的一条，UUID 只作为键的一部分参与判重。
-///
 /// - `file`: JSON 文件路径
-///
 /// # 返回值
-///
 /// 需要回写时返回 `true`：遇到了同键账户，或有 UUID 被统一成不带连字符的写法；
 /// 失败时返回反序列化错误
 pub fn import<P: AsRef<Path>>(file: P) -> CoreResult<bool> {
@@ -204,12 +184,9 @@ pub fn import<P: AsRef<Path>>(file: P) -> CoreResult<bool> {
 }
 
 /// 同键的两条账户记录保留哪一条
-///
 /// - `new`: 待导入的记录
 /// - `old`: 存储中已有的记录
-///
 /// # 返回值
-///
 /// 待导入记录登录时间更新时返回 `true`；时间相同时未过期的一方优先
 fn newer_than(new: &LoginObj, old: &LoginObj) -> bool {
     if new.last_login != old.last_login {
@@ -236,9 +213,7 @@ pub fn clear_auths() {
 }
 
 /// 获取全部账户，按最后登录时间倒序，最近使用的排在前面
-///
 /// # 返回值
-///
 /// 全部账户的克隆，最近登录的排在最前
 pub fn get_all() -> Vec<LoginObj> {
     let mut list: Vec<LoginObj> = AUTHS.read().unwrap().values().cloned().collect();
@@ -247,16 +222,13 @@ pub fn get_all() -> Vec<LoginObj> {
 }
 
 /// 获取当前使用的账户
-///
 /// # 返回值
-///
 /// 当前选中账户的键，未选中时为 `None`
 pub fn get_current() -> Option<UserKeyObj> {
     CURRENT_USER.read().unwrap().clone()
 }
 
 /// 设置当前使用的账户
-///
 /// - `user`: 要选中的账户键，传 `None` 表示取消选中
 /// # 返回值
 /// 联机会话锁定时拒绝切换并返回 false。
@@ -279,9 +251,7 @@ pub fn set_current(user: Option<UserKeyObj>) -> bool {
 }
 
 /// 检查是否拥有正版登录账户
-///
 /// # 返回值
-///
 /// 存在微软正版账户返回 `true`
 pub fn check_online_user() -> bool {
     AUTHS

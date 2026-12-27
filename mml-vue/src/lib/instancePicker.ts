@@ -30,21 +30,17 @@ export interface InstanceGroupSection {
   items: InstanceOption[];
 }
 
-/**
- * 这一项是否有副标题（版本 / 加载器）
+/** 这一项是否有副标题（版本 / 加载器）
  *
  * - `inst`: 实例项
  *
- * # 返回值
- *
- * 有版本或非原版加载器时为 true
+ * # 返回值 有版本或非原版加载器时为 true
  */
 export function hasInstanceMeta(inst: InstanceOption): boolean {
   return !!inst.version || (!!inst.loader && inst.loader !== "normal");
 }
 
-/**
- * 按分组表把实例分节
+/** 按分组表把实例分节
  *
  * 分组表是唯一的身份来源：`group` 指向表里没有的分组、或是空值，一律归默认分组——
  * 宁可归错组，也不能让实例从下拉里消失。
@@ -53,9 +49,7 @@ export function hasInstanceMeta(inst: InstanceOption): boolean {
  * - `groups`: 分组表；为空时所有实例归到一个默认分节
  * - `defaultName`: 默认分组的显示名，调用方已 `t()` 好的成品
  *
- * # 返回值
- *
- * 只含有实例的分节，顺序与分组表一致
+ * # 返回值 只含有实例的分节，顺序与分组表一致
  */
 export function groupInstances(
   instances: InstanceOption[],

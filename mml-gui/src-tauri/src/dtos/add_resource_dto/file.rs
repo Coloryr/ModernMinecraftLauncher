@@ -1,6 +1,6 @@
 //! 文件 / 版本列表 DTO：某个项目下的文件条目
 //!
-//! 从 `add_resource_dto/mod.rs` 拆出来的。`new_curseforge` / `new_modrinth` 把两个源的
+//! `new_curseforge` / `new_modrinth` 把两个源的
 //! 文件数据统一成同一份前端结构，没有可下文件的版本返回 `None`。
 
 use serde::{Deserialize, Serialize};

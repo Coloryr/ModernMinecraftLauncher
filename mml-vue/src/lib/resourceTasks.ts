@@ -19,8 +19,7 @@ let doneKeys = new Set<string>();
 /** 是否已经收到过一份快照；第一份只当基线，里面的"已完成"不算这次的 */
 let seeded = false;
 
-/**
- * 认出新完成的下载任务，有就把列表标记为过期
+/** 认出新完成的下载任务，有就把列表标记为过期
  *
  * - `e`: 最新的任务快照
  */
@@ -39,12 +38,9 @@ function markDirty(e: ResourceStatusDto) {
   if (changed) listDirty.value = true;
 }
 
-/**
- * 取走"资源列表已过期"的标记，资源管理窗口切回来时用它决定要不要重读
+/** 取走"资源列表已过期"的标记，资源管理窗口切回来时用它决定要不要重读
  *
- * # 返回值
- *
- * 上次取走之后有资源下载完成则为 true，同时把标记清掉
+ * # 返回值 上次取走之后有资源下载完成则为 true，同时把标记清掉
  */
 export function takeResourceListDirty(): boolean {
   if (!listDirty.value) return false;
@@ -52,15 +48,12 @@ export function takeResourceListDirty(): boolean {
   return true;
 }
 
-/**
- * 订阅资源下载任务状态
+/** 订阅资源下载任务状态
  *
  * - `own`: 是否为添加资源窗口本体。true = 始终显示进度条；
  *   false = 仅在添加资源窗口关闭时负责显示，主窗口用
  *
- * # 返回值
- *
- * - `status`: 最近一次任务快照
+ * # 返回值 - `status`: 最近一次任务快照
  * - `init`: 挂载时调用，先同步一次快照再订阅事件，返回解绑函数
  */
 export function useResourceStatus(own: boolean) {

@@ -145,9 +145,8 @@ impl Pipelines {
             immediate_size: 0,
         });
 
-        // 两条管线都写深度：overlay 部件互相穿插，手臂 overlay 内侧面会伸进
-        // 身体 overlay，只读深度会退化成按绘制顺序取胜；底层透明镂空
-        // 不写深度，overlay 仍能透过镂空显示
+        // 两条管线都写深度：overlay 部件互相穿插，手臂 overlay 内侧面会伸进身体，只读深度
+        // 会退化成按绘制顺序取胜；底层透明镂空不写深度，overlay 仍能透过镂空显示
         let depth_write = wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
             depth_write_enabled: Some(true),
@@ -162,10 +161,9 @@ impl Pipelines {
             write_mask: wgpu::ColorWrites::ALL,
         };
 
-        // 底层剔除背面：部件间存在共面面，头底与身顶、腿顶与身底、臂内与身侧，
-        // 不剔除会 z-fighting，背面盖住正面。
-        // 顶层不剔除：帽子远侧要从透明纹素后面透出来，与 CPU 参考的无剔除效果一致；
-        // 顶层没有共面面，不会 z-fighting
+        // 底层剔除背面：部件间存在共面面（头底与身顶、腿顶与身底、臂内与身侧），不剔除会
+        // z-fighting，背面盖住正面。顶层不剔除：帽子远侧要从透明纹素后面透出来，与 CPU 参考的
+        // 无剔除效果一致，顶层也没有共面面
         let mk = |blend: Option<wgpu::BlendState>,
                   depth: wgpu::DepthStencilState,
                   cull: Option<wgpu::Face>,

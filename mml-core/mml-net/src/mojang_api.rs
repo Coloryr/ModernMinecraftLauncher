@@ -1,15 +1,6 @@
 //! Mojang API
 //!
-//! 提供与 Mojang 官方 API 交互的功能，包括：
-//!
-//! - 获取 Minecraft 版本列表
-//! - 获取玩家档案和皮肤信息
-//! - Xbox Live → Minecraft Token 认证
-//! - Minecraft 官方新闻
-//!
-//! # 认证相关
-//!
-//! 本模块中的 [`get_minecraft_profile`] 和 [`get_minecraft_token`]
+//! 版本列表、玩家档案与皮肤、官方新闻；[`get_minecraft_token`] 与 [`get_minecraft_profile`]
 //! 是 Microsoft OAuth 认证流程的最后两步。
 
 use mml_config::config_obj::SourceLocal;
@@ -23,22 +14,16 @@ use crate::serializer_err;
 use crate::{url_helper, urls};
 
 /// 直接下载资源
-///
 /// - `url`: 资源下载地址
-///
 /// # 返回值
-///
 /// 返回资源内容字节
 pub async fn get_assets(url: &String) -> CoreResult<Vec<u8>> {
     crate::get_work_client().get_bytes(url).await
 }
 
 /// 获取主版本列表
-///
 /// - `source`: 下载源，`None` 时取当前配置
-///
 /// # 返回值
-///
 /// 返回版本清单 JSON 原文字节
 pub async fn get_versions(source: Option<SourceLocal>) -> CoreResult<Vec<u8>> {
     let url = url_helper::game_version(source);
@@ -94,11 +79,8 @@ pub struct UserProfileObj {
 }
 
 /// 获取账户信息
-///
 /// - `token`: 登陆 Token
-///
 /// # 返回值
-///
 /// 返回当前账号的 Minecraft 档案，含 UUID 与玩家名
 pub async fn get_minecraft_profile(token: &str) -> CoreResult<MinecraftProfileObj> {
     let client = crate::get_login_client();
@@ -117,7 +99,6 @@ pub async fn get_minecraft_profile(token: &str) -> CoreResult<MinecraftProfileOb
 ///
 /// 换肤 / 换披风接口成功时返回空负载 204 或无需使用的 profile，
 /// 这里只关心是否 2xx；失败时把服务器的错误 JSON 原文带进错误里。
-///
 /// - `method`: 请求方法，`POST` 或 `PUT`
 /// - `path`: 相对 `MINECRAFT_SERVICES` 的路径，如 `/skins`
 /// - `token`: Minecraft 访问令牌
@@ -156,13 +137,10 @@ async fn send_profile_json<T: Serialize>(
 }
 
 /// 更换玩家皮肤，装备档案里已有的皮肤，传该皮肤条目的 URL 与型号
-///
 /// - `token`: Minecraft 访问令牌
 /// - `variant`: 皮肤型号，取值 `classic` / `slim`
 /// - `url`: 皮肤纹理 URL，取档案 `skins[].url`
-///
 /// # 返回值
-///
 /// 成功返回 `Ok(())`；令牌无效 / 不拥有该皮肤等返回对应错误
 pub async fn set_minecraft_skin(token: &str, variant: &str, url: &str) -> CoreResult<()> {
     send_profile_json(
@@ -175,12 +153,9 @@ pub async fn set_minecraft_skin(token: &str, variant: &str, url: &str) -> CoreRe
 }
 
 /// 显示指定披风，装备档案里已有的披风
-///
 /// - `token`: Minecraft 访问令牌
 /// - `cape_id`: 披风 UUID，取档案 `capes[].id`
-///
 /// # 返回值
-///
 /// 成功返回 `Ok(())`；不拥有该披风，即 400，返回对应错误
 pub async fn set_minecraft_cape(token: &str, cape_id: &str) -> CoreResult<()> {
     send_profile_json(
@@ -196,14 +171,11 @@ pub async fn set_minecraft_cape(token: &str, cape_id: &str) -> CoreResult<()> {
 ///
 /// 皮肤文件是 multipart 表单直传，表单字段为 `variant` 与 `file`，
 /// 与按 URL 换肤 [`set_minecraft_skin`] 走同一接口的不同形态，成功返回空负载。
-///
 /// - `token`: Minecraft 访问令牌
 /// - `variant`: 皮肤型号，取值 `classic` 经典或 `slim` 纤细
 /// - `file_name`: 文件名，服务端记录来源用，取本地文件名即可
 /// - `data`: PNG 文件字节
-///
 /// # 返回值
-///
 /// 上传成功返回 `Ok(())`，服务端拒绝或网络失败返回相应错误
 pub async fn upload_minecraft_skin(
     token: &str,
@@ -237,12 +209,9 @@ pub async fn upload_minecraft_skin(
 }
 
 /// 获取皮肤信息
-///
 /// - `uuid`: 玩家 UUID
 /// - `url`: 查询地址，`None` 时用官方会话服务器
-///
 /// # 返回值
-///
 /// 返回用户档案，属性中含皮肤 / 披风纹理
 pub async fn get_user_profile(uuid: &str, url: Option<&str>) -> CoreResult<UserProfileObj> {
     let url = match url {
@@ -261,11 +230,8 @@ pub async fn get_user_profile(uuid: &str, url: Option<&str>) -> CoreResult<UserP
 }
 
 /// 按玩家名查 UUID 档案，查不到玩家时接口返回 204、响应体为空，这里按 JSON 解析失败报错
-///
 /// - `name`: 玩家名
-///
 /// # 返回值
-///
 /// 返回玩家档案，含 UUID 与玩家名
 pub async fn get_profile_by_name(name: &str) -> CoreResult<MinecraftProfileObj> {
     let url = format!("{}/{name}", urls::MINECRAFT_PROFILE_API);
@@ -306,12 +272,9 @@ pub struct MinecraftToken {
 }
 
 /// 从 XBOX 登陆获取账户认证
-///
 /// - `uhs`: Xbox 用户哈希
 /// - `token`: Xbox Live 令牌
-///
 /// # 返回值
-///
 /// 见 [`MinecraftToken`]；令牌无效时返回 `AuthTokenTimeout`
 pub async fn get_minecraft_token(uhs: &str, token: &str) -> CoreResult<MinecraftToken> {
     let obj = MinecraftTokenObj {
@@ -380,11 +343,8 @@ pub struct MinecraftNewsObj {
 }
 
 /// 获取 Minecraft 新闻
-///
 /// - `page`: 新闻页码，从 1 开始
-///
 /// # 返回值
-///
 /// 返回该页新闻列表
 pub async fn get_minecraft_news(page: u32) -> CoreResult<MinecraftNewsObj> {
     let url = format!("{}{page}.json", urls::MINECRAFT_NEWS);
@@ -396,22 +356,16 @@ pub async fn get_minecraft_news(page: u32) -> CoreResult<MinecraftNewsObj> {
 
 
 /// 取消当前皮肤，恢复默认皮肤
-///
 /// - `token`: Minecraft 访问令牌
-///
 /// # 返回值
-///
 /// 成功返回 `Ok(())`；令牌无效等返回对应错误
 pub async fn reset_minecraft_skin(token: &str) -> CoreResult<()> {
     send_profile_json(Method::DELETE, "/skins", token, &serde_json::json!({})).await
 }
 
 /// 隐藏当前披风
-///
 /// - `token`: Minecraft 访问令牌
-///
 /// # 返回值
-///
 /// 成功返回 `Ok(())`；令牌无效等返回对应错误
 pub async fn hide_minecraft_cape(token: &str) -> CoreResult<()> {
     send_profile_json(Method::DELETE, "/capes/active", token, &serde_json::json!({})).await

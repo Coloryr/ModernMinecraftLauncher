@@ -2,15 +2,8 @@
 //!
 //! # 子模块
 //!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`skin_draw`] | 像素级绘制基元：复制 / 混合 / 缩放 / 填充 |
-//! | [`skin_2d_draw`] | 皮肤整体 2D 展开，TypeA / TypeB |
-//! | [`skin_3d_draw`] | 皮肤整体 3D 渲染，TypeA / TypeA下 / TypeB |
-//! | [`head_2d_draw`] | 2D 头像渲染 |
-//! | [`head_3d_draw`] | 3D 头像渲染 |
-//! | [`cape_2d_draw`] | 披风 / 鞘翅 2D 渲染 |
-//! | [`cape_3d_draw`] | 披风 / 鞘翅 3D 等距渲染 |
+//! [`skin_draw`] 像素级绘制基元，[`skin_2d_draw`] / [`skin_3d_draw`] 皮肤整体 2D / 3D，
+//! [`head_2d_draw`] / [`head_3d_draw`] 头像，[`cape_2d_draw`] / [`cape_3d_draw`] 披风与鞘翅。
 //!
 //! 另有 `skin_3d_cube` / `skin_3d_cube_model` / `skin_3d_gpu` / `skin_3d_model` /
 //! `skin_3d_render` / `skin_3d_texture` 一组内部模块，是 TypeB 档位用的透视渲染引擎。
@@ -150,9 +143,8 @@ pub fn draw_cape(image: &Pixmap, mode: DrawCapeType) -> Option<Pixmap> {
 
 /// 渲染鞘翅的 2D 平铺图
 ///
-/// 与 [`draw_cape`] 取同一张 64x32 的盒展开贴图：鞘翅的翼盒 10x20x2 在 (22,0)，
-/// 只有一片翼，另一片由镜像拼出。内侧那块贴图一般是空的，所以不按正 / 背面分，
-/// 而是按游戏里的两种姿态出图。
+/// 与 [`draw_cape`] 取同一张 64x32 盒展开贴图：翼盒 10x20x2 在 (22,0)，只有一片翼，
+/// 另一片镜像拼出；内侧贴图一般是空的，所以不按正 / 背面分，而按游戏里的两种姿态出图。
 ///
 /// - `image`: 鞘翅贴图
 /// - `mode`: `Folded` 收拢即飞行前，两片翼竖着并排；`Flying` 张开即飞行中，

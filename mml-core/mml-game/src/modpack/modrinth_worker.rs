@@ -196,7 +196,6 @@ impl ModPackWorker for ModrinthPackWorker {
         )
         .await?;
 
-        // 构建下载列表
         let downloads = list.list;
         let mods = list.online;
 
@@ -294,7 +293,6 @@ impl ModPackWorker for ModrinthPackWorker {
             manifest::read_manifest::<ModrinthPackObj>(&old_manifest_path)
         };
 
-        // 获取新整合包的模组信息，含下载列表与在线信息
         let path = game.read().unwrap().get_game_path();
         let res = modrinth::get_mod_info(
             &path,
@@ -306,7 +304,6 @@ impl ModPackWorker for ModrinthPackWorker {
 
         let mut online_info = game.read().unwrap().read_online_info();
 
-        // 需要下载的文件列表
         let mut new_downloads: Vec<FileItemObj> = Vec::new();
 
         if let Some(old_info) = old_info {
@@ -315,7 +312,6 @@ impl ModPackWorker for ModrinthPackWorker {
             let add_list = diff.add;
             let remove_list = diff.remove;
 
-            // 删除被移除的文件
             for item in &remove_list {
                 let target = path.join(&item.path);
                 delete_with_disabled(&target);
@@ -373,7 +369,6 @@ impl ModPackWorker for ModrinthPackWorker {
             let add_list = diff.add;
             let remove_list = diff.remove;
 
-            // 删除旧文件
             for item in &remove_list {
                 let target = path.join(&item.path).join(&item.file);
                 delete_with_disabled(&target);
@@ -407,7 +402,6 @@ impl ModPackWorker for ModrinthPackWorker {
             info,
         )?;
 
-        // 更新下载列表
         *self.base.downloads.lock().unwrap() = new_downloads;
 
         Ok(())

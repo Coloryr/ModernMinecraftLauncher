@@ -90,7 +90,6 @@ impl InstanceSettingObj {
             gui.update_state(self, LaunchState::Check);
         }
 
-        // 检查游戏文件
         let mut obj = self
             .check_game_file(arg, gui.clone(), cancel.clone())
             .await?;
@@ -99,7 +98,6 @@ impl InstanceSettingObj {
             return Err(ErrorType::TaskCancel);
         }
 
-        // 获取启动用的JAVA
         let jvm = self.get_java(&mut obj, gui.clone());
 
         if cancel.is_cancelled() {
@@ -126,7 +124,6 @@ impl InstanceSettingObj {
         InstanceSettingObj::allow_security_manager(&mut obj, &jvm);
         InstanceSettingObj::fix_zgc_generational(&mut obj, &jvm);
 
-        // 创建启动参数
         // 完整命令行 = JVM 参数 + 主类 + 游戏参数；`check` 为真时跳过仍缺失的库文件。
         // 这里原来只取了 make_game_arg 的**游戏参数**，java 会把第一个 `--width`
         // 当成 JVM 选项，直接报"Unrecognized option"起不来

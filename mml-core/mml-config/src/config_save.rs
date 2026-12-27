@@ -1,19 +1,7 @@
 //! 配置文件后台保存模块
 //!
-//! 本模块实现了一个基于信号量的后台保存线程，用于将配置对象的
-//! 持久化操作异步化，避免频繁的磁盘 IO 阻塞主线程。
-//!
-//! # 工作原理
-//!
-//! 1. [`save()`] 将序列化后的 JSON 加入队列，并通过信号量唤醒保存线程
-//! 2. 同一个 UUID 的新任务会替换队列中的旧任务，实现去重
-//! 3. 保存线程在后台循环等待信号量，被唤醒后批量执行保存
-//! 4. 调用 [`stop()`] 后线程退出，退出前执行最后一次保存
-//!
-//! # 启动与停止
-//!
-//! - [`start()`] — 程序初始化时调用，启动后台保存线程
-//! - [`stop()`] — 程序退出时调用，安全停止线程并执行最终保存
+//! 后台保存线程异步落盘，避免主线程被磁盘 IO 阻塞：[`save()`] 入队并唤醒线程，同 UUID 的
+//! 新任务替换旧任务；[`start()`] 启动线程，[`stop()`] 停线程并于退出前做最后一次保存。
 
 use std::{
     mem,
@@ -48,26 +36,20 @@ pub struct ConfigSaveObj {
 
 impl ConfigSaveObj {
     /// 创建保存任务
-    ///
     /// - `obj`: 需要序列化保存的对象
     /// - `file`: 目标文件路径
     /// - `uuid`: 任务唯一标识，相同 uuid 的后继任务会替换旧任务
-    ///
     /// # 返回值
-    ///
     /// 序列化成功返回任务对象，失败返回相应错误
     pub fn new<T: Serialize>(obj: &T, file: PathBuf, uuid: Uuid) -> CoreResult<Self> {
         Self::build(obj, file, uuid, true)
     }
 
     /// 创建**紧凑**序列化的保存任务（不缩进）
-    ///
     /// - `obj`: 需要序列化保存的对象
     /// - `file`: 目标文件路径
     /// - `uuid`: 任务唯一标识，相同 uuid 的后继任务会替换旧任务
-    ///
     /// # 返回值
-    ///
     /// 序列化成功返回任务对象，失败返回相应错误
     pub fn new_compact<T: Serialize>(obj: &T, file: PathBuf, uuid: Uuid) -> CoreResult<Self> {
         Self::build(obj, file, uuid, false)
@@ -85,9 +67,7 @@ impl ConfigSaveObj {
     }
 
     /// 执行文件写入
-    ///
     /// # 返回值
-    ///
     /// 写盘成功返回 `Ok(())`，失败返回相应错误
     pub fn save(&self) -> CoreResult<()> {
         path_helper::write_text(&self.file, &self.json)
@@ -126,7 +106,6 @@ static WRITE_LOCK: Mutex<()> = Mutex::new(());
 /// 将对象加入保存队列
 ///
 /// 相同 `uuid` 的旧任务会被移除，避免重复保存同一个配置；加入后通过信号量唤醒后台保存线程。
-///
 /// - `uuid`: 任务标识，相同标识会去重
 /// - `obj`: 需要保存的对象
 /// - `file`: 目标文件路径
@@ -142,7 +121,6 @@ pub fn save<T: Serialize>(uuid: Uuid, obj: &T, file: impl AsRef<Path>) {
 ///
 /// 条目多的数据文件（收藏、分组这类按条写盘的东西）用它：缩进会让文件大出好几倍，
 /// 而这些文件没人手读。
-///
 /// - `uuid`: 任务标识，相同标识会去重
 /// - `obj`: 需要保存的对象
 /// - `file`: 目标文件路径
@@ -154,7 +132,6 @@ pub fn save_compact<T: Serialize>(uuid: Uuid, obj: &T, file: impl AsRef<Path>) {
 }
 
 /// 把一个任务塞进队列并唤醒保存线程
-///
 /// - `task`: 已经序列化好的保存任务
 fn enqueue(task: ConfigSaveObj) {
     let uuid = task.uuid;

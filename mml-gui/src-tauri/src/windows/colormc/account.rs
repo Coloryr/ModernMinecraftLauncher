@@ -1,15 +1,14 @@
 //! ColorMC 账户迁移：把 ColorMC 的 `auth.json` 转换成 M²L 的账户
 //!
-//! 账户文件在工作目录之外（Windows 是 `%LOCALAPPDATA%\ColorMC\auth.json`），不能跟着
-//! 顶层条目搬，格式也和 M²L 的 `LoginObj` 有差别：ColorMC 的 `AccessToken` / `ClientToken` /
-//! `Text1` / `Text2` 可以是 null，`LastLogin` 可能是没有时区的本地时间。
+//! 账户文件在工作目录之外（Windows 是 `%LOCALAPPDATA%\ColorMC\auth.json`），不随顶层条目搬；
+//! 格式也与 `LoginObj` 有差别：`AccessToken` / `ClientToken` / `Text1` / `Text2` 可为 null，
+//! `LastLogin` 可能是没有时区的本地时间。
 //!
-//! 令牌原样带过来：微软账户两边用同一个 client id，refresh token 能直接刷新；离线账户本来
-//! 就没有令牌。合并时**同一个 uuid + 认证类型以 M²L 已有的为准**，只补 ColorMC 独有的，
-//! 免得把用户后来刷新过的令牌盖回旧值。
+//! 令牌原样带过来：微软账户两边同一个 client id，refresh token 能直接刷新。合并时**同一个
+//! uuid + 认证类型以 M²L 已有的为准**，只补 ColorMC 独有的，免得把刷新过的令牌盖回旧值。
 //!
-//! 合并走账户模块的内存存储（`mml_auth::auths::get_all` + `LoginObj::save`），不直接
-//! 写 `auth.json`：启动时可能还有一次异步保存排在队列里，直接写文件会被它覆盖回去。
+//! 合并走账户模块的内存存储（`mml_auth::auths::get_all` + `LoginObj::save`），不直接写
+//! `auth.json`：启动时还有异步保存在排队，直接写文件会被它覆盖回去。
 
 use std::collections::HashSet;
 use std::fs;

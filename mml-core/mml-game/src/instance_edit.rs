@@ -102,7 +102,19 @@ pub fn rename_instance(uuid: &Uuid, name: &str) -> CoreResult<()> {
         return Err(ErrorType::InstanceNameExists(name.to_string()));
     }
 
+    // 兼容模式下实例目录就是 `.minecraft/versions/<版本号>`，和 HMCL 一样跟着版本走，
+    // 改的只是显示名，绝不能把版本文件夹重命名掉
+    let compat = crate::launcher_path::legacy_game_root().is_some();
     let old_base = instance.read().unwrap().get_base_path();
+    if compat {
+        let mut obj = instance.write().unwrap();
+        obj.name = name.to_string();
+        obj.save();
+        drop(obj);
+        game_count::remember_name(uuid, name);
+        invoke_change(InstanceChange::MoveGroup(*uuid, get_instance_group(uuid)));
+        return Ok(());
+    }
 
     // 实例目录跟着改名，目录名由名字派生，改名成功后再更新名字并保存
     let new_dir = path_helper::replace_path_name(name);

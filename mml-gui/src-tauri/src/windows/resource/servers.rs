@@ -79,8 +79,7 @@ pub fn resource_server_add(uuid: String, name: String, ip: String) -> Result<(),
 ///
 /// # 返回值
 ///
-/// 只表示成功 / 失败：新名字 / 新地址为空返回 `err.nameIp`，
-/// 没找到原条目返回 `err.fileNotFound`，其余是写入失败的错误串
+/// 只表示成功 / 失败：新名字 / 新地址为空返回 `err.nameIp`，没找到原条目返回 `err.fileNotFound`，其余是写入失败的错误串
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_server_update(
@@ -157,8 +156,7 @@ pub fn resource_servers_export(uuid: String, path: String) -> Result<(), String>
 
 /// 导入服务器列表：用选中的 `servers.dat` 替换实例里那份
 ///
-/// **先备份再替换，解析不通过就还原**：导入的是外部文件，格式对不对只有解析一次才知道，
-/// 直接把用户原来的列表覆盖掉不太合适。备份落在同目录的 `servers.dat.bak`。
+/// **先备份再替换，解析不通过就还原**：导入的是外部文件，格式对不对只有解析一次才知道，直接把用户原来的列表覆盖掉不太合适。备份落在同目录的 `servers.dat.bak`。
 ///
 /// - `uuid`: 实例 uuid
 /// - `path`: 要导入的文件，由前端文件选择框给

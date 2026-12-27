@@ -1,24 +1,7 @@
 //! NBT 文件的读写模块
 //!
-//! 本模块实现了 Minecraft NBT 文件格式的完整读写支持。
-//! NBT 文件可以以未压缩格式存储，也可以使用 GZip、Zlib 或 Lz4 压缩。
-//! 文件格式遵循 Minecraft 规范：文件头为根标签类型序号，Compound 根标签还带
-//! 标签名称，后跟实际的 NBT 数据。
-//!
-//! # 支持的文件格式
-//!
-//! - `.dat` / `.nbt` — 未压缩的 NBT 文件
-//! - GZip 压缩，Minecraft 默认格式，魔数 `1F 8B`
-//! - Zlib 压缩，魔数 `78`
-//! - Lz4 压缩，魔数 `4C 5A 34` 或 `04 22 4D`
-//!
-//! # 支持的功能
-//!
-//! - 自动检测压缩格式，靠文件头魔数判断
-//! - 读取 Compound 根标签名称
-//! - 读取和写入所有 NBT 标签类型
-//! - 支持的 NBT 标签类型：End, Byte, Short, Int, Long, Float, Double,
-//!   ByteArray, String, List, Compound, IntArray, LongArray
+//! 按文件头魔数判断压缩：未压缩（`.dat` / `.nbt`）、GZip `1F 8B`、Zlib `78`、
+//! Lz4 `4C 5A 34` 或 `04 22 4D`。文件头是根标签类型序号，Compound 根标签还带标签名。
 
 use std::fmt;
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -64,7 +47,6 @@ impl fmt::Display for CompressType {
 ///
 /// 一个完整的 NBT 文件由根标签和压缩格式组成：读入时压缩格式由魔数自动判定，
 /// 写出时按 `compress` 选择编码器。
-///
 /// # 示例
 ///
 /// ```ignore
@@ -101,12 +83,9 @@ impl Default for NbtFile {
 
 impl NbtFile {
     /// 创建一个新的 NBT 文件实例
-    ///
     /// - `nbt`: 根 NBT 标签
     /// - `compress`: 压缩格式，决定写出时用哪种编码器
-    ///
     /// # 返回值
-    ///
     /// 配置好的 `NbtFile`，两个字段都不做校验
     pub fn new(nbt: NbtType, compress: CompressType) -> Self {
         Self { nbt, compress }
@@ -117,17 +96,11 @@ impl NbtFile {
     /// 按文件头魔数判定压缩格式，解压后解析 NBT 数据。除标准文件外还兼容两种退化形态：
     /// - 仅 1 字节 `0x00`，视为单个 `End` 标签
     /// - 仅 2 字节 `类型 ID + 值`，视为单个 `Byte` 标签
-    ///
     /// 其余按标准 NBT 文件处理：至少 3 字节文件头加 NBT 数据，可带压缩。
-    ///
     /// - `stream`: 实现了 `Read + Seek` 的文件流，读取过程中会 seek 回起点
-    ///
     /// # 返回值
-    ///
     /// 解析出的 `NbtFile`，压缩格式按检测结果回填
-    ///
     /// # 错误
-    ///
     /// - IO 错误 — 读取流失败
     /// - `NbtReadError` — 数据格式无效或 NBT 标签类型序号不合法
     pub fn read<R: Read + Seek>(stream: &mut R) -> CoreResult<Self> {
@@ -223,11 +196,8 @@ impl NbtFile {
     ///
     /// 按 `compress` 选编码器，序列化 NBT 数据后写出；Compound 根标签在数据前
     /// 补 2 字节空名称，符合 Minecraft NBT 文件格式。
-    ///
     /// - `stream`: 实现了 `Write` 的目标流
-    ///
     /// # 返回值
-    ///
     /// 数据与压缩帧尾都写出后返回 `Ok(())`，否则返回 IO 错误
     pub fn write<W: Write>(&self, stream: &mut W) -> CoreResult<()> {
         // 根据压缩类型创建对应的编码器包装流

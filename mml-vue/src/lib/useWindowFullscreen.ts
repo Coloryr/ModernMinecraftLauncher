@@ -5,14 +5,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "./util";
 import { isWindowFullscreen } from "./titlebar";
 
-/**
- * 当前窗口是否全屏
+/** 当前窗口是否全屏
  *
  * Tauri 没有单独的全屏事件，靠 resize 兜底再查一次。
  *
- * # 返回值
- *
- * 全屏状态，`ref<boolean>`
+ * # 返回值 全屏状态，`ref<boolean>`
  */
 export function useWindowFullscreen() {
   const fullscreen = ref(false);

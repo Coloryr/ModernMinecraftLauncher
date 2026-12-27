@@ -37,14 +37,12 @@ const DETAIL_KEYS: Record<string, string> = {
   dimension: "dimension",
 };
 
-/**
- * 把机器可读结论转为当前语言的展示内容。
+/** 把机器可读结论转为当前语言的展示内容。
  *
  * - `finding`: 后端结论，未知类型也能展示
  * - `t`: 当前语言的翻译函数
  *
- * # 返回值
- * 标题、解释、建议、细节与场景提示。
+ * # 返回值 标题、解释、建议、细节与场景提示。
  */
 export function presentFinding(finding: CrashFindingDto, t: Translate): FindingPresentation {
   const titleKey = "analysis.finding." + finding.id;

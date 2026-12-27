@@ -35,7 +35,6 @@ pub struct ArchiveEntryInfo {
 }
 
 /// 统一的压缩包处理器，自动检测格式并提供读写功能
-///
 /// # 示例
 ///
 /// ```ignore

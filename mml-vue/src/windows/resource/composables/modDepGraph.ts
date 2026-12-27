@@ -1,7 +1,7 @@
-// 模组依赖图的**布局**：节点与连线由后端算好（见 AGENTS.md §12.1），
-// 这里只把图交给 dagre 排成分层结构（从左到右），产出带坐标的节点。
+// 模组依赖图的**布局**：节点与连线由后端算好（见 AGENTS.md §12.1），这里只把图交给 dagre 排成分层结构（从左到右）。
 //
 // 关系（谁依赖谁、前置齐不齐、装没装、缺没缺）一个字都不在这里算 —— 前端只留画图要用的坐标。
+// 建图口径与各字段含义见后端 windows/resource/mod.rs 的 dep_tree 模块。
 // 建图口径与各字段含义见后端 windows/resource/mod.rs 的 dep_tree 模块。
 import { graphlib, layout } from "@dagrejs/dagre";
 import type { ModDepEdgeDto, ModDepNodeDto, ModDepTreeDto } from "../../../lib/bindings";
@@ -39,8 +39,7 @@ const PAD = 16;
 /**
  * 给后端给的依赖图算好分层布局
  *
- * 布局全交给 dagre：分层、层内排序、坐标与长边的绕行都是它的事；
- * 环它自己会反向处理，回边由后端标出来，画线时区分。
+ * 布局全交给 dagre：分层、层内排序、坐标与长边的绕行都是它的事；环它自己会反向处理，回边由后端标出来。
  *
  * - `tree`: 后端返回的依赖图，只有节点与连线
  *

@@ -18,8 +18,7 @@ declare global {
   var _VSCODE_NLS_LANGUAGE: string | undefined;
 }
 
-/**
- * 按当前语言挂上 Monaco 的文案表
+/** 按当前语言挂上 Monaco 的文案表
  *
  * - `lang`: 界面语言；只有中文界面才挂表，英文界面挂空表走 Monaco 自己的英文原文
  *

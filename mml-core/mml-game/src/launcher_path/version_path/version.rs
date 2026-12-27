@@ -191,7 +191,11 @@ pub async fn add_game(obj: &VersionsObj) -> CoreResult<Arc<GameArgObj>> {
 
     let data = mojang_api::get_assets(&url).await?;
     let json = serialize_tools::json_from_bytes::<GameArgObj>(&data)?;
-    let file = BASE_DIR.get().unwrap().join(format!("{}.json", obj.id));
+    // 兼容模式按 `.minecraft` 原生布局写进版本目录，HMCL / 官方启动器也能直接识别
+    let file = version_json_write_file(&obj.id);
+    if let Some(parent) = file.parent() {
+        path_helper::create_dir_all(parent).ok();
+    }
     path_helper::write_bytes(&file, &data).unwrap();
 
     let mut list = GAME_ARGS.write().unwrap();
@@ -199,6 +203,26 @@ pub async fn add_game(obj: &VersionsObj) -> CoreResult<Arc<GameArgObj>> {
     list.insert(obj.id.clone(), Arc::new(json));
     let json = list.get(&obj.id).unwrap();
     Ok(json.clone())
+}
+
+/// 版本 json 的写入位置
+///
+/// 兼容模式写 `.minecraft` 原生布局 `versions/<id>/<id>.json`（HMCL / 官方启动器同款）；
+/// 普通模式写 MML 自己的 `versions/<id>.json`。
+///
+/// - `version`: 游戏版本
+///
+/// # 返回值
+///
+/// 版本 json 应写入的绝对路径，不检查是否存在
+pub fn version_json_write_file(version: &str) -> PathBuf {
+    let dir = BASE_DIR.get().unwrap();
+    if super::super::legacy_game_root().is_some() {
+        return dir
+            .join(version)
+            .join(format!("{}{}", version, names::JSON_DOT_EXT));
+    }
+    dir.join(format!("{}{}", version, names::JSON_DOT_EXT))
 }
 
 /// 版本 json 文件位置，两种布局都认
@@ -272,7 +296,7 @@ pub async fn check_update(mc: &str) -> CoreResult<Arc<GameArgObj>> {
         // 在线没有这个版本号：本地有版本 json 就按自定义版本用（如从 .minecraft 导入的
         // LabyMod 这类），启动参数直接读本地那份，不去在线找
         None => {
-            let local = BASE_DIR.get().unwrap().join(format!("{mc}.json"));
+            let local = get_version_json_file(mc);
             if local.is_file() {
                 return get_version(mc);
             }
@@ -281,7 +305,7 @@ pub async fn check_update(mc: &str) -> CoreResult<Arc<GameArgObj>> {
             )))
         }
         Some(item) => {
-            let local = BASE_DIR.get().unwrap().join(format!("{}.json", mc));
+            let local = get_version_json_file(mc);
             // 本地没有版本 json，如首次安装整合包，直接在线下载
             if !local.exists() {
                 Ok(add_game(item).await?)

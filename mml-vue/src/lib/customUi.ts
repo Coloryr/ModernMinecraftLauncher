@@ -73,14 +73,11 @@ function installWindowPageRegistry() {
   (window as unknown as { __mmlWindowPages?: WindowPageRegistry }).__mmlWindowPages = registry;
 }
 
-/**
- * 按窗口 kind 取整页包提供的页面组件
+/** 按窗口 kind 取整页包提供的页面组件
  *
  * - `kind`: 窗口标识，如 main / settings
  *
- * # 返回值
- *
- * 第一个非空的组件；没有时返回 null，窗口继续用内置页面
+ * # 返回值 第一个非空的组件；没有时返回 null，窗口继续用内置页面
  */
 export function resolveWindowPage(kind: string): Component | null {
   // 读一下版本号，让调用方的 computed 在脚本注册后重算
@@ -175,8 +172,7 @@ function ensureLink(id: string, url: string) {
   if (link.getAttribute("href") !== url) link.setAttribute("href", url);
 }
 
-/**
- * 把自定义 CSS 同步成一组 link，顺序即数组顺序
+/** 把自定义 CSS 同步成一组 link，顺序即数组顺序
  *
  * 只留下这一轮要用的链接，href 没变就不动它，避免每次应用都重新拉一遍样式。
  * 层叠顺序由 link 在 DOM 里的先后决定，所以顺序换了要把节点按新顺序挪一遍。
@@ -457,8 +453,7 @@ async function syncWindowPages(info: CustomUiInfoDto | null) {
   }
 }
 
-/**
- * 按状态同步入口脚本：新包插 script，撤掉的包跑清理并删节点
+/** 按状态同步入口脚本：新包插 script，撤掉的包跑清理并删节点
  *
  * 脚本以 classic script 加载，执行期间 document.currentScript 就是它自己，
  * 所以入口注册表能按 data-custom-ui-id 找回包。
@@ -538,6 +533,31 @@ function applyInfo(info: CustomUiInfoDto | null) {
   customUiPageUrl.value = info?.pageEntryUrl ?? "";
 }
 
+/** 上次生效的界面签名：整页入口与已启用 CSS 包，变化即需要重载窗口 */
+let appliedSignature = "";
+
+/** 算出当前该生效的界面签名
+ *
+ * - `info`: 后端状态；null 表示还没拉到
+ *
+ * # 返回值 整页地址与各 CSS 包 id / 地址 / 脚本拼成的串
+ */
+function signatureOf(info: CustomUiInfoDto | null): string {
+  if (devCssUrl) return `css:${devCssUrl}`;
+  if (devPageUrl) return `page:${devPageUrl}`;
+  if (!info) return "";
+  const css = info.cssOn
+    ? info.css
+      .filter((item) => item.enabled && item.url)
+      .map((item) => `${item.id}|${item.url}|${item.scriptUrl}`)
+      .join(",")
+    : "";
+  const page = info.pageOn
+    ? `${info.pageId}|${info.pageEntryUrl}|${info.pageScriptUrl}|${info.pageStyleUrl}`
+    : "";
+  return `${page}#${css}`;
+}
+
 /** 重拉后端状态并重新应用；后端不可用时保留开发参数那套 */
 async function refreshStatus() {
   try {
@@ -545,19 +565,27 @@ async function refreshStatus() {
   } catch {
     /* 纯浏览器预览没有后端，忽略 */
   }
+
+  // 已经挂载过界面、而这一轮生效的整页 / 样式包跟上次不同：整窗重载，
+  // 让包从干净的一次挂载里生效（样式包要在控件渲染后替换，热改会漏掉已渲染的节点）
+  const next = signatureOf(customUiStatus.value);
+  if (started && next !== appliedSignature) {
+    appliedSignature = next;
+    location.reload();
+    return;
+  }
+  appliedSignature = next;
+
   applyCustomUi();
   await syncWindowPages(customUiStatus.value);
 }
 
-/**
- * 初始化：读开发参数、拉一次后端状态，并挂跨窗口同步
+/** 初始化：读开发参数、拉一次后端状态，并挂跨窗口同步
  *
  * 必须在挂载前 await：整页模式先拿到开关与入口地址，否则会先闪一下内置界面。
  * 入口脚本会在这时开始加载，但入口函数要等 startCustomCss 之后才执行。
  *
- * # 返回值
- *
- * 状态就绪的 Promise
+ * # 返回值 状态就绪的 Promise
  */
 export async function initCustomUi() {
   installRegistry();
@@ -574,8 +602,7 @@ export async function initCustomUi() {
   onClientConfigChange(() => void refreshStatus()).catch(() => { });
 }
 
-/**
- * 关闭完全自定义界面并落配置
+/** 关闭完全自定义界面并落配置
  *
  * 供整页界面的开发逃生按钮用；生产环境关掉它的入口是设置窗口。
  */

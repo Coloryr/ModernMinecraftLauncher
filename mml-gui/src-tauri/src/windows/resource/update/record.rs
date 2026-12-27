@@ -8,15 +8,13 @@ use crate::windows::resource::parse_instance;
 
 /// 读模组更新记录
 ///
-/// 记录落在实例目录的 `mod_update.json`，按项目编号分表，由「下载更新」与「替换版本」
-/// 在换文件成功后追加。
+/// 记录落在实例目录的 `mod_update.json`，按项目编号分表，由「下载更新」与「替换版本」在换文件成功后追加。
 ///
 /// - `uuid`: 实例 uuid
 ///
 /// # 返回值
 ///
-/// 见 [`ModUpdateProjectDto`]；**每个项目内部新的在前，项目之间按各自最新一条倒序**。
-/// 实例不存在返回错误串，从没更新过时返回空表
+/// 见 [`ModUpdateProjectDto`]；**每个项目内部新的在前，项目之间按各自最新一条倒序**；实例不存在返回错误串，从没更新过时返回空表
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_mods_update_log(uuid: String) -> Result<Vec<ModUpdateProjectDto>, String> {
@@ -56,9 +54,7 @@ pub async fn resource_mods_update_log(uuid: String) -> Result<Vec<ModUpdateProje
 
 /// 删掉一条模组更新记录
 ///
-/// 下标在该项目的更新历史里数，按 [`resource_mods_update_log`] 的**返回顺序**，
-/// 即 0 是最近那一条。记录没有唯一 id，用下标定位；弹窗一次读一份、删完立刻重读，
-/// 不存在并发改表。
+/// 下标在该项目的更新历史里数，按 [`resource_mods_update_log`] 的**返回顺序**，0 是最近那条；没有唯一 id，弹窗一次读一份、删完重读。
 ///
 /// - `uuid`: 实例 uuid
 /// - `project_id`: 项目编号，即 `mod_update.json` 里的键

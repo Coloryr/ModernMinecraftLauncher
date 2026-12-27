@@ -12,9 +12,9 @@ export interface RingItem {
 
 <script setup lang="ts">
 // 单日环形图：把某一项指标按实例拆分后画成占比环。
-// 不引图表库，用 SVG 圆环 + stroke-dasharray 分段；颜色取 lib/instanceColor，
-// 与实例图标的兜底渐变同源，几个环摆在一起时同一实例颜色一致。
+// 不引图表库，用 SVG 圆环 + stroke-dasharray 分段；颜色取 lib/instanceColor，与实例图标的兜底渐变同源。
 //
+// 只画环与中心数值，图例由调用方统一出一份 —— 一排几个环各带一份图例会重复同一批实例名。
 // 只画环与中心数值，图例由调用方统一出一份 —— 一排几个环各带一份图例会重复同一批实例名。
 import { computed } from "vue";
 import { instanceColor } from "../../../lib/instanceColor";

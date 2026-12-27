@@ -36,12 +36,10 @@ pub fn resource_mod_groups(uuid: String) -> Result<Vec<ModGroupDto>, String> {
 ///
 /// # 返回值
 ///
-/// [`group_order_of`] 规范化后的顺序：与真实存在的分组对齐、状态分组按固定顺序补齐，
-/// 前端可以**直接当顺序用**，不用再拼一遍
+/// [`group_order_of`] 规范化后的顺序：与真实存在的分组对齐、状态分组按固定顺序补齐，前端可以**直接当顺序用**，不用再拼一遍
 ///
-/// **必须从后端读**：状态分组不是用户数据、不进 `Mod.Groups`，`resource_mod_groups`
-/// 里也没有它们。前端自己拼的话，永远拼不出"用户把「已启用」拖到了某个自建分组前面"
-/// 这件事 —— 表现就是拖完松手又弹回原位，也就是用户报的"模组分组无法移动顺序"。
+/// **必须从后端读**：状态分组不进 `Mod.Groups`，`resource_mod_groups` 里也没有它们；前端自己拼
+/// 就拼不出“用户把「已启用」拖到了自建分组前面”，表现为拖完松手弹回原位。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_mod_group_order(uuid: String) -> Result<Vec<String>, String> {
@@ -59,8 +57,7 @@ pub fn resource_mod_group_order(uuid: String) -> Result<Vec<String>, String> {
 ///
 /// 收起状态的分组键；已经删掉的分组不会出现在里面
 ///
-/// 单独一条命令而不是塞进 `ModGroupDto`：那一份是"分组 → 成员"的数据结构，
-/// 收起状态是窗口级的视图状态，混在一起会让 DTO 的语义变浑。
+/// 单独一条命令而不是塞进 `ModGroupDto`：那一份是"分组 → 成员"的数据结构，收起状态是窗口级的视图状态，混在一起会让 DTO 的语义变浑。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_mod_groups_collapsed(uuid: String) -> Result<Vec<String>, String> {
@@ -77,13 +74,10 @@ pub fn resource_mod_groups_collapsed(uuid: String) -> Result<Vec<String>, String
 
 /// 收起的分组键：没写过就用初值，写过就照用户存的来
 ///
-/// 初值复用 [`default_group_order`]，不在这里另写一份"有哪些分组"。
-/// 不把它写进 `GameModSettingObj::default` 是因为那个默认值只在**整块 `Mod` 字段缺失**
-/// 时生效；老文件有 `Mod`、只是没有 `GroupCollapsed`，走的是字段级默认，空表等于全展开，
-/// 用户会觉得"我明明收起过"。所以这里按"有没有写过"分情况。
+/// 初值复用 [`default_group_order`]。不写进 `GameModSettingObj::default` 是因为它只在**整块
+/// `Mod` 字段缺失**时生效；老文件有 `Mod` 只是没有 `GroupCollapsed`，走字段级默认会变成全展开。
 ///
-/// **自建分组不在初值里**：它们是用户自己建的，建出来时展开更顺手，空组会显示
-/// "把模组拖上来即可"的落点区，一眼知道能往里放。
+/// **自建分组不在初值里**：它们是用户自己建的，建出来时展开更顺手，空组会显示"把模组拖上来即可"的落点区，一眼知道能往里放。
 ///
 /// - `mods`: 模组设置本体
 ///
@@ -103,9 +97,7 @@ pub(super) fn collapsed_of(mods: &crate::gui_setting::GameModSettingObj) -> Vec<
 ///
 /// # 返回值
 ///
-/// **新建分组的 uuid**，前端拿它拼顺序表 / 折叠集合，也用它继续操作这个分组，
-/// 不再像以前那样靠"组名"间接指代；名字为空返回 `err.groupEmpty`，
-/// 重名返回 `err.groupExists`
+/// **新建分组的 uuid**，前端拿它拼顺序表 / 折叠集合，也用它继续操作分组；名字为空返回`err.groupEmpty`，重名返回 `err.groupExists`
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_mod_group_add(uuid: String, name: String) -> Result<String, String> {
@@ -200,8 +192,7 @@ pub fn resource_mod_group_rename(
 ///
 /// - `uuid`: 实例 uuid
 /// - `order`: **分组 uuid** 数组，与 [`group_order_of`] 同一套口径，状态分组用
-///   `super::state::STATE_GROUP_ON` 那几个固定 uuid。接进来先规范化一次再落盘：前端可能因为
-///   版本差异多传 / 少传了键，存脏数据的话下次读出来还得再纠一遍
+///   `super::state::STATE_GROUP_ON` 那几个固定 uuid。接进来先规范化一次再落盘：前端可能因为  版本差异多传 / 少传了键，存脏数据的话下次读出来还得再纠一遍
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_mod_group_order_set(uuid: String, order: Vec<String>) {
@@ -306,8 +297,7 @@ pub fn resource_mod_group_set(uuid: String, group: Option<String>, keys: Vec<Str
 ///   归一成"启用时的文件名"，这样启用 / 禁用来回切，备注都跟着走
 /// - `note`: 备注文本，前后空白会被去掉；空串表示删除
 ///
-/// 归一前后的键都写不到旧值时，顺手把原始文件名下的那条一起清掉 ——
-/// 否则 ColorMC 在禁用状态下写的备注会和新写的并存，"看着改了其实没改"。
+/// 归一前后的键都写不到旧值时，顺手把原始文件名下的那条一起清掉 ——否则 ColorMC 在禁用状态下写的备注会和新写的并存，"看着改了其实没改"。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_mod_note_set(uuid: String, file: String, note: String) {

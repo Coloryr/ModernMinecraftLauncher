@@ -2,11 +2,8 @@
 //!
 //! # 子模块
 //!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`icons`] | 创造模式图标表：方块 ID、分类、渲染规格 |
-//! | [`obj`] | 渲染结果数据结构 BlocksObj 与 ItemsObj |
-//! | [`skin`] | 皮肤方块注册 |
+//! [`icons`] 创造模式图标表（方块 ID、分类、渲染规格），[`obj`] 渲染结果数据结构
+//! BlocksObj 与 ItemsObj，[`skin`] 皮肤方块注册。
 pub mod icons;
 pub mod obj;
 pub mod skin;

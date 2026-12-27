@@ -82,13 +82,10 @@ pub(crate) fn message_len(buf: &[u8]) -> CoreResult<Option<usize>> {
 }
 
 /// 处理一条消息
-///
 /// - `data`: 消息体，不含类型头，读完即消费
 /// - `client_tx`: 该连接的出站通道，通过验证后用于注册广播与游戏通道
 /// - `state`: 该连接的握手状态，应答核对通过后就地置为已验证
-///
 /// # 返回值
-///
 /// 应答不匹配、或未验证就发游戏消息时返回错误，调用方据此断开连接
 pub(crate) async fn process_message(
     data: &mut BytesMut,

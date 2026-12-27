@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // 下载任务：标题栏上的动态图标 + 细进度条（点击展开下载管理）
 //
-// 原来是右下角的浮层卡片（DownloadChip），会一直占着页面右下角那块地方；
-// 改成标题栏指示器后不占内容区，位置也和整合包那个 ModpackTitleIndicator 并排。
+// 放标题栏指示器而不占内容区，位置与 ModpackTitleIndicator 并排。
 //
 // 挂载范围：主窗口顶栏（MainTopbar）+ 会发起 / 观看下载的那几个功能窗口的标题栏
 // （WindowFrame 的 showTaskIndicators：下载整合包 / 添加实例 / 资源管理 / 实例日志）。

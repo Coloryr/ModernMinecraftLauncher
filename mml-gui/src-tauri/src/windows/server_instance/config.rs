@@ -146,8 +146,7 @@ pub(super) struct PackPick {
 ///
 /// # 返回值
 ///
-/// 统一用 `/` 分隔的目录名；为空或含空段 / `.` / `..` 时返回
-/// `err.serverInstanceDir`
+/// 统一用 `/` 分隔的目录名；为空或含空段 / `.` / `..` 时返回`err.serverInstanceDir`
 pub(super) fn config_dir(value: &str) -> Result<String, String> {
     let dir = value.trim().replace('\\', "/");
     let parts: Vec<&str> = dir.split('/').collect();
@@ -255,8 +254,7 @@ pub(super) fn config_deletions(base: &Path, configs: &[ConfigDir]) -> Result<Vec
 ///
 /// # 返回值
 ///
-/// 规范化后的地址，拼托管文件时直接用；不是 http(s) 地址时返回
-/// `err.serverInstanceUrl`
+/// 规范化后的地址，拼托管文件时直接用；不是 http(s) 地址时返回`err.serverInstanceUrl`
 pub(super) fn normalize_url(value: &str) -> Result<String, String> {
     let url = value.trim().trim_end_matches('/');
     let rest = url

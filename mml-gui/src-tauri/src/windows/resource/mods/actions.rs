@@ -25,8 +25,7 @@ use super::item::{find_mod, mod_note_key, mod_rename_dto, sha1_of};
 ///
 /// # 返回值
 ///
-/// **改名后的新身份**，前端拿它就地更新那一行，不重扫整个 mods 目录；
-/// 找不到模组返回 `err.fileNotFound`，其余是改名失败的错误串
+/// **改名后的新身份**，前端就地更新那一行不重扫；找不到模组返回 `err.fileNotFound`，其余是改名失败的错误串
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_mod_enable(uuid: String, mod_uuid: String) -> Result<ModRenameDto, String> {
@@ -102,15 +101,13 @@ pub async fn resource_delete_mod(uuid: String, mod_uuid: String) -> Result<(), S
 
 /// 模组依赖检测：检查各包声明的强制前置是否齐全、版本是否满足
 ///
-/// **不重扫 mods 目录**：依赖信息只存在于扫描结果里，而窗口模型已经存了一份
-/// （见 [`crate::windows::resource::model`]），这里直接拿它算，纯内存、点下去就出结果。
+/// **不重扫 mods 目录**：依赖信息只在扫描结果里，窗口模型已存一份（见 [`crate::windows::resource::model`]），直接拿它算。
 ///
 /// - `uuid`: 实例 uuid
 ///
 /// # 返回值
 ///
-/// 逐条问题，见 [`DepProblemDto`]；没有问题时空数组；
-/// 实例不存在或模组列表还没加载时返回错误串
+/// 逐条问题，见 [`DepProblemDto`]；没有问题时空数组；实例不存在或模组列表还没加载返回错误串
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_mods_dep_test(uuid: String) -> Result<Vec<DepProblemDto>, String> {
@@ -171,9 +168,8 @@ pub(super) fn mod_duplicate_dto(item: ModDuplicate) -> ModDuplicateDto {
 
 /// 手动改一条模组的在线信息：下载源 / 项目编号 / 文件编号
 ///
-/// 三样东西落两处：**项目号与文件号**写 `online_info.json`（更新检查按它比对平台），
-/// **下载源**写实例的 `gui_setting.json`（`Mod.ModSource`，平时按项目号 / 文件号的形态判定，
-/// 两边都有反例，所以留了能手动盖住的地方）。
+/// **项目号与文件号**写 `online_info.json`（更新检查按它比对平台），**下载源**写 `gui_setting.json` 的
+/// `Mod.ModSource`（平时按项目号 / 文件号形态判定，两边都有反例，所以留了能手动盖住的地方）。
 ///
 /// - `uuid`: 实例 uuid
 /// - `mod_uuid`: 模组的 uuid，即文件路径的 v5

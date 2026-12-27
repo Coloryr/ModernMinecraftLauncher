@@ -1,12 +1,9 @@
-// 自绘标题栏：平台判定 + 拖动 / 最大化助手
+// 自绘标题栏：平台判定 + 拖动 / 最大化助手。两套样式（windows 右端三个方按钮、macos
+// 左端红黄绿圆点）在启动时按平台与日期定一次。
 //
-// 两套样式：`windows` 右端三个方按钮，`macos` 左端红黄绿圆点。
-// 标题栏样式在启动时定一次，按平台与日期决定用哪套。
-//
-// 窗口动作都走应用自己的 Rust 命令，见 src-tauri 的 windows/mod.rs 末尾，不走 JS 的
-// `getCurrentWindow()`，省得往 capabilities/default.json 加窗口权限。
-// 唯一的例外是「关闭」——它复用 windowManager 的 quitWindow()，那条链路才会跑
-// 关闭保护（下载中 / 查询中拒关）与几何保存。收起当前页是 closeWindow()，别混。
+// 窗口动作走应用自己的 Rust 命令（src-tauri 的 windows/mod.rs），不走 JS 的
+// `getCurrentWindow()`，省得加窗口权限；例外是「关闭」——它复用 quitWindow() 才会跑
+// 关闭保护与几何保存。收起当前页是 closeWindow()，别混。
 
 import { onActivated, onMounted, watch } from "vue";
 import { commands } from "./bindings";
@@ -17,13 +14,11 @@ export type OsKind = "windows" | "linux" | "macos";
 /** 自绘标题栏样式：windows 右端三个方按钮，macos 左端红黄绿圆点 */
 export type TitleBarStyle = "windows" | "macos";
 
-/**
- * 让原生窗口标题（任务栏 / Alt+Tab）跟着自绘标题栏走
+/** 让原生窗口标题（任务栏 / Alt+Tab）跟着自绘标题栏走
  *
- * 关键是**每次激活都要重设**，不能只在挂载时设一次：单窗口模式下窗口组件被
- * `<KeepAlive>` 缓存，切走再回来只是 deactivate / activate，**不会重新挂载** ——
- * 只在 `onMounted` 里设标题的写法再也不会执行，于是从子窗口切回主页面时，
- * 任务栏上仍挂着子窗口的标题。
+ * 每次激活都要重设，不能只在挂载时设一次：单窗口模式下窗口组件被 `<KeepAlive>` 缓存，
+ * 切走再回来只是 deactivate / activate、不会重新挂载，只写 `onMounted` 会让任务栏一直挂着
+ * 子窗口的标题。
  *
  * - `title`: 取值函数，每次现取，语言切换后拿到的是新文案
  */
@@ -41,15 +36,12 @@ export function useWindowTitle(title: () => string) {
   onActivated(apply);
 }
 
-/**
- * 运行平台
+/** 运行平台
  *
  * 用 UA 判定，Tauri 与浏览器预览都可用，不必引入 tauri-plugin-os 依赖，
  * 也不必加一个异步命令。
  *
- * # 返回值
- *
- * `windows` / `linux` / `macos`
+ * # 返回值 `windows` / `linux` / `macos`
  */
 export function detectOs(): OsKind {
   const ua = navigator.userAgent;
@@ -62,14 +54,11 @@ export function detectOs(): OsKind {
   return "windows";
 }
 
-/**
- * 今天是否要换用另一套标题栏样式
+/** 今天是否要换用另一套标题栏样式
  *
  * - `now`: 判定的时刻，缺省为当前时间
  *
- * # 返回值
- *
- * 需要换用时为 true
+ * # 返回值 需要换用时为 true
  */
 export function isAprilFools(now = new Date()): boolean {
   return now.getMonth() === 3 && now.getDate() === 1;
@@ -106,12 +95,10 @@ let pendingDrag: { pointerId: number; x: number; y: number } | null = null;
 /** 拖动监听是否已经挂上（只在第一次按下时挂） */
 let dragListenersInstalled = false;
 
-/**
- * 按下后移动超过阈值才开始拖窗口
+/** 按下后移动超过阈值才开始拖窗口
  *
- * 不能像以前那样在按下时就 startDragging：第一下就起原生移动循环，
- * 双击（最大化）与拖动抢同一次按下，会出现"双击标题栏后窗口被关掉"。
- * 等到真的拖动再起循环，单击 / 双击都还留在 webview 里处理。
+ * 不能在按下时就 startDragging：原生移动循环会和双击抢同一次按下，出现"双击标题栏后
+ * 窗口被关掉"；等真的拖动再起循环，单击 / 双击都留在 webview 里处理。
  *
  * - `e`: 指针移动事件
  */
@@ -134,8 +121,7 @@ function onTitleBarPointerMove(e: PointerEvent) {
   commands.windows.startDragging().catch(() => { });
 }
 
-/**
- * 松开 / 取消：丢掉还没开始拖的按下
+/** 松开 / 取消：丢掉还没开始拖的按下
  *
  * - `e`: 指针松开或取消事件
  */
@@ -162,11 +148,9 @@ function installDragListeners() {
   window.addEventListener("blur", onTitleBarBlur);
 }
 
-/**
- * 标题栏按下：单击拖动窗口，双击最大化 / 还原
+/** 标题栏按下：单击拖动窗口，双击最大化 / 还原
  *
- * 双击在这里自己判：`start_dragging()` 会把指针交给系统，之后的 `dblclick`
- * 事件不一定能到，所以不能依赖 `@dblclick`。
+ * 双击在这里自己判：`start_dragging()` 把指针交给系统，之后的 `dblclick` 不一定会到。
  *
  * - `e`: 标题栏上的指针按下事件
  */
@@ -202,12 +186,9 @@ export function minimizeWindow() {
   commands.windows.minimize().catch(() => { });
 }
 
-/**
- * 最大化 / 还原当前窗口
+/** 最大化 / 还原当前窗口
  *
- * # 返回值
- *
- * 切换后的最大化状态；非 Tauri 环境或调用失败时为 `null`
+ * # 返回值 切换后的最大化状态；非 Tauri 环境或调用失败时为 `null`
  */
 export async function toggleMaximizeWindow(): Promise<boolean | null> {
   if (!isTauri()) {
@@ -220,12 +201,9 @@ export async function toggleMaximizeWindow(): Promise<boolean | null> {
   }
 }
 
-/**
- * 当前是否最大化
+/** 当前是否最大化
  *
- * # 返回值
- *
- * 非 Tauri 环境或调用失败时为 false
+ * # 返回值 非 Tauri 环境或调用失败时为 false
  */
 export async function isWindowMaximized(): Promise<boolean> {
   if (!isTauri()) {
@@ -238,8 +216,7 @@ export async function isWindowMaximized(): Promise<boolean> {
   }
 }
 
-/**
- * 设置窗口全屏：盖住任务栏，退出时由系统恢复进入前的摆放
+/** 设置窗口全屏：盖住任务栏，退出时由系统恢复进入前的摆放
  *
  * - `fullscreen`: 目标状态，true 进入全屏，false 退出
  */
@@ -254,12 +231,9 @@ export async function setWindowFullscreen(fullscreen: boolean): Promise<void> {
   }
 }
 
-/**
- * 当前是否全屏
+/** 当前是否全屏
  *
- * # 返回值
- *
- * 非 Tauri 环境或调用失败时为 false
+ * # 返回值 非 Tauri 环境或调用失败时为 false
  */
 export async function isWindowFullscreen(): Promise<boolean> {
   if (!isTauri()) {
@@ -272,8 +246,7 @@ export async function isWindowFullscreen(): Promise<boolean> {
   }
 }
 
-/**
- * 把窗口铺满当前显示器的工作区：左上角对齐，客户区取工作区尺寸
+/** 把窗口铺满当前显示器的工作区：左上角对齐，客户区取工作区尺寸
  *
  * 不是最大化 —— 不进入系统最大化状态，摆好之后照常能拖动 / 缩放；
  * 原本全屏或最大化时后端会先退出来。

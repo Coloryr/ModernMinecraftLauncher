@@ -1,7 +1,7 @@
 // 设置窗口 · 客户端设置标签：服务器 / MOTD / 登录方式锁定 / 实例锁定 / 自定义主页面
 //
-// 这一片基本都是 `gui_config.client`（即改即存，整对象提交），加上两份"外部状态"：
-// 实例列表（锁定下拉的候选，进页面时重拉）与自定义主页面的导入状态。
+// 这一片基本都是 `gui_config.client`（即改即存，整对象提交），加上实例列表与自定义主页面的导入状态。
+// 游戏标题那组虽然显示在这个标签里，但数据属于 `window`，由 useSettingsLaunch 持有。
 // 游戏标题那组虽然显示在这个标签里，但数据属于 `window`，由 useSettingsLaunch 持有。
 import { computed, ref } from "vue";
 import { t, tErr } from "../../../lib/i18n";
@@ -403,8 +403,7 @@ export function useSettingsClient() {
 
   // ---------- 自定义界面 ----------
   //
-  // CSS 条目与两个开关都是 gui_config.client 的字段，由这里整份提交；后端只负责
-  // 它拿不到的文件读写。整页包的已导入情况要问后端，存在 customUi 里。
+  // CSS 条目与两个开关都是 gui_config.client 的字段，由这里整份提交；整页包的已导入情况问后端，存在 customUi 里。
 
   /** 整页包状态；CSS 条目的名字与开关直接看 client */
   const customUi = ref<CustomUiInfoDto | null>(null);

@@ -99,12 +99,10 @@ pub async fn get_modpack_info(
         let mut tasks = tokio::task::JoinSet::new();
         let mut iter = obj.files.iter();
 
-        // 填充初始批次
         for file_ref in (&mut iter).take(CONCURRENCY) {
             spawn_fetch_task(&mut tasks, file_ref, &failed);
         }
 
-        // 取空并补充
         while let Some(result) = tasks.join_next().await {
             if let Ok(Some(data)) = result {
                 fetched.push(data.data);

@@ -1,17 +1,10 @@
 // 资源管理窗口的数据层：当前实例 + 七个分类的列表 + 数据包子页
 //
-// 分类与存档子页的**选择**也放这里，即 `category` / `saveTab`；加载是跟着它们走的
-// （watch 在里面），外壳与各列表组件共用同一份，不必再往上抛事件。
-// 拉过的分类留在窗口里、切回来不重读（模组那一档重扫一次要解析几百个 jar），
-// 见 loadedCats；要跟磁盘对齐走 reloadCurrent。
+// 分类与存档子页的**选择**也放这里（`category` / `saveTab`），加载的 watch 在里面；
+// 拉过的分类留在窗口里、切回来不重读（模组重扫要解析几百个 jar），见 loadedCats。
 //
-// 本窗口**一个实例一个**：实例是窗口身份的一部分，打开时就锁定、窗口内不再选实例。
-// 单窗口模式下从本页开出去的「配置文件」「添加资源」返回时跳转参数已被清掉，
-// 那时按主窗口当前选中的实例兜底，见 sync。
-//
-// 拆出来的原因：原先这 250 行和模板、样式挤在一个 1100 行的 SFC 里，
-// 列表组件想拿数据只能整份 prop 传下去；现在按 `windows/block` 的写法拆开 ——
-// 薄窗口 + parts/ + composables/，语义边界清楚。
+// 本窗口**一个实例一个**：实例是窗口身份的一部分，打开时就锁定；单窗口模式下从本页开出去的
+// 「配置文件」「添加资源」返回时跳转参数已被清掉，那时按主窗口当前选中的实例兜底，见 sync。
 import { computed, reactive, ref, watch } from "vue";
 import { locale, tErr } from "../../../lib/i18n";
 import { showError } from "../../../lib/errorDialog";
@@ -94,17 +87,15 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 本窗口锁定的实例 uuid，空串表示没有
    *
-   * 多窗口模式按窗口标签，那是后端派生窗口身份时用的同一份实例；单窗口模式按本次跳转
-   * 带入的 windowParams；浏览器预览没有标签，同样退回 URL / windowParams 上的参数。
+   * 多窗口模式按窗口标签，单窗口模式按跳转带入的 windowParams；浏览器预览没有标签，同样退回 URL 参数。
    */
   const lockedUuid = computed(() => familyInstanceFromLabel("resource") ?? targetUuid() ?? "");
 
   /**
    * 正在拉的分类
    *
-   * 按分类分开记，不是一个"有人在拉"的总开关：模组那一档要解析几百个 jar、好几秒，
-   * 这期间切到别的分类时，别的分类不该跟着显示骨架（那样看着像卡死）。
-   * 切走之后上一档还在拉也不影响当前这一页。
+   * 按分类分开记，不是一个总开关：模组那一档要解析几百个 jar，这期间切到别的分类时，
+   * 别的分类不该跟着显示骨架。
    */
   const loadingCats = ref<Set<CategoryId>>(new Set());
 
@@ -125,17 +116,15 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 当前的列表是不是**这一档**的、且已经就绪
    *
-   * 与 `loading` 分开：切分类的那一瞬列表还是上一份快照，只看长度会先亮一下再变。
-   * 分类一变就同步置假（`flush: "sync"`），加载完 / 命中缓存才置真，
-   * 所以按列表内容决定可用性的按钮（截图的清空、服务器的导出）从第一帧就是禁用的。
+   * 与 `loading` 分开：切分类那一瞬列表还是上一份快照，只看长度会先亮一下再变。
+   * 分类一变就同步置假（`flush: "sync"`），所以按列表内容决定可用性的按钮从第一帧就是禁用的。
    */
   const listReady = ref(false);
 
   /**
    * 分类切换的入场动画是否还没结束
    *
-   * 动画期间顶栏操作整组禁用：禁用态从第一帧就在，不会出现"动画放完才变灰"的观感。
-   * 开始时由切分类的 sync watcher 置真，窗口在 `@after-enter` 里调 {@link settleSwitch} 收起。
+   * 动画期间顶栏操作整组禁用，禁用态从第一帧就在；窗口在 `@after-enter` 里调 {@link settleSwitch} 收起。
    */
   const switching = ref(false);
 
@@ -154,8 +143,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 已经拉过列表的分类
    *
-   * 切分类**不重读**：模组那一档要给几百个 jar 解析元数据，来回切一次就重扫一遍。
-   * 新鲜度靠"操作后重拉"与顶栏刷新按钮保证（两者都走 reloadCurrent，是强制重拉），
+   * 切分类**不重读**：模组那一档要给几百个 jar 解析元数据。新鲜度靠"操作后重拉"与顶栏刷新保证，
    * 换实例时整份作废，见 sync。
    */
   const loadedCats = reactive(new Set<CategoryId>());
@@ -174,24 +162,22 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 加载代次号
    *
-   * 分类可以连点，而每次加载都要等后端（模组那次尤其慢）。只有**最新一发**的结果与
-   * 收尾算数：否则先发的那一发回来晚了会把 `loading` 提前清掉、把界面闪成空态。
-   * 与仓库里 `sourceSeq` 修排序竞态是同一做法。
+   * 分类可以连点而每次加载都要等后端；只有**最新一发**的结果与收尾算数，否则先发的那发回来晚了会
+   * 提前清掉 `loading`、把界面闪成空态。
    */
   let loadSeq = 0;
 
   /**
    * 模组扫描进度：`done` / `total`，`total` 为 0 表示不在扫描
    *
-   * 只有模组这一档需要：它要给每个 jar 解析元数据（几百个包好几秒），
-   * 其它分类是读个清单就完了，用不上。
+   * 只有模组这一档需要，它要给每个 jar 解析元数据；其它分类读个清单就完了。
    */
   const modProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 });
 
   /**
    * 重复安装的 modid，非空时模组面板自动弹窗
    *
-   * 列表加载完成时由后端事件推来；用户关掉后清空，下次重拉列表时后端会再报一次
+   * 列表加载完成时由后端事件推来；用户关掉后清空，下次重拉时后端会再报一次。
    */
   const modDuplicates = ref<ModDuplicateDto[]>([]);
 
@@ -343,9 +329,8 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 实例变化时的回调，由外壳挂上"读该实例的视图偏好"
    *
-   * 放在这儿是因为**只有这里才知道实例什么时候变**，sync 里读 gui_config。
-   * 不用 `watch(instanceUuid)`：偏好要在 `reloadCurrent()` **之前**就位，
-   * 否则第一次会按旧顺序/旧类别拉一遍列表，看着像闪了一下。
+   * 只有这里才知道实例什么时候变。不用 `watch(instanceUuid)`：偏好要在 `reloadCurrent()` **之前**就位，
+   * 否则第一次会按旧顺序 / 旧类别拉一遍列表。
    */
   let onInstanceReady: (() => Promise<void>) | null = null;
 
@@ -357,11 +342,8 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 正在 sync 中（实例刚就绪、偏好刚恢复）
    *
-   * 恢复"上次类别"会改 `category`，那会触发下面的 `watch(category)` → `loadIfNeeded()`；
-   * 而 `sync()` 结尾自己还要拉一次 —— **同一份列表被拉两遍**，
-   * 模组那一档就是"解析 401 个 jar 两次"：用户看到进度跑完 401/401 又从 0 来一遍。
-   *
-   * 所以 sync 期间让 watch 只更新选择、不触发加载，最后由 sync 自己统一拉一次。
+   * 恢复"上次类别"会改 `category`，触发 `watch(category)` → `loadIfNeeded()`，而 `sync()` 结尾自己还要拉一次 ——
+   * 同一份列表被拉两遍（模组就是解析 401 个 jar 两次）。所以 sync 期间 watch 只更新选择、不触发加载。
    */
   let syncing = false;
 
@@ -372,10 +354,9 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
     const prevUuid = instanceUuid.value;
     try {
       const list = await api.getInstances();
-      // 锁定为空时退回主窗口当前选中的实例：单窗口模式下从本页开出去的「配置文件」
-      // 「添加资源」返回时跳转参数已被清掉，读它就是改造前的行为。
-      // 列表里**没有**这个实例时不再退到第一个实例：窗口锁到哪个实例就显示哪个，
-      // 实例被删掉时该显示"未选择"，而不是偷偷换成别人的数据
+      // 锁定为空时退回主窗口当前选中的实例（单窗口模式返回时跳转参数已被清掉）。
+      // 列表里**没有**这个实例时不退到第一个：窗口锁到哪个实例就显示哪个，
+      // 实例被删掉时显示"未选择"，而不是偷偷换成别人的数据
       const uuid = lockedUuid.value || (await loadGuiConfig())?.mainWindow.selectedInstance || "";
       const found = list.find((i) => i.uuid === uuid) ?? null;
       instance.value = found
@@ -432,8 +413,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 各分类的条目数，供左侧分类栏显示
    *
-   * 已加载的分类直接取列表长度；其余分类由 `prefetchCategoryCounts` 在后台拉回来先填上，
-   * 所以进入窗口后不用逐类点击也能看到数量。列表加载完成后以真实列表长度为准。
+   * 已加载的直接取列表长度；其余由 `prefetchCategoryCounts` 在后台拉回来先填上，列表加载完成后以真实长度为准。
    */
   const categoryCounts = computed<Partial<Record<CategoryId, number>>>(() => {
     const counts: Partial<Record<CategoryId, number>> = { ...prefetchedCounts.value };
@@ -461,8 +441,7 @@ export function useResourceData(initialCategory: CategoryId = "saves") {
   /**
    * 后台把每个分类的条目数拉一遍
    *
-   * 只拿数量，不写列表：点开某类时仍按原来的加载流程显示骨架、进度与重复安装提示，
-   * 不会让没打开过的分类提前占着列表 / 进度状态。当前分类与正在加载的分类跳过。
+   * 只拿数量、不写列表：点开某类时仍按原流程显示骨架与进度。当前分类与正在加载的分类跳过。
    */
   async function prefetchCategoryCounts() {
     const uuid = instanceUuid.value;

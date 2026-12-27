@@ -17,11 +17,8 @@ pub struct FileId {
 /// 文件被几个路径指向，即硬链接数
 ///
 /// 只有链接数大于 1 才是真正意义上的硬链接；拷贝出来的文件恒为 1。
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 链接数；平台不支持或读取失败时返回 `None`
 #[cfg(windows)]
 pub fn link_count<P: AsRef<Path>>(path: P) -> Option<u32> {
@@ -42,11 +39,8 @@ pub fn link_count<P: AsRef<Path>>(path: P) -> Option<u32> {
 /// 文件被几个路径指向，即硬链接数
 ///
 /// 只有链接数大于 1 才是真正意义上的硬链接；拷贝出来的文件恒为 1。
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 链接数；平台不支持或读取失败时返回 `None`
 #[cfg(unix)]
 pub fn link_count<P: AsRef<Path>>(path: P) -> Option<u32> {
@@ -56,11 +50,8 @@ pub fn link_count<P: AsRef<Path>>(path: P) -> Option<u32> {
 }
 
 /// 文件被几个路径指向，即硬链接数
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 当前平台不支持时返回 `None`
 #[cfg(not(any(windows, unix)))]
 pub fn link_count<P: AsRef<Path>>(_path: P) -> Option<u32> {
@@ -70,11 +61,8 @@ pub fn link_count<P: AsRef<Path>>(_path: P) -> Option<u32> {
 /// 读取文件身份
 ///
 /// 硬链接的不同路径会得到相同结果，可用来判断两个文件是否共享同一份数据。
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 平台不支持或读取失败时返回 `None`
 #[cfg(windows)]
 pub fn file_id<P: AsRef<Path>>(path: P) -> Option<FileId> {
@@ -99,11 +87,8 @@ pub fn file_id<P: AsRef<Path>>(path: P) -> Option<FileId> {
 /// 读取文件身份
 ///
 /// 硬链接的不同路径会得到相同结果，可用来判断两个文件是否共享同一份数据。
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 平台不支持或读取失败时返回 `None`
 #[cfg(unix)]
 pub fn file_id<P: AsRef<Path>>(path: P) -> Option<FileId> {
@@ -119,11 +104,8 @@ pub fn file_id<P: AsRef<Path>>(path: P) -> Option<FileId> {
 /// 读取文件身份
 ///
 /// 当前平台不支持时返回 `None`，调用方应退回按路径统计。
-///
 /// - `path`: 文件路径
-///
 /// # 返回值
-///
 /// 恒为 `None`
 #[cfg(not(any(windows, unix)))]
 pub fn file_id<P: AsRef<Path>>(_path: P) -> Option<FileId> {

@@ -24,8 +24,7 @@ pub(super) const STAGE_FINISH: &str = "finish";
 /// - `window`: 发起更新的那个资源窗口，由 Tauri 注入，进度只发给它
 /// - `dto`: 进度载荷，已完成与总数
 ///
-/// 检查与下载两个阶段共用：检查逐个问平台可能要一分钟（Modrinth 限 300 次 / 分钟），
-/// 下载也要时间，没有进度用户都会以为卡死。
+/// 检查与下载两个阶段共用：检查逐个问平台可能要一分钟（Modrinth 限 300 次 / 分钟），下载也要时间，没有进度用户都会以为卡死。
 #[gui_macros::emit]
 pub fn emit_resource_mods_update_progress(window: &WebviewWindow, dto: ModUpdateProgressDto) {
     let _ = window.emit(listens::RESOURCE_MODS_UPDATE_PROGRESS, dto);
@@ -36,8 +35,7 @@ pub fn emit_resource_mods_update_progress(window: &WebviewWindow, dto: ModUpdate
 /// - `window`: 发起更新的那个资源窗口，由 Tauri 注入
 /// - `dto`: 成功与失败的个数
 ///
-/// 下载走全局下载器，进度在「下载」窗口里看得见；这个事件只用来告诉资源窗口
-/// "文件已经换过了，可以重拉列表" —— 不重拉的话界面上还是旧文件名、旧版本号。
+/// 下载走全局下载器，进度在「下载」窗口里看得见；这个事件只用来告诉资源窗口"文件已经换过了，可以重拉列表" —— 不重拉的话界面上还是旧文件名、旧版本号。
 #[gui_macros::emit]
 pub fn emit_resource_mods_update_done(window: &WebviewWindow, dto: ModUpdateDoneDto) {
     let _ = window.emit(listens::RESOURCE_MODS_UPDATE_DONE, dto);

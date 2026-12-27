@@ -70,8 +70,7 @@ async function hasRunningInstance(): Promise<boolean> {
     .catch(() => true);
 }
 
-/**
- * 升级完成后安排自动重启
+/** 升级完成后安排自动重启
  *
  * 有实例在跑时**不自动重启**：重启会把游戏一起带走，留给用户点「立即重启」。
  */
@@ -99,8 +98,7 @@ async function startAutoRestart() {
 /** 进度事件初始化 Promise；每个窗口挂一次 */
 let listenerReady: Promise<void> | null = null;
 
-/**
- * 订阅下载进度事件
+/** 订阅下载进度事件
  *
  * 多次调用共用同一个 Promise，并发进入也只挂一条监听；
  * 浏览器里没有 Tauri 事件时静默跳过。
@@ -153,8 +151,7 @@ async function runUpdate() {
   }
 }
 
-/**
- * 启动时自动检查
+/** 启动时自动检查
  *
  * 先拉清单比 SHA1；没有更新、或关掉自动检查且本地已有包时不打扰。
  * 失败只当没检查过，等用户手动点「立即检查」。
@@ -178,9 +175,7 @@ export async function autoCheckCustomHomeUpdate(client: ClientConfig | null) {
   }
 }
 
-/**
- * 手动检查：没有更新给轻提示，有更新就打开弹窗开始下载
- */
+/** 手动检查：没有更新给轻提示，有更新就打开弹窗开始下载 */
 export async function manualCustomHomeUpdate() {
   if (customHomeUpdate.phase === "downloading") return;
   await initCustomHomeUpdate();

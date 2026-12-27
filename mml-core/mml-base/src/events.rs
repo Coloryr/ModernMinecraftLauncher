@@ -21,9 +21,7 @@ pub struct EventArgHandler<E> {
 
 impl<E> EventArgHandler<E> {
     /// 创建不带任何回调的事件处理器
-    ///
     /// # 返回值
-    ///
     /// 回调表为空，编号从 0 开始分配
     pub fn new() -> Self {
         Self {
@@ -33,11 +31,8 @@ impl<E> EventArgHandler<E> {
     }
 
     /// 添加事件处理器
-    ///
     /// - `handler`: 事件触发时调用的回调
-    ///
     /// # 返回值
-    ///
     /// 返回处理器编号，用于 [`remove_handel`](Self::remove_handel) 移除
     pub fn add_handler<F>(&self, handler: F) -> u64
     where
@@ -50,14 +45,12 @@ impl<E> EventArgHandler<E> {
     }
 
     /// 移除事件处理器，编号不存在时什么都不做
-    ///
     /// - `id`: 处理器编号
     pub fn remove_handel(&self, id: u64) {
         self.handlers.write().unwrap().remove(&id);
     }
 
     /// 触发事件，调用全部回调，顺序为 HashMap 迭代顺序
-    ///
     /// - `event`: 事件参数
     pub fn emit(&self, event: E) {
         for (_, handler) in self.handlers.read().unwrap().iter() {
@@ -81,9 +74,7 @@ pub struct EventHandler {
 
 impl EventHandler {
     /// 创建不带任何回调的事件处理器
-    ///
     /// # 返回值
-    ///
     /// 回调表为空，编号从 0 开始分配
     pub fn new() -> Self {
         Self {
@@ -93,11 +84,8 @@ impl EventHandler {
     }
 
     /// 添加事件处理器
-    ///
     /// - `handler`: 事件触发时调用的回调
-    ///
     /// # 返回值
-    ///
     /// 返回处理器编号，用于 [`remove_handle`](Self::remove_handle) 移除
     pub fn add_handler<F>(&self, handler: F) -> u64
     where
@@ -110,7 +98,6 @@ impl EventHandler {
     }
 
     /// 移除事件处理器，编号不存在时什么都不做
-    ///
     /// - `id`: 处理器编号
     pub fn remove_handle(&self, id: u64) {
         self.handlers.write().unwrap().remove(&id);

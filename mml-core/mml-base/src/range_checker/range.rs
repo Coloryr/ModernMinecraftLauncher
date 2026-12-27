@@ -77,9 +77,7 @@ pub(super) struct Bounds {
 
 impl Bounds {
     /// 两侧都不限
-    ///
     /// # 返回值
-    ///
     /// 任意版本都命中的边界
     pub(super) fn unbounded() -> Self {
         Bounds {
@@ -89,12 +87,9 @@ impl Bounds {
     }
 
     /// 只给下界
-    ///
     /// - `version`: 下界版本号
     /// - `inclusive`: 下界是否闭合
-    ///
     /// # 返回值
-    ///
     /// 上界不限的边界
     pub(super) fn lower_only(version: String, inclusive: bool) -> Self {
         Bounds {
@@ -104,12 +99,9 @@ impl Bounds {
     }
 
     /// 只给上界
-    ///
     /// - `version`: 上界版本号
     /// - `inclusive`: 上界是否闭合
-    ///
     /// # 返回值
-    ///
     /// 下界不限的边界
     pub(super) fn upper_only(version: String, inclusive: bool) -> Self {
         Bounds {
@@ -119,14 +111,11 @@ impl Bounds {
     }
 
     /// 上下界都给
-    ///
     /// - `lower`: 下界版本号
     /// - `lower_inclusive`: 下界是否闭合
     /// - `upper`: 上界版本号
     /// - `upper_inclusive`: 上界是否闭合
-    ///
     /// # 返回值
-    ///
     /// 双侧都限的边界
     pub(super) fn both(
         lower: String,
@@ -160,11 +149,8 @@ impl From<Bounds> for Interval {
 
 impl Interval {
     /// 判断版本号是否落在本区间内
-    ///
     /// - `version`: 待判断的版本号
-    ///
     /// # 返回值
-    ///
     /// 在区间内返回 `true`；边界不是干净版本号时一律返回 `true`
     pub fn contains(&self, version: &str) -> bool {
         // 边界不是干净的版本号时比不准：`[1.21,1.21z)`、`[1.21-3.1.0c,)` 这类写法
@@ -204,11 +190,8 @@ impl Interval {
 
 impl VersionRange {
     /// 判断版本号是否落在本范围内
-    ///
     /// - `version`: 待判断的版本号
-    ///
     /// # 返回值
-    ///
     /// 在范围内返回 `true`
     pub fn contains(&self, version: &str) -> bool {
         match self {

@@ -1,10 +1,8 @@
 // 设置窗口 · 界面标签（含窗口设置）
 //
-// 这些设置的"真源"分散在 lib/{i18n,fonts,theme,settings,appearance}.ts 里，
-// 各家自己负责本地存储并 saveGuiConfig 双写，这里只收成窗口要用的接口：
-// 1. 分段控件的快照 ref：windowMode / side / themeValue / fontPick；
-// 2. 系统字体的懒加载：font-kit 扫字体是重活，进界面页才拉；
-// 3. 背景图的加载 / 清除 / 缩放，以及滑杆草稿（拖动过程中不逐次落盘）；
+// 这些设置的"真源"分散在 lib/{i18n,fonts,theme,settings,appearance}.ts 里，各家自己负责本地存储并双写，
+// 这里只收成窗口要用的接口：分段控件快照、系统字体的懒加载、背景图的加载 / 清除 / 缩放（滑杆草稿不逐次落盘）、
+// resetGroup(id)：分组级"恢复默认"。
 // 4. resetGroup(id)：分组级"恢复默认"。
 import { onUnmounted, ref, watch } from "vue";
 import { locale, setLocale, t, tErr } from "../../../lib/i18n";
@@ -113,8 +111,7 @@ export function useSettingsUi() {
   /**
    * 窗口模式：换的只是"新窗口怎么开"，多窗口开真实窗口、单窗口走应用内页面
    *
-   * 所以就地改掉模式、把旧模式建出来的窗口收掉就够：**不重载界面、不重启进程** ——
-   * 重载会让窗口在几秒里先落回原生标题栏，游戏在跑时重启更会把它一起带走
+   * 所以就地改模式、把旧模式建出来的窗口收掉就够：**不重载界面、不重启进程**。
    */
   async function onModeChange(v: string) {
     const multi = v === "Multi";

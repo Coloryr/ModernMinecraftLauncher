@@ -307,14 +307,11 @@ export const INSTANCE_ART: Record<string, InstancePixelArt> = {
   },
 };
 
-/**
- * 像素画切成色块：每行把同色相连的格子并成一条，少画一堆矩形
+/** 像素画切成色块：每行把同色相连的格子并成一条，少画一堆矩形
  *
  * - `art`: 见 [`InstancePixelArt`]
  *
- * # 返回值
- *
- * 色块列表，透明格跳过，按行从上到下
+ * # 返回值 色块列表，透明格跳过，按行从上到下
  */
 export function pixelArtBlocks(art: InstancePixelArt): PixelBlock[] {
   const out: PixelBlock[] = [];

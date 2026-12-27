@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // 日期选择器的月历弹层：定位、翻月、选日期、Esc / 滚动 / 点外面收起都在这里。
 //
-// 触发按钮留在 BaseDatePicker：那边只管开关与回写，弹层挂到 body 上，
-// 不受父级滚动容器裁切。
+// 触发按钮留在 BaseDatePicker：那边只管开关与回写，弹层挂到 body 上，不受父级滚动容器裁切。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { formatDate, monthCells, parseDate, shiftMonth } from "../../lib/dateGrid";
@@ -96,8 +95,7 @@ const EDGE = 8;
 /**
  * 按触发按钮的位置算弹层的 fixed 坐标
  *
- * 优先贴着按钮左下展开；右边放不下就右对齐，下面放不下就翻到上面，
- * 两个方向最后都夹进窗口内 —— 弹层挂在 body 上，没有父级 overflow 帮忙裁。
+ * 优先贴着按钮左下展开；右边放不下就右对齐，下面放不下就翻到上面，两个方向都夹进窗口内。
  */
 function place() {
   const pop = popEl.value;

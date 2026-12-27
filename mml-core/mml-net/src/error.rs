@@ -10,11 +10,8 @@ use super::log_request_error;
 ///
 /// `Display` 常常只有一层（构建阶段失败就只有 `builder error`），真正的错因挂在 `source`
 /// 链上：只记顶层等于没记，排查时分不出是地址、协议、代理还是 TLS。
-///
 /// - `error`: reqwest 抛出的错误
-///
 /// # 返回值
-///
 /// `顶层：原因：原因…` 形式的一行文本
 pub(super) fn err_text(error: &reqwest::Error) -> String {
     let mut text = error.to_string();
@@ -54,11 +51,8 @@ pub(crate) fn http_error(error: String, url: String, status: Option<u16>) -> Err
 ///
 /// SakuraFrp 这类平台的密钥走 `token=` 查询参数，而 URL 会原样进错误文案与 `logs.log`；
 /// 打码之后用户把日志贴出去排查，不会连自己的密钥一起发出去。
-///
 /// - `url`: 原始请求地址
-///
 /// # 返回值
-///
 /// 带 `token=***` 的地址；没有该参数时原样返回
 fn redact_url(url: &str) -> String {
     let Some(start) = url.find("token=").map(|pos| pos + "token=".len()) else {

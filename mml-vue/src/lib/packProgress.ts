@@ -17,16 +17,13 @@ export type ProgressCounts = {
   subTotal: number;
 };
 
-/**
- * 安装进度百分比
+/** 安装进度百分比
  *
  * 阶段边界上的值仍是 `now / total`，不会因为折算往回跳
  *
  * - `progress`: 安装进度快照
  *
- * # 返回值
- *
- * 0–100；阶段总数与细项总数都没有时返回 `null`，由调用方显示为不确定进度
+ * # 返回值 0–100；阶段总数与细项总数都没有时返回 `null`，由调用方显示为不确定进度
  */
 export function progressPercent(progress: ProgressCounts): number | null {
   const sub = progress.subTotal ? Math.min(1, progress.subNow / progress.subTotal) : 0;

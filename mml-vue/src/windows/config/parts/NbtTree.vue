@@ -176,8 +176,7 @@ const editApi: NbtEditApi = {
 };
 provide(NBT_EDIT, editApi);
 
-/**
- * 搜索命中的路径集合，null = 没有搜索
+/** 搜索命中的路径集合，null = 没有搜索
  *
  * 整棵树只走这一遍：每个节点各判一次自己的名字，命中就把自己与各级祖先都收进来。
  * 交给行节点的是集合而不是搜索词，免得每个行节点各自再走一遍子树。
@@ -276,8 +275,7 @@ const treeStyle = computed(() =>
   keyWidth.value ? { "--nbt-key-w": `${keyWidth.value}px` } : {},
 );
 
-/**
- * 拖动键值之间的竖线改键列宽度
+/** 拖动键值之间的竖线改键列宽度
  *
  * 按指针位移算，不读容器左缘 —— 树有内边距，用绝对坐标会差一截。
  * 松手才写 localStorage：列宽属于允许放本地的临时数据，见 AGENTS.md §7.1。

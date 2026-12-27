@@ -46,7 +46,6 @@ pub(super) fn read_core_mod(
     archive: &mut ZipArchive<impl Read + Seek>,
     mod_info: &mut ModObj,
 ) -> CoreResult<()> {
-    // 读取 META-INF/MANIFEST.MF
     let mut manifest_file = match archive.by_name("META-INF/MANIFEST.MF") {
         Ok(file) => file,
         Err(_) => return Ok(()),
@@ -61,7 +60,6 @@ pub(super) fn read_core_mod(
 
     let manifest = parse_manifest(&content);
 
-    // 只有真的识别出 core mod 标记才算 core mod
     let mut is_core = false;
 
     // 检查 FMLCorePlugin，即 Forge core mod 主类
@@ -90,14 +88,11 @@ pub(super) fn read_core_mod(
         is_core = true;
     }
 
-    // **没识别出 core mod 就不要 push 这条 info**：`META-INF/MANIFEST.MF` 几乎每个 jar 都有，
-    // 无条件 push 会多出一条加载器为默认值 `Normal` 的空条目，界面上每个模组都会多出「原版」
+    // **没识别出 core mod 就不要 push 这条 info，也不要把 core 置 true**：`MANIFEST.MF`
+    // 几乎每个 jar 都有，否则会多出一条 `Normal` 空条目、每个模组都挂着"核心"徽标
     if is_core {
         mod_info.info.push(info);
     }
-    // 原先这里无条件置 true，而 MANIFEST.MF 几乎每个 Forge / NeoForge jar 都有 ——
-    // 结果界面上**每个**模组都挂着"核心"徽标。core 只表示"用老式 core mod 机制加载"，
-    // 没有上面两个标记就不是
     mod_info.core = is_core;
 
     Ok(())
@@ -189,16 +184,14 @@ pub(super) fn parse_mod_archive(
 ) -> CoreResult<ModObj> {
     let mut mod_info = ModObj::default();
 
-    // mcmod.info 与下面的 mods.toml 同一口径：坏文件只跳过它自己，不牵连整包；
-    // 老包的 mcmod.info 手改坏、编码不对的情况并不少见
+    // 坏文件只跳过它自己，不牵连整包：老包的 mcmod.info 手改坏、编码不对并不少见
     if let Ok(item) = archive.by_name(names::MC_MOD_INFO_FILE)
         && let Err(err) = read_forge_json(item, &mut mod_info)
     {
         mml_log::error_type(err);
     }
 
-    // **单个元数据文件坏了不该让整包失败**：真实案例 `mekanism_lasers-1.1.10.3-a.jar`
-    // 里两个 toml 坏了一个，旧实现用 `?` 抛出后整包变成"读取失败"、连模组名都看不到
+    // **单个元数据文件坏了不该让整包失败**：用 `?` 抛出会让整包变成"读取失败"
     macro_rules! try_read_file {
         ($archive:expr, $name:expr, $func:expr, $loader:expr) => {
             if let Ok(item) = $archive.by_name($name) {
@@ -241,14 +234,12 @@ pub(super) fn parse_mod_archive(
         mml_log::error_type(err);
     }
 
-    // 扫描coremod
     read_core_mod(archive, &mut mod_info)?;
 
     // 记下 mixin 注入与 ASM 变压器的目标，供冲突排查用
     super::mixin::read_mixins(archive, &mut mod_info);
     super::asm::read_asm(archive, &mut mod_info);
 
-    // 扫描 jar-in-jar，会递归：内置 jar 里还能再套内置 jar
     read_jar_in_jar(archive, &mut mod_info, base)?;
 
     // 读图标：放在最后是因为图标要挂在已经解析出的第一条 info 上
@@ -539,8 +530,7 @@ where
 {
     let list = Mutex::new(Vec::new());
 
-    // 总数只算**真正要处理的** .jar / .disable / .disabled：
-    // 目录里可能有 .txt、.DS_Store 之类，拿文件总数当中会导致进度永远到不了 x/x
+    // 总数只算真正要处理的 .jar / .disable / .disabled，否则进度永远到不了 x/x
     let total = files
         .iter()
         .filter(|item| {

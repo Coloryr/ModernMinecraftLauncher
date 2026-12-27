@@ -1,13 +1,10 @@
 //! 资源管理窗口的整合包更新：查平台上的新版本，把实例升上去
 //!
-//! 升级本体在内核（`mml_game::curseforge::upgrade_modpack` / `modrinth::upgrade_modpack`）：
-//! 下新整合包 → 解压覆盖文件 → 比新旧 manifest 算差异 → 删旧文件、下新文件 → 写回 manifest
-//! 与实例的 `pid` / `fid`。这里只做两件事：比对实例记着的版本与平台上的最新版，
-//! 以及把内核那趟升级挂到共享的整合包任务表上（进度 / 取消 / 终态与「下载整合包」窗口同一套）。
+//! 升级本体在内核 `upgrade_modpack`（下载、覆盖、算差异、写回 manifest 与 `pid` / `fid`）；
+//! 这里只比对实例记着的版本与平台最新版，并把升级挂到共享的整合包任务表上。
 //!
-//! **查更新时不按当前游戏版本过滤**：整合包升版常常连游戏版本一起往上走
-//! （新版要求 1.21 之类），按实例现在的版本过滤会让这类升级永远查不出来。
-//! 因此取项目下发布时间最晚的那份文件，新版要求的游戏版本与加载器由内核升级时写回实例。
+//! **查更新时不按当前游戏版本过滤**：整合包升版常连游戏版本一起往上走，按实例现在的
+//! 版本过滤会让这类升级永远查不出来；因此取项目下发布时间最晚的那份文件。
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -33,15 +30,13 @@ use super::update::{LatestFile, newest_curseforge, newest_modrinth};
 
 /// 查整合包有没有新版本
 ///
-/// 实例里记着装的是哪一份（`pid` / `fid`），拿它与平台上发布时间最晚的那份比，
-/// 文件号不一样就算有新版本。
+/// 实例里记着装的是哪一份（`pid` / `fid`），拿它与平台上发布时间最晚的那份比，文件号不一样就算有新版本。
 ///
 /// - `uuid`: 实例 uuid
 ///
 /// # 返回值
 ///
-/// 见 [`ModPackUpdateDto`]；实例不是从平台安装的整合包（本地压缩包导入、手动建的）
-/// 或实例里没记项目 / 文件编号时返回 `err.notOnlineModpack`
+/// 见 [`ModPackUpdateDto`]；实例不是从平台安装的整合包（本地压缩包导入、手动建的）或实例里没记项目 / 文件编号时返回 `err.notOnlineModpack`
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_modpack_check(uuid: String) -> Result<ModPackUpdateDto, String> {
@@ -86,8 +81,7 @@ pub async fn resource_modpack_check(uuid: String) -> Result<ModPackUpdateDto, St
 
 /// 按平台上的新版本升级整合包
 ///
-/// 升级挂在共享的整合包任务表上：命令登记完就返回，进度走 `add-modpack-status` 事件
-/// （与「下载整合包」窗口同一套指示器与取消入口），终态会让主窗口刷新并选中这个实例。
+/// 升级挂在共享的整合包任务表上：命令登记完就返回，进度走 `add-modpack-status` 事件（与「下载整合包」窗口同一套指示器与取消入口），终态会让主窗口刷新并选中这个实例。
 ///
 /// - `app`: 应用句柄，登记任务与广播事件用
 /// - `uuid`: 实例 uuid
@@ -96,8 +90,7 @@ pub async fn resource_modpack_check(uuid: String) -> Result<ModPackUpdateDto, St
 ///
 /// # 返回值
 ///
-/// 任务登记成功即返回 `Ok(())`；实例不是从平台安装的整合包、项目 / 文件编号缺失、
-/// 同项目同文件的任务已在跑时返回错误串
+/// 任务登记成功即返回 `Ok(())`；实例不是从平台安装的整合包、项目 / 文件编号缺失、同项目同文件的任务已在跑时返回错误串
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub async fn resource_modpack_update(
@@ -164,8 +157,7 @@ pub async fn resource_modpack_update(
 
 /// 查在线服务器包有没有新版
 ///
-/// 清单里的内容换了就算有新版：本地 `server.json` 与发布地址上的那份按字段比一遍，
-/// 不比 `PackVersion` 单字段 —— 发布方忘了改版本号时也得能察觉。
+/// 清单里的内容换了就算有新版：本地 `server.json` 与发布地址上的那份按字段比一遍，不比 `PackVersion` 单字段 —— 发布方忘了改版本号时也得能察觉。
 ///
 /// - `game`: 实例设置快照
 ///
@@ -173,8 +165,7 @@ pub async fn resource_modpack_update(
 ///
 /// 见 [`ModPackUpdateDto`]；实例没填发布地址时返回 `err.notOnlineModpack`
 async fn check_server_pack(game: &InstanceSettingObj) -> Result<ModPackUpdateDto, String> {
-    // 没有入口地址时仍可能靠本地清单的 Sources 同步，但按钮只在填了网址后给，
-    // 这里保持原来的提示：没填就当作不是在线整合包
+    // 没有入口地址时仍可能靠本地清单的 Sources 同步，但按钮只在填了网址后给；没填就当作不是在线整合包
     if game
         .server_url
         .as_deref()
@@ -316,8 +307,7 @@ fn pack_diff(old: &ServerPackObj, new: &ServerPackObj) -> PackDiff {
 
 /// 这次会变的可选模组
 ///
-/// 只收清单里标了可选的条目：必装模组没有可选项，必须跟着清单走。内容没变的条目
-/// 不再列出来，免得每次查更新都问一遍同一件事。
+/// 只收清单里标了可选的条目：必装模组没有可选项，必须跟着清单走。内容没变的条目不再列出来，免得每次查更新都问一遍同一件事。
 ///
 /// - `old`: 本地清单，没有时传 `None`
 /// - `new`: 发布地址上的清单
@@ -410,8 +400,7 @@ fn local_enabled(game_path: &Path, rel: &str) -> bool {
 
 /// 两份服务器包清单内容是否一致
 ///
-/// 按序列化后的 JSON 比：同一类型的字段顺序固定，等价于逐字段比较，
-/// 又不用给清单类型挂 `PartialEq`。
+/// 按序列化后的 JSON 比：同一类型的字段顺序固定，等价于逐字段比较，又不用给清单类型挂 `PartialEq`。
 ///
 /// - `left`: 本地清单
 /// - `right`: 发布地址上的清单
@@ -431,8 +420,7 @@ fn same_pack(left: &ServerPackObj, right: &ServerPackObj) -> bool {
 
 /// 把在线服务器包的升级挂到共享任务表上
 ///
-/// 与平台整合包那条路径同一套：命令登记完就返回，进度与取消走整合包任务，
-/// 终态让主窗口刷新并选中这个实例。
+/// 与平台整合包那条路径同一套：命令登记完就返回，进度与取消走整合包任务，终态让主窗口刷新并选中这个实例。
 ///
 /// - `app`: 应用句柄
 /// - `uuid`: 实例 uuid
@@ -508,8 +496,7 @@ struct ModpackId {
 ///
 /// # 返回值
 ///
-/// 见 [`ModpackId`]；实例不是从平台安装的整合包、或项目 / 文件编号缺一项时返回
-/// `err.notOnlineModpack`
+/// 见 [`ModpackId`]；实例不是从平台安装的整合包、或项目 / 文件编号缺一项时返回`err.notOnlineModpack`
 fn modpack_of(instance: &GameInstance) -> Result<ModpackId, String> {
     let game = instance.read().unwrap();
     if !game.is_modpack {

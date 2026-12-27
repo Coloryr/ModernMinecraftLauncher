@@ -5,8 +5,7 @@ import { showError } from "./errorDialog";
 
 import type { ProjectItemDto } from "./bindings";
 
-/**
- * 切换项目在收藏夹里的状态
+/** 切换项目在收藏夹里的状态
  *
  * 失败时只弹提示、不动 `isStar`：本地状态跟着后端走，否则界面会留下一个没收藏上的星标
  *

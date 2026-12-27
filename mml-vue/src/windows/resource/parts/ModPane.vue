@@ -1,13 +1,11 @@
 <script setup lang="ts">
 // 模组分类：列表 / 表格两种展示方式 + 自定义分组
 //
-// - 顶栏 ContentHead：搜索框 + 搜索字段 + 视图切换 + 新建分组 + 「更多」菜单，含依赖检测 / 更新 / 自动标记 / 导出…
-//   有选中项时整条换成批量操作
+// - 顶栏 ContentHead：搜索框 + 搜索字段 + 视图切换 + 新建分组 + 「更多」菜单，有选中项时整条换成批量操作
 // - 每个自建分组一块，后面按顺序表跟着「已启用 / 已禁用 / 识别失败」三个状态分组
 // - 归组走「移到分组」弹窗与单行右键菜单的「移出分组」，**不支持拖动模组改分组**
 //
-// 数据：模组列表在 useResourceData，分组在 useModGroups（自己的 JSON），
-// 拖动分组头调整分组顺序在 useReorderDrag。
+// 数据：模组列表在 useResourceData，分组在 useModGroups，拖动分组头在 useReorderDrag。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { t, tErr } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
@@ -134,8 +132,7 @@ function resetUpdateProgress() {
 /**
  * 当前进度的阶段文案
  *
- * 一次更新要经过获取、下载、收尾三段：「获取中」是在问平台拿下载项，
- * 「下载中」才真在下文件，「收尾中」在写回在线信息与更新记录
+ * 一次更新经过获取 / 下载 / 收尾三段：获取是在问平台拿下载项，下载才真下文件，收尾写回在线信息与更新记录
  */
 const updateLabel = computed(() => {
   const stage = updateProgress.value.stage;
@@ -158,17 +155,15 @@ const updateLogProject = ref("");
 /**
  * 「有更新」虚拟分组的固定 uuid
  *
- * 与三个状态分组同一套键空间，取尾号 3；但**不落盘也不进顺序表** ——
- * 它只在这一轮检查有结果时存在，永远画在最前，位置不给用户拖。
+ * 与三个状态分组同一套键空间，取尾号 3；但**不落盘也不进顺序表**，只在检查有结果时出现、永远画在最前。
  */
 const UPDATE_GROUP_ID = "00000000-0000-0000-0000-000000000003";
 
 /**
  * 「modid 重复」虚拟分组的固定 uuid
  *
- * 与三个状态分组、「有更新」同一套键空间，取尾号 4；同样不落盘、不进顺序表，
- * 只在真有重复 modid 时出现。画在「有更新」前面 —— 两份同一个 modid 的模组装在一起
- * 是会出问题的，比"有更新"更该先看到。
+ * 与其它固定块同一套键空间，取尾号 4；不落盘、不进顺序表，只在真有重复 modid 时出现。
+ * 画在「有更新」前面：两份同 modid 的模组装在一起会出问题，比"有更新"更该先看到。
  */
 const DUPLICATE_GROUP_ID = "00000000-0000-0000-0000-000000000004";
 
@@ -178,7 +173,7 @@ const FIXED_GROUP_IDS = new Set([UPDATE_GROUP_ID, DUPLICATE_GROUP_ID]);
 /**
  * 去掉禁用后缀的文件名，用来把更新结果与列表里的行对上
  *
- * 更新结果记的是**检查那一刻**的文件名与 uuid，而启用 / 禁用会改文件名、uuid 跟着变；
+ * 更新结果记的是检查那一刻的文件名与 uuid，而启用 / 禁用会改文件名、uuid 跟着变；
  * 文件名去掉后缀后不变，拿它当键才能让结果扛住一次切换。
  *
  * - `file`: mods 目录下的文件名
@@ -278,7 +273,7 @@ async function runDepTest() {
 /**
  * 更新检查：列出有在线信息、且平台上有新文件的模组
  *
- * 查到更新就打开下载弹窗（勾选默认全给上），没查到只给一条轻提示，不留空窗。
+ * 查到更新就打开下载弹窗（默认全勾），没查到只给一条轻提示，不留空窗。
  */
 async function runUpdateCheck() {
   const uuid = instanceUuid.value;
@@ -319,9 +314,8 @@ async function runUpdateCheck() {
 /**
  * 弹窗里点「下载」：把勾中的模组逐个换成平台上的新文件
  *
- * 下载参数里的 uuid 按**当前列表里的行**重算：检查之后用户可能启用 / 禁用过，
- * 文件名一变 uuid 就变了，拿旧 uuid 后端定位不到文件。对不上时退回结果里那个。
- * 下载是后台任务：进度走工具条下面那条，整批处理完由完成事件收尾。
+ * 下载参数里的 uuid 按**当前列表里的行**重算：检查之后可能启用 / 禁用过，文件名一变 uuid 就变，
+ * 后端定位不到文件；对不上时退回结果里那个。下载是后台任务，进度走工具条下那条。
  *
  * - `picked`: 弹窗里勾中的更新条目
  */
@@ -338,8 +332,7 @@ async function applyUpdates(picked: ModUpdateDto[]) {
         source: item.source,
         projectId: item.projectId,
         newFileId: item.newFileId,
-        // 下面三个只进更新记录：后端 `find_mod` 不读元数据，拿不到旧版本；
-        // 名字要的是模组名（元数据里那个），也从列表带下去
+        // 下面三个只进更新记录：后端 `find_mod` 不读元数据，拿不到旧版本；名字也要从列表带下去
         name: item.name,
         oldVersion: item.version,
         newVersion: item.newVersion,
@@ -392,9 +385,8 @@ const MOD_LOADERS = new Set(["forge", "fabric", "quilt", "neoforge"]);
 /**
  * 取某个模组在平台上的版本列表
  *
- * 按**当前实例的游戏版本 + 加载器**过滤，与更新检查同一口径：不筛的话别的游戏版本的包
- * 会混进来，换上跑不起来。加载器那一项要归一 —— 后端 CurseForge 侧把 `normal` 当"不限"，
- * 但 Modrinth 侧是把字符串直接交给接口的，传 `normal` 会筛成空。
+ * 按**当前实例的游戏版本 + 加载器**过滤，与更新检查同一口径：不筛会混进别的游戏版本的包。
+ * 加载器要归一 —— 后端 CurseForge 侧把 `normal` 当"不限"，Modrinth 侧却直接交给接口，传 `normal` 会筛成空。
  *
  * - `item`: 目标模组
  * - `page`: 页码，从 0 起
@@ -419,8 +411,7 @@ function loadReplaceFiles(item: ModItemDto, page: number): Promise<FileListDto> 
 /**
  * 选中某一版：把这个模组换成那一份文件
  *
- * 走与「更新下载」同一条链路（下载 → 校验 → 删旧文件 → 写回在线信息），
- * 因此沿用那套进度条与完成提示。
+ * 走与「更新下载」同一条链路（下载 → 校验 → 删旧文件 → 写回在线信息），沿用那套进度条与完成提示。
  *
  * - `chosen`: 弹窗里选中的那一条文件
  */
@@ -471,7 +462,7 @@ function openUpdateLog(projectId = "") {
  * 删掉一条更新记录
  *
  * - `projectId`: 项目编号，即记录表里的键
- * - `index`: 该项目内的下标，按弹窗读到的那份顺序，即 0 是最近那一条
+ * - `index`: 该项目内的下标，按弹窗读到的那份顺序，0 是最近一条
  */
 function removeUpdateLog(projectId: string, index: number) {
   return modsUpdateLogRemove(instanceUuid.value, projectId, index);
@@ -491,8 +482,7 @@ const markProgress = ref({ done: 0, total: 0 });
 /**
  * 自动标记：按文件 SHA512 去 Modrinth 认模组，认出来的写回在线信息
  *
- * 覆盖与否由弹窗里那个开关决定，见 markAsk。跑完重拉列表：项目号 / 文件号 /
- * 下载源这三列是后端按在线信息算出来的，改了要重算才看得见。
+ * 覆盖与否由弹窗里那个开关决定，见 markAsk。跑完重拉列表：项目号 / 文件号 / 下载源三列要重算。
  */
 async function runAutoMark() {
   const uuid = instanceUuid.value;
@@ -533,8 +523,7 @@ const packSeen = new Set<string>();
 /**
  * 订阅整合包任务：本实例的升级任务跑完就刷新这一页
  *
- * 升级改了实例的游戏版本或加载器时头部要重读，增删了模组目录文件时列表要重拉。
- * 提示由整合包任务那套统一弹，这里只做刷新。
+ * 升级改了游戏版本或加载器时头部要重读，增删了模组文件时列表要重拉；提示由整合包任务那套统一弹。
  */
 async function watchModpackTask(): Promise<() => void> {
   const uuid = instanceUuid.value;
@@ -553,8 +542,7 @@ async function watchModpackTask(): Promise<() => void> {
 /**
  * 表格里改完在线信息：落盘并就地更新那一行
  *
- * 三格一起提交（后端一次改三样）。不重拉列表：那要重新解析每个 jar，
- * 而这三格本来就是后端按在线信息算出来的，改完的现值就在手里。
+ * 三格一起提交。不重拉列表：那要重新解析每个 jar，而这三格本来就是后端按在线信息算出来的。
  *
  * - `payload`: 改了哪一行、三个新值
  */
@@ -602,8 +590,7 @@ function instanceHeader(): string | null {
 /**
  * 依赖检测结果的文本，供导出到剪贴板
  *
- * 按种类分组，与弹窗里看到的一致；每条把"装了什么 / 要求什么 / 谁需要"都带上，
- * 贴给别人排查时不用再补上下文。首行见 `instanceHeader`。
+ * 按种类分组，与弹窗里看到的一致；每条把"装了什么 / 要求什么 / 谁需要"都带上，贴出去不用补上下文。
  *
  * # 返回值
  *
@@ -692,8 +679,7 @@ const { modView, setModView, modSearchField, setModSearchField, colWidths, setCo
 /**
  * 列表的滚动状态：行虚拟化靠它算窗口，见 composables/useVirtualRows
  *
- * 列表视图滚的是 `.item-list`，表格视图滚的是白底里那层 `.mod-table-scroll` ——
- * 换视图时把监听换到当前那个容器上（同一时刻只有一个存在）。
+ * 列表视图滚 `.item-list`，表格视图滚白底里那层 `.mod-table-scroll`；换视图时把监听换到当前那个容器。
  */
 const listScroll = provideListScroll();
 /** 列表视图的滚动容器 */
@@ -718,9 +704,8 @@ const { relatedOf } = props.deps;
 /**
  * 移到自建分组之后收尾：**把模组改成启用**
  *
- * 用户定的口径是"移进分组 = 顺带启用"，所以从「已禁用」移进某个分组就是启用它。
- * 已经启用的不用碰 —— 启用 / 禁用会改文件名、uuid 跟着变，
- * 能不动就不动，也让"只是想归个组"这种常见操作不产生额外写盘。
+ * 用户定的口径是"移进分组 = 顺带启用"。已启用的不碰 —— 启用 / 禁用会改文件名、uuid 跟着变，
+ * 能不动就不动，也让"只是想归个组"不产生额外写盘。
  */
 async function enableAfterMove(keys: string[]) {
   await setState(pickByState(keys, false), false);
@@ -731,10 +716,8 @@ async function enableAfterMove(keys: string[]) {
  *
  * `wantDisable = true` 禁用、`false` 启用；`picked` 里只放"当前状态与目标不同"的那些。
  *
- * **不重拉列表**：启用 / 禁用只是给文件名加减后缀，jar 里的元数据一个字都没变 ——
- * 重扫要把每个包重新解析一遍（几百个包好几秒），纯属白干。
- * 后端会回**改名后的新身份**，即 uuid / 文件名 / 路径，就地改那一行即可；
- * `disable` 一改，`sections` 会把它挪到「已禁用 / 已启用」那一块去。
+ * **不重拉列表**：启用 / 禁用只给文件名加减后缀，jar 里的元数据没变，重扫要重新解析几百个包。
+ * 后端回**改名后的新身份**（uuid / 文件名 / 路径），就地改那一行即可；`sections` 会把它挪到对应状态块。
  */
 async function applyState(picked: ModItemDto[], wantDisable: boolean) {
   await actLocal(async () => {
@@ -765,8 +748,7 @@ const stateAsk = ref<{
 /**
  * 改启用状态；两个方向都先看有没有"相关模组"要一起改
  *
- * 关系在后端算（见 useModDeps 的 `relatedOf`）：禁用看"谁还需要它"，启用看"它要的强制前置
- * 里现在被禁用着的那些"。
+ * 关系在后端算，见 useModDeps 的 `relatedOf`：禁用看"谁还需要它"，启用看"它要的强制前置里被禁用的那些"。
  */
 async function setState(picked: ModItemDto[], wantDisable: boolean) {
   if (!picked.length) return;
@@ -801,12 +783,10 @@ function pickByState(keys: string[], wantDisable: boolean): ModItemDto[] {
 /**
  * 选中键取 `modSelectKey`，即**去掉禁用后缀的相对路径**
  *
- * 不能按 SHA1 选：内容相同的两个文件副本 SHA1 一样，会一选选两个。
- * 路径在启用 / 禁用只加减后缀，归一后不变，所以"批量启用"之后选中状态仍然有效，
- * 可以接着"移到分组"。
+ * 不能按 SHA1 选：内容相同的两个副本 SHA1 一样，会一选选两个。
+ * 路径在启用 / 禁用时只加减后缀，归一后不变，所以"批量启用"之后选中状态仍然有效。
  *
- * 整段选择按**当前看得见**的顺序：表格视图套"按列排序"的 `orderedMods`，
- * 列表视图套 `sortedMods`，与两个视图各自渲染出来的顺序一致；收起的分组不算进整段。
+ * 整段选择按**当前看得见**的顺序：表格套 `orderedMods`，列表套 `sortedMods`；收起的分组不算进整段。
  */
 const {
   selected,
@@ -901,9 +881,7 @@ function sha1Of(keys: string[]): string[] {
 /**
  * 批量"移到分组"的弹窗是否打开
  *
- * 用弹窗而不是顶栏下拉：下拉一次只看得见一项，而且"移到分组"这个占位项会以
- * **选项**的形式混在分组名里，看着像能选的东西（用户点名不要这样）。
- * 弹窗里把分组一次列全，点哪个就移过去。
+ * 用弹窗而不是顶栏下拉：下拉一次只看得见一项，占位项还会以**选项**形式混在分组名里，看着像能选的东西。
  */
 const groupPickOpen = ref(false);
 
@@ -932,9 +910,8 @@ function pickGroup(group: string) {
 /**
  * 弹窗里点「新建分组」：新建分组表单**叠在**这个弹窗上（用户口径）
  *
- * 刻意**不关**"移到分组"弹窗：建完新分组直接出现在下面的候选里，点一下就能移过去，
- * 不用关掉再重新点一次「移到分组」。两个弹窗都是 Teleport 到 body 的，
- * 后挂载的那个自然画在上面，所以表单盖住它、关掉表单又回到它。
+ * 刻意**不关**"移到分组"弹窗：建完新分组直接出现在候选里，点一下就能移过去。
+ * 两个弹窗都 Teleport 到 body，后挂载的画在上面，所以表单盖住它、关掉又回到它。
  */
 function createGroupFromPick() {
   openGroupForm();
@@ -942,10 +919,8 @@ function createGroupFromPick() {
 
 // ---------- 分组右键菜单 ----------
 //
-// 菜单项全部作用在**整组**上：启用所有 / 禁用所有 / 转移内容 / 删除所有模组，
-// 自建分组再多三项：重命名分组 / 删除分组 / 移除分组，即把内容移出自建分组。
-// 状态分组是内核按启用状态分的，改不了名也删不掉，也没有"移出"可言 ——
-// 它里面的模组本来就不在任何自建分组里。
+// 菜单项全部作用在**整组**上：启用所有 / 禁用所有 / 转移内容 / 删除所有模组，自建分组再多三项：
+// 重命名 / 删除分组 / 移除分组。状态分组由内核按启用状态分，改不了名也删不掉。
 // 菜单本身是 `mod/ModGroupMenu.vue`（只负责画与定位），动作在这里执行。
 
 /** 打开右键菜单的那个分组（null = 没开） */
@@ -1000,8 +975,7 @@ function openGroupMenu(payload: {
     label: payload.label,
     custom: payload.custom,
     count: payload.count,
-    // 启用 / 禁用两项**按组内实际状态**给，用户口径是已启用分组只显示"禁用所有"：
-    // 识别失败的模组改不了启用状态（勾选框也是禁用的），所以不计入判断
+    // 启用 / 禁用两项**按组内实际状态**给（已启用分组只显示"禁用所有"）；识别失败的模组改不了状态，不计入
     canEnable: groupItems(payload.id).some((item) => !item.fail && item.disable),
     canDisable: groupItems(payload.id).some((item) => !item.fail && !item.disable),
     allSelected: groupAllSelected(payload.id),
@@ -1068,8 +1042,7 @@ function modMoveToGroup(item: ModItemDto) {
 /**
  * 右键菜单：把整组内容移出自建分组
  *
- * 与单行菜单的「移出分组」同一条路：只改归属，**不动启用状态**，
- * 移完它们回到「已启用 / 已禁用」那一块；分组本身留着，成了个空分组。
+ * 与单行菜单的「移出分组」同一条路：只改归属，**不动启用状态**，移完回到「已启用 / 已禁用」那一块。
  */
 async function groupMoveOut(id: string) {
   const sha1s = groupItems(id)
@@ -1096,7 +1069,7 @@ function groupOfAll(sha1s: string[]): string {
 /**
  * 这些模组还有没有别的分组可去
  *
- * 只有一个分组、而它们就在这个分组里时无处可去，单行 / 批量那几处「移到分组」都置灰。
+ * 只有一个分组、而它们就在这个分组里时无处可去，几处「移到分组」都置灰。
  * **一个分组都没有时算有**：弹窗里有「新建分组」，建完就能移过去。
  *
  * - `sha1s`: 要移的那些模组的 SHA1；没有 SHA1 的条目会被滤掉
@@ -1119,9 +1092,7 @@ const canMoveSelection = computed(() => canMoveKeys(selectedItems.value.map((ite
 /**
  * 弹窗里的候选目标
  *
- * 排掉源**已经在**的那个分组：整组转移时就是源分组自己，单行 / 批量时是这一批
- * 共同的那个归属 —— 移过去是空操作。一批横跨两个分组时只排共同的那一个：
- * "把它们都挪到 A"对还在 B 里的那些仍然是有意义的动作。
+ * 排掉源**已经在**的那个分组（整组转移时就是源分组，单行 / 批量时是这一批共同的归属），移过去是空操作。
  */
 const groupPickTargets = computed(() => {
   const source = moveGroupSource.value;
@@ -1178,9 +1149,8 @@ function onGroupMenuAction(kind: GroupMenuAction) {
 
 // ---------- 模组行右键菜单 ----------
 //
-// 单行与批量**共用一个菜单组件**（RowMenu）：没有选中项时是单行菜单，动作只作用在
-// 右键那一行；有选中项时是批量菜单，动作作用在选中的那一批。菜单项在这里算好，
-// 动作由 onMenuPick 分发到已有的单行 / 批量操作上。
+// 单行与批量**共用一个菜单组件**（RowMenu）：没选中项时是单行菜单，动作只作用在右键那一行；
+// 有选中项时是批量菜单。菜单项在这里算好，动作由 onMenuPick 分发到已有的单行 / 批量操作上。
 
 /**
  * 打开着的菜单，`null` 表示没开
@@ -1201,9 +1171,8 @@ const moreMenu = ref<{ x: number; y: number; items: RowMenuItem[] } | null>(null
 /**
  * 工具条「更多」里的菜单项
  *
- * 依赖检测 / 更新检查 / 下载更新 / 自动标记 / 更新记录 / 导出原来各占一个图标按钮，
- * 收进一个按钮之后工具条只剩「新建分组 / 更多 / 刷新」。
- * 「下载更新」只在这一轮查出可更新项时才给，与原来那颗条件按钮同口径。
+ * 依赖检测 / 更新检查 / 下载更新 / 自动标记 / 更新记录 / 导出收进一个按钮之后，工具条只剩「新建分组 / 更多 / 刷新」。
+ * 「下载更新」只在这一轮查出可更新项时才给。
  */
 function toolbarMoreItems(): RowMenuItem[] {
   const items: RowMenuItem[] = [
@@ -1432,9 +1401,8 @@ const query = computed(() => keyword.value.trim().toLowerCase());
 /**
  * 命中判定：按展示方式选字段（见 `modHit`），表格模式**再往里看一层**
  *
- * 表格里内置模组（jar-in-jar）是独立的行，所以内置命中时也要保留父行 —— 否则搜
- * 内置库的名字永远搜不出来；命中的内置行由 ModTable 自动展开显示。
- * 列表模式不递归：内置行跟着父行一起出现，父行命中就够了。
+ * 表格里内置模组（jar-in-jar）是独立的行，所以内置命中时也要保留父行 —— 否则搜内置库的名字搜不出来。
+ * 列表模式不递归：内置行跟着父行出现，父行命中就够了。
  *
  * - `item`: 一个模组条目
  * - `q`: 已转小写的搜索词
@@ -1474,9 +1442,8 @@ interface DuplicateGroup {
 /**
  * 按 modid 收集重复的模组
  *
- * 只认**顶层**条目：内置（jar-in-jar）的那些装在父 jar 里，本身不是独立文件，
- * 列出来也没法处理。modid 为空的跳过 —— 那是没读到元数据的坏包，
- * 该由「识别失败」那一块负责。
+ * 只认**顶层**条目：内置（jar-in-jar）的装在父 jar 里，列出来也没法处理。
+ * modid 为空的跳过 —— 那是没读到元数据的坏包，该由「识别失败」那一块负责。
  */
 const duplicateGroups = computed<DuplicateGroup[]>(() => {
   const byId = new Map<string, ModItemDto[]>();
@@ -1501,11 +1468,8 @@ const duplicates = computed(() => duplicateGroups.value.flatMap((group) => group
 /**
  * 状态分组 → 固定 uuid / 文案键
  *
- * 状态分组与自建分组**共用一套 uuid 键**，即 useModGroups 的 `STATE_GROUP_ID_*`：
- * 渲染身份、排序、折叠状态全用它，不必再维护"两套键互相映射"。
- *
- * 它们不是用户分组：不可改名 / 删除，归属由"启用 / 禁用"决定 ——
- * 只在**不属于任何自建分组**的模组之间分桶，见 [`sections`]。
+ * 状态分组与自建分组**共用一套 uuid 键**，即 useModGroups 的 `STATE_GROUP_ID_*`：渲染身份、排序、折叠状态全用它。
+ * 它们不是用户分组：不可改名 / 删除，归属由"启用 / 禁用"决定，只在**不属于任何自建分组**的模组之间分桶。
  */
 const STATE_KEYS: Record<ModStateGroup, { id: string; labelKey: string }> = {
   on: { id: STATE_GROUP_ID_ON, labelKey: "resource.groupOn" },
@@ -1542,9 +1506,9 @@ interface ModSectionPart {
 /**
  * 分组视图的块：**按用户拖出来的顺序**，顺序表见 useModGroups 的 `order`
  *
- * - 自建分组：空的也留着，那是「移到分组」的去处，得看得见
- * - 「已启用 / 已禁用」：**空也显示**，这是用户点名的要求 —— 空着更是个提示
- * - 「识别失败」：空就收起来（没有坏包时它只是个噪音）
+ * - 自建分组：空的也留着，那是「移到分组」的去处
+ * - 「已启用 / 已禁用」：**空也显示**，用户点名的要求
+ * - 「识别失败」：空就收起来（没有坏包时只是噪音）
  *
  * 顺序表里可能有已删分组的旧 uuid，所以以实到的为准（找不到的跳过）。
  */
@@ -1611,14 +1575,12 @@ const sections = computed<ModSection[]>(() => {
   if (update && visible(update)) list.push(update);
   for (const key of groups.order.value) {
     // 两个固定块不在顺序表里，前面已经画过：**跳过，否则会多出一条同样的分组**
-    // （旧数据里可能残留它们，见 moveSection）
     if (FIXED_GROUP_IDS.has(key)) continue;
     const sec = byId.get(key);
     if (!sec || !visible(sec)) continue;
     list.push(sec);
   }
-  // 兜底：分组是刚建的、顺序表还没回来时，别把它漏掉（后端也会在下次下发时补上）。
-  // 两个固定块不在顺序表里，前面已经画过，这里要排除，否则会重复一遍
+  // 兜底：分组刚建、顺序表还没回来时别漏掉它；固定块前面画过，这里排除
   for (const [key, sec] of byId) {
     if (!FIXED_GROUP_IDS.has(key) && !groups.order.value.includes(key) && visible(sec)) {
       list.push(sec);
@@ -1658,8 +1620,7 @@ function partsOf(sec: ModSection): ModSectionPart[] {
  * 这一块现在要不要显示
  *
  * 「识别失败」空着就收起来；自建分组与「已启用 / 已禁用」始终显示。
- * **搜索时例外**：搜索是对"看得见的东西"做过滤，此时空分组（含状态分组）一律收起 ——
- * 否则一搜索满屏都是空的「已启用 / 已禁用」，命中的那几条反而要找。
+ * **搜索时例外**：空分组一律收起 —— 否则一搜索满屏都是空的「已启用 / 已禁用」。
  */
 function visible(sec: ModSection): boolean {
   if (query.value) return sec.items.length > 0;
@@ -1683,8 +1644,7 @@ const bySha1 = computed(() => {
 /**
  * 分组头上的计数
  *
- * 自建分组两种状态都有，所以报"启用 / 禁用"；**状态分组只报项数** ——
- * 在「已启用」里再写一行"禁用 0"、在「已禁用」里写"启用 0"都是纯噪音（用户点名）。
+ * 自建分组报"启用 / 禁用"；**状态分组只报项数** —— 在「已启用」里再写一行"禁用 0"是纯噪音（用户点名）。
  */
 function counts(sec: ModSection): string {
   if (sec.items.length === 0) return "";
@@ -1698,9 +1658,8 @@ function counts(sec: ModSection): string {
 /**
  * 分组块的收起 / 展开
  *
- * 状态存在**实例的 `gui_setting.json`**，即 `Mod.GroupCollapsed`，见 useModGroups：
- * 用户明确要求记住（"已启用默认不展开"），而且换实例各记各的。
- * 键就是分组 uuid —— 与顺序表同一套，不必再转换。
+ * 状态存在**实例的 `gui_setting.json`**，即 `Mod.GroupCollapsed`，见 useModGroups：用户明确要求记住，换实例各记各的。
+ * 键就是分组 uuid，与顺序表同一套。
  */
 function isOpen(id: string): boolean {
   return !groups.isCollapsed(id);
@@ -1715,8 +1674,7 @@ const collapseTimers = new Map<string, number>();
 /**
  * 动画期间逐帧报"布局变了"
  *
- * 分组高度是过渡出来的，中间每一帧下面各块的位置都在变：不报的话它们会按动画中途的高度
- * 画行，项目多的分组展开时下面整块乱跳。
+ * 分组高度是过渡出来的，中间每帧下面各块的位置都在变：不报的话它们会按动画中途的高度画行，整块乱跳。
  *
  * - `ms`: 持续时长，单位 ms
  * - `anchor`: 要在动画期间**钉在视口顶端**的分组块；不给就不动滚动
@@ -1726,8 +1684,7 @@ function bumpWhileAnimating(ms: number, anchor?: HTMLElement | null) {
   const end = performance.now() + ms;
   const step = () => {
     listScroll.bump();
-    // 收起的那一组：它的头是被自己这一组顶到视口上方的，动画期间把滚动位置跟着往上收，
-    // 让它一直停在顶端 —— 于是下面的分组是"从它下面滑上来"，而不是把视口整个换掉
+    // 收起的那一组：动画期间把滚动位置跟着往上收，让它的头一直停在顶端，下面的分组"从它下面滑上来"
     if (anchor && container) {
       const delta = anchor.getBoundingClientRect().top - container.getBoundingClientRect().top;
       if (delta < -1) container.scrollTop += delta;
@@ -1740,9 +1697,8 @@ function bumpWhileAnimating(ms: number, anchor?: HTMLElement | null) {
 /**
  * 把内联样式还给组件：过渡结束、或又要开始下一次时调
  *
- * **顺序不能反**：先把高度与行轨道清成布局状态（此时过渡还是关闭的），再恢复组件的过渡。
- * 反过来的话，行轨道从内联的 `1fr` 退回 `0fr` 会触发组件自带的那次 grid 过渡 ——
- * 同一段收起会再播一遍（先弹回全高、再收一次）。
+ * **顺序不能反**：先把高度与行轨道清成布局状态（此时过渡还关着），再恢复组件的过渡；
+ * 反过来的话行轨道从 `1fr` 退回 `0fr` 会触发组件自带的 grid 过渡，同一段收起再播一遍。
  */
 function releasePanel(panel: HTMLElement | null | undefined) {
   if (!panel) return;
@@ -1757,9 +1713,8 @@ function releasePanel(panel: HTMLElement | null | undefined) {
 /**
  * 只动画屏幕上看得见的那一段
  *
- * 整块的高度过渡在几千像素高的分组上其实看不见效果：面板底边在屏幕外，前 200ms 什么都不动，
- * 最后几十毫秒才把看得见的几百像素一把冲上去。所以先把面板压到"可见高度"——被砍掉的部分
- * 全在屏幕外，肉眼无感；再让 height 在这一段里过渡到 0 表示收起，或长回来表示展开。
+ * 整块的高度过渡在几千像素高的分组上看不见效果：面板底边在屏幕外。所以先把面板压到"可见高度"，
+ * 再让 height 在这一段里过渡到 0 表示收起，或长回来表示展开。
  *
  * - `panel`: 折叠面板
  * - `vis`: 屏幕内可见的高度，单位 px
@@ -1822,8 +1777,7 @@ function toggleCollapse(id: string) {
 /**
  * 块的元素表，量位置算插入点用
  *
- * 用 `Map` 而不是 `querySelectorAll`：块的渲染顺序就是 `sections` 的顺序，
- * 按 uuid 直接结对更稳，uuid 也不适合写进选择器。
+ * 用 `Map` 而不是 `querySelectorAll`：块的渲染顺序就是 `sections` 的顺序，按 uuid 结对更稳，uuid 也不适合写进选择器。
  */
 const sectionEls = new Map<string, HTMLElement>();
 
@@ -1833,7 +1787,6 @@ function bindSection(id: string, el: Element | null) {
   else sectionEls.delete(id);
 }
 
-/** 当前渲染的块 id；拖拽排序的坐标轴，与 DOM 里的顺序一致 */
 /** 当前渲染的块 id；拖拽排序的坐标轴，与 DOM 里的顺序一致。去重：顺序表残留过固定块，重复 id 会让拖动算错 */
 const sectionIds = computed(() => [...new Set(sections.value.map((sec) => sec.id))]);
 
@@ -1841,15 +1794,14 @@ const sectionIds = computed(() => [...new Set(sections.value.map((sec) => sec.id
  * 正粘在滚动区上沿的分组头
  *
  * 只有它们切换成"无圆角 + 半透明毛玻璃"的吸顶观感，见 resource.css 的 .mod-group-head.is-stuck。
- * 纯 CSS 判断不了"粘住了"（没有 :stuck 这种伪类），只能量位置。
+ * 纯 CSS 判断不了"粘住了"（没有 :stuck 伪类），只能量位置。
  */
 const stuckHeads = ref<Set<string>>(new Set());
 
 /**
  * 重算哪些分组头吸在顶部
  *
- * 分组头是 `position: sticky; top: 0`：贴到滚动区上沿就算吸住；被本组末尾顶出去时它会滑到
- * 上沿之上，同样算 —— 那一段它正压在下一条内容上，毛玻璃与直角同样成立。
+ * 分组头是 `position: sticky; top: 0`：贴到滚动区上沿算吸住，被本组末尾顶出上沿时同样算。
  */
 function syncStuckHeads() {
   const container = listScroll.container.value;
@@ -1868,9 +1820,8 @@ function syncStuckHeads() {
   stuckHeads.value = next;
 }
 
-// 分组折叠 / 展开、搜索过滤、分组排序都会让各组整体挪位置，而挪位置不触发滚动事件：
-// 这些变化之后报一次"布局变了"，让各分组重新量位置（flush: post —— 等 DOM 更新完再量）。
-// 吸顶态跟着一起重算：位置变了，哪几个分组头贴在上沿也就变了
+// 分组折叠 / 展开、搜索过滤、分组排序都会挪位置，而挪位置不触发滚动事件：这些变化之后报一次"布局变了"
+// （flush: post —— 等 DOM 更新完再量），吸顶态跟着重算
 watch(
   [sections, modView, () => groups.collapsed.value, () => groups.order.value],
   listScroll.bump,
@@ -1900,8 +1851,7 @@ function canDragSection(id: string): boolean {
 /**
  * 分组头按下：能拖的才开始拖拽，否则什么都不做
  *
- * 固定块（「有更新」「modid 重复」）位置固定，按下时不该进入拖拽态 ——
- * 否则会画出拖动副本与落点插入线，松手却什么都不动
+ * 固定块（「有更新」「modid 重复」）位置固定，按下时不该进入拖拽态 —— 否则会画出拖动副本与落点线，松手却什么都不动
  *
  * - `event`: 按下事件
  * - `id`: 分组块键
@@ -1926,8 +1876,7 @@ const sectionGhostCount = computed(() => {
 /**
  * 把某一块拖到第 `insertAt` 块之前
  *
- * 与左侧分类栏同一算法：摘掉被拖项后，目标下标在被拖项之后要减一。
- * 落盘的就是**分组 uuid**；状态分组与自建分组同一套键空间，不用转换。
+ * 与左侧分类栏同一算法：摘掉被拖项后，目标下标在被拖项之后要减一。落盘的就是**分组 uuid**。
  */
 async function moveSection(from: string, insertAt: number) {
   // 两个固定块画在最前、不归顺序表管：拖它们没有意义，也不让它们混进顺序表
@@ -1939,12 +1888,10 @@ async function moveSection(from: string, insertAt: number) {
   next.splice(index, 1);
   next.splice(Math.max(0, Math.min(next.length, insertAt > index ? insertAt - 1 : insertAt)), 0, from);
 
-  // 只把"看得见的块"排了序，隐藏的块（空的识别失败等）不在里面 ——
-  // 它们在顺序表里的位置由后端保留原样，这里按原顺序补回去
+  // 只给"看得见的块"排了序；隐藏的块不在里面，按原顺序补回去
   const shown = new Set(ids);
   const hidden = groups.order.value.filter((id) => !shown.has(id));
-  // 固定块写进顺序表的话，下次渲染会"先按固定位置画一遍、再按顺序表画一遍"，
-  // 每拖一次就多出一块 —— 这里与读的时候都把它们挡掉
+  // 固定块写进顺序表的话，下次渲染会画两遍、每拖一次多出一块：这里与读的时候都挡掉
   await groups.setOrder([
     ...next.filter((id) => !FIXED_GROUP_IDS.has(id)),
     ...hidden.filter((id) => !FIXED_GROUP_IDS.has(id)),
@@ -1959,9 +1906,7 @@ function showSectionLine(index: number): boolean {
 /**
  * 点分组头（箭头 / 名字那一带）→ 折叠或展开
  *
- * 名字那一带同时是**拖拽把手**，所以要先问一句"刚才那一下是不是拖完松手的"：
- * 拖过就把这次 click 吞掉，否则排完序会顺手把分组折叠了。
- * `consumeSuppressClick` 只在真的拖过时才返回 true，见 useDragGesture 的 `dragged`。
+ * 名字那一带同时是**拖拽把手**，所以先问一句"刚才那一下是不是拖完松手的"：拖过就把这次 click 吞掉。
  */
 function onSectionToggle(id: string) {
   if (consumeSectionClick()) return;
@@ -1973,8 +1918,7 @@ function onSectionToggle(id: string) {
 /**
  * 分组名弹窗
  *
- * `id` 为**空串**表示"新建"；否则是"重命名某个分组"（带 uuid）。
- * 名字只在这一个字段里，所以弹窗不再需要同时记"原名"。
+ * `id` 为**空串**表示"新建"，否则是"重命名某个分组"（带 uuid）。
  */
 const groupForm = ref<{ id: string; name: string } | null>(null);
 const groupBusy = ref(false);
@@ -1984,8 +1928,8 @@ const groupFormTouched = ref(false);
 /**
  * 分组名不合法时的提示，空串表示合法
  *
- * 判定与后端 `resource_mod_group_add` / `_rename` 同一套：去掉首尾空白后为空、或与别的分组
- * 重名。重命名时要排除自己，否则一打开就报"已存在"。
+ * 判定与后端 `resource_mod_group_add` / `_rename` 同一套：去首尾空白后为空、或与别的分组重名。
+ * 重命名时要排除自己，否则一打开就报"已存在"。
  */
 const groupFormError = computed(() => {
   const form = groupForm.value;
@@ -2038,9 +1982,8 @@ function removeGroup(id: string, name: string) {
 /**
  * 备注弹窗的草稿；`item` 是列表里那一条的引用，存完直接改它
  *
- * 备注存在 `gui_setting.json` 的 `Mod.ModName`（与 ColorMC 互通），
- * **不在模组列表里**，所以存完**不能重拉列表** —— 重拉一次要重新解析每个 jar
- * 的元数据（数秒），用户只是写一句备注而已。改本地那一份就够。
+ * 备注存在 `gui_setting.json` 的 `Mod.ModName`（与 ColorMC 互通），**不在模组列表里**，所以存完**不能重拉列表**：
+ * 重拉要重新解析每个 jar（数秒），用户只是写一句备注。
  */
 const noteForm = ref<{ item: ModItemDto; text: string } | null>(null);
 const noteBusy = ref(false);
@@ -2068,8 +2011,9 @@ async function saveNote(text: string) {
 }
 
 /**
- * 表格里双击备注**就地编辑**：与备注弹窗**同一个命令**（`setModNote`），
- * 同样只改本地那一份、不重拉列表（理由见上面那段注释）。
+ * 表格里双击备注**就地编辑**：与备注弹窗**同一个命令**（`setModNote`）
+ *
+ * 同样只改本地那一份、不重拉列表（理由见上）。
  */
 async function saveNoteInline(item: ModItemDto, text: string) {
   if (noteBusy.value) return;
@@ -2231,8 +2175,7 @@ onBeforeUnmount(() => {
             <span class="mod-group-name">{{ sec.label }}</span>
           </span>
           <span class="mod-group-count">{{ counts(sec) }}</span>
-          <!-- 分组的重命名 / 删除 / 整组批量操作都在**右键菜单**里，用户口径是撤掉原来那排
-               悬停按钮，与表格视图同一套入口 -->
+          <!-- 分组的重命名 / 删除 / 整组批量操作都在**右键菜单**里，与表格视图同一套入口 -->
         </div>
 
         <!-- 收起 / 展开是高度过渡（见 CollapsePanel）：内容常驻不卸载，行虚拟化不必重算一屏 -->
@@ -2438,8 +2381,7 @@ onBeforeUnmount(() => {
   <BaseModal v-if="modDuplicates.length" :title="t('resource.modDupTitle')" :width="640" :closable="false"
     @close="dismissModDuplicates">
     <p class="dep-note break-all text-meta text-dim">{{ t("resource.modDupHint") }}</p>
-    <!-- 高度只留一档：同一元素上原来写了 52vh 与 46vh 两个 max-h，实际生效的一直是 52vh
-         （同一条工具类按值排序，大的在后），46vh 那条从来没起过作用，已删 -->
+    <!-- 高度只留一档 52vh，与表格视图的行高口径一致 -->
     <div class="dep-list mod-dup-list mr-[-8px] flex max-h-[52vh] flex-col gap-2.5 overflow-y-auto pr-2">
       <div v-for="d in modDuplicates" :key="d.modid" class="dep-row flex items-start gap-2.5">
         <span class="dep-modid break-all text-body font-semibold text-fg">{{ d.modid }}</span>

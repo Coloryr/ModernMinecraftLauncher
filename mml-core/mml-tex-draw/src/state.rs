@@ -15,8 +15,7 @@ pub(crate) static LOADING: AtomicBool = AtomicBool::new(false);
 
 /// 本轮渲染的取消令牌，每轮 load_blocks 开始时换新，取消不会串到下一轮
 ///
-/// 同时用于渲染循环按条目查询与本轮下发的下载任务，取消只影响本轮，
-/// 不动下载队列里其它任务如整合包安装
+/// 渲染循环按条目查询它与本轮下发的下载任务；取消只影响本轮，不动下载队列里其它任务
 pub(crate) static CANCEL: LazyLock<RwLock<CancellationToken>> =
     LazyLock::new(|| RwLock::new(CancellationToken::new()));
 
@@ -42,8 +41,8 @@ pub fn is_loading() -> bool {
 
 /// 取消本轮渲染
 ///
-/// 渲染循环与在途下载都是协作式取消：置位后循环跳过剩余条目、下载在下一个数据块
-/// 处收手，`load_blocks` 返回 [`ErrorType::TaskCancel`]；也挂在核心停止链上
+/// 渲染循环与在途下载都是协作式取消：置位后循环跳过剩余条目、下载在下一个数据块处收手，
+/// `load_blocks` 返回 [`ErrorType::TaskCancel`]；也挂在核心停止链上
 pub fn cancel() {
     CANCEL.read().unwrap().cancel();
 }

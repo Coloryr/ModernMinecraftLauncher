@@ -303,8 +303,7 @@ pub struct CustomPageItemObj {
 
 /// 顶部栏各入口的显示开关
 ///
-/// 每个字段三态：`None` 表示按「是否启用自定义主页面」自动决定，
-/// `Some(true)` / `Some(false)` 表示在配置文件里显式显示 / 隐藏。
+/// 每个字段三态：`None` 按「是否启用自定义主页面」自动决定，`Some(true)` / `Some(false)` 显式显示 / 隐藏。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct TopbarConfig {
@@ -444,8 +443,8 @@ impl Default for ClientConfig {
 
 /// 实验性功能开关
 ///
-/// `launcher_admin`、`instance_admin` 与 `resource_link` 已接线；
-/// `uri_launch` 与 `sandbox_launch` 目前只保存用户的选择，生效要等各自的实现落地。
+/// `launcher_admin`、`instance_admin` 与 `resource_link` 已接线；`uri_launch` 与 `sandbox_launch`
+/// 目前只保存选择，生效要等各自的实现落地。
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct ExperimentalConfig {
@@ -581,9 +580,8 @@ impl Default for GuiConfig {
 
 /// 添加资源 / 下载整合包两个窗口的浏览偏好
 ///
-/// 这两项是"上次选了哪个下载源"，属于用户偏好而不是设置页上的项：
-/// 由各自的窗口命令维护（`add_resource_*_last_source` / `add_modpack_*_last_source`），
-/// 设置页保存时从旧配置整份带过来，见 `window_save_gui_config`。
+/// 两项都是"上次选了哪个下载源"，属于用户偏好而不是设置页上的项：由各自的窗口命令维护
+/// （`add_resource_*_last_source` / `add_modpack_*_last_source`），设置页保存时整份带过来。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct ResourceWindowConfig {
@@ -595,8 +593,8 @@ pub struct ResourceWindowConfig {
 
 /// 配置文件窗口的布局偏好
 ///
-/// 属于用户偏好而不是设置页上的项：由窗口命令 `config_tree_width` / `config_set_tree_width`
-/// 维护，设置页保存时从旧配置整份带过来，见 `window_save_gui_config`。
+/// 属于用户偏好而不是设置页上的项：由窗口命令 `config_tree_width` / `config_set_tree_width` 维护，
+/// 设置页保存时整份带过来，见 `window_save_gui_config`。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct ConfigWindowConfig {
@@ -643,8 +641,7 @@ pub fn init<P: AsRef<Path>>(path: P) {
 
 /// 把老配置里的材质值归一到现在这几个选项
 ///
-/// `auto` 已删除，`blur` 也不再单列：不认的值一律当作不铺材质，
-/// 否则设置页那个下拉会落到一个已经不存在的选项上。
+/// `auto` 已删除，`blur` 不再单列：不认的值一律当作不铺材质，否则设置页下拉会落到不存在的选项上。
 ///
 /// - `config`: 要归一的配置
 fn normalize_window_effect(config: &mut GuiConfig) {
@@ -658,8 +655,8 @@ fn normalize_window_effect(config: &mut GuiConfig) {
 
 /// 把旧配置里没有 BgMode 的情况迁移成明确模式
 ///
-/// 旧版同时开着地形开关并留有自定义图时，界面实际显示的是自定义图（与当前优先级一致），迁成 Custom；
-/// 只开地形迁成 Terrain，两者都没有迁成 None；已有显式模式（含显式 None）原样保留。
+/// 旧版同时开着地形开关并留有自定义图时，界面实际显示自定义图，迁成 Custom；只开地形迁成 Terrain，
+/// 都没有迁成 None；已有显式模式（含显式 None）原样保留。
 fn normalize_bg_mode(config: &mut GuiConfig) {
     if config.bg_mode.is_some() {
         return;

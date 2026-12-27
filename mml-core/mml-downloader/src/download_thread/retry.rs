@@ -14,13 +14,10 @@ const MAX_ATTEMPTS: i32 = 3;
 ///
 /// 光记错误类型看不出是哪个文件、哪个地址；下载失败多半出在地址或网络上，
 /// 这两项必须跟着错误与重试次数一起落盘。
-///
 /// - `item`: 失败的文件项
 /// - `err`: 失败原因
 /// - `times`: 当前错误次数，可变引用，会自增
-///
 /// # 返回值
-///
 /// `true` — 应停止重试，`false` — 可继续重试
 pub(crate) fn is_need_err(
     item: &mml_base::file_item::FileItemObj,

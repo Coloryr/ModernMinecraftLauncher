@@ -2,8 +2,7 @@
 // 添加实例窗口（独立窗口）
 // 四种模式：从头新建 / 导入压缩包 / 添加文件夹 / 在线实例
 //
-// 拆分：数据源与联动在 composables/（版本列表、加载器、文件树），
-// 局部 UI 如模式切换、分组框、三个弹窗、浮动进度都在 parts/，四个模式表单在 modes/。
+// 拆分：数据源与联动在 composables/，局部 UI 在 parts/，四个模式表单在 modes/。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -70,8 +69,7 @@ const cloudError = ref("");
 /**
  * 页签清单：四种模式 + 云同步 + 末尾的整合包下载入口
  *
- * 云同步页签常驻，不按"有没有配服务器"隐藏：没配时页内提示先去设置里添加（见 CloudMode），
- * 隐藏了用户就不知道能直接从云端下载实例。
+ * 云同步页签常驻，不按"有没有配服务器"隐藏：没配时页内提示先去设置里添加，隐藏了用户就不知道能这样建实例。
  */
 const ADD_TABS: Array<{ id: AddTabId; labelKey: string; icon: string }> = [
   ...ADD_MODES,
@@ -222,8 +220,7 @@ function onNameInput(e: Event) {
 }
 
 /**
- * 自动实例名：`游戏版本-加载器-加载器版本`，如 26.2-Fabric-0.19.3；
- * 原版只有游戏版本，自定义 / 未拉到加载器版本时省略对应段
+ * 自动实例名：`游戏版本-加载器-加载器版本`，原版只有游戏版本，自定义 / 未拉到加载器版本时省略对应段
  */
 function autoName() {
   if (addMode.value !== "new" || nameEdited) return;
@@ -400,8 +397,7 @@ function onFolderPick(e: Event) {
 /**
  * 选择文件夹：Tauri 用系统目录对话框
  *
- * 选完先弹确认框问"是否允许读取这个目录"，允许了才扫（见 confirmScan）。
- * 手动输入 / 粘贴路径不走这里，用路径框右边的「扫描目录」按钮自己触发。
+ * 选完先弹确认框问"是否允许读取这个目录"，允许了才扫；手动输入 / 粘贴路径走「扫描目录」按钮。
  */
 async function pickFolder() {
   if (isTauri()) {
@@ -551,9 +547,8 @@ async function applyDrop(drop: WindowDropParam) {
 /**
  * 消费"主窗口拖入的路径"，参数从哪读见 windowManager 的 targetDrop
  *
- * - 多窗口：参数挂在 URL 上，会一直留着，靠 `dropApplied` 只认一次；
- *   再拖一次会走 window_reopen_window 重载页面，组件重建、标志自然复位
- * - 单窗口：参数在 `windowParams` 里，读完立刻清掉，所以"再拖一次"能重新触发。
+ * 多窗口：参数挂在 URL 上会一直留着，靠 `dropApplied` 只认一次，再拖一次会重载页面。
+ * 单窗口：参数在 `windowParams` 里，读完立刻清掉，所以"再拖一次"能重新触发。
  */
 async function consumeDrop() {
   if (!multiWindow.value) {
@@ -579,8 +574,7 @@ watch(
 /**
  * 本窗口自己也接拖入：拖进来的整合包 / 文件夹直接进对应模式
  *
- * 与主窗口那条路共用 [`applyDrop`] —— 那边是"带着路径把本窗口开起来"，
- * 这边是"窗口已经开着，直接拖进来"，最后落到同一个模式切换上。
+ * 与主窗口那条路共用 [`applyDrop`]，最后落到同一个模式切换上。
  */
 async function onFilesDropped(payload: FileDropPayload) {
   // 正在创建 / 扫描 / 读压缩包：模式切换本身就禁用着（busy），
@@ -629,8 +623,7 @@ const folderScanned = computed(() => addMode.value === "folder" && folderFound.v
 /**
  * 有在途的耗时操作：创建中 / 扫描目录中 / 读压缩包中
  *
- * 期间禁用模式切换与创建按钮：切换会把正在跑的流程丢在半路，
- * 创建则还没拿到扫描结果（比如剩下的实例），都不该点得动。
+ * 期间禁用模式切换与创建按钮：切换会把正在跑的流程丢在半路，创建则还没拿到扫描结果。
  */
 const busy = computed(() => creating.value || folderScanning.value || archiveScanning.value);
 
@@ -824,9 +817,7 @@ watch(addArchivePath, () => clearFieldError("archive"));
 /**
  * 路径一变就清掉上一次的扫描结果与内容树
  *
- * **不自动扫描**：选目录走"确认框 → 允许了再扫"，即 pickFolder → scanAsk → confirmScan；
- * 手输 / 粘贴路径用路径框右边的「扫描目录」按钮触发。扫描要读磁盘，不该在用户
- * 还在敲路径的时候就自己跑起来。
+ * **不自动扫描**：选目录走"确认框 → 允许了再扫"，手输 / 粘贴路径用「扫描目录」按钮触发。
  */
 watch(addFolderPath, (path) => {
   clearFieldError("folder");
@@ -855,9 +846,7 @@ watch(addErrorField, async (field) => {
  * 本页面是否在前台
  *
  * 页面离开即卸载，但安装任务在后端继续跑，异步回来时必须先问一句"这个上下文还在不在"：
- * 弹窗由 BaseModal 按 pageActive 收起，而**关窗动作**得在这里挡住
- * —— 页面已切走时 `emit('close')` 会被 App.vue 当成"关掉当前窗口"，当前页是主页面，
- * 那就是退出启动器。
+ * 页面已切走时 `emit('close')` 会被 App.vue 当成关掉当前窗口，当前页是主页面就退出启动器。
  */
 const pageActive = usePageActive();
 
@@ -1143,9 +1132,7 @@ onUnmounted(() => {
   unbindKeys();
   // 直接点标题栏关窗、不走 finishAdding 时也要停止轮询、丢弃在途结果
   leaving = true;
-  // 页面卸载时松手关闭保护并释放模型，免得下一个页面被残留的守卫拦住 / 模型常驻；
-  // **创建任务在途时不释放** —— 取消令牌就在模型里，丢了就没法取消，
-  // 见 api.ensureWindowModel / dropWindowModel。
+  // 页面卸载时松手关闭保护并释放模型；**创建任务在途时不释放** —— 取消令牌在模型里，丢了就没法取消
   void api.setCloseGuard(false).catch(() => { });
   if (!creating.value && !packProgress.value) {
     void api.dropWindowModel("add").catch(() => { });

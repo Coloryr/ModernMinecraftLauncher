@@ -22,11 +22,8 @@ pub fn load() {
 }
 
 /// 根据名称获取 Java 信息
-///
 /// - `key`: Java 名称
-///
 /// # 返回值
-///
 /// 找到则返回 `Arc<JavaInfoObj>` 的克隆，未找到返回 `None`
 pub fn get_java_info(key: &str) -> Option<Arc<JavaInfoObj>> {
     let list = JVMS.read().ok()?;
@@ -37,7 +34,6 @@ pub fn get_java_info(key: &str) -> Option<Arc<JavaInfoObj>> {
 /// 删除指定名称的 Java
 ///
 /// 同时从内存列表和配置文件中的 Java 列表中移除。
-///
 /// - `name`: Java 名称
 pub fn remove(name: &str) {
     let removed = {
@@ -87,12 +83,9 @@ pub fn remove_all() {
 /// 添加一个 Java 运行时
 ///
 /// 测试 Java 可执行文件是否有效，有效则加入列表并保存配置。
-///
 /// - `name`: Java 显示名称
 /// - `file`: Java 可执行文件路径
-///
 /// # 返回值
-///
 /// 添加成功返回该 Java 的信息，可执行文件无效时返回 `None`
 pub fn add_item(name: Option<String>, file: String) -> Option<Arc<JavaInfoObj>> {
     let dir = mml_base::get_base_dir();
@@ -147,11 +140,8 @@ pub fn add_item(name: Option<String>, file: String) -> Option<Arc<JavaInfoObj>> 
 }
 
 /// 直接添加一条已知的 Java 信息，跳过可执行文件有效性测试
-///
 /// - `info`: Java 信息
-///
 /// # 返回值
-///
 /// 存入全局列表后的 Java 信息
 pub fn add_info_item(info: JavaInfoObj) -> Arc<JavaInfoObj> {
     let mut added = add_info_items(vec![info]);
@@ -161,11 +151,8 @@ pub fn add_info_item(info: JavaInfoObj) -> Arc<JavaInfoObj> {
 /// 批量添加已知的 Java 信息，跳过可执行文件有效性测试
 ///
 /// 名称与已有条目重名但路径不同时，用 Java 目录路径做后缀区分，避免互相覆盖。
-///
 /// - `list`: 待添加的 Java 信息
-///
 /// # 返回值
-///
 /// 存入全局列表后的 Java 信息，顺序与入参一致
 pub fn add_info_items(list: Vec<JavaInfoObj>) -> Vec<Arc<JavaInfoObj>> {
     let mut added = Vec::with_capacity(list.len());
@@ -204,12 +191,9 @@ pub fn add_info_items(list: Vec<JavaInfoObj>) -> Vec<Arc<JavaInfoObj>> {
 }
 
 /// 取一个不与列表里其它路径冲突的名称
-///
 /// - `jvms`: 当前 Java 列表
 /// - `info`: 待添加的 Java 信息
-///
 /// # 返回值
-///
 /// 与已有条目同路径时原样返回，即覆盖导入；否则加目录路径或序号区分
 fn unique_java_name(jvms: &HashMap<String, Arc<JavaInfoObj>>, info: &JavaInfoObj) -> String {
     let taken = |name: &str| match jvms.get(name) {
@@ -242,11 +226,8 @@ fn unique_java_name(jvms: &HashMap<String, Arc<JavaInfoObj>>, info: &JavaInfoObj
 }
 
 /// Java 可执行文件所在目录的路径分段
-///
 /// - `path`: Java 可执行文件路径，形如 `Program Files/Java/openjdk/jdk-17/bin/javaw.exe`
-///
 /// # 返回值
-///
 /// 去掉 `bin` 之后的各段目录名，如 `["Program Files", "Java", "openjdk", "jdk-17"]`
 fn java_home_parts(path: &Path) -> Vec<String> {
     let Some(home) = path.parent().and_then(|bin| bin.parent()) else {
@@ -262,7 +243,6 @@ fn java_home_parts(path: &Path) -> Vec<String> {
 }
 
 /// 从配置列表批量测试并添加 Java
-///
 /// - `list`: 配置文件中保存的 Java 列表
 fn add_list(list: &Vec<JvmConfigObj>) {
     let dir = mml_base::get_base_dir();
@@ -314,12 +294,9 @@ fn add_list(list: &Vec<JvmConfigObj>) {
 }
 
 /// 根据版本需求查找匹配的 Java
-///
 /// - `version`: 所需的主版本号，如 17、21
 /// - `over`: `true` 允许返回更高版本的 Java，`false` 要求精确匹配
-///
 /// # 返回值
-///
 /// 找到则返回匹配的 Java 信息，未找到返回 `None`
 pub fn get_java(version: i32, over: bool) -> Option<Arc<JavaInfoObj>> {
     let list = JVMS.read().ok()?;
@@ -345,9 +322,7 @@ pub fn get_java(version: i32, over: bool) -> Option<Arc<JavaInfoObj>> {
 }
 
 /// 获取所有已配置的 Java 运行时列表
-///
 /// # 返回值
-///
 /// 所有已配置的 Java 运行时；一个都没有时为空列表
 pub fn get_all_java() -> Vec<Arc<JavaInfoObj>> {
     let read = JVMS.read().unwrap();

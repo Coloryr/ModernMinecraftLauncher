@@ -154,9 +154,7 @@ fn split_values(data: &str) -> Vec<String> {
 /// 因为 `/parameters` 会把仅有早期访问版的主版本也列出来，如 29+，那些版本
 /// 在 `/packages` 里固定 `release_status=ga`，拿不到任何包，得过滤掉。
 /// 首次查询后缓存。
-///
 /// # 返回值
-///
 /// 返回各下拉框的候选值列表
 pub async fn get_options() -> CoreResult<FoojayOptionsObj> {
     if let Some(obj) = OPTIONS.get() {
@@ -211,14 +209,11 @@ pub async fn get_options() -> CoreResult<FoojayOptionsObj> {
 /// 获取 Java 包列表
 ///
 /// 固定带 `release_status=ga` 与 `directly_downloadable=true`，只返回可直接下载的正式版。
-///
 /// - `major`: Java 主版本号
 /// - `os`: 操作系统，取 API 的 operating_system 取值，如 windows / macos；空串表示不限
 /// - `arch`: 架构，如 x64 / aarch64；空串表示不限
 /// - `package_type`: 包类型，取值 jdk / jre；空串表示不限
-///
 /// # 返回值
-///
 /// 返回符合条件的 Java 包列表
 pub async fn get_java_list(
     major: u32,

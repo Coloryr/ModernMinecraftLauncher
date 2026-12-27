@@ -91,9 +91,7 @@ impl Default for AdoptiumJavaVersionObj {
 }
 
 /// 获取支持的 Java 主版本
-///
 /// # 返回值
-///
 /// 返回可用的 Java 主版本列表，首次查询后缓存
 pub async fn get_java_version() -> Result<Vec<String>, ErrorType> {
     if let Some(list) = JAVA_VERSION.get() {
@@ -118,12 +116,9 @@ pub async fn get_java_version() -> Result<Vec<String>, ErrorType> {
 }
 
 /// 获取 Java 文件列表
-///
 /// - `version`: Java 主版本
 /// - `os`: 系统类型，传给接口的 `os` 参数
-///
 /// # 返回值
-///
 /// 返回该版本各构建产物的下载信息列表
 pub async fn get_java_list(version: u32, os: &str) -> Result<Vec<AdoptiumObj>, ErrorType> {
     let mut url = String::from(ADOPTIUM_URL);

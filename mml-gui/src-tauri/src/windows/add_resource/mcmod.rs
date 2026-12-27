@@ -233,8 +233,7 @@ enum Fetched {
 
 /// 按 Modrinth、CurseForge 的顺序补一次项目数据
 ///
-/// CurseForge 数据来自一次批量查询，这里不再逐条发请求：一页 20 条挨个查
-/// 会很快耗光 API 配额。
+/// CurseForge 数据来自一次批量查询，这里不再逐条发请求：一页 20 条挨个查会很快耗光 API 配额。
 ///
 /// - `item`: 百科条目，只用到两个项目 ID
 /// - `curseforge`: 本次要补的 CurseForge 项目，键是项目 ID
@@ -272,8 +271,7 @@ async fn fetch_project(
 
 /// 给已经显示的 mcmod 卡片补在线信息
 ///
-/// 由前端在列表渲染完之后调用；同一页只发一次 CurseForge 批量查询，
-/// Modrinth 侧逐条并行取项目与作者。
+/// 由前端在列表渲染完之后调用；同一页只发一次 CurseForge 批量查询，Modrinth 侧逐条并行取项目与作者。
 ///
 /// - `file_type`: 资源类型
 /// - `uuid`: 目标实例，用来判断下载中

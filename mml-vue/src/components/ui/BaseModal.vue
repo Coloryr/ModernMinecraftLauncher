@@ -135,8 +135,7 @@ onMounted(async () => {
   /* 滚动条槽位**两侧都留**：只留右侧时，内容整体左移一截，`padding` 虽然左右对称，
      看着却是右边宽（见 styles/scrollbar.css 的 9px）。槽位常驻，所以滚动条出现 /
      消失时内容不会横向跳。
-     左右内边距因此各减 9px：15 + 9 = 设计上的 24px，内容区仍在原来的位置，
-     只是把原先白占的右侧槽位补回来 */
+     左右内边距各减 9px：15 + 9 = 设计上的 24px，内容区位置不变 */
   scrollbar-gutter: stable both-edges;
   /* 专用底色而不是 --bg-card：弹窗面板比普通表面实一些，见 themes.css 的 --bg-modal */
   background: var(--bg-modal);

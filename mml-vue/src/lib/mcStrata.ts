@@ -54,8 +54,7 @@ const ROCK_KINDS: McRockKind[] = ["diorite", "granite", "andesite"];
 /** 石与深板岩的过渡带高度，单位格；原版是 Y=8 到 Y=0 这 8 格 */
 const TRANSITION = 8;
 
-/**
- * 矿脉配方：每种矿一团几格、整幅放几次、占地下多深的那一段
+/** 矿脉配方：每种矿一团几格、整幅放几次、占地下多深的那一段
  *
  * 次数按原版「每区块尝试次数」折算：这幅图约 2.25 个区块宽。
  */
@@ -69,8 +68,7 @@ const ORES: { kind: McOreKind; tries: number; min: number; max: number; from: nu
   { kind: "diamond", tries: 2, min: 2, max: 3, from: 0.8, to: 1 },
 ];
 
-/**
- * 这一格算不算深板岩
+/** 这一格算不算深板岩
  *
  * 每列只有一个分界行：上面是石头、下面是深板岩，交界是连着起伏的一片。
  *
@@ -78,30 +76,24 @@ const ORES: { kind: McOreKind; tries: number; min: number; max: number; from: nu
  * - `col`: 格子所在列
  * - `row`: 格子所在行
  *
- * # 返回值
- *
- * true 表示这一格铺深板岩
+ * # 返回值 true 表示这一格铺深板岩
  */
 export function deepslateAt(strata: McStrata, col: number, row: number): boolean {
   return row >= strata.deepslate[col];
 }
 
-/**
- * 洞穴的键
+/** 洞穴的键
  *
  * - `col`: 格子所在列
  * - `row`: 格子所在行
  *
- * # 返回值
- *
- * `列:行` 形式的字符串键
+ * # 返回值 `列:行` 形式的字符串键
  */
 export function cellKey(col: number, row: number): string {
   return col + ":" + row;
 }
 
-/**
- * 生成地下分层
+/** 生成地下分层
  *
  * - `seed`: 种子
  * - `cols`: 列数
@@ -109,9 +101,7 @@ export function cellKey(col: number, row: number): string {
  * - `rows`: 画布总行数
  * - `surface`: 每列地表行号，洞穴不会挖穿地表
  *
- * # 返回值
- *
- * 见 [`McStrata`]
+ * # 返回值 见 [`McStrata`]
  */
 export function generateStrata(
   seed: number,

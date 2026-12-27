@@ -45,9 +45,7 @@ async fn init() -> CoreResult<Vec<ZuluObj>> {
 }
 
 /// 获取 Zulu 的 Java 包列表
-///
 /// # 返回值
-///
 /// 首次调用拉取并缓存，之后直接返回缓存
 pub async fn get_java_list() -> CoreResult<Vec<ZuluObj>> {
     match ZULU.get() {

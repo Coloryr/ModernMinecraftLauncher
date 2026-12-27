@@ -17,8 +17,7 @@ export const iconObjectUrls = new Map<string, string>();
 /** 每个实例当前那张图对应的地址；换图时用它回收上一张的 Blob URL */
 const iconLinks = new Map<string, string>();
 
-/**
- * 记住实例当前用的地址，换图时把上一张的 Blob URL 回收掉
+/** 记住实例当前用的地址，换图时把上一张的 Blob URL 回收掉
  *
  * 不回收的话每改一次图标就多留一份 Blob 与一条失效地址，窗口开久了会一直涨。
  *
@@ -36,23 +35,17 @@ function adoptLink(uuid: string, link: string) {
   loadedIconUrls.delete(previous);
 }
 
-/**
- * 取当前缓存的前缀；没取过为 null
+/** 取当前缓存的前缀；没取过为 null
  *
- * # 返回值
- *
- * mml-image 前缀；还没取过时为 null，取不到时为空串
+ * # 返回值 mml-image 前缀；还没取过时为 null，取不到时为空串
  */
 export function cachedImageBase(): string | null {
   return base;
 }
 
-/**
- * 取 mml-image 前缀；成功后缓存，重建组件不再等 IPC
+/** 取 mml-image 前缀；成功后缓存，重建组件不再等 IPC
  *
- * # 返回值
- *
- * mml-image 前缀；取不到时为空串，之后不再请求
+ * # 返回值 mml-image 前缀；取不到时为空串，之后不再请求
  */
 export function loadImageBase(): Promise<string> {
   if (base !== null) return Promise.resolve(base);
@@ -68,8 +61,7 @@ export function loadImageBase(): Promise<string> {
   return basePromise;
 }
 
-/**
- * 预取一组实例图标
+/** 预取一组实例图标
  *
  * 折叠分组里的实例行还没挂载，先按 uuid 把图取进浏览器缓存；
  * 第一次展开时 InstanceIcon 直接命中已加载状态，不会先闪占位。
@@ -93,8 +85,7 @@ export function preloadInstanceIcons(uuids: string[]) {
   });
 }
 
-/**
- * 把协议地址取成 Blob URL，供下一次重建直接使用
+/** 把协议地址取成 Blob URL，供下一次重建直接使用
  *
  * - `link`: 协议地址，带 `?v=` 版本参数
  * - `uuid`: 实例 uuid，用来回收这个实例上一张图的 Blob

@@ -22,13 +22,10 @@ static LOGIN_CLIENT: OnceLock<RwLock<Arc<Client>>> = OnceLock::new();
 ///
 /// 抽出来是为了让 [`init`] 与 [`rebuild`] 共用同一套「读配置 → 选代理」逻辑：
 /// `User` 用用户填的地址，其余策略交给 `Client::new`。
-///
 /// - `state`: 代理策略，决定走不走用户填的地址
 /// - `ptype`: 用户代理的类型，仅在 `state` 为 `User` 时使用
 /// - `http`: 网络配置，代理地址与认证信息都在里面
-///
 /// # 返回值
-///
 /// 返回建好的客户端
 pub(super) fn build_client(state: ProxyState, ptype: ProxyType, http: &HttpObj) -> Client {
     if state == ProxyState::User {
@@ -45,13 +42,10 @@ pub(super) fn build_client(state: ProxyState, ptype: ProxyType, http: &HttpObj) 
 }
 
 /// 把代理配置描述成一行日志文本，不含密码
-///
 /// - `state`: 代理策略
 /// - `ptype`: 代理类型，仅在 `state` 为 `User` 时体现
 /// - `http`: 网络配置，只读其中的代理地址与用户名
-///
 /// # 返回值
-///
 /// 返回形如 `User/http 127.0.0.1:7890 认证=有` 的描述
 pub(super) fn describe_proxy(state: ProxyState, ptype: ProxyType, http: &HttpObj) -> String {
     match state {
@@ -144,9 +138,7 @@ pub fn rebuild() {
 /// 用 `watch` 广播存值、不丢信号，理由见 [`ABORT_GEN`]。
 ///
 /// 单独暴露出来是为了让 [`rebuild`] 之外的场景，如退出登录、切源，也能用。
-///
 /// # 返回值
-///
 /// 返回自增后的世代号，用于日志排查"到底有没有真的中断"
 pub fn abort_all() -> u64 {
     let generation = ABORT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
@@ -159,9 +151,7 @@ pub fn abort_all() -> u64 {
 }
 
 /// 获取全局通用 HTTP 客户端
-///
 /// # 返回值
-///
 /// 返回当前生效的通用客户端，用于资源下载和一般 API 请求
 pub fn get_work_client() -> Arc<Client> {
     WORK_CLIENT
@@ -171,9 +161,7 @@ pub fn get_work_client() -> Arc<Client> {
 }
 
 /// 获取全局登录 HTTP 客户端
-///
 /// # 返回值
-///
 /// 返回当前生效的登录客户端，用于 OAuth / Yggdrasil 认证请求
 pub fn get_login_client() -> Arc<Client> {
     LOGIN_CLIENT

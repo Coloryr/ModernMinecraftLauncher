@@ -3,8 +3,8 @@
 //! 设备初始化，后端回退链且全局仅初始化一次；另有贴图上传与离屏目标读回，
 //! 供 `mml-tex-draw` 的物品 / 方块图标与 `mml-skin-draw` 的皮肤 / 头像 3D 共用。
 //!
-//! 像素约定：tiny_skia `Pixmap` 内部是**预乘 BGRA8**；wgpu 纹理统一用
-//! **straight 直乘 RGBA8**。上传时 premul→straight，读回时按需转回。
+//! 像素约定：tiny_skia `Pixmap` 内部是预乘 BGRA8，wgpu 纹理统一 straight RGBA8；
+//! 上传 premul→straight，读回按需转回。
 
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -16,9 +16,9 @@ static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
 
 /// GPU 提交与轮询的全局串行锁
 ///
-/// wgpu 的 `Device::poll` 会先拿设备的资源回收读锁，再一直等到 GPU 完成；并行渲染时
-/// 别的线程建缓冲 / 回收资源要那把写锁，两边互等就整轮卡死（方块图标的 rayon 并行实测如此）。
-/// 凡是「提交命令并等它完成」的都先取这把锁，CPU 侧的模型烘焙仍然并行。
+/// wgpu 的 `Device::poll` 先拿资源回收读锁再等 GPU 完成，并行渲染时别的线程建缓冲 /
+/// 回收资源要那把写锁，两边互等会整轮卡死；凡是「提交命令并等它完成」的都先取锁，
+/// CPU 侧的模型烘焙仍然并行。
 static GPU_LOCK: Mutex<()> = Mutex::new(());
 
 /// 取 GPU 串行锁，见 [`GPU_LOCK`]
@@ -148,8 +148,7 @@ async fn init(chain: &[BackendChain<'_>]) -> Option<GpuDevice> {
         desc.backends = entry.backends;
         let instance = wgpu::Instance::new(desc);
 
-        // 独显优先：枚举适配器按 独显→其余 排序，离屏渲染无需管是否主显卡；
-        // 逐个尝试建设备，建不成再退下一个适配器/后端
+        // 独显优先：适配器按 独显→其余 排序，建不成再退下一个适配器 / 后端；离屏渲染无需管是否主显卡
         let mut adapters = block_on(instance.enumerate_adapters(entry.backends));
         adapters.sort_by_key(|a| match a.get_info().device_type {
             wgpu::DeviceType::DiscreteGpu => 0,
@@ -180,9 +179,8 @@ async fn init(chain: &[BackendChain<'_>]) -> Option<GpuDevice> {
     None
 }
 
-/// 预乘 BGRA → straight RGBA，即 tiny_skia 位图字节转 wgpu 纹理字节
-///
-/// alpha 为 0 的像素 rgb 清零，避免残留颜色渗出。
+/// 预乘 BGRA → straight RGBA，tiny_skia 位图字节转 wgpu 纹理字节；
+/// alpha 为 0 的像素 rgb 清零，避免残留颜色渗出
 ///
 /// - `data`: 预乘 BGRA8 字节，每像素 4 字节
 ///
@@ -353,8 +351,8 @@ pub fn offscreen_target(device: &wgpu::Device, width: u32, height: u32) -> Offsc
 
 /// 创建指定尺寸与采样数的离屏渲染目标
 ///
-/// 采样数大于 1 时 `color` 与 `depth` 是多重采样附件，另给一个单采样的 `resolve`
-/// 当解析目标，读回必须用 `resolve`；单采样时 `resolve` 为 `None`，直接用 `color`。
+/// 采样数大于 1 时 `color` / `depth` 是多重采样附件，另给单采样 `resolve` 当解析目标，
+/// 读回必须用 `resolve`；单采样时 `resolve` 为 `None`，直接用 `color`。
 ///
 /// - `device`: wgpu 逻辑设备
 /// - `width`: 目标宽度，单位像素
@@ -522,9 +520,8 @@ pub fn texture_bind_group(
 /// - `width`: 读回宽度，单位像素
 /// - `height`: 读回高度，单位像素
 ///
-/// 帧缓冲语义为预乘 alpha，是 straight 混合在透明底上累积的结果；
-/// 这里只做去行填充，不做 premul 换算，调用方按需自行转换，
-/// 见 [`straight_rgba_to_premul_bgra`] 转 Pixmap，或反除回 straight。
+/// 帧缓冲语义为预乘 alpha；这里只去行填充、不做 premul 换算，调用方按需用
+/// [`straight_rgba_to_premul_bgra`] 转 Pixmap 或反除回 straight。
 ///
 /// # 返回值
 ///
@@ -617,13 +614,12 @@ pub fn readback_locked(
     Some(out)
 }
 
-/// 预乘 RGBA 字节转 `Pixmap`，输入为 wgpu 读回的内存序
+/// 预乘 RGBA 字节转 `Pixmap`，输入为 wgpu 读回的内存序；仅交换 R/B 得到预乘 BGRA，
+/// 不做 premul 换算
 ///
 /// - `rgba`: 预乘 RGBA8 字节，每像素 4 字节
 /// - `width`: 位图宽度，单位像素
 /// - `height`: 位图高度，单位像素
-///
-/// 仅交换 R/B 得到预乘 BGRA，不做 premul 换算。
 ///
 /// # 返回值
 ///

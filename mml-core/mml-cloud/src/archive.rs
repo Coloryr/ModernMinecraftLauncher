@@ -88,8 +88,8 @@ pub fn scan(root: &Path) -> Result<Manifest> {
 
 /// 同步与打差异包时跳过的系统垃圾文件名，大小写不敏感
 ///
-/// 与 `mml-base::archives` 的压缩清单保持一致：macOS 的目录标记、Windows 的缩略图缓存、
-/// Linux 的桌面配置都不该跟着存档到处跑。
+/// 与 `mml-base::archives` 的压缩清单一致：macOS 目录标记、Windows 缩略图缓存、
+/// Linux 桌面配置都不该跟着存档到处跑。
 fn is_junk_name(name: &str) -> bool {
     const NAMES: &[&str] = &[
         ".DS_Store",
@@ -310,8 +310,8 @@ pub fn delta(root: &Path, local: &Manifest, remote: &Manifest) -> Result<Option<
 
 /// 与 delta 相同，但不重新校验文件哈希
 ///
-/// 调用方刚算过一遍哈希（例如「只上传选中的文件」），这里再读一遍纯属浪费；
-/// 代价是打包期间文件被改动不会被发现，由调用方自己保证。
+/// 调用方刚算过哈希（如「只上传选中的文件」），再读一遍纯属浪费；代价是打包期间
+/// 文件被改动不会被发现，由调用方保证。
 ///
 /// - `root`: 源目录
 /// - `local`: 源目录清单
@@ -330,8 +330,8 @@ pub fn delta_trusted(
 
 /// 与 delta 相同，但文件位置由调用方决定
 ///
-/// 服务端把配置拆成两处存放（游戏目录在 config/，身份文件在实例根），
-/// 打包差异时没法只给一个根目录，用这个版本按清单键现算路径。
+/// 服务端把配置拆成两处存放（游戏目录在 config/，身份文件在实例根），打包差异时
+/// 没法只给一个根目录，这里按清单键现算路径。
 ///
 /// - `local`: 源清单
 /// - `remote`: 目标目录当前清单
@@ -359,8 +359,8 @@ fn delta_inner(
 
 /// 按小写去重一份清单，顺便做结构校验
 ///
-/// Windows 不区分大小写：清单里只差大小写的两条指向同一个文件，不能当成两个路径。
-/// `validate_manifest` 会把它们判成重复路径，所以差异比较前先按这里去重。
+/// Windows 不区分大小写，清单里只差大小写的两条指向同一个文件，`validate_manifest`
+/// 会判成重复路径，所以差异比较前先按这里去重。
 ///
 /// - `manifest`: 本地清单
 ///
@@ -394,8 +394,8 @@ fn delta_resolved(
     validate_manifest(remote)?;
     // 同一份清单里只差大小写的两条是同一个文件（Windows 上就是同一个），保留一条
     let local = dedupe_case(local)?;
-    // Windows 不区分大小写：两边只差大小写的记录是同一个文件，不能当成"新增一个 + 删掉一个"。
-    // 内容变了就按云端原来的写法重写那一份，键名保持不变，免得同一文件在清单里裂成两条。
+    // Windows 不区分大小写：两边只差大小写的记录是同一个文件，不能当成「新增一个 +
+    // 删掉一个」；内容变了就按云端原来的键名重写那份，免得同一文件在清单里裂成两条。
     let mut remote_lower: HashMap<String, (&String, &String)> = HashMap::new();
     for (name, hash) in remote {
         remote_lower.insert(name.to_lowercase(), (name, hash));
@@ -936,8 +936,8 @@ pub fn zip_manifest(root: &Path, manifest: &Manifest) -> Result<Vec<u8>> {
 
 /// 下载应用后把实例身份改回本机
 ///
-/// `game.json` 会跟着云同步走，但里面的 UUID / Name / DirName 属于**本机**：
-/// 直接采用云端那份会让实例在重启后换掉 uuid，分组、选中项、实例锁全部对不上。
+/// `game.json` 跟着云同步走，但里面的 UUID / Name / DirName 属于**本机**：直接用
+/// 云端那份会让实例重启后换掉 uuid，分组、选中项、实例锁全部对不上。
 ///
 /// - `root`: 实例根目录
 /// - `uuid`: 本地实例 UUID
@@ -974,8 +974,8 @@ pub fn restore_instance_identity(root: &Path, uuid: &str, name: &str, dir: &str)
 
 /// 把差异包直接应用到已有目录，只触碰包里列出的文件。
 ///
-/// 实例同步的目录里混着游戏本体与存档，不能整目录替换；被覆盖或删除的旧文件
-/// 先复制到 `backup_root/<uuid>/<相对路径>`，需要时可以手工还原。
+/// 实例同步的目录里混着游戏本体与存档，不能整目录替换；被覆盖或删除的旧文件先
+/// 复制到 `backup_root/<uuid>/<相对路径>`，可手工还原。
 ///
 /// - `root`: 目标根目录
 /// - `bytes`: 差异包

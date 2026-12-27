@@ -8,29 +8,21 @@ use bytes::{Buf, BufMut, BytesMut};
 /// 字节缓冲区的字符串/布尔扩展读写
 pub trait ByteBufExt {
     /// 读取 1 字节布尔值，非 0 为 `true`
-    ///
     /// # 返回值
-    ///
     /// 字节为 0 返回 `false`，其余值返回 `true`
     fn read_bool(&mut self) -> bool;
     /// 读取带 i32 长度前缀的 UTF-8 字符串
-    ///
     /// # 返回值
-    ///
     /// 返回读出的字符串，非法 UTF-8 时返回空字符串
     fn read_string(&mut self) -> String;
     /// 读取字符串列表，i32 数量前缀后逐个字符串
-    ///
     /// # 返回值
-    ///
     /// 返回读出的字符串列表，数量为 0 时为空列表
     fn read_string_list(&mut self) -> Vec<String>;
     /// 写入带 i32 长度前缀的字符串
-    ///
     /// - `s`: 待写入的字符串
     fn write_string(&mut self, s: &str);
     /// 写入字符串列表，i32 数量前缀后逐个字符串
-    ///
     /// - `list`: 待写入的字符串列表
     fn write_string_list(&mut self, list: &[String]);
 }

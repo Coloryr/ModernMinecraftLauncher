@@ -25,10 +25,9 @@ use crate::windows_manager::registry::{
 
 /// Linux 窗口强制走客户端装饰
 ///
-/// KDE 在 Wayland 会通过 `org_kde_kwin_server_decoration` 告诉 GTK 用服务端装饰，
-/// GTK 因此不建 CSD；而 `set_decorations(false)` 在 GTK 的 Wayland 后端是空实现，
-/// KWin 会一直画原生标题栏。放一个不显示的 GtkHeaderBar 让 GTK 切到客户端装饰，
-/// 再关掉装饰：KWin 不再画 frame，GTK 的标题栏也保持隐藏。
+/// KDE 在 Wayland 会告诉 GTK 用服务端装饰，GTK 因此不建 CSD；而 `set_decorations(false)` 在
+/// GTK 的 Wayland 后端是空实现，KWin 会一直画原生标题栏。放一个不显示的 GtkHeaderBar 让 GTK
+/// 切到客户端装饰，再关掉装饰即可。
 ///
 /// - `window`: 刚建好、尚未显示的窗口
 ///
@@ -274,11 +273,9 @@ pub(crate) fn create_window(
     };
 
     // 只打开窗口透明，**不要**设 background_color：tao 在 WM_ERASEBKGND 里用 CreateSolidBrush
-    // 填客户区，alpha 会被丢掉 —— 设成 #14161a00 实际是刷一层不透明深色，把 DWM 合成在
-    // 窗口背后的材质整片盖住（实测窗内留白恒为 #14161a，与壁纸无关）。
-    // 界面自己的底色是半透明的（见 base.css 的 body），材质没生效时也看得清
-    // 窗口透明只为材质服务，而材质只有 Windows 提供（云母 / 亚克力）：
-    // 其余平台一律不透明，否则 macOS 上会没材质也开透明，界面看着像没画出来
+    // 填客户区，alpha 被丢掉，等于刷一层不透明深色把 DWM 材质整片盖住。
+    // 界面底色半透明（见 base.css 的 body），材质没生效时也看得清。
+    // 窗口透明只为材质服务，而材质只有 Windows 提供：其余平台一律不透明。
     #[cfg(windows)]
     let transparent = crate::gui_config::get().client.window_effect != "none";
     #[cfg(not(windows))]
@@ -450,17 +447,14 @@ pub(super) fn window_rect(win: &WebviewWindow, scale: f64) -> Option<RectF> {
 
 /// WebView2 用户数据目录，EBWebView 的落点
 ///
-/// 路径是 `<cache>/webview`，`<cache>` 即下载器的临时目录
-/// `mml_downloader::get_cache_path()` = `<运行目录>/cache`，见 names::CACHE_DIR；
-/// 缓存路径的唯一来源是下载器，这里**不**自己拼运行目录。
+/// 路径是 `<cache>/webview`，`<cache>` 即 `mml_downloader::get_cache_path()` = `<运行目录>/cache`，
+/// 见 names::CACHE_DIR；缓存路径的唯一来源是下载器，这里**不**自己拼运行目录。
 ///
 /// # 返回值
 ///
-/// 该目录；签名上的 `Option` 只是沿用调用方"拿不到就退回 Tauri 默认目录"的分支，
-/// 实际上 `mml_downloader::init` 由 `mml_core::init` 在 `main` 里先跑完，窗口一律在
-/// `run()` 的 setup 之后才建，所以**总是** `Some`。注意 `get_cache_path()` 自己在未
-/// 初始化时是 `unwrap()` **panic**，见 mml-downloader/src/lib.rs —— 那条兜底分支
-/// 真到了也接不住。
+/// 该目录；签名上的 `Option` 沿用调用方"拿不到就退回 Tauri 默认目录"的分支。实际上
+/// `mml_downloader::init` 在 `main` 里先跑完，窗口都在 `run()` 的 setup 之后建，所以**总是**
+/// `Some`；`get_cache_path()` 未初始化时直接 panic，那条兜底真到了也接不住。
 pub(crate) fn webview_data_dir() -> Option<PathBuf> {
     let cache = mml_downloader::get_cache_path();
     Some(cache.join(names::WEBVIEW_DIR))

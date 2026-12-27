@@ -1,43 +1,14 @@
 //! 下载器模块
 //!
-//! 本模块实现了启动器的文件下载引擎，支持多线程并发下载、
-//! 断点续传、哈希校验、下载进度回调等功能。
-//!
-//! # 架构概述
-//!
-//! ```text
-//! start_download_task()          —— 创建下载任务并入队
-//!     │
-//!     ▼
-//! DownloadTask::new()            —— 将文件列表包装为任务
-//!     │
-//!     ▼
-//! DownloadThread (× N)           —— N 个工作线程从队列取文件下载
-//!     │
-//!     ▼
-//! download()                     —— 单文件下载流程，断点续传 + 哈希校验
-//!     │
-//!     ▼
-//! later_tasks::unpack_native()   —— 下载后处理，解压 native 库等
-//! ```
-//!
-//! # 核心类型
-//!
-//! | 类型 | 用途 |
-//! |------|------|
-//! | [`DownloadItem`] | 单个下载文件的状态跟踪 |
-//! | [`DownloadTask`] | 一组下载文件的批量任务管理 |
-//! | [`DownloadHandle`] | 任务句柄：查状态 / 取结果 / 取消 |
-//! | [`DownloadThread`] | 下载工作线程封装 |
-//! | [`IDownloadGui`] | UI 更新回调接口 |
+//! 启动器的文件下载引擎：多线程并发、断点续传、哈希校验、进度回调。
 //!
 //! # 下载流程
 //!
-//! 1. 每个文件首先检查是否已存在且哈希匹配 → 跳过下载
+//! 1. 已存在且哈希匹配的文件直接跳过
 //! 2. 支持 `Range` 断点续传，需服务器支持
-//! 3. 下载完成后校验文件大小和哈希值
-//! 4. 超过 5 次错误自动放弃当前文件
-//! 5. 下载后支持解压 native 库和存档文件
+//! 3. 下载完成后校验文件大小与哈希
+//! 4. 同一文件超过 5 次错误放弃
+//! 5. 下载后按需解压 native 库与存档
 
 pub mod download_item;
 pub mod download_task;
@@ -85,18 +56,14 @@ pub enum DownloadTaskState {
     UpdateTask(TaskStateObj),
 }
 
-/// 下载器 UI 回调接口
-///
-/// 实现此 trait 以接收下载引擎的状态更新通知。
+/// 下载器 UI 回调接口，实现它接收下载引擎的状态更新
 pub trait IDownloadGui {
     /// 单个文件下载状态更新
-    ///
     /// - `thread`: 下载线程序号
     /// - `file`: 当前正在下载的文件信息
     fn update(&self, thread: u32, file: &Arc<DownloadItem>);
 
     /// 下载任务进度更新
-    ///
     /// - `state`: 任务状态变更类型
     fn update_task(&self, state: DownloadTaskState);
 }
@@ -133,11 +100,8 @@ static CACHE_PATH: OnceLock<PathBuf> = OnceLock::new();
 static DOWNLOAD_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 /// 初始化下载文件夹
-///
 /// - `path`: 程序运行根目录，下载文件夹将创建在 `{path}/downloads/` 下
-///
 /// # 返回值
-///
 /// 初始化成功返回 `Ok(())`；创建目录失败返回对应错误
 pub fn init<P: AsRef<Path>>(path: P) -> CoreResult<()> {
     let cache = CACHE_PATH.get_or_init(|| path.as_ref().join(names::CACHE_DIR));
@@ -171,27 +135,21 @@ pub fn init<P: AsRef<Path>>(path: P) -> CoreResult<()> {
 }
 
 /// 获取下载临时文件夹路径
-///
 /// # 返回值
-///
 /// 下载临时文件夹路径；未 `init` 会 panic
 pub fn get_cache_path() -> PathBuf {
     CACHE_PATH.get().unwrap().clone()
 }
 
 /// 获取下载文件夹路径
-///
 /// # 返回值
-///
 /// 下载文件夹路径；未 `init` 会 panic
 pub fn get_download_path() -> PathBuf {
     DOWNLOAD_PATH.get().unwrap().clone()
 }
 
 /// 生成一个随机的临时文件路径，UUID v4
-///
 /// # 返回值
-///
 /// 返回下载临时目录下尚不存在的路径，保证不与已有文件冲突
 pub fn gen_temp_file() -> PathBuf {
     loop {
@@ -203,17 +161,13 @@ pub fn gen_temp_file() -> PathBuf {
     }
 }
 
-/// 设置下载器 UI 回调
-///
-/// 应在启动下载前调用一次。
-///
-/// - `gui`: 下载器 UI 回调实现，全局只认第一次传入的那个
+/// 设置下载器 UI 回调，启动下载前调一次，全局只认第一次传入的那个
+/// - `gui`: 下载器 UI 回调实现
 pub fn set_gui_handel(gui: Box<dyn IDownloadGui + Sync + Send>) {
     DOWNLOAD_GUI.get_or_init(|| gui);
 }
 
 /// 通知 UI：文件下载进度更新
-///
 /// - `thread`: 下载线程序号
 /// - `file`: 当前正在下载的文件信息
 pub(crate) fn update(thread: u32, file: &Arc<DownloadItem>) {
@@ -223,7 +177,6 @@ pub(crate) fn update(thread: u32, file: &Arc<DownloadItem>) {
 }
 
 /// 通知 UI：任务进度更新
-///
 /// - `id`: 任务编号
 /// - `progress`: 任务进度，范围 0.0–100.0
 pub(crate) fn update_task(id: u64, progress: f64) {
@@ -234,7 +187,6 @@ pub(crate) fn update_task(id: u64, progress: f64) {
 }
 
 /// 通知 UI：新任务已添加
-///
 /// - `id`: 任务编号
 pub(crate) fn add_task(id: u64) {
     if let Some(gui) = DOWNLOAD_GUI.get() {
@@ -243,7 +195,6 @@ pub(crate) fn add_task(id: u64) {
 }
 
 /// 通知 UI：任务已移除
-///
 /// - `id`: 任务编号
 pub(crate) fn remove_task(id: u64) {
     if let Some(gui) = DOWNLOAD_GUI.get() {
@@ -252,21 +203,16 @@ pub(crate) fn remove_task(id: u64) {
 }
 
 /// 生成下一个任务编号，原子自增
-///
 /// # 返回值
-///
 /// 返回全局唯一且递增的任务编号，从 1 开始
 pub(crate) fn gen_task_id() -> u64 {
     NEXT_TASK_ID.fetch_add(1, Ordering::SeqCst)
 }
 
-/// 从任务队列中获取一个待下载的文件项
+/// 从任务队列中取一个待下载的文件项
 ///
-/// 遍历所有未完成任务，返回第一个有可用下载项的任务。
-/// 暂停中的任务不分配新文件，在途文件由下载线程阻塞等待恢复。
-///
+/// 暂停中的任务不分配新文件，在途文件由线程阻塞等恢复。
 /// # 返回值
-///
 /// 无可用下载项或全局暂停时返回 `None`
 pub(crate) fn get_item() -> Option<DownloadObj> {
     if PAUSED.load(Ordering::SeqCst) {
@@ -288,7 +234,6 @@ pub(crate) fn get_item() -> Option<DownloadObj> {
 }
 
 /// 标记任务完成并从队列中移除
-///
 /// - `task`: 已完成的任务
 pub(crate) fn task_done(task: &DownloadTask) {
     let id = task.id;
@@ -307,9 +252,8 @@ const DEFAULT_THREADS: u32 = 5;
 
 /// 按当前配置同步下载线程池
 ///
-/// 启动时调用一次；设置里改了「下载并发数」后再调一次即可立即生效。
-/// 缩容会停掉多余线程并等它们退出，调用前应先用 [`cancel_all`] 取消在途任务，
-/// 否则要等当前文件收尾。
+/// 启动时调一次；改了「下载并发数」后再调一次即生效。缩容会停掉多余线程并等它们退出，
+/// 所以调用前应先用 [`cancel_all`] 取消在途任务。
 pub fn start() {
     // 并发数来自配置文件，也可能被界面上手填得很大：按上限收敛，别真去开十万个线程
     const MAX_THREADS: u32 = 32;
@@ -344,9 +288,7 @@ pub fn start() {
 }
 
 /// 当前工作线程数
-///
 /// # 返回值
-///
 /// 线程池里在用的下载线程数量
 pub fn thread_count() -> usize {
     THREADS.read().unwrap().len()
@@ -390,9 +332,7 @@ pub struct TaskSnapshot {
 }
 
 /// 获取当前进行中任务的快照列表，供下载窗口查询
-///
 /// # 返回值
-///
 /// 返回队列中每个任务的进度快照，无进行中任务时为空列表
 pub fn get_tasks() -> Vec<TaskSnapshot> {
     let read = TASKS.read().unwrap();
@@ -402,11 +342,8 @@ pub fn get_tasks() -> Vec<TaskSnapshot> {
 /// 是否有下载任务的文件正落在某个目录下
 ///
 /// 删实例前用它判断"这个实例还在不在下东西"，别把正在写的文件删掉。
-///
 /// - `dir`: 目录，比如某个实例的根目录
-///
 /// # 返回值
-///
 /// 有任务在跑、且它的文件目标路径在 `dir` 里时返回 `true`
 pub fn is_busy_under(dir: impl AsRef<std::path::Path>) -> bool {
     let dir = dir.as_ref();
@@ -415,11 +352,8 @@ pub fn is_busy_under(dir: impl AsRef<std::path::Path>) -> bool {
 }
 
 /// 暂停指定任务：不再分配新文件，在途文件阻塞等待恢复
-///
 /// - `id`: 任务编号
-///
 /// # 返回值
-///
 /// 成功返回 `true`，任务不存在、已完成或已取消时返回 `false`
 pub fn pause_task(id: u64) -> bool {
     let read = TASKS.read().unwrap();
@@ -433,11 +367,8 @@ pub fn pause_task(id: u64) -> bool {
 }
 
 /// 恢复指定任务并唤醒下载线程
-///
 /// - `id`: 任务编号
-///
 /// # 返回值
-///
 /// 成功返回 `true`，任务不存在、已完成或已取消时返回 `false`
 pub fn resume_task(id: u64) -> bool {
     let read = TASKS.read().unwrap();
@@ -456,18 +387,14 @@ pub fn resume_task(id: u64) -> bool {
 }
 
 /// 当前是否处于全局暂停
-///
 /// # 返回值
-///
 /// 全局暂停时为 `true`
 pub fn is_paused_all() -> bool {
     PAUSED.load(Ordering::SeqCst)
 }
 
 /// 全局暂停：暂停所有任务，期间新增的任务也保持暂停
-///
 /// # 返回值
-///
 /// 返回被暂停的任务数
 pub fn pause_all() -> usize {
     PAUSED.store(true, Ordering::SeqCst);
@@ -479,9 +406,7 @@ pub fn pause_all() -> usize {
 }
 
 /// 全局恢复：恢复所有任务并唤醒下载线程
-///
 /// # 返回值
-///
 /// 返回被恢复的任务数
 pub fn resume_all() -> usize {
     PAUSED.store(false, Ordering::SeqCst);
@@ -500,9 +425,7 @@ pub fn resume_all() -> usize {
 }
 
 /// 全局停止：取消所有任务并清空任务队列
-///
 /// # 返回值
-///
 /// 返回被停止的任务数
 pub fn cancel_all() -> usize {
     let tasks: Vec<Arc<DownloadTask>> = {
@@ -519,11 +442,8 @@ pub fn cancel_all() -> usize {
 }
 
 /// 取消指定任务：移出队列并唤醒完成等待，在途文件自然结束，剩余文件不再下载
-///
 /// - `id`: 任务编号
-///
 /// # 返回值
-///
 /// 取消成功返回 `true`，任务不存在、已完成或已取消时返回 `false`
 pub fn cancel_task(id: u64) -> bool {
     let task = {
@@ -540,11 +460,8 @@ pub fn cancel_task(id: u64) -> bool {
 }
 
 /// 创建新下载任务并开始下载
-///
 /// - `items`: 需要下载的文件列表
-///
 /// # 返回值
-///
 /// `true` — 全部下载成功
 /// `false` — 下载被停止、被取消或有文件下载失败
 pub async fn start_download_task(items: Vec<FileItemObj>) -> bool {
@@ -552,23 +469,17 @@ pub async fn start_download_task(items: Vec<FileItemObj>) -> bool {
 }
 
 /// 创建新下载任务并开始下载，区分成功 / 失败 / 取消
-///
 /// - `items`: 需要下载的文件列表
-///
 /// # 返回值
-///
 /// 见 [`TaskOutcome`]
 pub async fn start_download_task_outcome(items: Vec<FileItemObj>) -> TaskOutcome {
     start_download_task_cancellable(items, CancellationToken::new()).await
 }
 
 /// 创建新下载任务并开始下载，外部可通过 `cancel` 取消
-///
 /// - `items`: 需要下载的文件列表
 /// - `cancel`: 外部取消令牌
-///
 /// # 返回值
-///
 /// 见 [`TaskOutcome`]；取消后任务会被移出队列
 pub async fn start_download_task_cancellable(
     items: Vec<FileItemObj>,
@@ -582,15 +493,11 @@ pub async fn start_download_task_cancellable(
 
 /// 创建新下载任务并返回句柄
 ///
-/// 句柄拿到时任务已经在队列里，可以立刻查进度；之后查状态、等结果、取消都走它，
-/// 不用再去 [`get_tasks`] 里按编号找。
-///
+/// 句柄拿到时任务已在队列里，查状态、等结果、取消都走它，不用再按编号找。
 /// - `items`: 需要下载的文件列表
-/// - `cancel`: 外部取消令牌，与 [`DownloadHandle::cancel`] 是同一批任务的两个叫停入口；
-///   它只在 [`DownloadHandle::wait`] 期间生效，只查状态不等待时请用 `cancel` 叫停
-///
+/// - `cancel`: 外部取消令牌，与 [`DownloadHandle::cancel`] 是两个叫停入口；它只在
+///   [`DownloadHandle::wait`] 期间生效，只查状态时请用 `cancel`
 /// # 返回值
-///
 /// 见 [`DownloadHandle`]；下载器已停止（进程正在退出）时返回 `None`
 pub fn start_download_task_handle(
     items: Vec<FileItemObj>,
@@ -603,13 +510,10 @@ pub fn start_download_task_handle(
 ///
 /// 计划里可以给单个文件登记候选地址与分片方案，用于服务器包同步；空计划与
 /// [`start_download_task_handle`] 完全一致。
-///
 /// - `items`: 需要下载的文件列表
 /// - `cancel`: 外部取消令牌
 /// - `plan`: 候选地址、分片与源健康度
-///
 /// # 返回值
-///
 /// 见 [`DownloadHandle`]；下载器已停止（进程正在退出）时返回 `None`
 pub fn start_download_task_handle_with_plan(
     items: Vec<FileItemObj>,
@@ -654,27 +558,21 @@ pub struct DownloadHandle {
 
 impl DownloadHandle {
     /// 任务编号
-    ///
     /// # 返回值
-    ///
     /// 与 [`get_tasks`] / [`cancel_task`] 同一套编号
     pub fn id(&self) -> u64 {
         self.id
     }
 
     /// 任务当前状态
-    ///
     /// # 返回值
-    ///
     /// 见 [`TaskSnapshot`]；任务结束后仍可读到最后一组计数
     pub fn status(&self) -> TaskSnapshot {
         self.task.snapshot()
     }
 
     /// 任务是否已经结束
-    ///
     /// # 返回值
-    ///
     /// 任务已从任务表里摘掉（下完 / 失败 / 取消）时返回 `true`
     pub fn is_finished(&self) -> bool {
         let tasks = TASKS.read().unwrap();
@@ -684,9 +582,7 @@ impl DownloadHandle {
     /// 等任务结束并取结果
     ///
     /// 外部取消令牌置位时与 [`cancel_task`] 同一套收尾：移出队列、唤醒等待方。
-    ///
     /// # 返回值
-    ///
     /// 见 [`TaskOutcome`]
     pub async fn wait(&self) -> TaskOutcome {
         tokio::select! {

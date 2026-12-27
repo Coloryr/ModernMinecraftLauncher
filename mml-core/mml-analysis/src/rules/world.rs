@@ -110,8 +110,8 @@ pub(super) fn check_dimension(scan: &Scan, out: &mut Vec<Finding>) {
 
 /// 报告把模组标成 Errored
 ///
-/// Forge 的模组列表用状态字母记每个模组的进度，末尾带 `E` 表示加载器在它身上捕获到异常。
-/// 这是"哪个模组出的问题"最直接的证据，比按栈帧包名推断可靠。
+/// Forge 的模组列表用状态字母记进度，末尾带 `E` 表示加载器在它身上捕获到异常；这是「哪个模组
+/// 出的问题」最直接的证据，比按栈帧包名推断可靠。
 pub(super) fn check_errored_mods(report: &CrashReport, out: &mut Vec<Finding>) {
     let errored: Vec<_> = report
         .environment

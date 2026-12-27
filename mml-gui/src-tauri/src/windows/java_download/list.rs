@@ -1,10 +1,10 @@
 //! Java 运行时下载列表：按源查可用包，源有 Adoptium / Zulu / OpenJ9 / Foojay
 //!
-//! 从 `java_download/mod.rs` 拆出来：四个源各一套查询参数与解析，分支互相独立。
-//! 命令带分组标记，值填原始组名 `java_download`，把组键钉回 `javaDownload`，见 AGENTS.md §4。
+//! 四个源各一套查询参数与解析，分支互相独立。命令带分组标记，值填原始组名
+//! `java_download`，把组键钉回 `javaDownload`。
 //!
-//! 列表项的 uuid 由下载地址派生（UUIDv5）：同一份包重新拉列表还是同一个 id，
-//! 正在安装的判断、重复点击的拦截、解压目录都靠它，不再依赖每次都会变的随机值。
+//! 列表项 uuid 由下载地址派生（UUIDv5）：同一份包重新拉列表还是同一个 id，正在安装的判断、
+//! 重复点击的拦截、解压目录都靠它。
 
 use std::{
     collections::HashMap,

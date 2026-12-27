@@ -3,11 +3,8 @@
 use super::*;
 
 /// 在指定目录中查找 Java 可执行文件
-///
 /// - `dir`: 查找路径
-///
 /// # 返回值
-///
 /// Windows 找 `javaw.exe`，Linux / macOS 找 `java`；找不到返回 `None`
 pub fn find_java_from_path<P: AsRef<Path>>(dir: P) -> Option<PathBuf> {
     let sys = mml_sys::get_system_info();
@@ -22,9 +19,7 @@ pub fn find_java_from_path<P: AsRef<Path>>(dir: P) -> Option<PathBuf> {
 const JAVA_SCAN_MAX_DEPTH: usize = 8;
 
 /// 平台对应的 Java 可执行文件名
-///
 /// # 返回值
-///
 /// Windows 为 `javaw.exe`，Linux / macOS 为 `java`；其它系统返回 `None`
 fn java_exe_name() -> Option<&'static str> {
     let sys = mml_sys::get_system_info();
@@ -39,11 +34,8 @@ fn java_exe_name() -> Option<&'static str> {
 ///
 /// 目录本身、或任一子目录的 `bin` 下有 Java 可执行文件即算一个 Java。
 /// 命中后不再深入该目录，免得把 JDK 自带的 jre 重复算一个。
-///
 /// - `dir`: 要扫描的根目录
-///
 /// # 返回值
-///
 /// 排序去重后的可执行文件路径；目录里没有 Java 时为空列表
 pub fn find_all_java_from_path<P: AsRef<Path>>(dir: P) -> Vec<PathBuf> {
     let Some(exe) = java_exe_name() else {
@@ -58,7 +50,6 @@ pub fn find_all_java_from_path<P: AsRef<Path>>(dir: P) -> Vec<PathBuf> {
 }
 
 /// 递归收集 Java 可执行文件，命中即停
-///
 /// - `dir`: 当前目录
 /// - `exe`: Java 可执行文件名
 /// - `depth`: 当前深度，超过上限即返回

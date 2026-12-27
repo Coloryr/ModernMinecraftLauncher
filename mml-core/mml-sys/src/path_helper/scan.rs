@@ -11,11 +11,8 @@ use mml_names::i18_items::error_type::CoreResult;
 use super::fs_error;
 
 /// 检查非法名字
-///
 /// - `name`: 需要检查的名字
-///
 /// # 返回值
-///
 /// 名字非法时返回 true：空、全点号、超 80 字节或含非法字符
 pub fn file_has_invalid_chars(name: &str) -> bool {
     if name.is_empty() || name.chars().all(|c| c == '.') {
@@ -30,11 +27,8 @@ pub fn file_has_invalid_chars(name: &str) -> bool {
 }
 
 /// 获取所有文件
-///
 /// - `local`: 递归搜索的根目录
-///
 /// # 返回值
-///
 /// 返回递归收集的文件路径列表
 pub fn get_all_files<P: AsRef<Path>>(local: P) -> Vec<PathBuf> {
     let mut files = Vec::new();
@@ -54,11 +48,8 @@ pub fn get_all_files<P: AsRef<Path>>(local: P) -> Vec<PathBuf> {
 }
 
 /// 获取当前目录所有文件
-///
 /// - `path`: 需要获取的路径
-///
 /// # 返回值
-///
 /// 返回当前目录下的文件路径列表，不含子目录
 pub fn get_files<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
     let mut files = Vec::new();
@@ -75,11 +66,8 @@ pub fn get_files<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
 }
 
 /// 获取文件夹下面最后写入的文件
-///
 /// - `path`: 获取的目录
-///
 /// # 返回值
-///
 /// 返回最近写入的文件路径，目录为空时返回 `Ok(None)`
 pub fn get_last_written_file<P: AsRef<Path>>(path: P) -> CoreResult<Option<PathBuf>> {
     let entries = fs::read_dir(&path).map_err(|err| fs_error(path.as_ref(), err))?;
@@ -104,11 +92,8 @@ pub fn get_last_written_file<P: AsRef<Path>>(path: P) -> CoreResult<Option<PathB
 }
 
 /// 获取目录占用大小
-///
 /// - `path`: 需要获取的路径
-///
 /// # 返回值
-///
 /// 返回目录总大小，单位字节
 pub fn get_folder_size<P: AsRef<Path>>(path: P) -> u64 {
     let mut size = 0;
@@ -128,11 +113,8 @@ pub fn get_folder_size<P: AsRef<Path>>(path: P) -> u64 {
 }
 
 /// 获取当前目录所有目录
-///
 /// - `path`: 需要获取的路径
-///
 /// # 返回值
-///
 /// 返回当前目录下的子目录路径列表
 pub fn get_dirs<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -150,12 +132,9 @@ pub fn get_dirs<P: AsRef<Path>>(path: P) -> Vec<PathBuf> {
 }
 
 /// 查找文件
-///
 /// - `path`: 查找的目录
 /// - `name`: 查找的文件名
-///
 /// # 返回值
-///
 /// 返回首个同名文件的路径，未找到时返回 `None`
 pub fn search_file<P: AsRef<Path>>(path: P, name: &str) -> Option<PathBuf> {
     let files = get_all_files(path);

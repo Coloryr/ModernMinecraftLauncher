@@ -11,8 +11,7 @@ export const splashVisible = ref(true);
 /** 初始化失败信息：非空时启动页关闭后显示错误页 */
 export const splashError = ref("");
 
-/**
- * 关闭启动画面，初始化完成后调用
+/** 关闭启动画面，初始化完成后调用
  *
  * - `error`: 初始化失败信息，传入后启动页关闭时改显示错误页
  */

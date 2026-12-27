@@ -21,28 +21,22 @@ function isLatestLog(path: string): boolean {
   return baseName(path).toLowerCase() === "latest.log";
 }
 
-/**
- * 从日志文件名里取日期
+/** 从日志文件名里取日期
  *
  * - `path`: 日志文件绝对路径
  *
- * # 返回值
- *
- * 日期 YYYY-MM-DD；文件名里没有日期（如 latest.log）时为 null
+ * # 返回值 日期 YYYY-MM-DD；文件名里没有日期（如 latest.log）时为 null
  */
 export function logFileDay(path: string): string | null {
   const m = /^(?:crash-)?(\d{4}-\d{2}-\d{2})/.exec(baseName(path));
   return m ? m[1] : null;
 }
 
-/**
- * 轮转日志文件名里的日期与序号，用于把新的排在前面
+/** 轮转日志文件名里的日期与序号，用于把新的排在前面
  *
  * - `path`: 日志文件绝对路径
  *
- * # 返回值
- *
- * `[日期毫秒, 同日序号]`；认不出日期时日期为 -Infinity，排在带日期的日志后面
+ * # 返回值 `[日期毫秒, 同日序号]`；认不出日期时日期为 -Infinity，排在带日期的日志后面
  */
 function historyRank(path: string): [number, number] {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:-(\d+))?/.exec(baseName(path));
@@ -50,14 +44,11 @@ function historyRank(path: string): [number, number] {
   return [new Date(+m[1], +m[2] - 1, +m[3]).getTime(), +(m[4] ?? 0)];
 }
 
-/**
- * 把实例日志文件按用途分组
+/** 把实例日志文件按用途分组
  *
  * - `files`: `log_get_files` 返回的日志文件路径，可能来自 logs 与 crash-reports 目录
  *
- * # 返回值
- *
- * 最新 / 历史 / 崩溃三组，空组也保留；实时运行日志由界面另作固定选项，
+ * # 返回值 最新 / 历史 / 崩溃三组，空组也保留；实时运行日志由界面另作固定选项，
  * 不在文件清单里。坏名字按历史组处理，组内按时间新的在前。
  */
 export function groupLogFiles(files: string[]): LogSourceGroups {

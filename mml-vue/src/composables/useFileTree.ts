@@ -5,12 +5,9 @@
 import { ref } from "vue";
 import { collectFileKeys, type FileNode } from "../lib/fileTree";
 
-/**
- * 文件树状态：勾选 / 展开 / 全选 / 目录级联
+/** 文件树状态：勾选 / 展开 / 全选 / 目录级联
  *
- * # 返回值
- *
- * - `tree`: 根节点列表，懒加载时子节点随展开补齐
+ * # 返回值 - `tree`: 根节点列表，懒加载时子节点随展开补齐
  * - `checked`: 已勾选的叶子文件 key
  * - `expanded`: 已展开的目录 key
  * - `loading`: 正在读取子节点的目录 key，界面据此显示骨架行

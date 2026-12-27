@@ -1,32 +1,24 @@
 
 /* 资源管理窗口的窗口级样式（**非 scoped**）
- *
- * 这个窗口拆成「薄外壳 + 十个 parts + 两个 composable」，scoped 样式跨不过组件边界，
- * 公共样式集中在这里，由 ResourceWindow.vue 注入一次。
- *
- * 排版已迁到各组件模板上的 Tailwind 工具类；这里只留工具类表达不了的三类：
- * - 状态与主题：列表行的选中、悬停与加载态；分类栏外观由共用 CategoryRail 自带，
- *   本表不再覆盖它的 .cat-* 类，免得旧 .active 选择器误伤共用件的 .on；
- * - :deep() 覆盖、@keyframes；
- * - 仍以本表为准的列表 / 行 / 徽标外观（下一步再迁）。
- *
- * 反外溢：所有规则都挂在 `.resource-layout` 之下（这个类只属于本窗口）。
- * 弹窗内容 Teleport 到 body，样式由各自组件自带。
- */
+*
+* 这个窗口拆成「薄外壳 + 十个 parts + 两个 composable」，scoped 样式跨不过组件边界，
+* 公共样式集中在这里，由 ResourceWindow.vue 注入一次。
+*
+* 排版已迁到各组件模板上的 Tailwind 工具类；这里只留工具类表达不了的三类：
+* - 状态与主题：列表行的选中、悬停与加载态；分类栏外观由共用 CategoryRail 自带，
+*   本表不覆盖它的 .cat-* 类，免得旧 .active 选择器误伤共用件的 .on；
+* - :deep() 覆盖、@keyframes；仍以本表为准的列表 / 行 / 徽标外观；
+* - 反外溢：所有规则都挂在 `.resource-layout` 之下。弹窗内容 Teleport 到 body，样式由各自组件自带。 */
 
 
 /* 分类切换动画不在这里：ResourceWindow 的 `<Transition :css="false">` 由
-   useStaggerEnter 用 Web Animations 驱动，Vue 不会挂 pane-swap-enter-active 这类类名，
-   原先按类名写的那几条淡入上收规则一次都没生效过（已删）。
+   useStaggerEnter 用 Web Animations 驱动，Vue 不会挂 pane-swap-enter-active 这类类名。
    `mode="out-in"` 仍由模板给，保证同一时刻只有一个子节点，避免两块 `flex:1` 叠在一起 */
 
 /* 工具条下面那条进度：右端要与顶栏按钮、下方卡片**同一条右边线**。
-   它是 .pane-swap 的直接子节点，默认铺满整宽（含滚动条槽位），条子会一路顶到窗口右边，
-   所以在窗口级补一份右边距，口径与 .content-head 的 padding-right 相同。
-
-   **必须限定为直接子节点**：ListSkeleton 里的"读取模组"进度也是 .load-progress，
-   但它在 .item-list 里，已经吃到滚动容器的 padding-right 17px 与 scrollbar-gutter 9px；
-   用后代选择器会让它再叠一份 26px，右端比顶栏和下方骨架行多缩一倍（踩过）。 */
+* 它是 .pane-swap 的直接子节点，默认铺满整宽（含滚动条槽位），所以在窗口级补一份右边距。
+* **必须限定为直接子节点**：ListSkeleton 里的"读取模组"进度也是 .load-progress，但它在 .item-list 里，
+* 用后代选择器会让它再叠一份 26px，右端比顶栏和下方骨架行多缩一倍（踩过）。 */
 .resource-layout .pane-swap>.load-progress {
   padding-right: 26px;
 }
@@ -71,9 +63,8 @@
   justify-content: center;
 }
 
-/* 内容区贴到窗口下沿：底部那 22px 不再常驻 —— 没滚到底时列表一直铺到窗口下沿，
-   只有滚到底才空出来（留白在 .item-list / .shot-list 的滚动内容里）。
-   与 .cat-content 的 -26px 右边距同一套做法：把 .frame-body 的内边距吃回来 */
+/* 内容区贴到窗口下沿：底部那 22px 不再常驻 —— 留白在 .item-list / .shot-list 的滚动内容里。
+与 .cat-content 的 -26px 右边距同一套做法：把 .frame-body 的内边距吃回来 */
 .resource-layout .cat-content {
   margin-bottom: -22px;
 }
@@ -88,12 +79,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* 卡片右缘距窗口右边 **26px**，与游戏统计等窗口一致：
-     容器本身贴到窗口右边（见 .cat-content 的 -26px 外边距），这里让出 17px，
-     加上常驻滚动槽的 9px 正好 26。加在**滚动容器**上而不是 `.cat-content` 上，
-     是为了让滚动条仍贴在容器最右（滚动槽在 padding box 之外，内容盒才受 padding 影响）。
-     钉成常驻滚动槽：WebKit 只在溢出时占位，短列表下卡片会比 .content-head 多让 9px，
-     右缘对不齐 —— 常驻后两个引擎都是 17 + 9，见 styles/scrollbar.css 的 WebKit 例外 */
+  /* 卡片右缘距窗口右边 **26px**，与游戏统计等窗口一致：这里让出 17px，加上常驻滚动槽的 9px 正好 26。
+  * 加在**滚动容器**上而不是 `.cat-content` 上，是为了让滚动条仍贴在容器最右。
+  * 钉成常驻滚动槽：WebKit 只在溢出时占位，短列表下卡片会多让 9px，右缘对不齐，见 styles/scrollbar.css 的 WebKit 例外 */
   padding-right: 17px;
   /* 底部留白放进**滚动内容里**：没滚到底时列表一直铺到窗口下沿（不留常驻的空白带），
      滚到底才空出 22px —— 与 .cat-content 的 -22px 下边距成对，两边一起改 */
@@ -167,10 +155,8 @@
   border-style: dashed;
 }
 
-/* 资源列表的骨架行 —— **各分类的通用加载占位**（形状见 parts/ListSkeleton.vue，
-   呼吸动画在 styles/skeleton.css）：
-   图标换成真行的 36×36 / 7px 圆角（.sk-icon 默认 48），左右内边距也照真行来 ——
-   骨架与真内容逐行等高，加载完切换时列表不跳 */
+/* 资源列表的骨架行 —— **各分类的通用加载占位**（形状见 parts/ListSkeleton.vue，呼吸动画在 styles/skeleton.css）：
+* 图标换成真行的 36×36 / 7px 圆角（.sk-icon 默认 48），左右内边距也照真行来 —— 骨架与真内容逐行等高，切换时列表不跳 */
 .resource-layout .sk-row {
   padding: 10px 12px;
 }
@@ -276,10 +262,8 @@
   cursor: default;
 }
 
-/* 顶栏操作按钮的「图标 + 文本」：标签放在 .head-btn-text 里，放不下时由 ContentHead
-   量完宽度给操作区挂 .is-compact，只留图标 —— 两种形态是同一颗按钮，不做两套。
-   量法见那个组件的 fitActions：搜索框这类可伸缩的前置内容也一起算进去，
-   所以模组页窄窗口只出图标，窗口拉宽、放得下文字时自动带出文字 */
+/* 顶栏操作按钮的「图标 + 文本」：标签放在 .head-btn-text 里，放不下时由 ContentHead 量完宽度给操作区挂 .is-compact，只留图标。
+* 量法见那个组件的 fitActions：可伸缩的搜索框也一起算进去，所以窗口拉宽、放得下文字时自动带出文字 */
 .resource-layout .head-btn-text {
   white-space: nowrap;
 }
@@ -306,9 +290,8 @@
   background: var(--bg-raised);
 }
 
-/* 带图标的 .mini-btn（刷新 / 新建分组）：图标 + 文案摆成一行。
-   .mini-btn 本身是块级按钮，不加这个的话图标与文字会各占一行。
-   注意「下载资源」用的是 BaseButton，它本身就是 inline-flex + gap，不需要这个类。 */
+/* 带图标的 .mini-btn（刷新 / 新建分组）：图标 + 文案摆成一行，否则 .mini-btn 的块级会各占一行。
+注意「下载资源」用的是 BaseButton，它本身就是 inline-flex + gap，不需要这个类。 */
 .resource-layout .mini-btn.icon-btn {
   display: inline-flex;
   align-items: center;
@@ -383,17 +366,13 @@
   gap: 12px;
 }
 
-/* 表格视图：分组是同一张表里的行，块之间不留缝。
-   外层**不滚**（滚的是白底里面那层 `.mod-table-scroll`）。
-
-   两点口径：
-   - `scrollbar-gutter: auto` 必须显式写：基础样式给 `.item-list` 加了
-     `scrollbar-gutter: stable`，它在 `overflow: hidden` 下照样预留 9px ——
-     这里不滚，滚动条位归里面的滚动容器（见 styles/scrollbar.css）；
-   - `margin-right: 26px` 抵掉 `.cat-content` 的 `-26px`，让白底与**窗口右边**留出
-     边距（用户口径：白底与右/下边框都要留边距）。底部同理不再抵 `.frame-body`
-     的 22px，于是白底距窗口下边 22px。26 / 22 与 WindowFrame.vue 的
-     `.frame-body { padding: 22px 26px }` 同源，那边改了这里要一起改。 */
+/* 表格视图：分组是同一张表里的行，块之间不留缝；外层**不滚**（滚的是白底里面那层 `.mod-table-scroll`）。
+*
+* 两点口径：
+* - `scrollbar-gutter: auto` 必须显式写：基础样式给 `.item-list` 加了 `scrollbar-gutter: stable`，
+*   它在 `overflow: hidden` 下照样预留 9px —— 这里不滚，滚动条位归里面的滚动容器；
+* - `margin-right: 26px` 抵掉 `.cat-content` 的 `-26px`，让白底与**窗口右边**留出边距；
+*   底部同理不再抵 `.frame-body` 的 22px。26 / 22 与 `.frame-body { padding: 22px 26px }` 同源，那边改了这里要一起改。 */
 .resource-layout .item-list.mod-groups-table {
   gap: 0;
   overflow: hidden;
@@ -405,8 +384,8 @@
 }
 
 /* 真正的滚动容器：铺满卡片，滚动条落在**白色底里面**、且贴住右边框与下边框。
-   **不加内边距** —— 内容四边都贴着白底；用户口径：上/下/左/右都不留空；
-   唯一例外是滚动条自身那 9px，那是浏览器画的，不占内容盒。 */
+* **不加内边距** —— 内容四边都贴着白底（用户口径：上 / 下 / 左 / 右都不留空）；
+* 唯一例外是滚动条自身那 9px，那是浏览器画的，不占内容盒。 */
 .resource-layout .mod-table-scroll {
   flex: 1;
   min-height: 0;
@@ -417,8 +396,7 @@
 }
 
 /* 分组块：**不加内边距** —— 内容四边都贴着白底（用户口径：左、上、右都不留空）。
-   右侧原来给过 32 / 8px：那是"滚到最右时内容与滚动条之间的空白"的来源
-   （padding 属于可滚动区域），所以直接归零。 */
+* 右侧 32 / 8px 的空白来自 padding 属于可滚动区域，所以直接归零。 */
 .resource-layout .mod-group-table {
   padding: 0;
 }
@@ -427,8 +405,8 @@
   display: flex;
   flex-direction: column;
   /* 不用 gap：头与内容之间的 6px 放进 .mod-group-body 的上内边距里。
-     写成 gap 的话，收起时那条间距会跟着高度一起缩到 0（负外边距去抵会跳 6px），
-     而内边距在折叠面板的裁切区内，收起期间一直存在，不会突然贴上分组头 */
+  * 写成 gap 的话，收起时那条间距会跟着高度一起缩到 0（负外边距去抵会跳 6px）；
+  * 而内边距在折叠面板的裁切区内，收起期间一直存在。 */
   border-radius: 12px;
 }
 
@@ -474,12 +452,9 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   backdrop-filter: blur(14px) saturate(1.06);
 }
 
-/* 分组头的「把手 + 箭头 + 名字」：
-   - 点一下 = 折叠 / 展开（与箭头同一个动作）；
-   - 按住拖动 = 调整分组顺序（与左侧分类栏同一套）。
-   两种交互同一个目标，所以光标用 pointer（可点）而不是 grab ——
-   光标是用户唯一能预判"按下去会怎样"的线索，标着"抓取"会让人以为只能拖、不敢点。
-   flex: 1 是为了让名字后面那段空白也属于这个区域（否则折叠区就在眼前却点不动） */
+/* 分组头的「把手 + 箭头 + 名字」：点一下 = 折叠 / 展开；按住拖动 = 调整分组顺序（与左侧分类栏同一套）。
+* 两种交互同一个目标，所以光标用 pointer 而不是 grab —— 标着"抓取"会让人以为只能拖。
+* flex: 1 是为了让名字后面那段空白也属于这个区域（否则折叠区就在眼前却点不动） */
 .resource-layout .mod-group-handle {
   display: flex;
   align-items: center;
@@ -572,9 +547,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  /* 上边那条就是分组头与第一条内容之间的间距，见 .mod-group 的说明。
-     给 8px 而不是行与行之间的 6px：分组头是一条通栏色块，紧贴第一张卡片看着像粘住了。
-     **左右都不留**：行要与分组头、与窗口的同一条左右边线对齐（原来左边多 2px） */
+  /* 上边那条就是分组头与第一条内容之间的间距（8px 而不是 6px：紧贴第一张卡片看着像粘住了）。
+     行要与分组头、与窗口的同一条左右边线对齐 */
   padding: 8px 0 0;
 }
 
@@ -600,10 +574,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   background: var(--accent-soft);
 }
 
-/* 工具条 / 子页顶栏里搜索框的外壳（模组页、存档页共用）：外观整块交给 SearchBox
-   （.field-input + 放大镜 + 清空键），与主窗口的实例搜索同一份；
-   这里只管它在顶栏里占多宽 —— 占满剩下的空间、最宽 320px，再宽就离右边的按钮太远。
-   上限提成变量：ContentHead 量按钮宽度时要把它按这个上限摆开，见下面 is-measuring */
+/* 工具条 / 子页顶栏里搜索框的外壳（模组页、存档页共用）：外观整块交给 SearchBox，这里只管它占多宽 ——
+   占满剩下的空间、最宽 320px。上限提成变量：ContentHead 量按钮宽度时要把它按这个上限摆开 */
 .resource-layout .head-search-wrap {
   --head-search-w: 320px;
   display: flex;
@@ -710,19 +682,15 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
 }
 
 /* ---------- 服务器列表的行 ----------
-   整行可点：与其它分类同一条多选入口（见 useRowSelect），光标给手型，
-   让人看得出这一行是可操作的。选中观感走通用那条 `.item-row.row-selected`，
-   服务器不再另有一套 —— 原来那条 `.sv-selected` 没有任何地方挂过类名，是死规则（已删） */
+   整行可点：与其它分类同一条多选入口（见 useRowSelect），光标给手型。
+   选中观感走通用那条 `.item-row.row-selected`，不另有一套 */
 .resource-layout .item-row.sv-row {
   cursor: pointer;
 }
 
 /* ---------- 多选勾选框（列表与表格的最左边那一格） ----------
    位置始终占着（固定宽 + gap），所以出现 / 消失都不会让整行左右跳动；
-   只在三种情况下露出来：鼠标悬停该行、该行已选中、或**已经在多选状态**
-   （选中了任意一项 —— 此时全部露出来，方便继续点着加选）。
-   勾选框是进入多选的入口，各分类共用，选中逻辑见 composables/useRowSelect.ts；
-   截图那个网格是自绘的格子，勾选框浮在角上，见下面 `.shot-check` */
+   只在三种情况下露出来：鼠标悬停该行、该行已选中、或**已经在多选状态**。截图网格的勾选框浮在角上，见 .shot-check */
 .resource-layout .row-select {
   width: 15px;
   height: 15px;
@@ -802,7 +770,7 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
 }
 
 /* 批量「移到分组」的按钮：高度跟全 app 一样（.mini-btn / .icon-btn 的默认 32），
-   原来的 35px 覆盖已删。目标分组改成弹窗里选（见 ModPane 的 group-pick 弹窗），这里不再有下拉 */
+   目标分组在弹窗里选（见 ModPane 的 group-pick 弹窗），这里不再有下拉 */
 
 /* ---------- 模组：行的虚拟化 ---------- */
 
@@ -868,8 +836,7 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   color: var(--text);
 }
 
-/* 展开出来的子项被**父行包住**：父行是框头（去下边框、去下圆角），
-   子项依次接在下面（只留左右两条边），最后一行收口 —— 整块读起来是一张卡片。
+/* 展开出来的子项被**父行包住**：父行是框头（去下边框、去下圆角），子项依次接在下面（只留左右两条边），最后一行收口 —— 整块读起来是一张卡片。
    行间距由负外边距吃掉，行高那本账在 ModList 的 rowHeights 里同步扣过 */
 /* 接缝处把描边改成**透明**而不是把宽度置 0：宽度置 0 会让内容盒多出 1px，
    行里的图标与文字整体往下挪半格，展开前后对不齐（用户报的"高度不一样、会往下移动"）。
@@ -996,13 +963,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   min-width: 100%;
 }
 
-/* 表头行 + 数据行同一套栅格：**列宽由 ModTable 的内联 style 给**
-   （`COLS` 一处定义 + 用户拖出来的宽度，见 ModTable.vue 的 `gridTemplate`）。
-   这里不再写 grid-template-columns，也不依赖 subgrid —— 模板是**全 px** 的，
-   每行各自算出来的轨道必然一样，列自然对齐。
-
-   窄列给固定宽：这张表列多，总宽超出时由**白底内部**横向滚动
-   （见 `.mod-table-panel` 的 `overflow: auto`），不再把列挤成省略号。 */
+/* 表头行 + 数据行同一套栅格：**列宽由 ModTable 的内联 style 给**（`COLS` 一处定义 + 拖出来的宽度，见 `gridTemplate`）。
+   模板是**全 px** 的，每行各自算出来的轨道必然一样，所以不用 subgrid；总宽超出时由**白底内部**横向滚动，不把列挤成省略号。 */
 .resource-layout .mod-tr {
   display: grid;
   align-items: center;
@@ -1074,9 +1036,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
 }
 
 /* 备注格：**双击原地书写**，提示走 title，见 ModTable。
-   `align-self: stretch` 是必须的：行是 `align-items: center`，**空单元格的高度会是 0** ——
-   备注为空时那一格根本没有可点的面积，双击只会落在行背景上，`@dblclick` 不触发
-   （用户报的"双击备注写不进内容"就是这个）。撑满行高后整列都是热区。 */
+   `align-self: stretch` 是必须的：行是 `align-items: center`，**空单元格的高度会是 0** —— 备注为空时那一格
+   根本没有可点的面积，`@dblclick` 不触发（用户报的"双击备注写不进内容"就是这个）。 */
 .resource-layout .mod-note-cell {
   align-self: stretch;
   display: flex;
@@ -1084,12 +1045,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   cursor: text;
 }
 
-/* 书写中：**不画任何框**，用户口径："不要显示输入框，就是这个圆角框" ——
-   单元格保持表格文字的原样，只是能直接写；底色 / 描边 / 圆角一律不给。
-
-   但**必须切成 `display: block`**：`display: flex` 时文字落在匿名 flex 项里，
-   空内容连行盒都没有 → **闪烁光标不出现**（用户报的"光标不显示"就是这个）。
-   `align-self: center` 让这一格按一行文字的高度垂直居中，与其它格观感一致。 */
+/* 书写中：**不画任何框**，用户口径："不要显示输入框，就是这个圆角框" —— 单元格外表与其它格一致。
+   但**必须切成 `display: block`**：`display: flex` 时文字落在匿名 flex 项里，空内容连行盒都没有 → **闪烁光标不出现**。 */
 .resource-layout .mod-note-cell.mod-note-editing {
   display: block;
   align-self: center;
@@ -1099,12 +1056,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   outline: none;
 }
 
-/* ⚠️ 这里原来有一条 `.mod-groups .mod-tr.mod-th { position: static; background: transparent;
-   padding-left: 2px }` —— 那是给早期"每个分组各一张小表"的视图写的。现在表格视图的容器
-   也叫 `.mod-groups`（`.item-list.mod-groups.mod-groups-table`），于是它**误命中新表头**：
-   表头左内边距被压成 2px、而数据行是 10px → 整条表头相对内容**左移 8px**（越往右、轨道越窄
-   越明显，用户报的"modid 右边的列开始偏移"就是这个）。该视图早已并入列表，规则已删除；
-   表头的内边距与吸顶样式统一由上面的 `.mod-tr.mod-th` 给。 */
+/* 表头的内边距与吸顶样式统一由上面的 `.mod-tr.mod-th` 给；早期为"每个分组各一张小表"写的
+   `.mod-groups .mod-tr.mod-th` 会误命中新表头（把左内边距压成 2px），已删除 */
 
 .resource-layout .mod-th-cell {
   display: flex;
@@ -1183,7 +1136,6 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
   color: var(--accent);
 }
 
-/* "操作"列已按用户要求去掉，`.mod-th-actions` 的规则一并删除 */
 
 .resource-layout .mod-cell {
   min-width: 0;
@@ -1297,11 +1249,8 @@ html.has-bg .resource-layout .mod-group-head.is-stuck,
 }
 
 /* Shift 整段选择的**锚点行**：把这一行的边框换成**实心强调色**，表示"整段从这一项开始"。
-   多选那圈内描边是半透明的 `--accent-border`，这里用满强度的 `--accent` ——
-   同色系但浓淡差一档，叠在同一行上也认得出是有起点的那一条。
-   列表行自己带边框，直接改边框色，并把内描边一起提亮，免得两层不同浓淡叠着显脏；
-   表格行没有边框（只有行间的分隔线），所以只能靠内描边画。
-   两处都走 outline / border，不改行高与列宽，表格不会错位 */
+   多选那圈内描边是半透明的 `--accent-border`，这里用满强度的 `--accent`，叠在同一行上也认得出。
+   列表行直接改边框色并把内描边一起提亮；表格行没有边框，只能靠内描边画。两处都不改行高与列宽。 */
 .resource-layout .item-row.row-anchor {
   border-color: var(--accent);
   outline-color: var(--accent);

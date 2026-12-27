@@ -280,7 +280,6 @@ pub(super) async fn launcher_pack<P: AsRef<Path>>(
         return Err(ErrorType::TaskCancel);
     }
 
-    // 创建实例设置
     let mut obj = if let Some(index) = primary_index {
         let LauncherVersion {
             obj,

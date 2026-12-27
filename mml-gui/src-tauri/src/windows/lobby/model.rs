@@ -133,8 +133,7 @@ impl LobbyModel {
 
     /// 取消窗口任务、释放账户锁并丢掉会话，可重复调用
     ///
-    /// 联机进行中关窗不走到这里：模型留在窗口模型表里接着跑，见大厅的 `cancel`
-    /// 与窗口模型的释放逻辑。
+    /// 联机进行中关窗不走到这里：模型留在窗口模型表里接着跑，见大厅的 `cancel`与窗口模型的释放逻辑。
     pub fn close(&self) {
         if self.cancel.is_cancelled() {
             return;

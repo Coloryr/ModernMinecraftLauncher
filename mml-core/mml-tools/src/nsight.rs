@@ -18,9 +18,7 @@ pub struct NsightInstall {
 /// Nsight Graphics 的捕获文件目录，`tools/nsight-captures`
 ///
 /// 与 RenderDoc 的捕获目录并列，同样不在工具安装目录里，重装工具不会把它删掉。
-///
 /// # 返回值
-///
 /// 目录路径，不保证存在
 pub fn captures_dir() -> PathBuf {
     crate::tools_dir().join("nsight-captures")
@@ -29,9 +27,7 @@ pub fn captures_dir() -> PathBuf {
 /// 找本机安装的 Nsight Graphics
 ///
 /// 只认 NVIDIA 的默认安装位置；装在别处的用户拿不到这个入口，改用「生成启动指令」手动填。
-///
 /// # 返回值
-///
 /// 找到返回安装信息；没装或当前平台不支持时返回 `None`
 pub fn find() -> Option<NsightInstall> {
     candidate_roots()
@@ -40,11 +36,8 @@ pub fn find() -> Option<NsightInstall> {
 }
 
 /// 在指定目录下找 `Nsight Graphics <版本>` 安装
-///
 /// - `root`: 厂商目录，如 `C:\Program Files\NVIDIA Corporation`
-///
 /// # 返回值
-///
 /// 找到返回安装信息，找不到返回 `None`
 pub fn find_in(root: &Path) -> Option<NsightInstall> {
     let dirs = std::fs::read_dir(root).ok()?.flatten().filter_map(|entry| {
@@ -62,12 +55,9 @@ pub fn find_in(root: &Path) -> Option<NsightInstall> {
 }
 
 /// 在安装目录里按有限深度找命令行工具
-///
 /// - `dir`: 要搜索的目录
 /// - `depth`: 还能往下几层
-///
 /// # 返回值
-///
 /// 找到返回安装信息，找不到返回 `None`
 fn search(dir: &Path, depth: u32) -> Option<NsightInstall> {
     let cli_name = if cfg!(windows) {
@@ -137,15 +127,12 @@ fn candidate_roots() -> Vec<PathBuf> {
 /// 命令行形如：
 /// `--exe <java.exe> --working-dir <游戏目录> --output-dir <捕获目录> --env KEY=VALUE… --args <原 Java 参数…>`。
 /// `--env` 与 `--args` 都是可变长，`--args` 必须放最后，否则会把后面的选项一起当成游戏参数。
-///
 /// - `java`: 原 Java 可执行文件
 /// - `args`: 原 Java 启动参数
 /// - `game_dir`: 游戏根目录，作为子进程工作目录
 /// - `captures`: 捕获文件目录，必须已存在
 /// - `env`: 要注入的环境变量
-///
 /// # 返回值
-///
 /// `ngfx-capture` 的完整参数列表
 pub fn capture_args(
     java: &Path,

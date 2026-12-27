@@ -1,7 +1,7 @@
 // 竖排列表的重排拖拽：拖分组头调整分组的上下顺序
 //
-// 手势骨架（按下 → 超阈值 → 按指针位置算落点 → 松手提交）在 [`useDragGesture`]，
-// 本文件里的 [`useReorderDrag`] 只做"插到第几项之前"这一层判定。
+// 手势骨架（按下 → 超阈值 → 按指针位置算落点 → 松手提交）在 [`useDragGesture`]；这里只做"插到第几项之前"的判定。
+// 用指针事件模拟，不用 HTML5 draggable：WebView2 里会出现"禁止"光标且投放不可靠。
 // 用指针事件模拟，不用 HTML5 draggable：WebView2 里会出现"禁止"光标且投放不可靠。
 import { onMounted, onUnmounted, ref } from "vue";
 
@@ -10,9 +10,7 @@ import { useDragGhost } from "../../../composables/useDragGhost";
 /**
  * 开始拖拽的位移阈值，单位像素
  *
- * 8 而不是 5：分组头是**整条都能拖**的大目标，点击时手抖几像素很常见 ——
- * 阈值太小会让"想点却变成拖"（用户报的问题）。8px 仍在"明显移动"的范围内，
- * 想拖的人不会觉得迟钝。
+ * 8 而不是 5：分组头整条都能拖、点击容易手抖，阈值太小会让"想点却变成拖"（用户报的问题）。
  */
 const DRAG_THRESHOLD = 8;
 
@@ -53,9 +51,8 @@ export function useDragGesture<T>(deps: {
   /**
    * 这一轮是否真的拖过，即超过阈值
    *
-   * 不能靠 `dragKey` 判断：它会在 `reset()` 里清掉，而"抑制紧随的 click"要保留到
-   * click 派发那一刻。也不能只看落点：重排的 hitTest 永远有落点，那样按下-松手
-   * 没动过的点击也会被吞掉，分组头就点不动了。
+   * 不能靠 `dragKey` 判断：`reset()` 会清掉它，而"抑制紧随的 click"要保留到 click 派发那一刻；
+   * 也不能只看落点：重排的 hitTest 永远有落点，那样没动过的点击也会被吞掉。
    */
   let dragged = false;
   /** 拖拽结束后抑制紧随的 click，否则松手会顺手触发这一项的点击 */

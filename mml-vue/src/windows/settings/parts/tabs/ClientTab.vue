@@ -162,8 +162,12 @@ async function clearLock() {
   }
 }
 
+/** 是否处于 .minecraft 兼容模式：兼容模式不导出服务器包（实例与版本目录一一对应，包结构不适用） */
+const compatMode = computed(() => props.settings.experimental.value.minecraftFolderCompat);
+
 /** 打开服务器包导出窗口：带上主页面当前选中的实例，没选就让窗口里自己挑 */
 function openServerPack() {
+  if (compatMode.value) return;
   openWindow("server_pack", selectedInstance.value ? { uuid: selectedInstance.value } : undefined);
 }
 
@@ -421,7 +425,8 @@ watch(lockServerError, async (msg) => {
   <!-- 服务器包：把实例与启动器配置打成可分发的一包，玩家导入后重载并进入该实例 -->
   <SettingsGroup id="serverPack" title-key="winSettings.secServerPack" :flash="flashGroup === 'serverPack'">
     <p class="field-desc">{{ t("winSettings.serverPackDesc") }}</p>
-    <BaseButton size="sm" variant="accent" @click="openServerPack">
+    <p v-if="compatMode" class="field-hint">{{ t("winSettings.serverPackCompatOff") }}</p>
+    <BaseButton size="sm" variant="accent" :disabled="compatMode" @click="openServerPack">
       {{ t("winSettings.serverPackExport") }}
     </BaseButton>
   </SettingsGroup>

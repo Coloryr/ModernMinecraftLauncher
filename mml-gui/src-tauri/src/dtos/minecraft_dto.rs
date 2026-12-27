@@ -51,3 +51,15 @@ pub struct MinecraftImportDto {
     /// 没搬成功的条目，相对路径
     pub failed: Vec<String>,
 }
+
+/// 兼容模式迁移回正常模式的结果
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompatMigrateDto {
+    /// 已经迁回正常模式的实例数
+    pub moved: u32,
+    /// 搬进实例目录的文件数
+    pub files: u32,
+    /// 没搬成功的条目，形如 `实例名/相对路径`
+    pub failed: Vec<String>,
+}

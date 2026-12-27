@@ -1,10 +1,7 @@
 //! 资源管理窗口的视图偏好：左侧分类顺序、上次打开的类别、模组的展示方式
 //!
-//! 存在实例的 `gui_setting.json` 的 `Gui` 段，见 crate::gui_setting::GameViewSettingObj，
-//! 与窗口 / 实例一起走，不进全局配置。
-//!
-//! **不做成前端本地存储**：换个实例就该换一套，而本地存储是"每台机器一份"，
-//! 两处口径不同会出现"切了实例顺序却没变"。
+//! 存在实例 `gui_setting.json` 的 `Gui` 段，见 crate::gui_setting::GameViewSettingObj。
+//! **不做成前端本地存储**：换个实例就该换一套，本地存储是「每台机器一份」。
 
 use std::collections::HashMap;
 
@@ -18,9 +15,7 @@ use super::parse_instance;
 ///
 /// # 返回值
 ///
-/// 视图偏好：分类顺序 / 上次打开的类别 / 模组展示方式 / 模组列宽。返回的是**原样存下来
-/// 的值**，可能是空数组或空串，排序与默认值由前端补 —— 后端不认识有哪几个分类，
-/// 硬编码一份的话新增分类就得改两处
+/// 视图偏好：分类顺序 / 上次打开的类别 / 模组展示方式 / 模组列宽。返回的是**原样存下来的值**，可能是空数组或空串，排序与默认值由前端补——后端不认识有哪几个分类。
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
 pub fn resource_view_get(uuid: String) -> Result<ResourceViewDto, String> {

@@ -14,12 +14,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use super::fs_error;
 
 /// 复制文件
-///
 /// - `input`: 源文件路径
 /// - `output`: 输出文件路径
-///
 /// # 返回值
-///
 /// 复制成功返回 `Ok(())`，失败返回相应错误
 pub fn copy_file<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     fs::copy(&input, output).map_err(|err| fs_error(input.as_ref(), err))?;
@@ -27,12 +24,9 @@ pub fn copy_file<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
 }
 
 /// 创建文件硬链接
-///
 /// - `input`: 源文件路径
 /// - `output`: 新链接路径
-///
 /// # 返回值
-///
 /// 创建成功返回 `Ok(())`，失败返回相应错误
 pub fn hard_link<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     fs::hard_link(input.as_ref(), output.as_ref()).map_err(|err| fs_error(input.as_ref(), err))?;
@@ -40,12 +34,9 @@ pub fn hard_link<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
 }
 
 /// 异步复制文件
-///
 /// - `input`: 源文件路径
 /// - `output`: 输出文件路径
-///
 /// # 返回值
-///
 /// 复制成功返回 `Ok(())`，失败返回相应错误
 pub async fn copy_file_async<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     tfs::copy(&input, output)
@@ -55,12 +46,9 @@ pub async fn copy_file_async<P: AsRef<Path>>(input: P, output: P) -> CoreResult<
 }
 
 /// 搬运文件
-///
 /// - `input`: 源文件路径
 /// - `output`: 输出文件路径
-///
 /// # 返回值
-///
 /// 移动成功返回 `Ok(())`；跨设备时自动回退为复制后删除，失败返回相应错误
 pub fn move_file<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     if let Some(parent) = output.as_ref().parent() {
@@ -86,12 +74,9 @@ pub fn move_file<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
 }
 
 /// 异步搬运文件
-///
 /// - `input`: 源文件路径
 /// - `output`: 输出文件路径
-///
 /// # 返回值
-///
 /// 移动成功返回 `Ok(())`；跨设备时自动回退为复制后删除，失败返回相应错误
 pub async fn move_file_async<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     if let Some(parent) = output.as_ref().parent() {
@@ -117,12 +102,9 @@ pub async fn move_file_async<P: AsRef<Path>>(input: P, output: P) -> CoreResult<
 }
 
 /// 复制文件夹
-///
 /// - `input`: 源目录
 /// - `output`: 输出目录
-///
 /// # 返回值
-///
 /// 复制成功返回 `Ok(())`，失败返回相应错误
 pub fn copy_dir<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
     create_dir_all(&output)?;
@@ -147,12 +129,9 @@ pub fn copy_dir<P: AsRef<Path>>(input: P, output: P) -> CoreResult<()> {
 }
 
 /// 异步复制文件夹
-///
 /// - `from`: 源目录
 /// - `to`: 输出目录
-///
 /// # 返回值
-///
 /// 复制成功返回 `Ok(())`，失败返回相应错误
 pub async fn copy_dir_async<P: AsRef<Path>>(from: P, to: P) -> CoreResult<()> {
     create_dir_all(&to)?;
@@ -187,11 +166,8 @@ pub async fn copy_dir_async<P: AsRef<Path>>(from: P, to: P) -> CoreResult<()> {
 }
 
 /// 读文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回只读文件句柄，打开失败返回相应错误
 pub fn open_read<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
     match fs::File::open(&file) {
@@ -201,11 +177,8 @@ pub fn open_read<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
 }
 
 /// 以读写方式打开已存在的文件，不创建、不截断
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回读写文件句柄，打开失败返回相应错误
 pub fn open_read_write<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
     match fs::OpenOptions::new().read(true).write(true).open(&file) {
@@ -215,11 +188,8 @@ pub fn open_read_write<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
 }
 
 /// 异步打开只读文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回异步只读文件句柄，打开失败返回相应错误
 pub async fn open_read_async<P: AsRef<Path>>(file: P) -> CoreResult<tfs::File> {
     match tfs::File::open(&file).await {
@@ -229,11 +199,8 @@ pub async fn open_read_async<P: AsRef<Path>>(file: P) -> CoreResult<tfs::File> {
 }
 
 /// 写文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回写入文件句柄，父目录自动创建、写前截断；打开失败返回相应错误
 pub fn open_write<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
     if let Some(parent) = file.as_ref().parent() {
@@ -254,11 +221,8 @@ pub fn open_write<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
 }
 
 /// 异步写文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回写入文件句柄，父目录自动创建、写前截断；打开失败返回相应错误
 pub async fn open_write_async<P: AsRef<Path>>(file: P) -> CoreResult<tfs::File> {
     if let Some(parent) = file.as_ref().parent() {
@@ -277,11 +241,8 @@ pub async fn open_write_async<P: AsRef<Path>>(file: P) -> CoreResult<tfs::File> 
 }
 
 /// 创建所有目录
-///
 /// - `path`: 目录
-///
 /// # 返回值
-///
 /// 创建成功或目录已存在均返回 `Ok(())`，失败返回相应错误
 pub fn create_dir_all<P: AsRef<Path>>(path: P) -> CoreResult<()> {
     match fs::create_dir_all(&path) {
@@ -291,11 +252,8 @@ pub fn create_dir_all<P: AsRef<Path>>(path: P) -> CoreResult<()> {
 }
 
 /// 继续写文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回追加写文件句柄，父目录与文件不存在时自动创建；打开失败返回相应错误
 pub fn open_append<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
     if let Some(parent) = file.as_ref().parent() {
@@ -309,12 +267,9 @@ pub fn open_append<P: AsRef<Path>>(file: P) -> CoreResult<fs::File> {
 }
 
 /// 写文本
-///
 /// - `file`: 文件路径
 /// - `text`: 文本内容
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub fn write_text<P: AsRef<Path>>(file: P, text: &str) -> CoreResult<()> {
     let mut stream = open_write(&file)?;
@@ -326,12 +281,9 @@ pub fn write_text<P: AsRef<Path>>(file: P, text: &str) -> CoreResult<()> {
 }
 
 /// 异步写文本
-///
 /// - `file`: 文件路径
 /// - `text`: 文本内容
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub async fn write_text_async<P: AsRef<Path>>(file: P, text: String) -> CoreResult<()> {
     let mut stream = open_write_async(&file).await?;
@@ -351,11 +303,8 @@ pub async fn write_text_async<P: AsRef<Path>>(file: P, text: String) -> CoreResu
 }
 
 /// 读文本
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回文件文本内容，读取失败返回相应错误
 pub fn read_text<P: AsRef<Path>>(file: P) -> CoreResult<String> {
     let mut stream = open_read(&file)?;
@@ -367,11 +316,8 @@ pub fn read_text<P: AsRef<Path>>(file: P) -> CoreResult<String> {
 }
 
 /// 异步读文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回文件文本内容，读取失败返回相应错误
 pub async fn read_text_async<P: AsRef<Path>>(file: P) -> CoreResult<String> {
     let mut stream = open_read_async(&file).await?;
@@ -384,11 +330,8 @@ pub async fn read_text_async<P: AsRef<Path>>(file: P) -> CoreResult<String> {
 }
 
 /// 读取字节数据
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回文件字节内容，读取失败返回相应错误
 pub fn read_byte<P: AsRef<Path>>(file: P) -> CoreResult<Vec<u8>> {
     let mut stream = open_read(&file)?;
@@ -400,11 +343,8 @@ pub fn read_byte<P: AsRef<Path>>(file: P) -> CoreResult<Vec<u8>> {
 }
 
 /// 异步读取字节数据
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 返回文件字节内容，读取失败返回相应错误
 pub async fn read_byte_async<P: AsRef<Path>>(file: P) -> CoreResult<Vec<u8>> {
     let mut stream = open_read(&file)?;
@@ -416,11 +356,8 @@ pub async fn read_byte_async<P: AsRef<Path>>(file: P) -> CoreResult<Vec<u8>> {
 }
 
 /// 删除文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 目标是文件时删除并返回 `Ok(())`，目录不做任何事；删除失败返回相应错误
 pub fn delete<P: AsRef<Path>>(file: P) -> CoreResult<()> {
     if file.as_ref().is_file() {
@@ -430,11 +367,8 @@ pub fn delete<P: AsRef<Path>>(file: P) -> CoreResult<()> {
 }
 
 /// 异步删除文件
-///
 /// - `file`: 文件路径
-///
 /// # 返回值
-///
 /// 目标是文件时删除并返回 `Ok(())`，目录不做任何事；删除失败返回相应错误
 pub async fn delete_async<P: AsRef<Path>>(file: P) -> CoreResult<()> {
     if file.as_ref().is_file() {
@@ -446,12 +380,9 @@ pub async fn delete_async<P: AsRef<Path>>(file: P) -> CoreResult<()> {
 }
 
 /// 写文件
-///
 /// - `file`: 文件路径
 /// - `data`: 数据
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub fn write_bytes<P: AsRef<Path>>(file: P, data: &[u8]) -> CoreResult<()> {
     let mut stream = open_write(&file)?;
@@ -461,12 +392,9 @@ pub fn write_bytes<P: AsRef<Path>>(file: P, data: &[u8]) -> CoreResult<()> {
 }
 
 /// 异步写文件
-///
 /// - `file`: 文件路径
 /// - `data`: 数据
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub async fn write_bytes_async<P: AsRef<Path>>(file: P, data: &[u8]) -> CoreResult<()> {
     let mut stream = open_write_async(&file).await?;
@@ -482,12 +410,9 @@ pub async fn write_bytes_async<P: AsRef<Path>>(file: P, data: &[u8]) -> CoreResu
 }
 
 /// 写文件
-///
 /// - `file`: 文件路径
 /// - `reader`: 数据流
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub fn write_stream<P: AsRef<Path>, R: Read>(file: P, mut reader: R) -> CoreResult<()> {
     let mut stream = open_write(&file)?;
@@ -496,12 +421,9 @@ pub fn write_stream<P: AsRef<Path>, R: Read>(file: P, mut reader: R) -> CoreResu
 }
 
 /// 写文件
-///
 /// - `path`: 文件路径
 /// - `reader`: 数据流
-///
 /// # 返回值
-///
 /// 写入成功返回 `Ok(())`，失败返回相应错误
 pub async fn write_stream_async<P: AsRef<Path>, R: AsyncRead + Unpin>(
     path: P,

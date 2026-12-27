@@ -37,8 +37,7 @@ function updateForm<K extends keyof ServerFormDraft>(key: K, value: ServerFormDr
     <!-- 名称 / 地址两行：标签列只按这两行的宽度算，不让编辑时多出的开关行把输入框推远 -->
     <div class="form-grid grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5">
       <label class="field-label" for="resource-server-name">{{ t("resource.serverName") }}</label>
-      <!-- 输入框直接用全局 .field-input：原先这一份把控件外观（底 / 边 / 圆角 / 内边距 / 字号）
-           在模板里重抄了一遍，缺悬停与禁用态，和同窗口其它输入框长得不一样 -->
+      <!-- 输入框直接用全局 .field-input：控件外观只有 styles/controls.css 一处来源 -->
       <input id="resource-server-name" :value="form.name" class="field-input" type="text"
         @input="updateForm('name', ($event.target as HTMLInputElement).value)" />
       <label class="field-label" for="resource-server-ip">{{ t("resource.serverIp") }}</label>

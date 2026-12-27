@@ -17,11 +17,8 @@ use crate::archives::{
 
 impl BaseArchive {
     /// 打开压缩包文件，根据文件扩展名自动检测类型
-    ///
     /// - `path`: 压缩包文件路径
-    ///
     /// # 返回值
-    ///
     /// 返回已打开并读完条目列表的处理器；文件无法打开、格式不支持或压缩包损坏时返回错误
     pub fn open<P: AsRef<Path>>(path: P) -> CoreResult<Self> {
         let path = path.as_ref().to_path_buf();
@@ -49,11 +46,8 @@ impl BaseArchive {
     ///
     /// 与 [`open`](Self::open) 等价但句柄不带写权限：并发打开同一文件时不受
     /// 写模式打开的杀软扫描影响，适合多线程各自持有一份句柄的场景
-    ///
     /// - `path`: 压缩包文件路径
-    ///
     /// # 返回值
-    ///
     /// 返回已打开并读完条目列表的处理器；文件无法打开、格式不支持或压缩包损坏时返回错误
     pub fn open_readonly<P: AsRef<Path>>(path: P) -> CoreResult<Self> {
         let path = path.as_ref().to_path_buf();
@@ -69,12 +63,9 @@ impl BaseArchive {
     /// 以只读方式按指定格式打开压缩包，不按扩展名判断
     ///
     /// 给文件名不带压缩包扩展名的整包用，如自定义主页面存成 `home`。
-    ///
     /// - `path`: 压缩包文件路径
     /// - `archive_type`: 压缩包格式，由调用方保证与文件内容一致
-    ///
     /// # 返回值
-    ///
     /// 同 [`open_readonly`](Self::open_readonly)
     pub fn open_readonly_as<P: AsRef<Path>>(
         path: P,
@@ -97,16 +88,13 @@ impl BaseArchive {
     ///
     /// 创建成功后可通过 [`add_files`](Self::add_files) /
     /// [`add_data`](Self::add_data) 继续添加内容
-    ///
     /// - `archive_type`: 压缩包格式
     /// - `output_file`: 压缩包输出路径
     /// - `source_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 返回新压缩包已打开的状态；写入失败时返回相应错误
     pub fn compress<P: AsRef<Path>>(
         archive_type: ArchiveType,
@@ -131,12 +119,9 @@ impl BaseArchive {
     ///
     /// 创建后通过 [`add_files`](Self::add_files) /
     /// [`add_data`](Self::add_data) 填充内容
-    ///
     /// - `archive_type`: 压缩包格式
     /// - `output_file`: 压缩包输出路径
-    ///
     /// # 返回值
-    ///
     /// 返回空压缩包已打开的状态；创建或打开失败时返回相应错误
     pub fn create_empty<P: AsRef<Path>>(
         archive_type: ArchiveType,
@@ -163,12 +148,9 @@ impl BaseArchive {
     ///
     /// 导出先把内容写进「xxx.part」这类临时文件，写的时候还没有正式名字，
     /// 按扩展名判断格式会把临时文件当成不支持的格式。
-    ///
     /// - `path`: 压缩包文件路径
     /// - `archive_type`: 压缩包格式，由调用方保证与文件内容一致
-    ///
     /// # 返回值
-    ///
     /// 同 [`open`](Self::open)
     fn open_read_write_as(path: &Path, archive_type: ArchiveType) -> CoreResult<Self> {
         let path = path.to_path_buf();
@@ -185,14 +167,11 @@ impl BaseArchive {
     }
 
     /// 解压压缩包到指定目录，无需构造 [`BaseArchive`] 实例
-    ///
     /// - `archive_type`: 压缩包格式
     /// - `archive_file`: 压缩包文件路径
     /// - `output_dir`: 解压输出目录
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 解压失败时返回相应错误，成功返回 `Ok(())`
     pub fn decompress<P: AsRef<Path>>(
         archive_type: ArchiveType,
@@ -216,16 +195,13 @@ impl BaseArchive {
     }
 
     /// 仅执行压缩并写入磁盘，不打开结果文件
-    ///
     /// - `archive_type`: 压缩包格式
     /// - `output_file`: 压缩包输出路径
     /// - `source_dir`: 需要打包的源目录
     /// - `root_path`: 相对根路径，设置后文件在包内的路径相对于此
     /// - `filter`: 可选的排除子串列表，匹配的文件将被跳过
     /// - `gui`: 可选的进度回调
-    ///
     /// # 返回值
-    ///
     /// 写入失败时返回相应错误
     pub(super) fn compress_inner(
         archive_type: ArchiveType,
@@ -265,13 +241,10 @@ impl BaseArchive {
     }
 
     /// 根据压缩包类型创建对应的读取句柄
-    ///
     /// - `archive_type`: 压缩包格式
     /// - `path`: 压缩包磁盘路径
     /// - `file`: 已打开的压缩包文件句柄
-    ///
     /// # 返回值
-    ///
     /// 返回对应格式的读取句柄；句柄构造失败时返回相应错误
     pub(super) fn make_handle(
         archive_type: ArchiveType,
@@ -288,11 +261,8 @@ impl BaseArchive {
     }
 
     /// 在磁盘上创建一个只含中央目录、零条目的空 zip 文件
-    ///
     /// - `path`: 输出文件路径
-    ///
     /// # 返回值
-    ///
     /// 创建失败时返回相应错误
     fn create_empty_zip(path: &Path) -> CoreResult<()> {
         use zip::ZipWriter;
@@ -306,11 +276,8 @@ impl BaseArchive {
     }
 
     /// 在磁盘上创建一个空的 tar 文件，内容为两个零块 EOF 标记
-    ///
     /// - `path`: 输出文件路径
-    ///
     /// # 返回值
-    ///
     /// 创建失败时返回相应错误
     fn create_empty_tar(path: &Path) -> CoreResult<()> {
         use tar::Builder;

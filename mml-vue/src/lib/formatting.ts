@@ -46,8 +46,7 @@ const CODE_COLORS: Record<string, string> = {
   f: "#FFFFFF",
 };
 
-/**
- * 把带 `§` 格式码的文本切成渲染片段
+/** 把带 `§` 格式码的文本切成渲染片段
  *
  * 认得出的码按下面这套规则处理：
  *
@@ -60,9 +59,7 @@ const CODE_COLORS: Record<string, string> = {
  *
  * - `text`: 原始文本，`§` 格式码按字面出现在里面
  *
- * # 返回值
- *
- * 按样式切好的片段，按原文顺序排列
+ * # 返回值 按样式切好的片段，按原文顺序排列
  */
 export function parseFormatting(text: string): FormattedSegment[] {
   const out: FormattedSegment[] = [];
@@ -145,14 +142,11 @@ export function parseFormatting(text: string): FormattedSegment[] {
   return out;
 }
 
-/**
- * 片段 → 内联样式，含颜色与加粗 / 斜体 / 下划线 / 删除线
+/** 片段 → 内联样式，含颜色与加粗 / 斜体 / 下划线 / 删除线
  *
  * - `seg`: 待转换的片段
  *
- * # 返回值
- *
- * Vue 可直接绑定的样式对象
+ * # 返回值 Vue 可直接绑定的样式对象
  */
 export function segmentStyle(seg: FormattedSegment): Record<string, string> {
   const deco = [seg.underlined ? "underline" : "", seg.strikethrough ? "line-through" : ""]
@@ -168,17 +162,14 @@ export function segmentStyle(seg: FormattedSegment): Record<string, string> {
   return style;
 }
 
-/**
- * 去掉格式码、只留纯文本
+/** 去掉格式码、只留纯文本
  *
  * 给不适合上色的地方用：`title` 悬浮提示、确认弹窗里的名字、搜索匹配等，
  * 那些地方 `§a` 只会显示成一串乱码。认不出的码按 `parseFormatting` 的口径原样保留。
  *
  * - `text`: 带格式码的原始文本
  *
- * # 返回值
- *
- * 去掉认得出的格式码后的纯文本
+ * # 返回值 去掉认得出的格式码后的纯文本
  */
 export function stripFormatting(text: string): string {
   return parseFormatting(text)

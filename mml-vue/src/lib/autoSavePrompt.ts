@@ -24,14 +24,11 @@ export type AutoSaveAnswer = {
 /** 等待回答的 promise 回调 */
 let pending: ((answer: AutoSaveAnswer) => void) | null = null;
 
-/**
- * 打开自动进入确认弹窗并等待用户选择
+/** 打开自动进入确认弹窗并等待用户选择
  *
  * - `target`: 要进入的存档，目录名与显示名
  *
- * # 返回值
- *
- * 用户是否进入、是否继续提醒、是否清掉该实例的配置
+ * # 返回值 用户是否进入、是否继续提醒、是否清掉该实例的配置
  */
 export function askAutoSave(target: AutoSaveTargetDto): Promise<AutoSaveAnswer> {
   // 上一问还没回答就来了新的一问：先按“不进入、继续提醒”放掉旧的，
@@ -46,8 +43,7 @@ export function askAutoSave(target: AutoSaveTargetDto): Promise<AutoSaveAnswer> 
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `answer`: 用户的选择
  */

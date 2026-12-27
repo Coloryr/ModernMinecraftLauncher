@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // 数据包子页：先选存档（下拉），再列该存档里的数据包，可启用 / 禁用 / 删除
 //
-// 多选与右键菜单与其它分类同一套（见 useRowSelect / RowMenu）：勾选框加选、
-// Shift + 点整段选中，右键出菜单，**行尾不排按钮**。换存档时清空选中项 ——
-// 选中的是"这个存档里的数据包"，换了存档原选中项已经不在这份列表里了。
+// 多选与右键菜单与其它分类同一套（见 useRowSelect / RowMenu），**行尾不排按钮**。
+// 换存档时清空选中项 —— 选中的是"这个存档里的数据包"，换了存档原选中项已经不在这份列表里了。
 import { computed, ref, watch } from "vue";
 import { t } from "../../../lib/i18n";
 import { stripFormatting } from "../../../lib/formatting";
@@ -188,8 +187,7 @@ function onMenuPick(id: string) {
 /**
  * 启用状态的显示名：**只有两态**
  *
- * `null`（level.dat 的两个列表里都没有）按**开着**算：存档下次载入时 MC 会把它当启用，
- * 界面上因此不出现"未登记"这一态，只分已启用 / 未启用
+ * `null`（level.dat 的两个列表里都没有）按**开着**算：存档下次载入时 MC 会把它当启用。
  */
 function state(item: DataPackItemDto): string {
   return item.enable === false ? t("resource.dpOff") : t("resource.dpOn");

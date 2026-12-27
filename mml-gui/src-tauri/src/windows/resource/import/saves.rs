@@ -20,9 +20,7 @@ use super::common::{MODE_CHECK, MODE_RENAME, MODE_SKIP, save_dir_name, unique_na
 ///
 /// 本次结果：`imported` / `skipped` / `conflicts` 三个名单
 ///
-/// 目录名由压缩包内结构决定，`import_save` 不接受指定名字，所以"重命名"在这里的含义是
-/// **把已存在的那个存档目录先挪成 ` (1)`**，再把新存档解压到原名 —— 结果是
-/// "老的没丢、新的用原名"，与复制型的重命名是同一个意图。
+/// 目录名由压缩包内结构决定，`import_save` 不接受指定名字，所以「重命名」在这里是**把已存在的存档目录先挪成 ` (1)`** 再把新存档解压到原名：老的没丢、新的用原名。
 pub(super) fn import_saves(
     game: &InstanceSettingObj,
     files: &[PathBuf],

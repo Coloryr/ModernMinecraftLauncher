@@ -1,20 +1,7 @@
 //! CurseForge API
 //!
-//! 提供与 CurseForge REST API 交互的功能，支持搜索和下载：
-//!
-//! # 支持的内容类型
-//!
-//! | 常量 | 值 | 用途 |
-//! |------|---|------|
-//! | `CLASS_MOD` | 6 | 模组 |
-//! | `CLASS_MODPACK` | 4471 | 整合包 |
-//! | `CLASS_SAVES` | 17 | 存档 |
-//! | `CLASS_RESOURCEPACKS` | 12 | 资源包 |
-//! | `CLASS_SHADERPACKS` | 6552 | 光影包 |
-//!
-//! # API Key
-//!
-//! CurseForge API 需要 API Key，通过 [`set_key()`] 在初始化时设置。
+//! 搜索与下载。内容类型：`CLASS_MOD` 6、`CLASS_MODPACK` 4471、`CLASS_SAVES` 17、
+//! `CLASS_RESOURCEPACKS` 12、`CLASS_SHADERPACKS` 6552。API 需 Key，初始化时经 [`set_key()`] 设置。
 
 use std::sync::OnceLock;
 
@@ -82,9 +69,7 @@ pub enum CurseForgeSortType {
 
 impl CurseForgeSortType {
     /// 获取排序方式对应编号
-    ///
     /// # 返回值
-    ///
     /// 返回 API 的 `sortField` 取值
     fn to_id(&self) -> u32 {
         match self {
@@ -97,9 +82,7 @@ impl CurseForgeSortType {
     }
 
     /// 根据排序方式获取排序方向编号
-    ///
     /// # 返回值
-    ///
     /// 返回 API 的 `sortOrder` 取值：1 为降序，0 为字母序
     fn to_order_index(&self) -> u32 {
         match self {
@@ -112,9 +95,7 @@ impl CurseForgeSortType {
     }
 
     /// 获取排序方式名称
-    ///
     /// # 返回值
-    ///
     /// 返回排序方式名称
     pub fn to_string(&self) -> String {
         String::from(match self {
@@ -127,11 +108,8 @@ impl CurseForgeSortType {
     }
 
     /// 按名称解析排序方式
-    ///
     /// - `id`: 排序方式名称
-    ///
     /// # 返回值
-    ///
     /// 返回对应的排序方式；未知名称返回 `None`
     pub fn from_string(id: &str) -> Option<CurseForgeSortType> {
         match id {
@@ -174,16 +152,13 @@ pub struct CurseFogreArg {
 }
 
 /// 设置 API Key，只在首次调用时生效
-///
 /// - `key`: CurseForge API Key
 pub fn set_key(key: &str) {
     API_KEY.get_or_init(|| key.to_string());
 }
 
 /// 获取 API Key
-///
 /// # 返回值
-///
 /// 返回已设置的 Key；没设置过返回 `KeyIsNull`
 pub fn get_key() -> CoreResult<String> {
     match API_KEY.get() {
@@ -193,11 +168,8 @@ pub fn get_key() -> CoreResult<String> {
 }
 
 /// 发送请求，带上 API Key 并解析响应
-///
 /// - `req`: 请求内容，方法、URL、请求体都已装好
-///
 /// # 返回值
-///
 /// 返回响应体反序列化后的 `T`
 async fn send<T: DeserializeOwned>(mut req: reqwest::Request) -> CoreResult<T> {
     req.headers_mut()
@@ -208,7 +180,6 @@ async fn send<T: DeserializeOwned>(mut req: reqwest::Request) -> CoreResult<T> {
 }
 
 /// 发送项目搜索请求，各类列表的公共实现
-///
 /// - `classid`: 分类 ID，取值见 `CLASS_*` 常量
 /// - `version`: 游戏版本，空串表示不限
 /// - `page`: 页码，从 0 起
@@ -218,9 +189,7 @@ async fn send<T: DeserializeOwned>(mut req: reqwest::Request) -> CoreResult<T> {
 /// - `sort_order`: 排序方向编号
 /// - `category`: 分类 ID，空串表示不限
 /// - `mod_loader_type`: 加载器类型，0 表示不限
-///
 /// # 返回值
-///
 /// 返回分页的项目列表
 async fn get_list(
     classid: u32,
@@ -250,11 +219,8 @@ async fn get_list(
 }
 
 /// 获取整合包列表
-///
 /// - `arg`: 搜索参数，`loader` 字段在这里不生效
-///
 /// # 返回值
-///
 /// 返回整合包分页列表
 pub async fn get_modpack_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -272,11 +238,8 @@ pub async fn get_modpack_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPa
 }
 
 /// 获取模组列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回模组分页列表
 pub async fn get_mod_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -294,11 +257,8 @@ pub async fn get_mod_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageOb
 }
 
 /// 获取存档列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回存档分页列表
 pub async fn get_save_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -316,11 +276,8 @@ pub async fn get_save_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageO
 }
 
 /// 获取资源包列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回资源包分页列表
 pub async fn get_resourcepack_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -340,11 +297,8 @@ pub async fn get_resourcepack_list(arg: CurseFogreArg) -> CoreResult<CurseForgeL
 /// 获取数据包列表
 ///
 /// CurseForge 没有独立的数据包分类，这里走资源包分类加 datapack 分类 ID。
-///
 /// - `arg`: 搜索参数，`category` 字段在这里被固定的 datapack 分类覆盖
-///
 /// # 返回值
-///
 /// 返回数据包分页列表
 pub async fn get_datapacks_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -362,11 +316,8 @@ pub async fn get_datapacks_list(arg: CurseFogreArg) -> CoreResult<CurseForgeList
 }
 
 /// 获取光影包列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回光影包分页列表
 pub async fn get_shaders_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPageObj> {
     get_list(
@@ -384,12 +335,9 @@ pub async fn get_shaders_list(arg: CurseFogreArg) -> CoreResult<CurseForgeListPa
 }
 
 /// 获取模组信息
-///
 /// - `pid`: 项目编号
 /// - `fid`: 文件编号
-///
 /// # 返回值
-///
 /// 返回该文件的详细信息
 pub async fn get_mod(pid: &str, fid: &str) -> CoreResult<CurseForgeFileObj> {
     let url = format!("{}mods/{pid}/files/{fid}", urls::CURSEFORGE);
@@ -409,12 +357,9 @@ struct CurseForgeGetFilesObj {
 }
 
 /// 把序列化后的 JSON 写进请求体
-///
 /// - `req`: 目标请求
 /// - `json`: 请求体对象
-///
 /// # 返回值
-///
 /// 成功返回 `Ok(())`；序列化失败返回 `SerializerError`
 pub fn json<T: Serialize>(req: &mut reqwest::Request, json: &T) -> CoreResult<()> {
     match serde_json::to_vec(json) {
@@ -431,11 +376,8 @@ pub fn json<T: Serialize>(req: &mut reqwest::Request, json: &T) -> CoreResult<()
 }
 
 /// 获取文件列表
-///
 /// - `ids`: 文件 ID 列表
-///
 /// # 返回值
-///
 /// 返回各文件的详细信息
 pub async fn get_files(ids: Vec<u64>) -> CoreResult<Vec<CurseForgeFileDataObj>> {
     let obj = CurseForgeGetFilesObj { file_ids: ids };
@@ -454,9 +396,7 @@ pub async fn get_files(ids: Vec<u64>) -> CoreResult<Vec<CurseForgeFileDataObj>> 
 }
 
 /// 获取分类信息
-///
 /// # 返回值
-///
 /// 返回 Minecraft 下所有分类
 pub async fn get_categories() -> CoreResult<CurseForgeCategoriesObj> {
     let url = format!("{}categories?gameId={}", urls::CURSEFORGE, GAME_ID);
@@ -467,9 +407,7 @@ pub async fn get_categories() -> CoreResult<CurseForgeCategoriesObj> {
 }
 
 /// 获取游戏版本列表
-///
 /// # 返回值
-///
 /// 返回 Minecraft 的游戏版本分组列表
 pub async fn get_version() -> CoreResult<CurseForgeVersionObj> {
     let url = format!("{}games/{}/versions", urls::CURSEFORGE, GAME_ID);
@@ -480,9 +418,7 @@ pub async fn get_version() -> CoreResult<CurseForgeVersionObj> {
 }
 
 /// 获取版本类型列表
-///
 /// # 返回值
-///
 /// 返回 Minecraft 的版本类型列表，如 release / beta
 pub async fn get_version_type() -> CoreResult<CurseForgeVersionTypeObj> {
     let url = format!("{}games/{}/version-types", urls::CURSEFORGE, GAME_ID);
@@ -493,11 +429,8 @@ pub async fn get_version_type() -> CoreResult<CurseForgeVersionTypeObj> {
 }
 
 /// 获取模组项目信息
-///
 /// - `id`: 项目编号
-///
 /// # 返回值
-///
 /// 返回项目详情
 pub async fn get_mod_info(id: &str) -> CoreResult<CurseForgeListObj> {
     let url = format!("{}mods/{id}", urls::CURSEFORGE);
@@ -520,11 +453,8 @@ struct CurseForgeModsInfoObj {
 }
 
 /// 批量获取项目信息
-///
 /// - `ids`: 项目 ID 列表
-///
 /// # 返回值
-///
 /// 返回各项目的详情分页结果
 pub async fn get_mods_info(ids: Vec<u64>) -> CoreResult<CurseForgeListPageObj> {
     let obj = CurseForgeModsInfoObj {
@@ -542,11 +472,8 @@ pub async fn get_mods_info(ids: Vec<u64>) -> CoreResult<CurseForgeListPageObj> {
 }
 
 /// 获取指定项目的文件列表
-///
 /// - `arg`: 查询参数，用其中的 `id` / `page` / `page_size` / `version` / `loader`
-///
 /// # 返回值
-///
 /// 返回该项目的文件分页列表
 pub async fn get_files_page(arg: CurseFogreArg) -> CoreResult<CurseFogreFilePageObj> {
     let page_size = arg.page_size.unwrap_or(50);
@@ -585,9 +512,7 @@ impl CurseForgeFileDataObj {
     }
 
     /// 提取 SHA1 哈希值
-    ///
     /// # 返回值
-    ///
     /// 返回 SHA1 哈希；没有时返回空字符串
     #[inline]
     pub fn sha1_hash(&self) -> String {

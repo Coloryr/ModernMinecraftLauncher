@@ -13,14 +13,11 @@ use crate::{
 };
 
 /// 统一通行证登录认证
-///
 /// - `client_token`: 客户端标识令牌
 /// - `user`: 用户名
 /// - `password`: 密码
 /// - `server`: Nide8 服务器 UUID，用于构建认证 URL `{NIDE8_URL}{server}`
-///
 /// # 返回值
-///
 /// 已认证的 [`LoginObj`]，服务器 UUID 存入 `text1`
 pub async fn authenticate(
     client_token: String,
@@ -41,11 +38,8 @@ pub async fn authenticate(
 
 impl LoginObj {
     /// 刷新统一通行证登录令牌：先验证有效性，无效则返回超时错误
-    ///
     /// - `cancel`: 取消令牌
-    ///
     /// # 返回值
-    ///
     /// 刷新成功返回 `Ok(())`，此时账户凭据已被更新；令牌失效返回 `ErrorType::AuthTokenTimeout`，被取消时返回取消错误
     pub async fn refresh_nide8(&mut self, cancel: CancellationToken) -> CoreResult<()> {
         let Some(server_id) = self.text1.clone().filter(|s| !s.is_empty()) else {

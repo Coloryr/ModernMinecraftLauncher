@@ -1,6 +1,6 @@
 //! 网络设置 DTO：HTTP 代理 / DNS / 游戏连接检查
 //!
-//! 从 `settings_dto/mod.rs` 拆出来的。与 `config.json` 的 `HttpObj` / `DnsObj` /
+//! 与 `config.json` 的 `HttpObj` / `DnsObj` /
 //! `GameCheckObj` 双向转换，枚举走 `super::conv` 的字符串口径。
 
 use serde::{Deserialize, Serialize};

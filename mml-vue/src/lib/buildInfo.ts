@@ -12,8 +12,7 @@ export const appVersion = ref("");
 
 /** 是否需要提示：测试版、预发布版与前端调试版都要，正式版不提示 */
 export const isTestBuild = computed(() => buildChannel.value !== "release");
-/**
- * 是否源码启动，也就是 debug 构建（界面上的「测试版」）
+/** 是否源码启动，也就是 debug 构建（界面上的「测试版」）
  *
  * 还没上线的东西只用这一档：联机大厅、实例云同步、设置里的手柄栏。
  * 预发布版与前端调试版是给用户试的，不该露出这些半成品，所以判据比 isTestBuild 更严。
@@ -51,14 +50,11 @@ export const buildChannelClass = computed(() =>
 
 let loading: Promise<void> | null = null;
 
-/**
- * 拉一次构建信息
+/** 拉一次构建信息
  *
  * 多个组件同时调也只发一次请求；失败就保持正式发布状态，不影响界面。
  *
- * # 返回值
- *
- * 拉取完成的 Promise，供需要等值的调用方 await
+ * # 返回值 拉取完成的 Promise，供需要等值的调用方 await
  */
 export function loadBuildInfo(): Promise<void> {
   if (loading) return loading;

@@ -6,11 +6,8 @@ use std::path::PathBuf;
 ///
 /// 先查 HKCU 再查 HKLM：MML 接管协议时写的是 HKCU，安装版的 ColorMC 一般写在 HKLM，
 /// 两边都在时仍能找回 ColorMC 的安装位置。
-///
 /// - `id`: 协议名，如 `colormc`
-///
 /// # 返回值
-///
 /// 处理程序的可执行文件路径；没注册或命令行里解析不出路径时返回 `None`
 #[cfg(target_os = "windows")]
 pub fn registered_exe(id: &str) -> Option<PathBuf> {
@@ -40,11 +37,8 @@ pub fn registered_exe(id: &str) -> Option<PathBuf> {
 }
 
 /// 非 Windows 平台没有协议注册表
-///
 /// - `_id`: 协议名，此处未使用
-///
 /// # 返回值
-///
 /// 恒为 `None`
 #[cfg(not(target_os = "windows"))]
 pub fn registered_exe(_id: &str) -> Option<PathBuf> {
@@ -54,11 +48,8 @@ pub fn registered_exe(_id: &str) -> Option<PathBuf> {
 /// 从协议的 `shell\open\command` 命令行里取出可执行文件路径
 ///
 /// 安装器一般写成 `"C:\...\ColorMC.Launcher.exe" "%1"`，也有不带引号的写法。
-///
 /// - `command`: 注册表里的默认值
-///
 /// # 返回值
-///
 /// 可执行文件路径；空命令行返回 `None`
 #[cfg(any(target_os = "windows", test))]
 fn exe_of_command(command: &str) -> Option<PathBuf> {
@@ -74,7 +65,6 @@ fn exe_of_command(command: &str) -> Option<PathBuf> {
 }
 
 /// 注册快捷启动协议
-///
 /// - `over`: true 时额外注册 `modrinth://` 与 `colormc://` 以接管既有协议；`mml://` 总是注册
 pub fn register_protocol_handler(over: bool) {
     if over {
@@ -91,7 +81,6 @@ pub fn delete_protocol_handler() {
 }
 
 /// 在注册表注册协议：HKEY_CLASSES_ROOT 下建 URL Protocol 项，指向当前 exe
-///
 /// - `id`: 协议名，如 `mml`
 #[cfg(target_os = "windows")]
 fn register_protocol_handler_inner(id: &str) {
@@ -119,7 +108,6 @@ fn register_protocol_handler_inner(id: &str) {
 }
 
 /// 取消协议注册的 Windows 实现
-///
 /// - `id`: 协议名
 #[cfg(target_os = "windows")]
 fn delete_protocol_handler_inner(id: &str) {
@@ -141,13 +129,11 @@ fn delete_protocol_handler_inner(id: &str) {
 }
 
 /// 非 Windows 平台没有注册表，注册协议为空实现
-///
 /// - `id`: 协议名，此处未使用
 #[cfg(not(target_os = "windows"))]
 fn register_protocol_handler_inner(_id: &str) {}
 
 /// 非 Windows 平台没有注册表，取消注册为空实现
-///
 /// - `id`: 协议名，此处未使用
 #[cfg(not(target_os = "windows"))]
 fn delete_protocol_handler_inner(_id: &str) {}

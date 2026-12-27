@@ -25,8 +25,7 @@ pub(super) const MAX_SLICE_SIZE: u32 = 64 * 1024;
 
 /// 读文件的一段字节
 ///
-/// 偏移与长度都夹到文件范围内，**不报越界错**：翻到最后一页时给不足一页的尾巴、
-/// 越界给空段，前端不用为边界单独兜一次。
+/// 偏移与长度都夹到文件范围内，**不报越界错**：翻到最后一页时给不足一页的尾巴、越界给空段，前端不用为边界单独兜一次。
 ///
 /// - `path`: 文件的绝对路径
 /// - `offset`: 起始偏移，单位字节；越界按文件末尾算
@@ -59,9 +58,8 @@ pub(super) fn read_slice(path: &Path, offset: u64, length: u32) -> Result<BytesS
 
 /// 列出某个来源下可编辑的配置文件
 ///
-/// 来源为空串时收 options.txt 与 `config` / `kubejs` / `local` 下的全部文件；
-/// 否则收该存档目录下的全部文件（含数据包、`level.dat` 与区域文件）。名字都是
-/// **相对该来源**的路径，与下面几个读 / 写命令同一口径。
+/// 来源为空串收 options.txt 与 `config` / `kubejs` / `local` 下全部文件；否则收该存档目录下全部文件
+/// （含数据包、`level.dat` 与区域文件）。名字都是**相对该来源**的路径。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是 saves 下的一级目录名
@@ -115,8 +113,8 @@ pub async fn config_get_files(game: String, source: String) -> Result<Vec<FileIt
 ///
 /// # 返回值
 ///
-/// 见 [`ConfigTextDto`]；路径非法返回 `err.fileName`，二进制文件返回 `err.fileBinary`，
-/// 体积超过 [`super::source::MAX_FILE_SIZE`] 返回 `err.fileTooLarge`，读取失败返回内核错误串
+/// 见 [`ConfigTextDto`]；路径非法 `err.fileName`、二进制文件 `err.fileBinary`、体积超过
+/// [`super::source::MAX_FILE_SIZE`] `err.fileTooLarge`，读取失败返回内核错误串
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_get_file(
@@ -138,8 +136,7 @@ pub async fn config_get_file(
 
 /// 保存文本配置文件，按前端算好的**行级差异**改盘上那一份
 ///
-/// 差异相对打开时读到的原文，所以先核对磁盘上还是不是那一份；不是就拒绝，
-/// 免得把别的窗口（例如资源管理改 options.txt）的改动冲掉。
+/// 差异相对打开时读到的原文，所以先核对磁盘上还是不是那一份；不是就拒绝，免得把别的窗口（例如资源管理改 options.txt）的改动冲掉。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -150,8 +147,8 @@ pub async fn config_get_file(
 ///
 /// # 返回值
 ///
-/// 保存后全文的 SHA1，供前端接着改；路径非法返回 `err.fileName`，二进制文件返回
-/// `err.fileBinary`，磁盘上那一份已经变了返回 `err.fileChanged`，写盘失败返回内核错误串
+/// 保存后全文的 SHA1，供前端接着改；路径非法 `err.fileName`、二进制 `err.fileBinary`、
+/// 磁盘那份已变 `err.fileChanged`，写盘失败返回内核错误串
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_save_file(
@@ -204,8 +201,7 @@ pub(super) fn text_sha1(text: &str) -> String {
 
 /// 在文件管理器里打开这个文件所在的目录，并把该文件**选中**
 ///
-/// 只打开目录的话，同一目录下几十个文件还得让用户自己找那一份；
-/// 选中它一眼就能看到。
+/// 只打开目录的话几十个文件还得自己找那一份；选中它一眼就能看到。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -275,9 +271,7 @@ pub async fn config_get_bytes_slice(
 
 /// 覆盖文件的一段字节，给二进制视图编辑用
 ///
-/// 只覆盖、不改长度：`offset + data.len()` 超出文件大小时直接报错，
-/// 免得顺手把文件拉长或截断（那是另一种操作）。写完关掉这个文件的 NBT 会话，
-/// 下次进树视图按新字节重读。
+/// 只覆盖、不改长度：`offset + data.len()` 超出文件大小直接报错；写完关掉该文件的 NBT 会话。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -287,8 +281,7 @@ pub async fn config_get_bytes_slice(
 ///
 /// # 返回值
 ///
-/// 写入成功返回 `Ok(())`；路径非法返回 `err.fileName`，越界返回 `err.hexWriteRange`，
-/// 写盘失败返回内核错误串
+/// 写入成功返回 `Ok(())`；路径非法返回 `err.fileName`，越界返回 `err.hexWriteRange`，写盘失败返回内核错误串
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_write_bytes(
@@ -344,8 +337,7 @@ pub(super) fn image_mime(path: &Path) -> &'static str {
 
 /// 读取一个图片文件，转成可以直接塞进 `<img src>` 的 data URL
 ///
-/// 配置目录里的图片都是图标 / 缩略图量级，一次 IPC 读完即可；体积上限沿用
-/// [`super::source::MAX_FILE_SIZE`]，再大就不是"看一眼"的用途了。
+/// 配置目录里的图片都是图标 / 缩略图量级，一次 IPC 读完即可；体积上限沿用[`super::source::MAX_FILE_SIZE`]，再大就不是"看一眼"的用途了。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -353,8 +345,7 @@ pub(super) fn image_mime(path: &Path) -> &'static str {
 ///
 /// # 返回值
 ///
-/// `data:<mime>;base64,<...>`；路径非法返回 `err.fileName`，不是图片返回
-/// `err.notImageFile`，体积超过上限返回 `err.fileTooLarge`
+/// `data:<mime>;base64,<...>`；路径非法 `err.fileName`、不是图片 `err.notImageFile`、超上限 `err.fileTooLarge`
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_get_image(game: String, source: String, file: String) -> Result<String, String> {

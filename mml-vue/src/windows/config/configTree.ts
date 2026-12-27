@@ -25,14 +25,11 @@ function sortDirsFirst(nodes: FileNode[]) {
   }
 }
 
-/**
- * 从来源内的路径构建有序文件树
+/** 从来源内的路径构建有序文件树
  *
  * - `paths`: 相对路径，目录以 `/` 结尾
  *
- * # 返回值
- *
- * 每层均按目录优先排列的根节点列表
+ * # 返回值 每层均按目录优先排列的根节点列表
  */
 export function buildConfigTree(paths: string[]): FileNode[] {
   const nodes = buildTree(paths);
@@ -40,16 +37,13 @@ export function buildConfigTree(paths: string[]): FileNode[] {
   return nodes;
 }
 
-/**
- * 按展开状态和搜索词生成文件树的可见行
+/** 按展开状态和搜索词生成文件树的可见行
  *
  * - `nodes`: 已排序的文件树
  * - `expanded`: 用户展开的目录路径，搜索不会修改此集合
  * - `query`: 按完整路径匹配，忽略大小写和首尾空白
  *
- * # 返回值
- *
- * 可见行；搜索时保留命中项的祖先目录，并自动展开
+ * # 返回值 可见行；搜索时保留命中项的祖先目录，并自动展开
  */
 export function visibleConfigRows(
   nodes: FileNode[],

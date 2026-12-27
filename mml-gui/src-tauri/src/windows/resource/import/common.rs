@@ -15,8 +15,7 @@ pub(super) const MODE_RENAME: &str = "rename";
 
 /// 改名后的落点：新文件名与它在目标目录下的完整路径
 ///
-/// 两者一起返回，是因为调用方一个要落盘 `path`、另一个要把 `name` 报给前端，
-/// 而两者必须同源。
+/// 两者一起返回，是因为调用方一个要落盘 `path`、另一个要把 `name` 报给前端，而两者必须同源。
 pub(super) struct UniqueName {
     /// 新的文件名，含扩展名，形如 `a (1).jar`
     pub(super) name: String,
@@ -79,8 +78,7 @@ pub(super) fn file_name(file: &Path) -> Option<String> {
 ///
 /// 解压后的目录名；推不出来时是空串
 ///
-/// 口径与 `mml_game` 的 `import_save` 保持一致：包内只有一个顶层目录就用它，
-/// 否则用压缩包文件名。
+/// 口径与 `mml_game` 的 `import_save` 保持一致：包内只有一个顶层目录就用它，否则用压缩包文件名。
 pub(super) fn save_dir_name(file: &Path) -> String {
     if let Ok(archive) = mml_base::archives::BaseArchive::open_readonly(file)
         && let Some(top) = archive.single_top_dir()

@@ -17,12 +17,9 @@ pub enum RangeSyntax {
 }
 
 /// 按指定写法解析版本范围
-///
 /// - `s`: 范围字符串；空串报错，`*` 是不限版本
 /// - `syntax`: 见 [`RangeSyntax`]
-///
 /// # 返回值
-///
 /// 见 [`VersionRange`]
 pub fn parse_version_range_with(s: &str, syntax: RangeSyntax) -> CoreResult<VersionRange> {
     let s = s.trim();
@@ -55,16 +52,11 @@ pub fn parse_version_range_with(s: &str, syntax: RangeSyntax) -> CoreResult<Vers
 }
 
 /// 自动识别语法并解析为 [`VersionRange`]。
-///
 /// - 以 `[` 或 `(` 开头 → Maven 语法
 /// - 其他 → semver 语法（裸版本号会变成 `Exact`）
-///
 /// 裸版本号两种写法都有，**知道来源时请用 [`parse_version_range_with`]**，别依赖这里猜。
-///
 /// - `s`: 版本范围串，前后空白会被去掉
-///
 /// # 返回值
-///
 /// 解析后的范围；以 `[` 或 `(` 开头走 Maven 语法，其余走 semver 语法
 pub fn parse_version_range(s: &str) -> CoreResult<VersionRange> {
     let s = s.trim();
@@ -76,11 +68,8 @@ pub fn parse_version_range(s: &str) -> CoreResult<VersionRange> {
 }
 
 /// 解析 JSON 字符串数组 `[ ">=1.18.1", "<1.19.3" ]`，每个元素单独解析后组合成 AND。
-///
 /// - `s`: JSON 字符串数组，元素各自是一条版本条件
-///
 /// # 返回值
-///
 /// 各元素取 AND 的范围；空数组返回 [`VersionRange::Any`]，不是数组或元素非法返回 `ErrorType::InvalidOperation`
 pub fn parse_json_array_range(s: &MiniJsonObj) -> CoreResult<VersionRange> {
     if !s.is_list() {
@@ -105,11 +94,8 @@ pub fn parse_json_array_range(s: &MiniJsonObj) -> CoreResult<VersionRange> {
 /// 解析 Fabric 风格的版本范围字符串。
 ///
 /// 例：`*`、`>=0.19.5`、`~1.2.3`、`^1.2.3`、`>=1.0 <2.0`、`1.0 || 2.0`
-///
 /// - `s`: Fabric 版本条件串，前后空白会被去掉
-///
 /// # 返回值
-///
 /// 解析后的范围；空串与 `*` 返回 [`VersionRange::Any`]，`||` 多段合并成 [`VersionRange::Union`]，格式错误返回 `ErrorType::InvalidOperation`
 pub fn parse_fabric_version_range(s: &str) -> CoreResult<VersionRange> {
     let s = s.trim();
@@ -130,11 +116,8 @@ pub fn parse_fabric_version_range(s: &str) -> CoreResult<VersionRange> {
 }
 
 /// 解析 Fabric 风格的合取范围，记号之间是"且"
-///
 /// - `s`: 范围字符串
-///
 /// # 返回值
-///
 /// 见 [`VersionRange`]
 fn parse_fabric_conjunction(s: &str) -> CoreResult<VersionRange> {
     let tokens: Vec<&str> = s.split_whitespace().collect();
@@ -185,11 +168,8 @@ fn parse_fabric_conjunction(s: &str) -> CoreResult<VersionRange> {
 }
 
 /// 解析单个 Fabric 记号
-///
 /// - `tok`: 单个记号，如 `>=1.21`
-///
 /// # 返回值
-///
 /// 见 [`VersionRange`]
 fn parse_fabric_single(tok: &str) -> CoreResult<VersionRange> {
     // 裸版本号（没有任何运算符）按"这一档版本"处理：`1.21` 也匹配 `1.21.1`。
@@ -240,11 +220,8 @@ fn prefix_range(version: &str) -> Option<VersionRange> {
 }
 
 /// 把一个记号换算成区间的上下界
-///
 /// - `tok`: 单个记号，如 `>=1.21`、`~1.21`
-///
 /// # 返回值
-///
 /// 见 [`Bounds`]；两侧都不限表示任意版本
 fn token_to_bounds(tok: &str) -> CoreResult<Bounds> {
     let tok = tok.trim();
@@ -283,11 +260,8 @@ fn token_to_bounds(tok: &str) -> CoreResult<Bounds> {
 }
 
 /// 把 `~` 展开成半开区间，只给主版本时上界到主版本 + 1
-///
 /// - `v`: `~` 后面的版本号
-///
 /// # 返回值
-///
 /// 见 [`Bounds`]；下界闭合、上界不闭
 fn expand_tilde(v: &str) -> CoreResult<Bounds> {
     let parts: Vec<&str> = v.split('.').collect();
@@ -302,11 +276,8 @@ fn expand_tilde(v: &str) -> CoreResult<Bounds> {
 }
 
 /// 把 `^` 展开成半开区间，主版本非 0 时锁主版本，否则锁次版本
-///
 /// - `v`: `^` 后面的版本号
-///
 /// # 返回值
-///
 /// 见 [`Bounds`]；下界闭合、上界不闭
 fn expand_caret(v: &str) -> CoreResult<Bounds> {
     let parts: Vec<&str> = v.split('.').collect();

@@ -1,6 +1,6 @@
 //! 设置窗口 DTO 的枚举 ↔ 字符串转换：下载源 / 代理状态 / 代理类型 / GC 类型
 //!
-//! 从 `settings_dto/mod.rs` 拆出来的。**这些字符串是前端契约**，写进 `config.json` 的也是
+//! **这些字符串是前端契约**，写进 `config.json` 的也是
 //! 它们；改动前先看已存的配置值。
 
 use mml_config::config_obj::{GCType, ProxyState, ProxyType, SourceLocal};

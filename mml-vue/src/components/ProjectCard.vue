@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // 整合包 / 添加资源两个窗口共用的项目卡片：图标、名称、作者、安装状态、标签与收藏星标
 //
-// 两个窗口原先各抄一份模板和一套 .pack-* 样式，改一处要改两处；收成组件后
-// 标签折叠、数量与日期格式化也只在这里算一次。
+// 两个窗口共用这一份，标签折叠、数量与日期格式化也只在这里算一次。
 import { computed } from "vue";
 import AsyncImage from "./ui/AsyncImage.vue";
 import AuthorTag from "./ui/AuthorTag.vue";

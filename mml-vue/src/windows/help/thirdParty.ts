@@ -1,14 +1,11 @@
 // 帮助页「开源许可」与「第三方服务与平台」的数据
 //
-// 只登记**会随安装包发给用户**的东西：内嵌进二进制的 Java 组件、编译进桌面壳的 vendored
-// 插件、打进 dist/ 的前端库，以及静态链接的 Rust 依赖汇总；另加本项目会去调用的第三方服务。
-//
+// 只登记**会随安装包发给用户**的东西：内嵌的 Java 组件、vendored 插件、打进 dist/ 的前端库、
+// 静态链接的 Rust 依赖汇总，以及本项目会去调用的第三方服务。
 // **许可全文不随 exe 分发**：这里只给上游地址与许可列表入口，由帮助页调系统浏览器打开。
 //
-// 文案约定：只放语言中立的数据（包名 / 版本 / 许可表达式 / 地址）；凡是要显示给人看的说明
-// 都存 i18n 键，由帮助页 `t()` 出来，见 `note` 与 `purpose`。
-//
-// 更新时机：升级依赖后。前端各库的版本与许可取实装的 package.json；Rust 那一档取
+// 文案约定：只放语言中立的数据（包名 / 版本 / 许可表达式 / 地址）；要显示给人看的说明都存 i18n 键。
+// 更新时机：升级依赖后（前端取实装的 package.json，Rust 取 `cargo metadata` 的非 dev 依赖闭包）。
 // `cargo metadata` 的非 dev 依赖闭包（Windows 运行时图 475 个）盘点的结果。
 
 /** 一个第三方组件 */
@@ -233,8 +230,7 @@ export const RUST_LICENSE_COUNTS: LicenseCount[] = [
 /**
  * 需要点名的 MPL-2.0 组件
  *
- * 文件级弱 copyleft：可以静态链接，但要以可执行形式分发就得告诉接收者去哪拿源码。
- * 本项目未修改这些 crate，所以给出 crates.io 地址即可。
+ * 文件级弱 copyleft：可以静态链接，但以可执行形式分发就得告诉接收者去哪拿源码。本项目未修改这些 crate。
  */
 export const RUST_MPL: ThirdPartyItem[] = [
   { name: "cssparser", version: "0.37.0", license: "MPL-2.0", url: "https://crates.io/crates/cssparser", note: "" },

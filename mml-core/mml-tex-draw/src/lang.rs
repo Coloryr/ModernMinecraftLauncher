@@ -73,8 +73,8 @@ pub(crate) static ITEMS: LazyLock<RwLock<ItemsObj>> =
 
 /// 需要从资源索引补下的语言文件
 ///
-/// 客户端 jar 只内置 `en_us.json`，由 [`extract_langs`] 提取；其余语言只在资源索引里
-/// 列出，这里列的是除 en_us 外界面用得到的语言
+/// 客户端 jar 只内置 `en_us.json`，由 [`extract_langs`] 提取；`zh_cn` 等其余语言只在资源
+/// 索引里列出，这里列的是界面用得到的语言
 const EXTRA_LANGS: [&str; 1] = ["zh_cn"];
 
 /// 语言文件路径，形如 `langs/<name>.json`，不保证存在
@@ -101,8 +101,8 @@ pub(crate) fn langs_ready() -> bool {
 
 /// 从资源索引下载方块与物品名称需要的语言文件
 ///
-/// 客户端 jar 只带 `en_us.json`，`zh_cn` 等语言由版本 JSON 的 `assetIndex` 列出、
-/// 经资源下载站取回；缺了只能回退显示方块 ID。失败不算渲染失败，只记日志
+/// 客户端 jar 只带 `en_us.json`，`zh_cn` 等由版本 JSON 的 `assetIndex` 列出、经资源下载站
+/// 取回；缺了只能回退显示方块 ID，失败不算渲染失败，只记日志
 ///
 /// - `obj`: 版本数据，取其 `assetIndex` 定位资源索引
 /// - `cancel`: 本轮取消令牌，下载挂在它上面，取消只影响本次任务

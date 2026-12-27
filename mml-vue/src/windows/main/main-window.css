@@ -1089,3 +1089,18 @@ html.has-material .news-page {
   color: var(--text-dim);
   font-size: 11.5px;
 }
+
+/* 自更新弹窗里的更新说明：等宽、可滚动，长 changelog 不撑爆弹窗 */
+.update-notes {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-dim);
+  font-size: var(--ctl-font);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

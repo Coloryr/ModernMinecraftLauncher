@@ -164,7 +164,6 @@ impl InstanceSettingObj {
 
         let mut handles: Vec<CheckTask> = Vec::new();
 
-        //检查游戏核心文件
         if check_core {
             let game_jar = obj.game_jar.clone();
             let log4j = obj.log4j_xml.clone();
@@ -190,7 +189,6 @@ impl InstanceSettingObj {
             });
         }
 
-        //检查游戏资源文件
         if check_assets {
             let assets = obj.assets.clone();
             let uuid = self.uuid;
@@ -252,7 +250,6 @@ impl InstanceSettingObj {
             });
         }
 
-        //检查运行库
         if check_lib {
             let game_libs = obj.game_libs.clone();
             let loader_libs = obj.loader_libs.clone();
@@ -282,7 +279,6 @@ impl InstanceSettingObj {
             });
         }
 
-        //检查整合包mod
         if self.is_modpack && check_mod {
             let mods_path = self.get_mods_path();
             let game_path = self.get_game_path();
@@ -382,7 +378,6 @@ impl InstanceSettingObj {
             crate::add_game_log_item(&self.uuid, GameLog::CheckSkipped(CheckKind::Mods));
         }
 
-        // 等待所有任务完成
         let mut list = Vec::new();
         for task in handles {
             match task.handle.await {

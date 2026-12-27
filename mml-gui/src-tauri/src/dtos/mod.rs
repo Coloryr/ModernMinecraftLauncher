@@ -92,8 +92,10 @@ pub use main_dto::{
     StateEvent, SystemMemoryDto,
 };
 pub use minecraft_dto::{
-    MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto, MinecraftVersionDto,
+    CompatMigrateDto, MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto,
+    MinecraftVersionDto,
 };
+pub use update_dto::{UpdateAssetDto, UpdateInfoDto};
 pub use openlist_dto::{
     FileSourceProgressDto, OpenListDownloadDto, OpenListListDto, OpenListNodeDto,
     OpenListRecordDto, OpenListServerDto,
@@ -129,6 +131,7 @@ pub use upgrade_dto::UpgradeStatusDto;
 pub use version_dto::VersionInfoDto;
 pub use window_dto::{DropPathDto, FileDropDto, MenuActionEvent, WindowSizeDto};
 
+mod update_dto;
 mod lobby_dto;
 pub use lobby_dto::{
     LobbyBackgroundDto, LobbyCustomFrpDto, LobbyFrpAccountDto, LobbyFrpCreateDto, LobbyFrpDto,

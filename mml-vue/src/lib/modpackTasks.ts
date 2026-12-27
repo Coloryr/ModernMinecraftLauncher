@@ -25,8 +25,7 @@ function modpackPageActive(): boolean {
   return !multiWindow.value && currentKind.value === "add_modpack";
 }
 
-/**
- * 本次终态提示该不该由本窗口弹
+/** 本次终态提示该不该由本窗口弹
  *
  * - `own=true`（下载整合包窗口 / 那一页）：多窗口模式恒弹；单窗口模式只在它显示在前台时弹
  * - `own=false`（主窗口 / 根组件那两份订阅）：只负责"整合包那页不在前台"时的兜底。
@@ -45,8 +44,7 @@ function shouldToast(own: boolean, windowOpen: boolean): boolean {
 /** 单窗口模式下，"整合包那一页不在前台"时的兜底提示是否由这份订阅负责（只给根组件开） */
 let fallbackToast = false;
 
-/**
- * 标记本份订阅为兜底提示的唯一负责人，根组件调用，见 App.vue
+/** 标记本份订阅为兜底提示的唯一负责人，根组件调用，见 App.vue
  *
  * - `enabled`: 是否由本份订阅负责兜底
  */
@@ -54,16 +52,13 @@ export function setModpackFallbackToast(enabled: boolean) {
   fallbackToast = enabled;
 }
 
-/**
- * 订阅整合包安装任务状态
+/** 订阅整合包安装任务状态
  *
  * - `own`: 是否为下载整合包窗口本体。true = 多窗口模式下始终负责 toast，
  *   false = 仅在整合包窗口关闭时负责
  * - `onAddedInstance`: 安装成功时回调，主窗口用它刷新并选中新实例
  *
- * # 返回值
- *
- * - `status`: 最近一次任务快照
+ * # 返回值 - `status`: 最近一次任务快照
  * - `init`: 挂载时调用，先同步一次快照再订阅事件，返回解绑函数
  */
 export function useModpackStatus(
@@ -133,16 +128,13 @@ export function useModpackStatus(
   return { status, init };
 }
 
-/**
- * 进行中任务的总体进度
+/** 进行中任务的总体进度
  *
  * 多个整合包同时安装时取各任务主进度的均值
  *
  * - `tasks`: 任务快照里的全部任务
  *
- * # 返回值
- *
- * 0–100；没有进行中的任务时返回 100
+ * # 返回值 0–100；没有进行中的任务时返回 100
  */
 export function overallPercent(tasks: ModPackTaskDto[]): number {
   const running = tasks.filter(isRunning);
@@ -152,14 +144,11 @@ export function overallPercent(tasks: ModPackTaskDto[]): number {
   return sum / running.length;
 }
 
-/**
- * 任务是否还在跑
+/** 任务是否还在跑
  *
  * - `task`: 整合包安装任务
  *
- * # 返回值
- *
- * 已完成 / 已失败 / 已取消之外都算在跑
+ * # 返回值 已完成 / 已失败 / 已取消之外都算在跑
  */
 export function isRunning(task: ModPackTaskDto): boolean {
   return !task.done && !task.failed && !task.cancelled;

@@ -21,14 +21,11 @@ let forwarding = false;
 /** 最近出现过的错误文本 → 时间戳 */
 const recent = new Map<string, number>();
 
-/**
- * 任意值展开成可读文本
+/** 任意值展开成可读文本
  *
  * - `value`: 错误、字符串、事件或任意对象
  *
- * # 返回值
- *
- * Error 取堆栈（没堆栈退回 message），对象走 JSON，其余走 String
+ * # 返回值 Error 取堆栈（没堆栈退回 message），对象走 JSON，其余走 String
  */
 function describe(value: unknown): string {
   if (value instanceof Error) return value.stack || value.message || String(value);
@@ -43,14 +40,11 @@ function describe(value: unknown): string {
   return String(value);
 }
 
-/**
- * 把 console.error 的多个参数拼成一条消息
+/** 把 console.error 的多个参数拼成一条消息
  *
  * - `args`: console.error 收到的原始参数
  *
- * # 返回值
- *
- * 空格分隔的一条文本，超长时截断
+ * # 返回值 空格分隔的一条文本，超长时截断
  */
 export function formatError(args: unknown[]): string {
   return args
@@ -65,8 +59,7 @@ function windowKind(): string {
   return new URLSearchParams(window.location.search).get(WIN_PARAM) ?? "main";
 }
 
-/**
- * 转发一条前端错误
+/** 转发一条前端错误
  *
  * 相同文本在去重窗口内只记一次：5 秒轮询反复失败时不至于把日志刷满。
  *
@@ -92,8 +85,7 @@ export function reportFrontendError(text: string) {
     });
 }
 
-/**
- * 装上前端错误转发
+/** 装上前端错误转发
  *
  * 必须在挂载前调用：越早装，启动阶段的错误越能记上。浏览器预览没有 IPC，直接不装。
  */

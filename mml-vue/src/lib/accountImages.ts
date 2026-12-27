@@ -26,8 +26,7 @@ export function bumpImageVersion(): void {
   imageVersion.value += 1;
 }
 
-/**
- * 清掉某账户的加载失败 / 已加载标记，刷新皮肤后让它重走一遍加载流程
+/** 清掉某账户的加载失败 / 已加载标记，刷新皮肤后让它重走一遍加载流程
  *
  * - `acc`: 目标账户
  */
@@ -38,40 +37,33 @@ export function resetImageState(acc: AccountStoreDto): void {
   loadedImages.value = keep(loadedImages.value);
 }
 
-/**
- * 没有皮肤时的固定头像：黑白史蒂夫脸
+/** 没有皮肤时的固定头像：黑白史蒂夫脸
  *
- * 取自官方默认皮肤 `textures/entity/player/wide/steve.png` 的头部正面（8,8 起的 8×8 像素），
- * 放大成 128px 后去色。去色是为了不和"这个账户自己的皮肤"混淆：彩色头像一律是真实渲染图。
+ * 取自官方默认皮肤 `steve.png` 头部正面（8,8 起的 8×8），放大到 128px 后去色，
+ * 免得和"账户自己的皮肤"混淆：彩色头像一律是真实渲染图。
  */
 export const DEFAULT_AVATAR = steveHead;
 
-/**
- * 是否为没有登录凭据的离线账户
+/** 是否为没有登录凭据的离线账户
  *
  * 离线账户没有皮肤，后端没有可渲染的贴图；头像改由内置图兜底，不请求 mml-image。
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * `authType` 为 `offline` 时返回 true
+ * # 返回值 `authType` 为 `offline` 时返回 true
  */
 export function isOfflineAccount(acc: AccountStoreDto): boolean {
   return acc.authType === "offline";
 }
 
-/**
- * 头像是不是那张固定兜底图
+/** 头像是不是那张固定兜底图
  *
- * 三种情况都算"没有皮肤"：离线账户本来就没有皮肤；协议前缀还没就绪；后端拉了但失败
- * （400 / 无皮肤 / 解码失败）。三者对用户是同一件事，界面上统一给固定头像。
+ * 离线账户、协议前缀未就绪、后端拉取失败（400 / 无皮肤 / 解码失败）都算"没有皮肤"，
+ * 对用户是同一件事，界面上统一给固定头像。
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 用固定头像时为 true
+ * # 返回值 用固定头像时为 true
  */
 export function usesDefaultAvatar(acc: AccountStoreDto): boolean {
   return (
@@ -81,28 +73,22 @@ export function usesDefaultAvatar(acc: AccountStoreDto): boolean {
   );
 }
 
-/**
- * 头像地址：有皮肤走后端渲染，没有皮肤一律给固定的黑白史蒂夫
+/** 头像地址：有皮肤走后端渲染，没有皮肤一律给固定的黑白史蒂夫
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 渲染图 URL；用兜底图时是内置资源地址，不会是空串
+ * # 返回值 渲染图 URL；用兜底图时是内置资源地址，不会是空串
  */
 export function accountAvatarUrl(acc: AccountStoreDto): string {
   if (usesDefaultAvatar(acc)) return DEFAULT_AVATAR;
   return `${imageBase.value}/head/${acc.authType}/${acc.uuid}?v=${imageVersion.value}`;
 }
 
-/**
- * 皮肤全身图地址，后端按全局显示模式配置选 2D 展开图 / 2D 大图 / 3D 等距模型
+/** 皮肤全身图地址，后端按全局显示模式配置选 2D 展开图 / 2D 大图 / 3D 等距模型
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 渲染图 URL；协议前缀未就绪时为空串
+ * # 返回值 渲染图 URL；协议前缀未就绪时为空串
  */
 export function accountSkinUrl(acc: AccountStoreDto): string {
   if (!imageBase.value) return "";
@@ -116,61 +102,48 @@ const CAPE_ROUTES: Record<CapeDisplay, string> = {
   Elytra: "elytra3d",
 };
 
-/**
- * 披风渲染图地址，档位由调用方按"披风显示"配置传入
+/** 披风渲染图地址，档位由调用方按"披风显示"配置传入
  *
- * 带图片版本号：披风 3D 的角度也来自配置，改角度时地址不变、图却变了，
- * 靠版本号让浏览器与前端都重取。
+ * 带图片版本号：披风 3D 角度来自配置，改角度时地址不变、图却变了，靠版本号重取。
  *
  * - `acc`: 目标账户
  * - `mode`: 披风显示模式，缺省披风正反面
  *
- * # 返回值
- *
- * 渲染图 URL；协议前缀未就绪时为空串
+ * # 返回值 渲染图 URL；协议前缀未就绪时为空串
  */
 export function accountCapeUrl(acc: AccountStoreDto, mode: CapeDisplay = "Cape2D"): string {
   if (!imageBase.value) return "";
   return `${imageBase.value}/${CAPE_ROUTES[mode]}/${acc.authType}/${acc.uuid}?v=${imageVersion.value}`;
 }
 
-/**
- * 按内容 sha1 取披风渲染图地址，账户列表缩略图与悬浮大图共用
+/** 按内容 sha1 取披风渲染图地址，账户列表缩略图与悬浮大图共用
  *
  * - `sha1`: 披风贴图内容 SHA1
  * - `mode`: 披风显示模式，缺省披风正反面
  *
- * # 返回值
- *
- * 渲染图 URL；协议前缀未就绪或 sha1 为空时为空串
+ * # 返回值 渲染图 URL；协议前缀未就绪或 sha1 为空时为空串
  */
 export function capeRenderUrl(sha1: string, mode: CapeDisplay = "Cape2D"): string {
   if (!imageBase.value || !sha1) return "";
   return `${imageBase.value}/${CAPE_ROUTES[mode]}/${sha1}?v=${imageVersion.value}`;
 }
 
-/**
- * 设置页披风 / 鞘翅样例地址：内置样例披风按显示模式渲染
+/** 设置页披风 / 鞘翅样例地址：内置样例披风按显示模式渲染
  *
  * - `mode`: 披风显示模式
  *
- * # 返回值
- *
- * 渲染图 URL；协议前缀未就绪时为空串
+ * # 返回值 渲染图 URL；协议前缀未就绪时为空串
  */
 export function capeSampleUrl(mode: CapeDisplay): string {
   if (!imageBase.value) return "";
   return `${imageBase.value}/${CAPE_ROUTES[mode]}/preview/0?v=${imageVersion.value}`;
 }
 
-/**
- * 披风背面渲染图地址，只有 2D 正反面档用得到：悬浮大图与正面并排
+/** 披风背面渲染图地址，只有 2D 正反面档用得到：悬浮大图与正面并排
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 渲染图 URL；协议前缀未就绪时为空串
+ * # 返回值 渲染图 URL；协议前缀未就绪时为空串
  */
 export function accountCapeBackUrl(acc: AccountStoreDto): string {
   if (!imageBase.value) return "";
@@ -181,28 +154,22 @@ export function accountCapeBackUrl(acc: AccountStoreDto): string {
 /** 图片加载失败标记，键为 `uuid:kind`，标记后回退占位图 */
 export const failedImages = ref(new Set<string>());
 
-/**
- * 某账户某张图是否已回退占位
+/** 某账户某张图是否已回退占位
  *
- * 协议前缀未就绪时也算"失败"，但此时 img 根本不渲染，不会像 src="" 那样
- * 立刻触发 @error 把图永久标记失败。之前 base 是异步取的，网格先渲染出 src="" 的 img，
- * error 事件抢在 base 到手前把所有图标记掉，导致皮肤 / 披风请求从未真正发出。
- *
- * 头像不再用它判断：取不到时改由 `usesDefaultAvatar` 换成固定图，不走"失败就隐藏"这条路。
+ * 协议前缀未就绪时也算"失败"，但此时 img 根本不渲染，不会像 src="" 那样立刻触发 @error
+ * 把图永久标记失败（老实现因此让皮肤 / 披风请求从未真正发出）。
+ * 头像不用它判断：取不到时由 `usesDefaultAvatar` 换成固定图。
  *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
  *
- * # 返回值
- *
- * 已标记失败或协议前缀未就绪时为 true
+ * # 返回值 已标记失败或协议前缀未就绪时为 true
  */
 export function imageFailed(acc: AccountStoreDto, kind: string): boolean {
   return !imageBase.value || failedImages.value.has(`${acc.uuid}:${kind}`);
 }
 
-/**
- * 标记某账户某张图加载失败，触发 Set 更新以重渲染
+/** 标记某账户某张图加载失败，触发 Set 更新以重渲染
  *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
@@ -213,22 +180,15 @@ export function markImageFailed(acc: AccountStoreDto, kind: string): void {
   failedImages.value = next;
 }
 
-/**
- * 某账户是否确认"没有皮肤"，用于隐藏依赖皮肤的按钮
+/** 某账户是否确认"没有皮肤"，用于隐藏依赖皮肤的按钮
  *
- * 与 `imageFailed` 的区别在于**协议前缀未就绪时不算没有皮肤**：
- * `imageFailed` 把 base 为空串也当作失败，那是给渲染逻辑用的；而 base 是进窗口后
- * 异步取的，页面刚打开那一瞬间它还是空的，直接拿 imageFailed 当判据会让
- * 「查看皮肤 / 刷新皮肤」在加载完成前先闪一下或干脆不出现。
- *
- * 这里只在图片真的加载失败过时才认定没有皮肤，服务端返回 400 或解码失败都算。
- * 宁可多显示两个按钮，也不要让它们抖动。
+ * 与 `imageFailed` 的区别是协议前缀未就绪时不算没有皮肤：base 是进窗口后异步取的，
+ * 直接拿 imageFailed 当判据会让「查看皮肤 / 刷新皮肤」在加载完成前闪一下或不出现。
+ * 只在图片真的加载失败过时才认定没有皮肤（400、解码失败都算）。
  *
  * - `acc`: 目标账户
  *
- * # 返回值
- *
- * 协议前缀未就绪时为 false
+ * # 返回值 协议前缀未就绪时为 false
  */
 export function hasNoSkin(acc: AccountStoreDto): boolean {
   return !imageBase.value ? false : failedImages.value.has(`${acc.uuid}:skin`);
@@ -237,17 +197,14 @@ export function hasNoSkin(acc: AccountStoreDto): boolean {
 /** 已成功加载的图，键为 `uuid:kind`，加载中转圈用 */
 export const loadedImages = ref(new Set<string>());
 
-/**
- * 某账户某张图是否正在加载：协议前缀就绪、未失败、还没 onload
+/** 某账户某张图是否正在加载：协议前缀就绪、未失败、还没 onload
  *
  * 用固定头像时没有加载等待，也就不该在图上叠转圈。
  *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
  *
- * # 返回值
- *
- * 正在加载中时为 true；头像用固定图时恒为 false
+ * # 返回值 正在加载中时为 true；头像用固定图时恒为 false
  */
 export function imageLoading(acc: AccountStoreDto, kind: string): boolean {
   if (kind === "avatar" && usesDefaultAvatar(acc)) return false;
@@ -258,8 +215,7 @@ export function imageLoading(acc: AccountStoreDto, kind: string): boolean {
   );
 }
 
-/**
- * 标记某账户某张图加载完成
+/** 标记某账户某张图加载完成
  *
  * - `acc`: 目标账户
  * - `kind`: 图片种类，`avatar` / `skin` / `cape`
@@ -284,15 +240,12 @@ function seedColor(seed: number, salt: number): string {
   return h.slice(0, 6);
 }
 
-/**
- * 头像占位图，64x64，皮肤拉取失败 / 无皮肤时兜底
+/** 头像占位图，64x64，皮肤拉取失败 / 无皮肤时兜底
  *
  * - `seed`: 配色种子，同一账户固定
  * - `skin`: 皮肤底色，`#rrggbb`
  *
- * # 返回值
- *
- * SVG data URL
+ * # 返回值 SVG data URL
  */
 export function avatarImage(seed: number, skin: string): string {
   const hair = seedColor(seed, 1);
@@ -309,15 +262,12 @@ export function avatarImage(seed: number, skin: string): string {
   );
 }
 
-/**
- * 皮肤占位图，64x128，正面全身
+/** 皮肤占位图，64x128，正面全身
  *
  * - `seed`: 配色种子，同一账户固定
  * - `skin`: 皮肤底色，`#rrggbb`
  *
- * # 返回值
- *
- * SVG data URL
+ * # 返回值 SVG data URL
  */
 export function skinImage(seed: number, skin: string): string {
   const hair = seedColor(seed, 3);
@@ -338,15 +288,12 @@ export function skinImage(seed: number, skin: string): string {
   );
 }
 
-/**
- * 披风占位图，64x32
+/** 披风占位图，64x32
  *
  * - `seed`: 配色种子，同一账户固定
  * - `skin`: 皮肤底色，`#rrggbb`
  *
- * # 返回值
- *
- * SVG data URL
+ * # 返回值 SVG data URL
  */
 export function capeImage(seed: number, skin: string): string {
   const c1 = seedColor(seed, 6);

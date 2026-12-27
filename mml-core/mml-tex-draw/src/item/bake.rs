@@ -17,9 +17,8 @@ use crate::{
 
 use super::model::{FaceData, bake_face};
 
-/// extrude 挤出烘焙，照反编译 ItemModelGenerator：
-/// layer0..layer4 依次叠加遇缺失即止，layer0 缺失整体失败；每层
-/// front/back 全幅面 + 不透明像素边界裙边，动画贴图取各帧并集
+/// extrude 挤出烘焙，照反编译 ItemModelGenerator：layer0..layer4 依次叠加遇缺失即止，
+/// layer0 缺失整体失败；每层 front/back 全幅面 + 不透明像素边界裙边，动画贴图取各帧并集
 ///
 /// - `archive`: 客户端 jar 归档，读取贴图与动画元数据
 /// - `textures`: 父链合并后的贴图引用表，取 layer0..layer4
@@ -106,7 +105,7 @@ pub(super) fn bake_generated(
             });
         }
 
-        // 裙边：不透明像素且邻边透明，出界算透明，生成侧面。
+        // 裙边：不透明像素且邻边透明（出界算透明），生成侧面。
         // SideDirection：UP=Direction.UP (0,1)、DOWN=DOWN (0,-1)、LEFT=EAST (1,0)、
         // RIGHT=WEST (-1,0)；邻居 = (x-stepX, y-stepY)
         let (fw, fh) = (w as f32, frame_h as f32);
@@ -204,10 +203,9 @@ pub(super) fn bake_generated(
     Some(quads)
 }
 
-/// 物品模型烘焙：items/*.json 的 model 引用，取 models/ 相对名。
-/// 只走2D平面物品，generated 链 → extrude；引用3D模型的物品形态
-/// 如 items/stone.json → block/stone，由方块表渲染，这里跳过。
-/// `extra`：节点 transformation，composite 子模型拼合用，烘焙期直接作用于顶点
+/// 物品模型烘焙：items/*.json 的 model 引用，取 models/ 相对名。只走2D平面物品，
+/// generated 链 → extrude；引用3D模型的物品形态（items/stone.json → block/stone）
+/// 由方块表渲染，这里跳过。`extra` 为节点 transformation，composite 拼合时作用于顶点
 ///
 /// - `archive`: 客户端 jar 归档
 /// - `rel`: 模型文件相对路径，取 models/ 下的相对名

@@ -59,16 +59,13 @@ pub struct DownloadPlan {
 
 impl DownloadPlan {
     /// 空计划：每个文件只走自己的地址，不分片
-    ///
     /// # 返回值
-    ///
     /// 空的下载计划，所有文件只走原地址且不分片
     pub fn new() -> Self {
         Self::default()
     }
 
     /// 给一个文件登记候选地址
-    ///
     /// - `url`: 文件项里的原始地址
     /// - `list`: 本次要尝试的地址，最后一项应是原地址
     pub fn add_candidates(&mut self, url: &str, list: Vec<DownloadCandidate>) {
@@ -78,7 +75,6 @@ impl DownloadPlan {
     }
 
     /// 给一个文件登记分片方案
-    ///
     /// - `url`: 文件项里的原始地址
     /// - `plan`: 分片方案
     pub fn add_chunk(&mut self, url: &str, plan: ChunkPlan) {
@@ -86,18 +82,14 @@ impl DownloadPlan {
     }
 
     /// 这些来源按整件下载
-    ///
     /// - `list`: 主机名或带尾斜杠的发布基址
     pub fn set_whole_file_sources(&mut self, list: Vec<String>) {
         self.whole_file_sources = list;
     }
 
     /// 取某个文件的候选地址；没登记时按原地址单独一条
-    ///
     /// - `url`: 文件项里的原始地址
-    ///
     /// # 返回值
-    ///
     /// 按登记顺序排列的候选地址副本；没登记时返回仅含原地址的一条
     pub fn candidates_for(&self, url: &str) -> Vec<DownloadCandidate> {
         self.candidates.get(url).cloned().unwrap_or_else(|| {
@@ -109,22 +101,16 @@ impl DownloadPlan {
     }
 
     /// 取某个文件的分片方案
-    ///
     /// - `url`: 文件项里的原始地址
-    ///
     /// # 返回值
-    ///
     /// 已登记的分片方案；没有登记时返回 `None`
     pub fn chunk_for(&self, url: &str) -> Option<&ChunkPlan> {
         self.chunks.get(url)
     }
 
     /// 这个候选是否应该整件下载
-    ///
     /// - `url`: 候选地址
-    ///
     /// # 返回值
-    ///
     /// 命中整件下载来源时返回 true，否则返回 false；地址无法解析也返回 false
     pub fn is_whole_file(&self, url: &str) -> bool {
         let Ok(parsed) = url::Url::parse(url) else {
@@ -147,29 +133,22 @@ impl DownloadPlan {
     }
 
     /// 这个源是否已连续失败到上限
-    ///
     /// - `source`: 源标识
-    ///
     /// # 返回值
-    ///
     /// 本轮已放弃该源时返回 true，否则返回 false
     pub fn source_disabled(&self, source: &str) -> bool {
         self.health.is_disabled(source)
     }
 
     /// 记一次源失败，返回它当前的连续失败数
-    ///
     /// - `source`: 源标识
-    ///
     /// # 返回值
-    ///
     /// 自增后的连续失败数；达到上限时同时把该源标记为已放弃
     pub fn mark_failure(&self, source: &str) -> u32 {
         self.health.fail(source)
     }
 
     /// 记一次源成功，清掉它的连续失败数
-    ///
     /// - `source`: 源标识
     pub fn mark_ok(&self, source: &str) {
         self.health.ok(source);
@@ -187,11 +166,8 @@ pub struct SourceHealth {
 
 impl SourceHealth {
     /// 记一次失败
-    ///
     /// - `source`: 源标识
-    ///
     /// # 返回值
-    ///
     /// 这个源当前的连续失败数
     pub fn fail(&self, source: &str) -> u32 {
         let mut failures = self.failures.lock().unwrap();
@@ -204,18 +180,14 @@ impl SourceHealth {
     }
 
     /// 记一次成功
-    ///
     /// - `source`: 源标识
     pub fn ok(&self, source: &str) {
         self.failures.lock().unwrap().remove(source);
     }
 
     /// 这个源是否已放弃
-    ///
     /// - `source`: 源标识
-    ///
     /// # 返回值
-    ///
     /// 已被标记为放弃时返回 true，否则返回 false
     pub fn is_disabled(&self, source: &str) -> bool {
         self.disabled.lock().unwrap().contains(source)
@@ -223,11 +195,8 @@ impl SourceHealth {
 }
 
 /// 地址所在的源：协议 + 主机 + 目录
-///
 /// - `url`: 文件地址
-///
 /// # 返回值
-///
 /// 协议、主机、端口与目录组成的源标识；地址无法解析时原样返回输入
 pub fn source_of(url: &str) -> String {
     let Ok(parsed) = url::Url::parse(url) else {
@@ -254,11 +223,8 @@ pub fn source_of(url: &str) -> String {
 }
 
 /// 从资源地址推出发布根：截到 files/ 之前
-///
 /// - `url`: 文件地址
-///
 /// # 返回值
-///
 /// 发布根；地址里没有 files/ 时为空串
 pub fn publish_base(url: &str) -> String {
     let without_query = url.split(['?', '#']).next().unwrap_or(url);

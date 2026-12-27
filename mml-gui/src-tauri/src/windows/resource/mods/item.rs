@@ -43,9 +43,8 @@ pub(super) struct ModCtx<'a> {
 ///
 /// # 返回值
 ///
-/// 文件名、模组 id、名字都空时返回 `None`，只可能是"不在 mods 目录下的东西"。
-/// 顶层条目取文件名；内置模组没有独立文件路径，用**归档内的条目名**当 `file`，
-/// 由后端 `read_jar_in_jar` 填，只用于展示，列表里缩进一层，不提供启用 / 删除
+/// 三个都空时返回 `None`（不在 mods 目录下的东西）。顶层条目取文件名；内置模组没有独立路径，
+/// 用**归档内的条目名**当 `file`（`read_jar_in_jar` 填），只用于展示：缩进一层，不提供启用 / 删除
 pub(super) fn mod_item(item: &ModObj, ctx: &ModCtx, nested: bool) -> Option<ModItemDto> {
     let file = item
         .file
@@ -205,8 +204,7 @@ fn mod_asm(item: &ModObj) -> Vec<ModAsmTargetDto> {
 ///
 /// 相对游戏根目录的路径；裁不掉时退回完整路径，至少还能看
 ///
-/// 与游戏根目录做前缀裁剪：整条绝对路径太长，而"游戏目录下的哪一层"这点信息是必要的，
-/// 比如 mods / config 之类。
+/// 与游戏根目录做前缀裁剪：整条绝对路径太长，而"游戏目录下的哪一层"这点信息是必要的，比如 mods / config 之类。
 pub(super) fn mod_rel_path(file: &Path, game_path: &Path) -> String {
     let rel = file.strip_prefix(game_path).unwrap_or(file);
     rel.to_string_lossy().to_string()
@@ -237,9 +235,7 @@ pub(super) fn mod_side_name(side: Option<LoadSideType>) -> String {
 ///
 /// 剥掉 `.disable` / `.disabled` 后缀的文件名；没有后缀时原样返回
 ///
-/// `Mod.ModName` 的键是文件名，沿用 ColorMC 的写法，而启用 / 禁用只给文件名加减
-/// `.disabled`，见 `mml_game::game_mods::add_disable_suffix` —— 不归一的话
-/// "禁用一下就找不到自己的备注了"。
+/// `Mod.ModName` 的键是文件名（沿用 ColorMC），而启用 / 禁用只加减 `.disabled`（`add_disable_suffix`），不归一会找不到备注。
 pub(crate) fn mod_note_key(file: &str) -> &str {
     file.strip_suffix(names::DISABLE_DOT_EXT)
         .or_else(|| file.strip_suffix(names::DISABLED_DOT_EXT))
@@ -255,8 +251,7 @@ pub(crate) fn mod_note_key(file: &str) -> &str {
 ///
 /// 备注文本；没有备注时是空串
 ///
-/// 先按归一后的键找，找不到再按**原始**文件名找一次：ColorMC 在禁用状态下写的备注
-/// 就存在带后缀的那个键上，别让它读不出来。
+/// 先按归一后的键找，找不到再按**原始**文件名找一次：ColorMC 在禁用状态下写的备注就存在带后缀的那个键上，别让它读不出来。
 pub(crate) fn mod_note(notes: &HashMap<String, Option<String>>, file: &str) -> String {
     if file.is_empty() {
         return String::new();
@@ -277,8 +272,7 @@ pub(crate) fn mod_note(notes: &HashMap<String, Option<String>>, file: &str) -> S
 ///
 /// SHA1 十六进制串；只有 SHA256 / SHA512 时返回空串
 ///
-/// 模组的自定义分组按 SHA1 记，与 `gui_setting.json` 的 `Mod.Groups` 一致：
-/// 它是**内容哈希**，启用 / 禁用改文件名之后不变，而 uuid 会跟着路径变。
+/// 模组的自定义分组按 SHA1 记，与 `gui_setting.json` 的 `Mod.Groups` 一致：**内容哈希**在启用 / 禁用改文件名后不变，uuid 会变。
 pub(crate) fn sha1_of(hash: &FileHash) -> String {
     match hash {
         FileHash::Sha1(value) | FileHash::Sha1Sha256(value, _) | FileHash::Sha1Sha512(value, _) => {
@@ -297,12 +291,9 @@ pub(crate) fn sha1_of(hash: &FileHash) -> String {
 ///
 /// 只填了 `file` 与 `disable` 的模组对象；找不到返回 `err.fileNotFound`
 ///
-/// **只列目录，不读文件内容**：uuid 是**文件路径**的 v5，见 `gen_mod_uuid`，
-/// 所以按 uuid 定位根本用不上哈希，更用不上解析元数据。
+/// **只列目录，不读文件内容**：uuid 是**文件路径**的 v5，见 `gen_mod_uuid`，所以按 uuid 定位根本用不上哈希，更用不上解析元数据。
 ///
-/// 以前这里走 `read_mod_fast`，那会把**每个 jar 完整读一遍算 SHA1** ——
-/// 几百个包要好几秒，而"禁用"只是给一个文件改名。用户要求"禁用之后不要重新读取"，
-/// 这条是后端那一半：真正贵的就是它。
+/// 启用 / 禁用只改名、不重新读 jar：`read_mod_fast` 会把**每个 jar 完整读一遍算 SHA1**，几百个包要好几秒。
 pub(crate) async fn find_mod(instance: GameInstance, mod_uuid: &str) -> Result<ModObj, String> {
     let mod_uuid = mod_uuid.to_string();
     let found = block_on_instance(instance, move |game| {

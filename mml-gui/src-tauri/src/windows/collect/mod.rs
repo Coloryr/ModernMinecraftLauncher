@@ -212,8 +212,7 @@ fn spawn_support_lookup(app: AppHandle, source: ModPackType, pid: String) {
 
 /// 按下载源查项目支持的加载器与游戏版本
 ///
-/// 加载器一律过一遍 `LoaderType`：Modrinth 给资源包填的是 `minecraft`，
-/// CurseForge 给的是数字 ID，两边都得归一成启动器自己的 ID 才能和实例比。
+/// 加载器一律过一遍 `LoaderType`：Modrinth 给资源包填的是 `minecraft`，CurseForge 给的是数字 ID，两边都得归一成启动器自己的 ID 才能和实例比。
 ///
 /// - `source`: 下载源
 /// - `pid`: 项目 ID
@@ -288,8 +287,7 @@ fn dedup(list: Vec<String>) -> Vec<String> {
 /// - `source`: 下载源平台 ID
 /// - `pid`: 项目 ID
 ///
-/// 收藏时图标是从列表项里顺手存下的，早期条目可能为空 —— 这种就按 下载源 + 项目 ID
-/// 去对应平台的 API 补一次；地址同样经 image_manager 转发，与列表页一致。
+/// 收藏时图标是从列表项里顺手存下的，早期条目可能为空 —— 这种就按 下载源 + 项目 ID去对应平台的 API 补一次；地址同样经 image_manager 转发，与列表页一致。
 ///
 /// # 返回值
 ///
@@ -330,8 +328,7 @@ pub async fn collect_project_icon(source: String, pid: String) -> Result<Option<
 /// - `url`: 原始图片网址
 ///
 /// 收藏里存的是**原始网址**，见 `collect_star`，前端渲染前要过这一道：
-/// 登记进 image_manager 之后，图片才走统一的缓存与 ETag 过期校验，
-/// 也才能被 `mml-image` 协议服务。
+/// 登记进 image_manager 后图片才走统一的缓存与 ETag 校验，也才能被 `mml-image` 协议服务。
 ///
 /// # 返回值
 ///
@@ -347,8 +344,7 @@ pub fn collect_image_url(url: String) -> String {
 /// - `pid`: 项目 ID
 /// - `file_type`: 文件类型 ID
 ///
-/// 收藏条目里只有 名字 / 图标 / 网址 / 源 / 项目ID，直接拿它造下载窗口的条目会缺
-/// 下载次数、更新时间、收藏状态 —— 详情页正好要显示这些，所以按 源 + 项目ID 现取一次。
+/// 收藏条目里只有 名字 / 图标 / 网址 / 源 / 项目ID，直接拿它造下载窗口的条目会缺下载次数、更新时间、收藏状态 —— 详情页正好要显示这些，所以按 源 + 项目ID 现取一次。
 ///
 /// # 返回值
 ///

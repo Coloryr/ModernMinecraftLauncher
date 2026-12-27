@@ -96,9 +96,9 @@ pub(crate) fn bitmap_rgba(tex: &Pixmap) -> Option<BitmapRgba> {
     })
 }
 
-/// 按 NativeImage.computeTransparency 扫 uv 矩形：仅当含 1..254 之间的 alpha
-/// 才算 translucent，alpha==0 只是镂空，仍走cutout管线；
-/// x0=floor(u0·w) y0=floor(v0·h) x1=ceil(u1·w) y1=ceil(v1·h)，动画贴图所有唯一帧合并判定
+/// 按 NativeImage.computeTransparency 扫 uv 矩形：仅当含 1..254 之间的 alpha 才算
+/// translucent，alpha==0 只是镂空、仍走cutout管线；x0=floor(u0·w) y0=floor(v0·h)
+/// x1=ceil(u1·w) y1=ceil(v1·h)，动画贴图所有唯一帧合并判定
 ///
 /// - `tex`: 解码后的位图
 /// - `anim`: 动画元数据，动画贴图按方形帧竖向堆叠判定
@@ -237,8 +237,8 @@ pub(crate) fn face_index_of(dir: Vec3) -> Option<usize> {
     (0..6).find(|&i| dir.dot(face_normal(i)) > 0.999)
 }
 
-/// calculateFacing：由前三顶点叉积求几何法线，量化到点积最大的正向坐标轴；
-/// 退化面返回 None，游戏回退 Direction.UP，等价零法线
+/// calculateFacing：由前三顶点叉积求几何法线，量化到点积最大的正向坐标轴；退化面返回
+/// None，游戏回退 Direction.UP，等价零法线
 ///
 /// - `pos`: 4 个顶点位置，0..1 模型空间
 ///

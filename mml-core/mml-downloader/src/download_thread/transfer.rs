@@ -5,12 +5,9 @@
 use super::*;
 
 /// 校验开放式 Range 的起止位置及已知响应长度
-///
 /// - `resp`: 206 响应，读取它的 `Content-Range` 与 `Content-Length`
 /// - `offset`: 续传起点，必须与 `Content-Range` 的起点一致
-///
 /// # 返回值
-///
 /// 范围自洽时返回完整文件大小；响应头缺失或不自洽时返回 `None`
 pub(crate) fn resumed_total(resp: &Response, offset: u64) -> Option<u64> {
     let range = resp
@@ -36,14 +33,11 @@ pub(crate) fn resumed_total(resp: &Response, offset: u64) -> Option<u64> {
 }
 
 /// 流式写入下载数据到文件
-///
 /// - `index`: 线程序号
 /// - `obj`: 下载项目
 /// - `resp`: HTTP 响应流
 /// - `file`: 目标文件句柄
-///
 /// # 返回值
-///
 /// 写入与校验成功返回 `Ok(())`；任务被取消、写入失败或大小/哈希校验不通过时返回相应错误
 pub(crate) async fn write_file(
     index: u32,

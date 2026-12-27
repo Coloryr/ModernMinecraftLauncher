@@ -1,12 +1,10 @@
 //! 自定义界面的文件与常驻句柄
 //!
-//! 自定义 CSS 是一个 zip 包，放在 `custom_ui/css/<id>.zip`，包根目录要有 `custom.css`，
-//! 图片等静态资源放子目录、CSS 里用相对路径引用；每份包打开成常驻句柄，由 `mml-ui` 协议
-//! 按条目现读。主题包放在 `custom_ui/pages/<id>.zip`，同样打开成常驻句柄，协议只伺服
-//! 当前选中的那一份。
+//! 自定义 CSS 是 zip，放在 `custom_ui/css/<id>.zip`，包根要有 `custom.css`，静态资源放子目录
+//! 由 CSS 相对引用；每份包打开成常驻句柄，由 `mml-ui` 按条目现读。主题包在
+//! `custom_ui/pages/<id>.zip`，同样常驻，协议只伺服当前选中的那一份。
 //!
-//! 所有写入都先判定类型、校验整包，再原子替换，失败不碰已有文件；校验本身在
-//! `windows/theme`，与另外两种换皮包共用。
+//! 所有写入都先判定类型、校验整包，再原子替换，失败不碰已有文件；校验在 `windows/theme`。
 
 use std::collections::HashMap;
 use std::path::Path;

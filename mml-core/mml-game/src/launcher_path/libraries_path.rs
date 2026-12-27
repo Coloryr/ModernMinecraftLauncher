@@ -260,6 +260,13 @@ pub fn native_game_file(version: &str) -> Option<PathBuf> {
 ///
 /// 返回游戏核心 jar 路径
 pub fn get_game_file(version: &str) -> PathBuf {
+    // 兼容模式：客户端 jar 一律放 `.minecraft/versions/<id>/<id>.jar`，与官方 / HMCL 一致；
+    // 文件还没有时这里返回的就是它的下载落点
+    if super::legacy_game_root().is_some() {
+        return super::version_path::get_version_dir()
+            .join(version)
+            .join(format!("{version}{}", names::JAR_DOT_EXT));
+    }
     if let Some(file) = native_game_file(version) {
         return file;
     }

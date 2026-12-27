@@ -415,7 +415,6 @@ pub(super) fn relative_to(base: &Path, path: &Path) -> Option<String> {
 /// - `file`: 文件路径
 pub(super) fn delete_with_disabled<P: AsRef<Path>>(file: P) {
     let file = file.as_ref();
-    // `delete` 在文件不存在时是无操作
     let _ = path_helper::delete(file);
     let _ = path_helper::delete(format!("{}{}", file.display(), names::DISABLE_DOT_EXT));
     let _ = path_helper::delete(format!("{}{}", file.display(), names::DISABLED_DOT_EXT));
@@ -441,7 +440,6 @@ pub(super) async fn resolve_download_urls(
         return urls;
     }
 
-    // 拆分来源
     let mut curseforge: Vec<&ServerItemObj> = Vec::new();
     let mut modrinth: Vec<&ServerItemObj> = Vec::new();
     for item in items {

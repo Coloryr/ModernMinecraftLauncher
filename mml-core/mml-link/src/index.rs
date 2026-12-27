@@ -109,8 +109,8 @@ pub(super) fn save_entry(resource: ResourceType, pid: &str, info: &ResourceInfoO
 
 /// 把索引里攒着的改动落盘
 ///
-/// 批量映射几万条时逐条 fsync 太慢，[Store] 会先攒批次；每个实例处理完调一次这里，
-/// 被强杀也只丢最后一个实例的记录
+/// 批量映射几万条时逐条 fsync 太慢，[Store] 会先攒批次；每个实例处理完调一次，被强杀也
+/// 只丢最后一个实例的记录
 pub fn flush_index() {
     let Some(store) = INDEX.get() else {
         return;
@@ -136,8 +136,8 @@ pub(super) fn log_index_error(error: String) {
 
 /// 标记一个实例的映射记录待保存
 ///
-/// 不立刻写盘：批量映射几万个文件时，每条都整份序列化一次就是 O(n²)。
-/// 先记在这里，由 [`flush_pending`] 每个实例收尾时统一写一次
+/// 不立刻写盘：批量映射几万个文件时每条都整份序列化一次就是 O(n²)；先记在这里，由
+/// [`flush_pending`] 每个实例收尾时统一写一次
 ///
 /// - `instance`: 实例 uuid
 /// - `base`: 实例根目录，记录文件就写在这里

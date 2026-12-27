@@ -23,17 +23,15 @@ use crate::windows_manager::registry::min_size_of_label;
 ///
 /// 全仓统一这一套口径：
 /// - `x / y`：**外框**位置，单位物理像素，与 `outer_position()` 同源
-/// - `width / height`：**带装饰口径的客户区**尺寸，单位物理像素，与 `inner_size()` 同源，
-///   下限见 [`save_window_state`]
+/// - `width / height`：**带装饰口径的客户区**尺寸，单位物理像素，与 `inner_size()` 同源
 ///
-/// 注册表 `WINDOWS_INFO` 里的最小 / 默认尺寸则是**客户区 + 逻辑像素**，两者之间只差显示器的
-/// 缩放系数一次换算，见 [`min_inner_physical`]；只有下发给 Windows 的外框最小尺寸
-/// 才需要再加上那圈边框带，见 [`reconcile_min_size`]。
+/// 注册表 `WINDOWS_INFO` 里的最小 / 默认尺寸是**客户区 + 逻辑像素**，换算见
+/// [`min_inner_physical`]；只有下发给 Windows 的外框最小尺寸才要再加上边框带，见
+/// [`reconcile_min_size`]。
 ///
-/// 注意 `inner_size()` 的含义**随装饰状态变化**：有原生 frame 时是客户区，
-/// 插件 `set_decorations(false)` 之后同一块窗口会把标题栏并进客户区，外框不变。
-/// 而保存动作在两种状态下都会发生，直接存它会让窗口高度每次开关都涨一截。
-/// 所以存盘前统一折算回**带装饰口径**，见 [`decoration_growth`]。
+/// `inner_size()` 的含义**随装饰状态变化**：`set_decorations(false)` 之后同一块窗口会把标题栏
+/// 并进客户区。保存动作两种状态下都会发生，所以存盘前统一折算回**带装饰口径**，
+/// 见 [`decoration_growth`]。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct WindowState {
@@ -159,24 +157,18 @@ pub(crate) fn window_state_set(uuid: &Uuid, state: WindowState) {
 /// 保存窗口几何到状态表
 ///
 /// **位置按外框、尺寸按客户区**，各自与恢复端同源：
-/// - `.position()` 设置的是外框位置 → 存 `outer_position()`
-/// - 尺寸存客户区 `inner_size()`，再**折算回「带装饰」口径**存下去，
-///   折算量见 [`decoration_growth`]
+/// - `.position()` 设置外框 → 存 `outer_position()`；
+/// - 尺寸存 `inner_size()`，再**折算回「带装饰」口径**，折算量见 [`decoration_growth`]。
 ///
-/// 为什么尺寸不用 `outer_size()`：注册表里的最小尺寸、恢复端的 `.inner_size()`
-/// 都是**客户区**口径，存外框的话每一处都得再减一次边框带；而 `inner_size()` 的
-/// **含义会随装饰状态变化** —— 有原生 frame 时它是"客户区"，插件激活调
-/// `set_decorations(false)` 之后，同一块窗口的客户区会多出标题栏那一段。本函数在
-/// 两种状态下都会被调用，建窗后立刻存一次、关窗时再存一次，于是存进去的高度会在
-/// 600 / 621 / 630 之间来回漂，用户看到的就是"每次开关高度都变"；
-/// 实测主窗口注册表定义 600，文件里出现过 621 与 630。折算就是为了消掉这个漂移。
+/// 不用 `outer_size()`：注册表最小尺寸与恢复端都是**客户区**口径。而 `inner_size()` 的含义
+/// 随装饰状态变化 —— 激活 `set_decorations(false)` 后客户区会多出标题栏那段，本函数建窗后与
+/// 关窗时各调一次，直接存会让高度在 600 / 621 / 630 之间漂。
 ///
 /// 两条统一规则：
-/// - **无装饰**时把客户区夹到不小于注册表里的最小客户区，见 [`min_inner_physical`]；
-///   带装饰时不夹，下限由 [`clamp_runtime_min_size`] 在激活后补；
-/// - `maximized` 为真时**不覆盖几何**，只记下这个标志，最大化与全屏都算。最大化窗口的
-///   `outer_position()` 带着框外偏移，常见是 −8，当成普通位置存下来，下次开窗
-///   `monitor_from_point` 可能解析到**另一块显示器**，而且开出来还不是最大化。
+/// - **无装饰**时把客户区夹到不小于注册表最小客户区，见 [`min_inner_physical`]；带装饰时不夹，
+///   下限由 [`clamp_runtime_min_size`] 在激活后补；
+/// - `maximized` 为真时**不覆盖几何**，只记标志：最大化窗口的 `outer_position()` 带着框外偏移
+///   （常见 −8），存下来下次开窗可能解析到**另一块显示器**。
 ///
 /// - `uuid`: 窗口 uuid
 /// - `window`: 目标窗口，取它的位置与尺寸

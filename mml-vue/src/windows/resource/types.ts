@@ -24,15 +24,11 @@ export interface ResourceCategory {
   /**
    * 显示名文案键
    *
-   * 存**键**而不是 `t()` 出来的字符串：后者在 setup 阶段就把当时的语言定死了，
-   * 切语言时侧栏文字不跟着变（本窗口原先就是这么冻住的）。渲染时再 `t()` 才跟着走。
+   * 存**键**而不是 `t()` 出来的字符串：后者在 setup 阶段就把语言定死了，切语言时侧栏不跟着变。
    */
   labelKey: string;
   /**
-   * 图标，取 `GlyphIcon` 的字形名
-   *
-   * 放在分类定义里而不是各处硬写：左侧导航与内容区标题都要它，
-   * 两处各写一份迟早会写成两个图标。
+   * 图标，取 `GlyphIcon` 的字形名；放在分类定义里，左侧导航与内容区标题共用这一份。
    */
   icon: GlyphName;
 }
@@ -40,8 +36,7 @@ export interface ResourceCategory {
 /**
  * 分类清单：**这里的顺序就是默认顺序**，见 useResourceView 的 normalizeOrder
  *
- * 用户拖过之后以实例里存的那份为准，这里只决定"没拖过时长什么样"。
- * 模组排在存档前面（用户要求）：模组是最常翻的一类，放第一个。
+ * 用户拖过之后以实例里存的那份为准。模组排在最前（用户要求）：它是最常翻的一类。
  */
 export const RESOURCE_CATEGORIES: ResourceCategory[] = [
   { id: "mods", labelKey: "resource.mods", icon: "package" },
@@ -56,9 +51,8 @@ export const RESOURCE_CATEGORIES: ResourceCategory[] = [
 /**
  * 分类 → 后端的 kind 串
  *
- * 后端认的是**目录名**，光影包那类是 `shaderpacks`，而左侧导航的 id 是 `shaders`。
- * 拖拽导入要按当前面板定落点，得有一份"分类 → 目录"的映射，收在这里；
- * 各面板调 `openFolder` 时仍各自写同一串，值必须与这张表一致。
+ * 后端认的是**目录名**：光影包那类是 `shaderpacks`，而左侧导航的 id 是 `shaders`。
+ * 各面板调 `openFolder` 时写的目录名必须与这张表一致。
  */
 export const CATEGORY_KIND: Record<CategoryId, string> = {
   mods: "mods",
@@ -73,8 +67,8 @@ export const CATEGORY_KIND: Record<CategoryId, string> = {
 /**
  * 当前面板对应的后端 kind
  *
- * 存档下的**数据包子页**落点是 `saves/<存档目录名>/datapacks`，所以这一页返回 `datapacks`，
- * 并且必须把当前选中的存档目录名当 `parent` 一起传给后端，见 ResourceWindow 的 dropParent。
+ * 存档下的**数据包子页**落点是 `saves/<存档目录名>/datapacks`，这一页返回 `datapacks`，并且必须把
+ * 当前选中的存档目录名当 `parent` 一起传给后端，见 ResourceWindow 的 dropParent。
  *
  * - `category`: 左侧导航当前选中的分类
  * - `saveTab`: 存档分类下当前选中的子页
@@ -105,16 +99,12 @@ export interface ServerFormDraft {
 }
 
 /**
- * 模组的展示方式，两种视图见 parts/mod/
- *
- * 列表视图里同时展开 jar-in-jar 的层级，所以层级与图标 / 副标题不必二选一。
+ * 模组的展示方式，两种视图见 parts/mod/；列表视图里也会展开 jar-in-jar 的层级。
  */
 export type ModView = "list" | "table";
 
 /**
- * 状态分组的三种类型，与 useModGroups 的 `STATE_GROUP_ID_*` 一一对应
- *
- * `on` / `off` / `fail` 分别是「已启用」「已禁用」「识别失败」三块。
+ * 状态分组的三种类型，与 useModGroups 的 `STATE_GROUP_ID_*` 一一对应：`on` / `off` / `fail` 三个块。
  */
 export type ModStateGroup = "on" | "off" | "fail";
 
@@ -127,22 +117,19 @@ export interface ModViewProps {
   /**
    * 已选中的模组键集合（多选，供顶栏批量操作）
    *
-   * 按归一后的相对路径取键：内容相同的副本各有各的路径，不会一起选中；
-   * 启用 / 禁用只改后缀，归一后键不变，刷新列表后选中状态还在。取键见 `modSelectKey`。
+   * 按归一后的相对路径取键：内容相同的副本各有各的路径，启用 / 禁用只改后缀，刷新后选中状态还在。
    */
   selectedKeys: Set<string>;
   /**
    * Shift 整段选择的**锚点**：上次点或勾选的那一项的键，见 `modSelectKey`
    *
-   * 视图在那一行上加个标记（边框换成实心强调色），让人看得出"整段从哪儿开始"。
-   * 可空：还没点过任何一行时不标记。
+   * 视图在那一行上加个标记（边框换成实心强调色）；还没点过任何一行时为 `null`。
    */
   anchorKey?: string | null;
   /**
    * 有更新的那些行的多选键，见 `modSelectKey`
    *
-   * 命中的行上多一枚「有更新」标签；键与多选同一套，启用 / 禁用改文件名之后仍然对得上。
-   * 不传 = 没有可更新的。
+   * 命中的行上多一枚「有更新」标签；键与多选同一套，启用 / 禁用改文件名后仍然对得上。
    */
   updateKeys?: Set<string>;
 }
@@ -164,17 +151,13 @@ export interface ModViewEmits {
     payload: { item: ModItemDto; source: string; projectId: string; fileId: string },
   ): void;
   /**
-   * 折叠 / 展开所在分组（表格视图的第一列有折叠箭头）
-   *
-   * 列表视图的折叠在分组头上，所以只有表格会发这个事件。
+   * 折叠 / 展开所在分组（表格视图的第一列有折叠箭头）；列表视图的折叠在分组头上，只有表格会发这个事件。
    */
   (e: "toggle-group"): void;
   /**
    * 分组名那一格按下：交给 ModPane 的**分组排序**拖拽
    *
-   * 列表视图的分组头本来就能按住拖动排序，表格视图只有"点一下折叠"——
-   * 于是表格里分组顺序改不了，用户报过"模组分组无法移动顺序"。
-   * 这里把按下抛上去，与列表视图走同一个 `onSectionPointerDown`。
+   * 表格视图没有可拖的分组头，把按下抛上去，与列表视图走同一个 `onSectionPointerDown`，分组顺序才改得了。
    */
   (e: "drag-group", event: PointerEvent): void;
   /** 勾选框：把这一行加进 / 移出多选；选择逻辑见 composables/useRowSelect.ts */
@@ -182,16 +165,12 @@ export interface ModViewEmits {
   /**
    * 右键模组行：交给 ModPane 弹**行菜单**（RowMenu）
    *
-   * 没有选中项时是单行菜单：启用/禁用、备注、打开文件夹、移出分组、删除；
-   * 有选中项时换成批量菜单，动作作用在选中的那一批上。
-   * 多选的入口是行左侧的勾选框（悬停即出现），不再是右键。
+   * 没有选中项时是单行菜单；有选中项时换成批量菜单，动作作用在选中的那一批上。多选入口是行左侧的勾选框。
    */
   (e: "item-menu", payload: { event: MouseEvent; item: ModItemDto }): void;
   /**
    * 左键点整行：**已经在多选模式时**用来加选 / 反选；按住 Shift 则是**整段选中**
-   * 从上次点的那一项到这一项，按显示顺序，与资源管理器同一口径
-   *
-   * 不在多选模式、也没按 Shift 时什么都不做，只记下整段选择的锚点。
+   * 从上次点的那一项到这一项，按显示顺序。不在多选模式、也没按 Shift 时只记下整段选择的锚点。
    */
   (e: "row-click", payload: { event: MouseEvent; item: ModItemDto }): void;
 }
@@ -212,9 +191,8 @@ export function modSub(item: ModItemDto): string {
 /**
  * 模组行的渲染标识，给 v-for 当 key
  *
- * 内容相同的副本 SHA1 会撞，不能拿 SHA1 当行标识；优先按归一后的路径区分。
- * 内置模组 jar-in-jar 没有独立文件路径，退回 SHA1 / modid / 名字。
- * **分组用的是 `sha1`**，与 gui_setting.json 的 Groups 同一口径，这个只是行身份，两件事别混。
+ * 内容相同的副本 SHA1 会撞，优先按归一后的路径区分；内置模组没有独立路径，退回 SHA1 / modid / 名字。
+ * **分组用的是 `sha1`**，与 gui_setting.json 的 Groups 同一口径，这个只是行身份。
  *
  * - `item`: 模组条目
  *
@@ -229,15 +207,13 @@ export function modRowKey(item: ModItemDto): string {
 /**
  * 模组文件键：去掉禁用后缀的路径，路径为空时退回文件名
  *
- * 同一份内容可能被复制成多个不同文件名的 jar（modid 重复），SHA1 会撞；
- * uuid 是路径的 v5，启用 / 禁用改后缀后又会变。归一后的路径既区分每个文件副本，
- * 又在启用 / 禁用前后保持不变。
+ * SHA1 会撞、uuid 是路径的 v5（启用 / 禁用后会变）；归一后的路径既区分文件副本，又保持不变。
  *
  * - `item`: 模组条目
  *
  * # 返回值
  *
- * 去掉 `.disable` / `.disabled` 后缀的路径；内置模组没有独立路径时取归档内条目名
+ * 去掉 `.disable` / `.disabled` 后缀的路径；内置模组取归档内条目名
  */
 export function modFileKey(item: ModItemDto): string {
   return (item.path || item.file || "").replace(/\.disabled?$/i, "");
@@ -246,12 +222,10 @@ export function modFileKey(item: ModItemDto): string {
 /**
  * 多选的键：**按归一后的路径区分每一行**，没有路径的退回 uuid / SHA1
  *
- * 不能只按 SHA1：内容相同的两个副本 SHA1 一样，会一选选两个，整行渲染的 key 也会撞。
- * 启用 / 禁用只加减文件名后缀，归一后路径不变，批量启用后选中状态仍能接着用。
- * 读取失败的 jar 没有 SHA1，也有路径可用；只有内置模组没有独立文件路径。
+ * 不能只按 SHA1：内容相同的两个副本会一选选两个，整行渲染的 key 也会撞。启用 / 禁用只加减后缀，
+ * 归一后路径不变；读取失败的 jar 没有 SHA1 也有路径可用。
  *
- * 注意：分组的键**只能是 SHA1**，内核 `Mod.Groups` 按内容哈希记，
- * 所以往分组里放之前要换成 SHA1 并丢掉换不出来的，见 ModPane 的 `batchMove`。
+ * 注意：分组的键**只能是 SHA1**（内核 `Mod.Groups` 按内容哈希记），往分组里放之前要换，见 ModPane 的 `batchMove`。
  *
  * - `item`: 模组条目
  *
@@ -405,14 +379,11 @@ export function patchKindLabel(kind: string): string {
 /**
  * 模组的显示排序：**按 modid 正序**
  *
- * 列表与表格两个视图共用这一份 —— 各自写一遍的话迟早会漂移成两种顺序，
- * 用户在两个视图之间切换就会看到"同一个分组、变了顺序"。
- *
+ * 列表与表格两个视图共用这一份，各自写一遍迟早漂移成两种顺序。
  * 规则：
  * 1. modid 字典序，`localeCompare` 固定 `en`，避免跟随系统区域导致顺序不稳；
- * 2. **没有 modid 的沉到末尾**，用 `\uffff` 当哨兵，它比任何常规字符都大。
- *    不能拿空串比 —— 空串会排到最前面，让"识别失败的包"挤在正常模组之前；
- * 3. modid 相同时按显示名（缺失时用文件名）兜底，保证顺序是全序、不抖动。
+ * 2. **没有 modid 的沉到末尾**，用 `\uffff` 当哨兵 —— 空串会排到最前，让识别失败的包挤在正常模组之前；
+ * 3. modid 相同时按显示名（缺失时用文件名）兜底。
  *
  * - `a`: 参与比较的第一个模组
  * - `b`: 参与比较的第二个模组

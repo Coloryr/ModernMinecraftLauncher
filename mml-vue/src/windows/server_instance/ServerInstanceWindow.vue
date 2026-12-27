@@ -25,8 +25,7 @@ provide(ServerInstanceKey, instance);
 
 const { instances, currentUuid, busy, loading, section, sections, pickInstance, openGuide } = instance;
 
-/**
- * 当前页右上角摘要：已选数量与增减统计
+/** 当前页右上角摘要：已选数量与增减统计
  *
  * 只有模组 / 资源包两页有；其他页返回 null，摘要区不占位。没生成过且没有快照时只显示数量。
  */

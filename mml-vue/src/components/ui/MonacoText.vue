@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // 可编辑的 Monaco 文本框：行号 + 按语言的着色 + 括号配对与折叠
 //
-// 配置窗口的文本视图用它；与日志视图共用同一套 Monaco 环境（worker / 主题在 lib/monaco、
-// 语言包在 lib/monacoCode）与同一份自动换行偏好（lib/editorWrap，Alt+Z 切）。**不要**在这里
-// import monaco-editor 的其它入口，那会把整套语言包（含各类语言服务与 worker）拉进包里。
+// 配置窗口的文本视图用它；与日志视图共用同一套 Monaco 环境（lib/monaco、lib/monacoCode）与自动换行偏好。
+// **不要**在这里 import monaco-editor 的其它入口，那会把整套语言包（含各类语言服务与 worker）拉进包里。
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { editor } from "monaco-editor/editor/editor.api";
 import { applyCodeTheme, monaco } from "../../lib/monacoCode";

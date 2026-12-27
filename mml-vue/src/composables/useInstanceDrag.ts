@@ -42,14 +42,11 @@ interface DragCandidate {
   groupName?: string;
 }
 
-/**
- * 实例排序 / 跨组移动 / 分组排序的自定义拖拽
+/** 实例排序 / 跨组移动 / 分组排序的自定义拖拽
  *
  * - `deps`: 多选开关、分组视图、折叠表与两个重拉回调，均由调用方持有
  *
- * # 返回值
- *
- * - `dragActive`: 正在拖的候选，`null` 表示没在拖
+ * # 返回值 - `dragActive`: 正在拖的候选，`null` 表示没在拖
  * - `ghost`: 跟手浮起副本（候选 + 指针位置），`null` 表示没在拖
  * - `draggingUuid`: 正在拖的实例 uuid
  * - `dragInsert`: 实例的插入位置，分组 uuid + 组内下标
@@ -95,8 +92,7 @@ export function useInstanceDrag(deps: DragDeps) {
   /** 拖拽结束后抑制紧随的 click（避免误触选择 / 折叠） */
   let suppressClick = false;
 
-  /**
-   * 记下拖拽候选；多选模式下与非左键都不拖
+  /** 记下拖拽候选；多选模式下与非左键都不拖
    *
    * - `e`: 指针按下事件
    * - `cand`: 被按住的实例或分组
@@ -156,8 +152,7 @@ export function useInstanceDrag(deps: DragDeps) {
     updateDragInsertAt(e.clientX, e.clientY);
   }
 
-  /**
-   * 指针停在列表上 / 下边缘时持续滚列表
+  /** 指针停在列表上 / 下边缘时持续滚列表
    *
    * 只在 pointermove 里滚一下的话，指针一停就断了；这里每帧滚一点，
    * 越贴近边缘越快，占位也跟着重新算。
@@ -191,8 +186,7 @@ export function useInstanceDrag(deps: DragDeps) {
     if (edgeDir !== 0) edgeFrame = requestAnimationFrame(stepEdgeScroll);
   }
 
-  /**
-   * 按指针与列表边缘的距离决定继续向上还是向下滚
+  /** 按指针与列表边缘的距离决定继续向上还是向下滚
    *
    * - `list`: 列表滚动容器
    * - `y`: 指针纵坐标
@@ -220,8 +214,7 @@ export function useInstanceDrag(deps: DragDeps) {
     edgeLastFrame = 0;
   }
 
-  /**
-   * 按指针坐标算插入位置
+  /** 按指针坐标算插入位置
    *
    * - `x`: 指针横坐标
    * - `y`: 指针纵坐标

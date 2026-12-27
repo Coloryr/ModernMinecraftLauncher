@@ -18,12 +18,9 @@ export type GamepadAsmAnswer = {
 /** 等待回答的 promise 回调 */
 let pending: ((answer: GamepadAsmAnswer) => void) | null = null;
 
-/**
- * 打开 ColorASM 确认弹窗并等待用户选择
+/** 打开 ColorASM 确认弹窗并等待用户选择
  *
- * # 返回值
- *
- * 见 [`GamepadAsmAnswer`]
+ * # 返回值 见 [`GamepadAsmAnswer`]
  */
 export function askGamepadAsm(): Promise<GamepadAsmAnswer> {
   // 上一问还没回答就来了新的一问：按「取消」放掉旧的，避免它的 Promise 永远不落地
@@ -36,8 +33,7 @@ export function askGamepadAsm(): Promise<GamepadAsmAnswer> {
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `answer`: 用户的选择
  */

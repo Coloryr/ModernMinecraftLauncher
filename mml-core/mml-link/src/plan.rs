@@ -184,8 +184,8 @@ pub fn find_file(resource: ResourceType, hash: &str) -> Option<PathBuf> {
 
 /// 公共存储中的下载目标路径
 ///
-/// 文件名沿用原始文件名，同一个文件在多个实例间共用一个路径。
-/// 同名文件内容不同时加 SHA1 前 8 位后缀，不覆盖已有文件。
+/// 文件名沿用原始文件名，同一文件在多个实例间共用一个路径；同名文件内容不同时加 SHA1
+/// 前 8 位后缀，不覆盖已有文件。
 ///
 /// - `resource`: 资源类型
 /// - `hash`: 文件 SHA1
@@ -214,8 +214,8 @@ pub fn download_path(resource: ResourceType, hash: &str, name: &str) -> Option<P
 
 /// 为一次新下载准备公共目录路径
 ///
-/// 公共目录已有该文件时直接链接到实例并把目标从下载列表里去掉；没有时返回一份
-/// 下载计划，调用方把下载目标改成 plan.source，下载完成后调用 finish_plan。
+/// 公共目录已有该文件时直接链接到实例并把目标从下载列表去掉；没有时返回下载计划，调用方把
+/// 目标改成 plan.source，下完调 finish_plan。
 ///
 /// - `resource`: 资源类型
 /// - `instance`: 实例 uuid

@@ -8,8 +8,7 @@ import { getCurrentWindow, ProgressBarStatus } from "@tauri-apps/api/window";
 /** 上一次真正发出去的整数百分比，避免每一帧都发一条 IPC */
 let sent = Number.NaN;
 
-/**
- * 更新任务栏图标的进度
+/** 更新任务栏图标的进度
  *
  * - `percent`: 0–100；`"indeterminate"` 表示还不知道总量；`null` 表示结束，收掉进度条
  */

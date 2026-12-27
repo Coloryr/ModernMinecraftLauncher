@@ -7,14 +7,11 @@ use mml_names::i18_items::error_type::FileSystemErrorData;
 use mml_names::i18_items::error_type::{CoreResult, ErrorType};
 
 /// 创建快捷方式
-///
 /// - `uuid`: 实例 UUID，作为快捷方式的启动参数
 /// - `icon`: 图标文件路径，传 `None` 时用启动器默认图标
 /// - `work`: 工作目录
 /// - `file`: 快捷方式目标路径，Windows 下为 .lnk 文件
-///
 /// # 返回值
-///
 /// 返回快捷方式路径，创建失败时返回相应错误
 pub fn create_shortcut<P: AsRef<Path>>(
     uuid: &str,

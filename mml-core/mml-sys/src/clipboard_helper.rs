@@ -16,7 +16,6 @@ use clipboard_rs::{Clipboard, ClipboardContext};
 static CONTEXT: LazyLock<ClipboardContext> = LazyLock::new(|| ClipboardContext::new().unwrap());
 
 /// 将文本复制到剪贴板
-///
 /// - `text`: 要复制的文本
 #[cfg(windows)]
 pub fn copy_text(text: &str) {
@@ -24,7 +23,6 @@ pub fn copy_text(text: &str) {
 }
 
 /// 将文本复制到剪贴板
-///
 /// - `text`: 要复制的文本
 #[cfg(not(windows))]
 pub fn copy_text(text: &str) {
@@ -32,7 +30,6 @@ pub fn copy_text(text: &str) {
 }
 
 /// 将文件复制到剪贴板
-///
 /// - `files`: 要复制的文件路径列表
 #[cfg(windows)]
 pub fn copy_files(files: Vec<PathBuf>) {
@@ -40,7 +37,6 @@ pub fn copy_files(files: Vec<PathBuf>) {
 }
 
 /// 将文件复制到剪贴板
-///
 /// - `files`: 要复制的文件路径列表
 #[cfg(not(windows))]
 pub fn copy_files(files: Vec<PathBuf>) {
@@ -70,10 +66,8 @@ mod windows_clipboard {
     const CF_HDROP: u32 = 15;
 
     /// 把一段字节写进剪贴板
-    ///
     /// - `format`: 剪贴板格式号
     /// - `bytes`: 要写入的数据，长度即全局块大小
-    ///
     /// 剪贴板是全局独占资源：打不开就放弃，不重试也不报错
     fn put(format: u32, bytes: &[u8]) {
         unsafe {

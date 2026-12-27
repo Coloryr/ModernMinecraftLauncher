@@ -56,8 +56,7 @@ import CustomHomeUpdateDialog from "./components/CustomHomeUpdateDialog.vue";
 /** 下载管理：既是可切换的窗口页，也会在单窗口模式下当悬浮弹窗用（下面单独渲染一份） */
 const DownloadWindow = defineAsyncComponent(() => import("./windows/download/DownloadWindow.vue"));
 
-/**
- * 游戏日志：**一个实例一个**的工具型窗口
+/** 游戏日志：**一个实例一个**的工具型窗口
  *
  * 多窗口模式下每个实例一个真实窗口（标签 `mml-log-<实例uuid>`，身份由后端按实例派生，
  * 实例不可更改）；单窗口模式下它像别的窗口一样应用内跳转，实例由 windowParams 带进来。
@@ -95,8 +94,7 @@ const windowMap: Record<WindowKind, Component> = {
   openlist: defineAsyncComponent(() => import("./windows/openlist/OpenListWindow.vue")),
 };
 
-/**
- * 主页面是单窗口模式下的常驻外壳：后台任务完成、游戏退出等全局事件仍由它接收，
+/** 主页面是单窗口模式下的常驻外壳：后台任务完成、游戏退出等全局事件仍由它接收，
  * 切到别的页面时只失活不销毁。其它页面不进 KeepAlive，离开即卸载，返回时重新挂载。
  */
 const MAIN_PAGE_NAME = "MmlPage-main";
@@ -115,8 +113,7 @@ const currentWindow = computed(() =>
   currentKind.value === "main" ? mainPageHost : windowMap[currentKind.value],
 );
 
-/**
- * Java 安装进度弹窗是否显示
+/** Java 安装进度弹窗是否显示
  *
  * 下载窗口与单窗口模式下的下载管理弹窗整页都是下载管理，不在它们上面叠 Java 安装列表。
  */
@@ -131,8 +128,7 @@ const showJavaInstallPopup = computed(
 // 整页包里的组件可以直接复用内置窗口：ReplaceWindow 会从 window.__mmlWindows 取 main
 ; (window as unknown as { __mmlWindows?: Record<string, Component> }).__mmlWindows = windowMap;
 
-/**
- * 整页 iframe 只在主窗口生效
+/** 整页 iframe 只在主窗口生效
  *
  * 设置等工具窗口保留内置界面，否则用户改错页面地址后没有入口改回来；
  * 这些窗口仍可由整页包按 kind 提供组件替换，见下面的 `windowPage`。
@@ -141,8 +137,7 @@ const customPage = computed(
   () => customPageOn.value && customUiPageUrl.value !== "" && currentKind.value === "main",
 );
 
-/**
- * 整页包按窗口 kind 提供的替换组件
+/** 整页包按窗口 kind 提供的替换组件
  *
  * 回调在挂载前由 initCustomUi 加载并注册，这里同步就能取到；取不到时继续用内置窗口。
  */
@@ -151,21 +146,18 @@ const windowPage = computed(() => {
   return customPageOn.value ? resolveWindowPage(currentKind.value) : null;
 });
 
-/**
- * 整合包安装任务的全局状态
+/** 整合包安装任务的全局状态
  *
- * 放根组件是因为进度弹窗是全局浮层，标题栏上的入口在各窗口自己那边挂，
- * 而安装跑在后台、用户可能已经离开了"下载整合包"那一页。
+ * 进度弹窗是全局浮层，标题栏入口在各窗口自己那边挂，而安装跑在后台、用户可能已经离开了
+ * "下载整合包"那一页。
  *
- * `own=false` + `setModpackFallbackToast(true)`：主窗口那份订阅也在，为了安装成功后
- * 刷新并选中新实例，所以这里指定"整合包那页不在前台时，终态提示只由根组件弹"，
- * 免得两边各弹一份。
+ * `own=false` + `setModpackFallbackToast(true)`：主窗口那份订阅还要刷新并选中新实例，
+ * 所以指定"整合包那页不在前台时，终态提示只由根组件弹"。
  */
 setModpackFallbackToast(true);
 const { status: modpackStatus, init: initModpackStatus } = useModpackStatus(false);
 
-/**
- * 资源下载任务的全局状态
+/** 资源下载任务的全局状态
  *
  * 与整合包那份同理：进度弹窗是全局浮层，而下载跑在后台、用户可能已经离开了"添加资源"
  * 那一页。标题栏指示器自带订阅，这里这份只喂弹窗。
@@ -199,14 +191,11 @@ if (isTauri()) {
 }
 
 onMounted(async () => {
-  /**
-   * 关闭被拦截：还有下载任务在跑
+  /** 关闭被拦截：还有下载任务在跑
    *
-   * Rust 侧对主窗口设了关闭保护，见 src-tauri 的 `close_guarded` —— 没有实例在跑时
-   * 关掉主窗口就是退出应用、会连带停掉下载，所以它先拒绝、发一条 `close-blocked`，
-   * 由这里问一句。有实例在跑时关窗只是退回后台，下载不停，不会走到这里。
-   * 放在根组件而不是下载窗口里，是因为单窗口模式下任何页面点 ✕ 都算退出应用，
-   * 而各窗口自己收不到这条事件（下载弹窗也可能根本没开着）。
+   * Rust 侧对主窗口设了关闭保护（src-tauri 的 `close_guarded`）：没有实例在跑时关窗就是
+   * 退出应用、会停掉下载，所以先拒绝并发 `close-blocked`，由这里问一句；有实例在跑时关窗
+   * 只是退回后台，不会到这里。放根组件是因为单窗口模式下任何页面点 ✕ 都算退出。
    */
   unsubCloseBlocked = await onCloseBlocked(async (blocked) => {
     // 事件带的是被拦下的那个窗口的标签：不是自己就忽略，别在别的窗口也弹一遍

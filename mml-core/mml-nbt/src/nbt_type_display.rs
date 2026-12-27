@@ -77,11 +77,8 @@ impl fmt::Display for NbtType {
 }
 
 /// 判断给定的序号是否为合法的 NBT 标签类型 ID
-///
 /// - `nbt_type`: 待校验的 NBT 标签类型序号，合法范围 0 到 12，含两端
-///
 /// # 返回值
-///
 /// 在合法范围内返回 `true`
 pub fn is_nbt_num(nbt_type: u8) -> bool {
     nbt_type >= NBT_END_ORDER && nbt_type <= NBT_LONG_ARRAY_ORDER
@@ -90,11 +87,8 @@ pub fn is_nbt_num(nbt_type: u8) -> bool {
 /// 把标准库 IO 错误转换成项目统一的错误类型
 ///
 /// 只保留错误的文本描述，NBT 读写全程靠它统一报错。
-///
 /// - `e`: 来自标准库的 IO 错误
-///
 /// # 返回值
-///
 /// 携带原始错误描述的 `ErrorType::StreamError`
 pub(crate) fn io_error(e: std::io::Error) -> ErrorType {
     ErrorType::StreamError(ErrorData::from_error(e))

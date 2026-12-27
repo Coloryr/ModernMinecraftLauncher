@@ -1,14 +1,9 @@
 //! 主窗口的启动 / 停止与运行态查询
 //!
-//! 真实启动全在 `mml_game`：这里只取实例、取当前账户、组装 [`GameLaunchArg`]，
-//! 然后把启动交给 `start_game`，命令自身立刻返回。
-//!
-//! 事件分工：启动阶段推进走 `launch-state`，游戏输出走 `game-log`（订阅在 lib.rs），
-//! 进程退出走 `game-exit`（订阅在 lib.rs），启动失败走 `launch-error`。
-//! 运行态一律以 `mml_game` 为准（`is_running` / `get_running_instances`），
-//! 窗口模型不再自己记一份。
-//!
-//! 命令带分组标记，值填原始组名 main，把组键钉回 `main`，见 AGENTS.md §4。
+//! 真实启动全在 `mml_game`：这里只取实例与账户、组装 [`GameLaunchArg`] 后交给
+//! `start_game`，命令立刻返回。事件分工：`launch-state` 推进、`game-log` 输出、
+//! `game-exit` 退出、`launch-error` 失败；运行态一律以 `mml_game` 为准。
+//! 命令带分组标记并填原始组名 `main`，把组键钉回 `main`，见 AGENTS.md §4。
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -90,10 +85,8 @@ fn global_auto_join() -> Option<ServerObj> {
 
 /// 读取实例的 options.txt 语言；没有就按启动器语言补一条
 ///
-/// 新实例第一次启动时还没有 options.txt，游戏会按英文起；这里补上启动器语言，
-/// 之后玩家在游戏里改的语言也会留在 options.txt，再次启动以它为准。
-/// 语言只走 options.txt，不进启动参数：`--userProperties` 的 JSON 形状按版本
-/// 各不相同（1.7.10 要数组、1.8.x 要 authlib 的 PropertyMap），塞字符串会崩在 Main。
+/// 首次启动补上启动器语言的 options.txt，之后以它为准；语言不进启动参数：`--userProperties` 的
+/// JSON 形状按版本各不相同（1.7.10 要数组、1.8.x 要 authlib 的 PropertyMap），塞字符串会崩在 Main。
 ///
 /// - `inst`: 实例配置
 fn ensure_game_lang(inst: &InstanceSettingObj) {
@@ -144,8 +137,7 @@ fn ensure_game_lang(inst: &InstanceSettingObj) {
 ///
 /// # 返回值
 ///
-/// 已交给后台任务时返回 `Ok(())`；实例不存在 / 没有当前账户 / 已在运行 /
-/// 没登录过正版账户却要用离线账户启动 / 账户已被其它实例占用 返回 `Err`
+/// 已交给后台任务时返回 `Ok(())`；实例不存在 / 没有当前账户 / 已在运行 /没登录过正版账户却要用离线账户启动 / 账户已被其它实例占用 返回 `Err`
 #[gui_macros::ipc_group("main")]
 #[gui_macros::command]
 pub async fn main_launch_game(
@@ -531,8 +523,7 @@ pub fn main_cancel_launch(uuid: String) -> Result<bool, String> {
 
 /// 跳过这次服务器包更新，继续启动
 ///
-/// 只置位服务器包同步那份令牌：下载停下，已经落地的文件保持现状，启动照常进游戏。
-/// 下次启动还会按发布地址重新比对，把这次没同步完的补上。
+/// 只置位服务器包同步那份令牌：下载停下，已落地的文件保持现状，启动照常进游戏；下次启动重新比对补上。
 ///
 /// - `uuid`: 实例 uuid
 ///
@@ -560,9 +551,7 @@ pub fn main_skip_server_pack_update(uuid: String) -> Result<bool, String> {
 
 /// 启动前取实例配的自动进入存档
 ///
-/// 只回答"实例配了哪一个存档"：进不进、要不要先问，由前端的「进入存档前确认」/
-/// 「自动进入存档」两个开关决定。实例没配、版本低于 1.20（没有 quick play）、
-/// 或那个存档已经不在时返回 `None`，前端直接启动即可。
+/// 只回答“实例配了哪一个存档”：进不进、要不要先问由前端两个开关决定。实例没配、版本低于 1.20（没有 quick play）、存档已不在时返回 `None`，前端直接启动即可。
 ///
 /// - `uuid`: 实例 uuid
 ///
@@ -599,8 +588,7 @@ pub async fn main_auto_save_target(uuid: String) -> Result<Option<AutoSaveTarget
 
 /// 取实例这次启动会执行的启动前 / 后命令，给前端弹窗确认用
 ///
-/// 实例自己没配时回落到启动器设置里的全局命令，口径与内核 `start_game` 一致。
-/// 提醒被关掉、两种命令都没配时返回 `None`，前端直接启动即可。
+/// 实例没配时回落全局命令，口径同内核 `start_game`；提醒被关掉或两种命令都没配返回 `None`。
 ///
 /// - `uuid`: 实例 uuid
 ///
@@ -621,8 +609,7 @@ pub fn main_launch_commands(uuid: String) -> Result<Option<LaunchCommandDto>, St
 
 /// 启动前检查：接了手柄、游戏内手柄已开启，但这次启动不会注入 ColorASM
 ///
-/// 手柄输入要经 ColorASM 的 IPC 通道才能进游戏，没注入时手柄在游戏里不生效。
-/// 前端据此在启动前询问用户是否打开 ColorASM；没接手柄时问了也用不上，直接跳过。
+/// 手柄要经 ColorASM 的 IPC 才能进游戏，没注入时不生效；没接手柄时问了也用不上，直接跳过。
 ///
 /// - `uuid`: 实例 uuid
 ///
@@ -672,8 +659,7 @@ fn colorasm_enabled(inst: &InstanceSettingObj) -> bool {
 
 /// 游戏内手柄这次是否真会生效：接着手柄 + 当前生效的映射打开了游戏内开关
 ///
-/// 只开开关、没接手柄时手柄根本进不了游戏，别为它弹一次 ColorASM 询问。
-/// 读不到配置时按没开启处理。
+/// 只开开关、没接手柄时别为它弹 ColorASM 询问；读不到配置按没开启处理。
 fn gamepad_in_game() -> bool {
     if mml_gamepad::pads().is_empty() {
         return false;
@@ -688,8 +674,7 @@ fn gamepad_in_game() -> bool {
 
 /// 实例这次启动会执行的启动前 / 后命令
 ///
-/// 与内核 `start_game` 同一口径：实例设了用实例的，没设回落到全局；
-/// 开关打开且命令非空才算会执行。
+/// 同内核 `start_game` 口径：实例设了用实例的、没设回落全局；开关打开且命令非空才算会执行。
 ///
 /// - `inst`: 实例配置
 /// - `fallback`: 全局启动参数
@@ -975,8 +960,7 @@ fn emit_launch_state(app: &AppHandle, event: StateEvent) {
 
 /// 检测本机可用的图形调试器
 ///
-/// RenderDoc 由启动器按需下载，不依赖本机预装；这里只找 Nsight Graphics——它得用户自己装，
-/// 而且只认 NVIDIA 的默认安装位置。
+/// RenderDoc 由启动器按需下载，不依赖本机预装；这里只找 Nsight Graphics——它得用户自己装，而且只认 NVIDIA 的默认安装位置。
 ///
 /// # 返回值
 ///
@@ -1006,8 +990,7 @@ struct LaunchCmdParts {
 
 /// 生成一次启动的完整命令
 ///
-/// 与正常启动走同一套参数生成：登录、挑 Java、拼 JVM 参数与环境变量，只是不拉起进程。
-/// 生成期间占住实例的启动位，免得和真正的启动同时进行。
+/// 与正常启动同一套参数生成（登录、挑 Java、拼 JVM 参数与环境变量），只是不拉起进程；生成期间占住启动位。
 ///
 /// - `uuid`: 实例 uuid
 /// - `jvm_debug`: JVM 远程调试端口；`None` 表示不加 JDWP 参数
@@ -1070,8 +1053,7 @@ async fn launch_cmd_parts(uuid: &str, jvm_debug: Option<u16>) -> Result<LaunchCm
 
 /// 生成调试参数：调试器界面启动要填的四项
 ///
-/// 与正常启动走同一套参数生成：登录、挑 Java、拼 JVM 参数与环境变量，只是不拉起进程。
-/// 生成期间占住实例的启动位，免得和真正的启动同时进行。
+/// 与正常启动同一套参数生成（登录、挑 Java、拼 JVM 参数与环境变量），只是不拉起进程；生成期间占住启动位。
 ///
 /// - `uuid`: 实例 uuid
 /// - `jvm_debug`: JVM 远程调试端口；`None` 表示不加 JDWP 参数

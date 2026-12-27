@@ -16,8 +16,7 @@ import { onMounted, onUnmounted } from "vue";
 /** 当前挂载中的弹窗栈，后进先出；只有栈顶能响应 Esc */
 const stack: symbol[] = [];
 
-/**
- * 弹窗挂载期间接管 document 的键盘事件
+/** 弹窗挂载期间接管 document 的键盘事件
  *
  * 同一个窗口可能叠两个弹窗（如详情弹窗上再开确认框），两个处理器都绑在 document 上
  * 会让一次 Esc 关掉两层。这里按挂载顺序维护栈，只让最后打开的那个响应。

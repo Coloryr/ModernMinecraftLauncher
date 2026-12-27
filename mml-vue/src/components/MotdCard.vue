@@ -95,16 +95,14 @@ const iconUrl = computed(() => (iconFailed.value ? "" : faviconOf(props.motd)));
             seg.text
           }}</span>
         </template>
-        <!-- 在线但没有文字段：**不能说"连不上"**。查询成功、只是这台服务器没给简介，
-             或简介是启动器认不出的写法时，以前会落到下面那句"服务器无法连接"，
-             与同一张卡片上显示的人数自相矛盾 -->
+        <!-- 在线但没有文字段：**不能说"连不上"**。查询成功、只是没给简介或写法认不出，
+        写成"无法连接"会与同一张卡片上的人数自相矛盾 -->
         <span v-else-if="online">{{ t("server.noMotd") }}</span>
         <span v-else-if="motd">{{ motd.message || t("server.offline") }}</span>
         <span v-else>{{ t("server.refreshing") }}</span>
       </div>
       <div class="motd-meta">
-        <!-- 刷新中优先：这一行是"点下去有没有反应"最直观的落点 ——
-             原来只有在线时才显示人数/版本/延迟，刷新时整行不动，看着像没点 -->
+        <!-- 刷新中优先：这一行是"点下去有没有反应"最直观的落点，刷新时整行也要动 -->
         <span v-if="loading" class="motd-online">{{ t("server.refreshing") }}</span>
         <template v-else-if="online">
           <span class="motd-online">{{

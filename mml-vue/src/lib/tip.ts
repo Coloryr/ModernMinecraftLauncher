@@ -85,8 +85,7 @@ function position() {
   el.style.top = `${y}px`;
 }
 
-/**
- * 提示待显示 / 显示期间挂着的鼠标监听：重新摆位。
+/** 提示待显示 / 显示期间挂着的鼠标监听：重新摆位。
  * 提示本身 pointer-events: none（styles/tip.css），监听不会被它截走
  */
 function onPointerMove(e: MouseEvent) {

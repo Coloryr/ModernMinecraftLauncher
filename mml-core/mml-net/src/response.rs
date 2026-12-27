@@ -27,11 +27,8 @@ pub struct AssetCheckResponse {
 /// **这里不加 `Send + 'static`**：`curseforge_api::send<T: DeserializeOwned>` 等
 /// 别的模块会直接调用本函数，给泛型加约束会把它们一起卡死；需要经过 [`abortable`]
 /// 即 `tokio::spawn` 的调用点，改为在各自方法上要求 `T: Send + 'static`。
-///
 /// - `resp`: 已收到的响应
-///
 /// # 返回值
-///
 /// 返回响应体反序列化后的 `T`
 pub async fn handle_response<T: DeserializeOwned>(resp: reqwest::Response) -> CoreResult<T> {
     let status = resp.status();
@@ -54,12 +51,9 @@ pub async fn handle_response<T: DeserializeOwned>(resp: reqwest::Response) -> Co
 ///
 /// serde 的报错只有字段级描述，如 `invalid type: null at line 1 column 42`，
 /// 定位不到是哪个接口、哪个结构体出的问题，网络侧解析失败时统一补在后面。
-///
 /// - `err`: 原始错误，只有 `SerializerError` 会被改写
 /// - `url`: 出错请求的地址
-///
 /// # 返回值
-///
 /// 返回补充了 `url` 与目标类型名的错误
 pub fn serialize_err_context<T>(err: ErrorType, url: &str) -> ErrorType {
     match err {

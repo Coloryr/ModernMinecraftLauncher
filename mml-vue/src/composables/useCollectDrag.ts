@@ -38,14 +38,11 @@ const SCROLL_EDGE = 60;
 /** 自动滚动每次挪多少，单位 px */
 const SCROLL_STEP = 10;
 
-/**
- * 收藏卡片的自定义拖拽
+/** 收藏卡片的自定义拖拽
  *
  * - `deps`: 勾选集合、多选开关与分组归属查询，均由调用方持有
  *
- * # 返回值
- *
- * - `dragActive`: 正在拖的批次，`null` 表示没在拖
+ * # 返回值 - `dragActive`: 正在拖的批次，`null` 表示没在拖
  * - `ghost`: 跟手浮起副本（批次 + 指针位置），`null` 表示没在拖
  * - `draggingUuids`: 正在拖的项 uuid 集合，卡片据此变淡
  * - `dropGroup`: 指针当前落在的分组 key，`null` 表示不在任何分组上
@@ -141,8 +138,7 @@ export function useCollectDrag(deps: DragDeps) {
     dropGroup.value = block ? (block.dataset.group ?? "") : null;
   }
 
-  /**
-   * 提交：把这次拖拽的项移到落点分组
+  /** 提交：把这次拖拽的项移到落点分组
    *
    * - `active`: 本次拖拽的批次
    * - `target`: 落点分组的 key，只会是自建分组

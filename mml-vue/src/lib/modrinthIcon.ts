@@ -8,14 +8,11 @@ import DOMPurify from "dompurify";
 /** 消毒结果缓存，键是原始 svg 源码 */
 const cache = new Map<string, string>();
 
-/**
- * 消毒一段 Modrinth 内联 svg 源码
+/** 消毒一段 Modrinth 内联 svg 源码
  *
  * - `svg`: 后端下发的内联 svg 源码
  *
- * # 返回值
- *
- * 可安全 `v-html` 的 svg 源码；同一段源码只消毒一次
+ * # 返回值 可安全 `v-html` 的 svg 源码；同一段源码只消毒一次
  */
 export function svgIcon(svg: string): string {
   const hit = cache.get(svg);

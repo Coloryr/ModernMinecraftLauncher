@@ -1,19 +1,7 @@
 //! 启动器基础命名与国际化模块
 //!
-//! # 核心功能
-//!
-//! - **国际化 i18n** — 加载语言包并按当前语言返回文案、线程名、错误描述
-//! - **路径/文件名常量** — 启动器使用的目录、文件、扩展名、参数常量
-//! - **保留 UUID** — 各配置文件保存任务的固定 UUID
-//!
-//! # 子模块
-//!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`i18`] | 语言包加载与文案获取 |
-//! | [`i18_items`] | 文案条目类型定义：信息 / 错误 / 严重错误 / 线程 / GUI |
-//! | [`names`] | 路径、文件名与参数常量 |
-//! | [`uuids`] | 配置文件保留 UUID |
+//! 加载语言包并按当前语言取文案、线程名与错误描述；定义路径 / 文件名 / 参数常量（[`names`]）
+//! 与配置文件保存任务的保留 UUID（[`uuids`]）。文案条目类型在 [`i18_items`]，语言包在 [`i18`]。
 
 pub mod i18;
 pub mod i18_items;
@@ -91,18 +79,14 @@ static LINE_ENDING: LazyLock<String> =
     LazyLock::new(|| String::from(if cfg!(windows) { "\r\n" } else { "\n" }));
 
 /// 获取当前平台的换行符
-///
 /// # 返回值
-///
 /// Windows 为 `\r\n`，其它平台为 `\n`
 pub fn get_line_ending() -> String {
     LINE_ENDING.clone()
 }
 
 /// 获取本地语言，依次读环境变量 `LANG`、`LC_ALL`、`LANGUAGE`
-///
 /// # 返回值
-///
 /// 环境变量里的语言字符串，都没有时回退为 [`LANG_ZH_CN`]
 pub fn get_current_locale() -> String {
     if let Ok(lang) = env::var("LANG") {
@@ -117,11 +101,8 @@ pub fn get_current_locale() -> String {
 }
 
 /// 取语言对应的语言标识字符串
-///
 /// - `lang`: 语言枚举
-///
 /// # 返回值
-///
 /// [`LANG_ZH_CN`] 或 [`LANG_EN_US`]，也是写回语言文件的内容
 pub fn get_lang(lang: Lang) -> &'static str {
     match lang {
@@ -131,11 +112,8 @@ pub fn get_lang(lang: Lang) -> &'static str {
 }
 
 /// 从字符串判断语言类型
-///
 /// - `data`: 语言字符串，如 `zh_CN`、`en_US`
-///
 /// # 返回值
-///
 /// 识别出的语言，无法识别时回退为 [`Lang::zh_cn`]
 fn check_lang(data: &String) -> Lang {
     if data.eq(LANG_ZH_CN) {
@@ -202,20 +180,15 @@ fn save() -> CoreResult<()> {
 }
 
 /// 获取当前语言类型
-///
 /// # 返回值
-///
 /// 全局状态里记录的语言
 pub fn get_lang_type() -> Lang {
     LANG.read().unwrap().clone()
 }
 
 /// 切换语言并写回语言文件
-///
 /// - `lang`: 目标语言
-///
 /// # 返回值
-///
 /// `Ok(())` 表示已写回文件并切换生效
 pub fn set_lang(lang: Lang) -> CoreResult<()> {
     *LANG.write().unwrap() = lang;
@@ -227,11 +200,8 @@ pub fn set_lang(lang: Lang) -> CoreResult<()> {
 }
 
 /// 初始化语言：语言文件取 `path` 同目录下的 [`names::LANG_FILE`]，文件存在才读取
-///
 /// - `path`: 启动器运行目录下的任一文件路径，只用来定位目录
-///
 /// # 返回值
-///
 /// `Ok(())` 表示已读入语言文件，或文件不存在而沿用默认语言
 pub fn init<P: AsRef<Path>>(path: P) -> CoreResult<()> {
     let file = path.as_ref().with_file_name(names::LANG_FILE);

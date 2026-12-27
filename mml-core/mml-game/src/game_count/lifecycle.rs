@@ -181,8 +181,8 @@ pub(super) fn read() {
 
 /// 读统计文件，失败时短暂重试
 ///
-/// 用户手动替换 `count.dat` 时，文件可能还没复制完：这时解压会报
-/// "incomplete deflate stream"。等一会儿再读一次，别把这种情况当成坏文件。
+/// 用户手动替换 `count.dat` 时文件可能还没复制完，解压会报 "incomplete deflate stream"，
+/// 等一会儿再读一次，别当成坏文件。
 ///
 /// - `file`: 统计文件
 ///
@@ -196,9 +196,8 @@ pub(super) fn read_with_retry(file: &Path) -> CoreResult<CountObj> {
         if attempt > 0 {
             thread::sleep(StdDuration::from_millis(400));
         }
-        // 先记指纹再解析，两次一致才算这一份：用户可能正好在启动器读文件的同时把
-        // count.dat 换掉 —— 读到旧内容、却把新文件的指纹记成"自己读的那一版"，
-        // 随后那次启动保存就会拿空统计把刚换进来的文件盖掉
+        // 先记指纹再解析：用户可能在读文件的同时换掉 count.dat，那样会把新文件的指纹
+        // 记成"自己读的那一版"，随后保存就拿空统计把刚换进来的文件盖掉
         let before = file_stamp(file);
         match parse_file(file) {
             Ok(data) => {
@@ -228,9 +227,8 @@ pub(super) fn file_stamp(file: &Path) -> Option<(SystemTime, u64)> {
 
 /// 磁盘上那份统计是否比内存里这份多
 ///
-/// 启动次数与运行段只增不减，所以"磁盘上的更多"只可能意味着内存里这份是空的或旧的
-/// （比如启动器读文件的时候，文件正好被用户换掉了）。这时候写回去就是拿空统计盖掉
-/// 用户的数据，宁可这一次不保存。
+/// 启动次数与运行段只增不减，"磁盘更多"只可能意味着内存里这份空了或旧了，
+/// 此时写回去就是拿空统计盖掉用户数据，宁可这次不保存。
 ///
 /// - `file`: 统计文件
 /// - `count`: 内存里的统计
@@ -252,8 +250,7 @@ pub(super) fn disk_more_than(file: &Path, count: &CountObj) -> Option<(i64, i64)
 
 /// 把统计文件备份成 `count.dat.bak`
 ///
-/// 两处用到：读不出来时留一份坏文件方便排查；每次覆盖前留一份上一版，
-/// 万一还是被空统计盖掉，用户能手动换回来。
+/// 读不出来时留一份坏文件方便排查；覆盖前留一份上一版，被空统计盖掉时能手动换回来。
 ///
 /// - `file`: 统计文件
 pub(super) fn backup_file(file: &Path) {

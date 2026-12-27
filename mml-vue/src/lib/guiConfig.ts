@@ -1,7 +1,5 @@
-// GUI 状态由 Rust 提供：gui_config.json 存界面状态，window_save.json 存窗口几何
-// 主窗口使用固定 uuid，与 Rust window_manager.rs 一致。
-// IPC wire 使用 TS 命名（camelCase），经 Rust dtos::GuiConfigDto 转换；
-// 磁盘 gui_config.json 使用 Rust 命名（snake_case），前端不直接接触。
+// GUI 状态由 Rust 提供：gui_config.json 存界面状态，window_save.json 存窗口几何；主窗口 uuid 固定。
+// IPC 用 camelCase（经 Rust dtos::GuiConfigDto 转换），磁盘 gui_config.json 用 snake_case。
 // 枚举值即 Rust 变体名：theme/windowMode/sidebarSide 为 PascalCase，locale 为 zh_cn/en_us。
 import { commands } from "./bindings";
 import { KEYS, readFlag, readNumber, readRaw, readString } from "./storage";
@@ -25,14 +23,11 @@ export type SkinDisplay = "Skin2DA" | "Skin2DB" | "Skin3D" | "Skin3DD" | "Skin3D
 /** 披风显示模式：账户界面披风 / 鞘翅预览形态，枚举值即 Rust 变体名 */
 export type CapeDisplay = "Cape2D" | "Cape3D" | "Elytra";
 
-/**
- * 把任意值规范成合法的皮肤显示模式
+/** 把任意值规范成合法的皮肤显示模式
  *
  * - `value`: 待规范的原始值，非法 / 缺省时为 null 或 undefined
  *
- * # 返回值
- *
- * 合法模式，非法 / 缺省时回落 `Skin2DB`
+ * # 返回值 合法模式，非法 / 缺省时回落 `Skin2DB`
  */
 export function normalizeSkinDisplay(value: string | null | undefined): SkinDisplay {
   return value === "Skin2DA" ||
@@ -71,53 +66,41 @@ export interface CapeConfig {
 export const DEFAULT_CAPE_PITCH = 0;
 export const DEFAULT_CAPE_YAW = 30;
 
-/**
- * 把任意值规范成合法的披风显示模式
+/** 把任意值规范成合法的披风显示模式
  *
  * - `value`: 待规范的原始值，非法 / 缺省时为 null 或 undefined
  *
- * # 返回值
- *
- * 合法模式，非法 / 缺省时回落 `Cape2D`
+ * # 返回值 合法模式，非法 / 缺省时回落 `Cape2D`
  */
 export function normalizeCapeDisplay(value: string | null | undefined): CapeDisplay {
   return value === "Cape3D" || value === "Elytra" ? value : "Cape2D";
 }
 
-/**
- * 把任意值规范成合法的显示模式
+/** 把任意值规范成合法的显示模式
  *
  * - `value`: 待规范的原始值，非法 / 缺省时为 null 或 undefined
  *
- * # 返回值
- *
- * 合法模式，非法 / 缺省时回落 `list`；旧的 `grid` 是已删除的平铺模式，并入 `group`
+ * # 返回值 合法模式，非法 / 缺省时回落 `list`；旧的 `grid` 是已删除的平铺模式，并入 `group`
  */
 export function normalizeViewMode(value: string | null | undefined): ViewMode {
   return value === "group" || value === "grid" ? "group" : "list";
 }
 
-/**
- * 把任意值规范成合法的启动页
+/** 把任意值规范成合法的启动页
  *
  * - `value`: 待规范的原始值，非法 / 缺省时为 null 或 undefined
  *
- * # 返回值
- *
- * 合法取值，非法 / 缺省时回落 `Home`
+ * # 返回值 合法取值，非法 / 缺省时回落 `Home`
  */
 export function normalizeStartupPage(value: string | null | undefined): StartupPage {
   return value === "List" ? "List" : "Home";
 }
 
-/**
- * 把任意值规范成合法的头像类型
+/** 把任意值规范成合法的头像类型
  *
  * - `value`: 待规范的原始值，非法 / 缺省时为 null 或 undefined
  *
- * # 返回值
- *
- * 合法类型，非法 / 缺省时回落 `Head2DB`
+ * # 返回值 合法类型，非法 / 缺省时回落 `Head2DB`
  */
 export function normalizeHeadType(value: string | null | undefined): HeadType {
   return value === "Head3DA" ||
@@ -360,20 +343,16 @@ export interface WindowState {
   height: number;
 }
 
-/**
- * 启动后第一次读到的"首次启动"标记
+/** 启动后第一次读到的"首次启动"标记
  *
- * 启动初始化会写配置（恢复窗口模式、自定义界面兜底），写盘之后后端就不再认为这是
- * 首次启动，所以首启判断只认第一次读到的那一份。
+ * 启动初始化会写配置（恢复窗口模式、自定义界面兜底），之后后端不再认为首启；
+ * 所以首启判断只认第一次读到的那一份。
  */
 let startupFresh: boolean | null = null;
 
-/**
- * 读取 GUI 状态
+/** 读取 GUI 状态
  *
- * # 返回值
- *
- * 完整配置；非 Tauri 环境或后端调用失败时为 `null`，调用方回退本地存储
+ * # 返回值 完整配置；非 Tauri 环境或后端调用失败时为 `null`，调用方回退本地存储
  */
 export async function loadGuiConfig(): Promise<GuiConfig | null> {
   try {
@@ -385,12 +364,9 @@ export async function loadGuiConfig(): Promise<GuiConfig | null> {
   }
 }
 
-/**
- * 本次启动是不是首次启动
+/** 本次启动是不是首次启动
  *
- * # 返回值
- *
- * 第一次读配置时后端说没有配置文件才是 true；还没读过或读取失败都是 false
+ * # 返回值 第一次读配置时后端说没有配置文件才是 true；还没读过或读取失败都是 false
  */
 export function startupIsFresh(): boolean {
   return startupFresh === true;
@@ -424,8 +400,7 @@ export interface GuiConfigPatch {
   bgBaseColor?: string;
 }
 
-/**
- * 合并保存 GUI 状态到 gui_config.json
+/** 合并保存 GUI 状态到 gui_config.json
  *
  * mainWindow / head / collect / client / skin / cape 内部做深合并，避免互相覆盖。
  *
@@ -475,18 +450,13 @@ function safeLockList(raw: string | null): LoginLockItem[] {
   }
 }
 
-/**
- * 默认配置，浏览器回退用，也是设置窗口「恢复默认」的取值来源
+/** 默认配置，浏览器回退用，也是设置窗口「恢复默认」的取值来源
  *
  * 口径与 Rust 侧 `GuiConfig::default()` 一致，改这里要同步那边。
  *
- * 每一项都从本地存储的**同名键**取，键登记在 storage.ts 的 `KEYS`，
- * 所以这里不再手写一串字符串字面量 —— 老版本是手工重列的，加一个键就得记得补一处，
- * 漏了就静默回落默认值。读取一律走 storage.ts 的便捷函数，默认值口径也在那边。
+ * 各项都按 storage.ts 的 `KEYS` 同名键读取，不手写字符串字面量；默认值口径也在那边。
  *
- * # 返回值
- *
- * 完整默认配置
+ * # 返回值 完整默认配置
  */
 export function defaultConfig(): GuiConfig {
   const storedTheme = readString(KEYS.theme);

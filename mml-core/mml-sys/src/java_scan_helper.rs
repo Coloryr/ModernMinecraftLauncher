@@ -3,7 +3,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
 /// 搜索本机 Java 运行时：where 命令 + 注册表 + 常见安装目录
-///
 /// - `java_paths`: 搜索结果集合，就地插入发现的 javaw.exe 路径
 #[cfg(target_os = "windows")]
 pub fn find_java_inner(java_paths: &mut HashSet<PathBuf>) {
@@ -144,7 +143,6 @@ pub fn find_java_inner(java_paths: &mut HashSet<PathBuf>) {
 }
 
 /// 搜索本机 Java 运行时：which 命令 + 发行版包管理器 + 常见安装目录
-///
 /// - `java_paths`: 搜索结果集合，就地插入发现的 java 路径
 #[cfg(target_os = "linux")]
 pub fn find_java_inner(java_paths: &mut HashSet<PathBuf>) {
@@ -241,7 +239,6 @@ pub fn find_java_inner(java_paths: &mut HashSet<PathBuf>) {
 }
 
 /// 搜索本机 Java 运行时：java_home 命令 + 系统 JavaVirtualMachines 目录
-///
 /// - `java_paths`: 搜索结果集合，就地插入发现的 java 路径
 #[cfg(target_os = "macos")]
 pub fn find_java_inner(java_paths: &mut HashSet<PathBuf>) {

@@ -120,7 +120,7 @@ pub(super) async fn import(
 /// # 返回值
 ///
 /// 加载完成返回 `Ok(())`；超时返回错误文案
-fn wait_core_ready() -> Result<(), String> {
+pub(super) fn wait_core_ready() -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(CORE_WAIT_SECS);
     while !mml_core::get_state() {
         if Instant::now() >= deadline {
@@ -159,7 +159,7 @@ fn install_version_json(json: &Path, version: &str) -> Result<(), String> {
 /// # 返回值
 ///
 /// `(成功文件数, 失败条目相对路径)`
-fn copy_game_data(
+pub(super) fn copy_game_data(
     app: &AppHandle,
     root: &Path,
     entries: &[PathBuf],

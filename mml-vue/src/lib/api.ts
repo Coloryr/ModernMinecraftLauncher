@@ -21,6 +21,7 @@ import type {
   ConfigTextDto,
   DataPackItemDto,
   DepProblemDto,
+  CompatMigrateDto,
   LogLine,
   MinecraftImportDto,
   MinecraftInfoDto,
@@ -128,80 +129,60 @@ export interface CreateInstanceOpts {
 
 /** 前端 IPC 便捷包装，按窗口 / 业务域分组 */
 export const api = {
-  /**
-   * 获取实例列表
+  /** 获取实例列表
    *
-   * # 返回值
-   *
-   * 全部实例，含各自的运行状态
+   * # 返回值 全部实例，含各自的运行状态
    */
   async getInstances(): Promise<InstanceInfoDto[]> {
     return commands.main.getInstances();
   },
 
-  /**
-   * 获取统计快照
+  /** 获取统计快照
    *
-   * # 返回值
-   *
-   * 全局启动计数，以及每实例的启动次数与累计时长
+   * # 返回值 全局启动计数，以及每实例的启动次数与累计时长
    */
   async getStatsData(): Promise<StatsDataDto> {
     return commands.stats.getData();
   },
 
-  /**
-   * 获取指定日期范围内的每日游玩时长
-   *
+  /** 获取指定日期范围内的每日游玩时长
    * - `uuid`: 实例 uuid；`null` 表示所有实例
    * - `from`: 起始日期，`YYYY-MM-DD`
    * - `to`: 结束日期，`YYYY-MM-DD`
    *
-   * # 返回值
-   *
-   * 每天的游玩秒数（没有记录的日期补 0）、区间累计与有游玩的天数
+   * # 返回值 每天的游玩秒数（没有记录的日期补 0）、区间累计与有游玩的天数
    */
   async getStatsPlaytime(uuid: string | null, from: string, to: string): Promise<StatsPlaytimeDto> {
     return commands.stats.getPlaytime(uuid, from, to);
   },
 
-  /**
-   * 查询服务器 MOTD
-   *
+  /** 查询服务器 MOTD
    * - `address`: 服务器地址，可写 host 或 host:port，端口缺省 25565
    *
-   * # 返回值
-   *
-   * MOTD 查询结果；连不上或无数据时 `state` 为对应失败态
+   * # 返回值 MOTD 查询结果；连不上或无数据时 `state` 为对应失败态
    */
   async getMotd(address: string): Promise<MotdDto> {
     return commands.main.getMotd(address);
   },
 
-  /**
-   * 获取分组列表
+  /** 获取分组列表
    *
    * uuid 是身份，name 只是显示名；含空分组，默认分组排在最前且名字为空白
    *
-   * # 返回值
-   *
-   * 全部分组
+   * # 返回值 全部分组
    */
   async getGroups(): Promise<GroupDto[]> {
     return commands.main.getGroups();
   },
 
-  /**
-   * 把"用户输入的分组名"解析成分组 uuid
+  /** 把"用户输入的分组名"解析成分组 uuid
    *
    * 添加实例 / 安装整合包两处都是手输或选组名，而 IPC 一律按 uuid 传，
    * 所以在这个边界上转一次
    *
    * - `name`: 手输或选中的分组名，空名表示默认分组
    *
-   * # 返回值
-   *
-   * 已有同名分组就用它，没有就现建一个；空名返回 null
+   * # 返回值 已有同名分组就用它，没有就现建一个；空名返回 null
    */
   async resolveGroupId(name: string): Promise<string | null> {
     const trimmed = name.trim();
@@ -211,14 +192,10 @@ export const api = {
     return await commands.main.addGroup(trimmed);
   },
 
-  /**
-   * 获取实例的游戏内语言列表
-   *
+  /** 获取实例的游戏内语言列表
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 从资源索引里的 minecraft/lang/*.json 查出，资源未下载时为空
+   * # 返回值 从资源索引里的 minecraft/lang/*.json 查出，资源未下载时为空
    *
    * 每项带显示名 `name`，取自语言文件里的 `language.name`，如 zh_cn → 简体中文；
    * 读不到时它就是 `code`，所以直接显示 `name` 即可
@@ -227,90 +204,68 @@ export const api = {
     return commands.main.getInstanceLangs(uuid);
   },
 
-  /**
-   * 获取 Java 列表
+  /** 获取 Java 列表
    *
    * 配置加载与扫描异步进行，未完成时为空
    *
-   * # 返回值
-   *
-   * 当前已知的全部 Java
+   * # 返回值 当前已知的全部 Java
    */
   async getJavaList(): Promise<JavaInfoDto[]> {
     return commands.main.getJavaList();
   },
 
-  /**
-   * 获取本机内存，单位 MiB，用于内存设置显示的参考值
+  /** 获取本机内存，单位 MiB，用于内存设置显示的参考值
    *
-   * # 返回值
-   *
-   * 总内存与可用内存；查询失败时后端返回 0，调用方按不可用处理，不显示
+   * # 返回值 总内存与可用内存；查询失败时后端返回 0，调用方按不可用处理，不显示
    */
   async getSystemMemory(): Promise<SystemMemoryDto> {
     return commands.main.getSystemMemory();
   },
 
-  /**
-   * 获取游戏版本列表
+  /** 获取游戏版本列表
    *
    * 结果缓存在后端进程里
    *
-   * # 返回值
-   *
-   * 全部游戏版本
+   * # 返回值 全部游戏版本
    */
   async getVersions(): Promise<VersionInfoDto[]> {
     return commands.main.getVersions();
   },
 
-  /**
-   * 强制刷新版本列表
+  /** 强制刷新版本列表
    *
    * 清空后端缓存后重新拉取
    *
-   * # 返回值
-   *
-   * 重新拉取到的全部游戏版本
+   * # 返回值 重新拉取到的全部游戏版本
    */
   async refreshVersions(): Promise<VersionInfoDto[]> {
     return commands.main.refreshVersions();
   },
 
-  /**
-   * 获取 Minecraft 官方新闻
-   *
+  /** 获取 Minecraft 官方新闻
    * - `page`: 页码，从 1 起，缺省 1
    *
-   * # 返回值
-   *
-   * 该页的新闻条目
+   * # 返回值 该页的新闻条目
    */
   async getNews(page = 1): Promise<NewsItem[]> {
     return commands.main.getNews(page);
   },
 
-  /**
-   * 用系统浏览器打开网址
-   *
+  /** 用系统浏览器打开网址
    * - `url`: 要打开的完整网址
    */
   async openUrl(url: string): Promise<void> {
     return commands.main.openUrl(url);
   },
 
-  /**
-   * 从头新建实例，版本 + 加载器
-   *
+  /** 从头新建实例，版本 + 加载器
    * - `name`: 实例名，同时作为实例目录名
    * - `version`: 游戏版本号
    * - `loader`: 加载器 ID，取值见 `addGetLoaders`
    * - `loaderVersion`: 加载器版本，没有就传 null
    * - `group`: 分组 uuid，null 表示默认分组
    *
-   * # 返回值
-   *
-   * 新实例的 uuid
+   * # 返回值 新实例的 uuid
    */
   async addCreateNew(
     name: string,
@@ -322,18 +277,14 @@ export const api = {
     return commands.add.createNew(name, version, loader, loaderVersion, group);
   },
 
-  /**
-   * 导入文件夹为实例
-   *
+  /** 导入文件夹为实例
    * - `path`: 待导入的文件夹路径
    * - `name`: 实例名
    * - `group`: 分组 uuid，null = 默认分组
    * - `dataRoot`: 源目录里 assets / libraries 所在根；null 表示不处理这两块
    * - `copyData`: 是否把它们合并进启动器自己的 assets / libraries
    *
-   * # 返回值
-   *
-   * 新实例的 uuid
+   * # 返回值 新实例的 uuid
    */
   async addImportFolder(
     path: string,
@@ -345,18 +296,14 @@ export const api = {
     return commands.add.importFolder(path, name, group, dataRoot, copyData);
   },
 
-  /**
-   * 导入整合包压缩包
-   *
+  /** 导入整合包压缩包
    * - `path`: 压缩包路径
    * - `packType`: 压缩包类型 ID，取值见 `addGetPackTypes`
    * - `name`: 实例名
    * - `group`: 分组 uuid，null = 默认分组
    * - `unselect`: 按包内完整条目名排除的文件，取自前端文件树未勾选项
    *
-   * # 返回值
-   *
-   * 新实例的 uuid
+   * # 返回值 新实例的 uuid
    */
   async addImportArchive(
     path: string,
@@ -368,23 +315,18 @@ export const api = {
     return commands.add.importArchive(path, packType, name, group, unselect);
   },
 
-  /**
-   * 从网址安装实例
-   *
+  /** 从网址安装实例
    * - `url`: 压缩包下载地址
    * - `name`: 实例名
    * - `group`: 分组 uuid，null = 默认分组
    *
-   * # 返回值
-   *
-   * 新实例的 uuid
+   * # 返回值 新实例的 uuid
    */
   async addImportUrl(url: string, name: string, group: string | null): Promise<string> {
     return commands.add.importUrl(url, name, group);
   },
 
-  /**
-   * 从在线服务器包（server.json）添加实例
+  /** 从在线服务器包（server.json）添加实例
    *
    * 只取清单，包内容在启动时按清单同步；实例里存发布目录。
    *
@@ -393,9 +335,7 @@ export const api = {
    * - `group`: 分组 uuid，null = 默认分组
    * - `skip`: 这次先不下载的可选模组路径，取探清单结果里的 `mods`
    *
-   * # 返回值
-   *
-   * 新实例的 uuid
+   * # 返回值 新实例的 uuid
    */
   async addImportServerPack(
     url: string,
@@ -406,45 +346,34 @@ export const api = {
     return commands.add.importServerPack(url, name, group, skip.length ? skip : null);
   },
 
-  /**
-   * 探测在线实例地址，取回清单摘要
+  /** 探测在线实例地址，取回清单摘要
    *
    * 添加窗口填完地址后自动调用，用来校验地址并把实例名 / 版本 / 加载器显示出来。
    *
    * - `url`: 服务器实例地址，发布目录或 server.json 都认
    *
-   * # 返回值
-   *
-   * 清单摘要，见 `ServerPackProbeDto`
+   * # 返回值 清单摘要，见 `ServerPackProbeDto`
    */
   async addProbeServerPack(url: string): Promise<ServerPackProbeDto> {
     return commands.add.probeServerPack(url);
   },
 
-  /**
-   * 列出某台云同步服务器上可下载的实例
-   *
+  /** 列出某台云同步服务器上可下载的实例
    * - `serverId`: 云同步服务器 id
    *
-   * # 返回值
-   *
-   * 云端实例列表，已在本机绑定的会标记 downloaded
+   * # 返回值 云端实例列表，已在本机绑定的会标记 downloaded
    */
   async addCloudInstances(serverId: string): Promise<CloudRemoteInstanceDto[]> {
     return commands.add.cloudInstances(serverId);
   },
 
-  /**
-   * 从云同步服务器下载一个实例
-   *
+  /** 从云同步服务器下载一个实例
    * - `serverId`: 云同步服务器 id
    * - `remoteUuid`: 云端实例 UUID
    * - `name`: 新实例名
    * - `group`: 目标分组 uuid，空串表示默认分组
    *
-   * # 返回值
-   *
-   * 新实例 uuid
+   * # 返回值 新实例 uuid
    */
   async addCloudInstance(
     serverId: string,
@@ -457,59 +386,42 @@ export const api = {
 
   // ---------------- 在线整合包 ----------------
 
-  /**
-   * 获取整合包下载源 ID 列表
+  /** 获取整合包下载源 ID 列表
    *
-   * # 返回值
-   *
-   * 取值是 curseforge / modrinth
+   * # 返回值 取值是 curseforge / modrinth
    */
   async getModpackSources(): Promise<string[]> {
     return commands.addResource.sourceType();
   },
 
-  /**
-   * 获取某下载源的排序方式列表
-   *
+  /** 获取某下载源的排序方式列表
    * - `source`: 下载源 ID
    *
-   * # 返回值
-   *
-   * 取值即后端枚举线串，可原样回传
+   * # 返回值 取值即后端枚举线串，可原样回传
    */
   async getModpackSorts(source: string): Promise<string[]> {
     return commands.addResource.sortType(source);
   },
 
-  /**
-   * 获取某下载源整合包的分类
-   *
+  /** 获取某下载源整合包的分类
    * - `source`: 下载源 ID
    *
-   * # 返回值
-   *
-   * 键是传给后端的分类值，值是显示名
+   * # 返回值 键是传给后端的分类值，值是显示名
    */
   async getModpackCategories(source: string): Promise<Record<string, string>> {
     return commands.addResource.categories(source, "modpack");
   },
 
-  /**
-   * 获取某下载源支持的游戏版本列表
-   *
+  /** 获取某下载源支持的游戏版本列表
    * - `source`: 下载源 ID
    *
-   * # 返回值
-   *
-   * 该下载源支持的全部游戏版本
+   * # 返回值 该下载源支持的全部游戏版本
    */
   async getModpackVersions(source: string): Promise<string[]> {
     return commands.addResource.gameVersions(source);
   },
 
-  /**
-   * 搜索在线整合包
-   *
+  /** 搜索在线整合包
    * - `source`: 下载源 ID
    * - `page`: 页码，从 0 开始
    * - `sort`: 排序方式 ID，取值来自 `getModpackSorts`
@@ -517,9 +429,7 @@ export const api = {
    * - `filter`: 搜索词，null 表示不限
    * - `version`: 游戏版本过滤，null 表示不限
    *
-   * # 返回值
-   *
-   * 该页的项目列表与命中总数
+   * # 返回值 该页的项目列表与命中总数
    */
   async searchModpacks(
     source: string,
@@ -532,17 +442,13 @@ export const api = {
     return commands.addModpack.list(source, page, sort, category, filter, version);
   },
 
-  /**
-   * 获取某整合包的可安装版本列表
-   *
+  /** 获取某整合包的可安装版本列表
    * - `source`: 下载源 ID
    * - `projectId`: 整合包项目 ID
    * - `page`: 页码，从 0 开始
    * - `version`: 游戏版本过滤，null 表示不限
    *
-   * # 返回值
-   *
-   * 该页文件列表、总数与最大页数
+   * # 返回值 该页文件列表、总数与最大页数
    */
   async getModpackFiles(
     source: string,
@@ -553,38 +459,29 @@ export const api = {
     return commands.addModpack.file(source, projectId, page, version);
   },
 
-  /**
-   * 获取某整合包的项目详情
-   *
+  /** 获取某整合包的项目详情
    * - `source`: 下载源 ID
    * - `projectId`: 整合包项目 ID
    *
-   * # 返回值
-   *
-   * 项目详情；Modrinth 含 markdown 正文，CurseForge 只有简介
+   * # 返回值 项目详情；Modrinth 含 markdown 正文，CurseForge 只有简介
    */
   async getModpackDetail(source: string, projectId: string): Promise<ProjectDetailDto> {
     return commands.addModpack.detail(source, projectId);
   },
 
-  /**
-   * 补 mcmod 整合包条目的在线信息
+  /** 补 mcmod 整合包条目的在线信息
    *
    * 列表先返回名字与占位，前端渲染完再调这里补图标 / 简介 / 下载量。
    *
    * - `items`: 百科条目数组的 JSON 文本
    *
-   * # 返回值
-   *
-   * 补好在线信息的整合包条目
+   * # 返回值 补好在线信息的整合包条目
    */
   async getModpackMcmodInfo(items: string): Promise<ProjectItemDto[]> {
     return commands.addModpack.mcmodInfo(items);
   },
 
-  /**
-   * 安装在线整合包
-   *
+  /** 安装在线整合包
    * - `source`: 下载源 ID
    * - `projectId`: 整合包项目 ID
    * - `fileId`: 文件 ID
@@ -601,14 +498,11 @@ export const api = {
     return commands.addModpack.install(source, projectId, fileId, group);
   },
 
-  /**
-   * 查询整合包安装任务总览
+  /** 查询整合包安装任务总览
    *
    * 挂载时同步一次，之后靠事件
    *
-   * # 返回值
-   *
-   * 全部安装任务
+   * # 返回值 全部安装任务
    */
   async getModpackStatus(): Promise<ModPackStatusDto> {
     return commands.addModpack.status();
@@ -616,49 +510,35 @@ export const api = {
 
   // ---------------- 在线资源（实例设置 → 添加资源） ----------------
 
-  /**
-   * 获取某下载源某资源类型的分类
-   *
+  /** 获取某下载源某资源类型的分类
    * - `source`: 下载源 ID
    * - `fileType`: 资源类型，取值 `mod` / `resourcepack` / `shaderpack` / `save` / `datapacks`
    *
-   * # 返回值
-   *
-   * 键是传给后端的分类值，值是显示名；CurseForge 的数据包不支持按分类过滤，返回空表
+   * # 返回值 键是传给后端的分类值，值是显示名；CurseForge 的数据包不支持按分类过滤，返回空表
    */
   async getResourceCategories(source: string, fileType: string): Promise<Record<string, string>> {
     return commands.addResource.categories(source, fileType);
   },
 
-  /**
-   * 获取某下载源的排序方式列表
-   *
+  /** 获取某下载源的排序方式列表
    * - `source`: 下载源 ID
    *
-   * # 返回值
-   *
-   * 取值即后端枚举线串，可原样回传
+   * # 返回值 取值即后端枚举线串，可原样回传
    */
   async getResourceSorts(source: string): Promise<string[]> {
     return commands.addResource.sortType(source);
   },
 
-  /**
-   * 获取某下载源支持的游戏版本列表
-   *
+  /** 获取某下载源支持的游戏版本列表
    * - `source`: 下载源 ID
    *
-   * # 返回值
-   *
-   * 该下载源支持的全部游戏版本
+   * # 返回值 该下载源支持的全部游戏版本
    */
   async getResourceVersions(source: string): Promise<string[]> {
     return commands.addResource.gameVersions(source);
   },
 
-  /**
-   * 搜索在线资源
-   *
+  /** 搜索在线资源
    * - `game`: 实例 uuid，用来标记已下载 / 正在下载 / 已收藏
    * - `source`: 下载源 ID
    * - `fileType`: 资源类型
@@ -669,9 +549,7 @@ export const api = {
    * - `version`: 游戏版本过滤，null 表示不限
    * - `loader`: 模组加载器过滤，只有模组类型有意义，null 表示不限
    *
-   * # 返回值
-   *
-   * 该页项目列表与命中总数
+   * # 返回值 该页项目列表与命中总数
    */
   async searchResources(
     game: string,
@@ -697,9 +575,7 @@ export const api = {
     );
   },
 
-  /**
-   * 获取某资源的可下载版本列表
-   *
+  /** 获取某资源的可下载版本列表
    * - `game`: 实例 uuid，用来标记已下载 / 正在下载
    * - `source`: 下载源 ID
    * - `projectId`: 项目 ID
@@ -708,9 +584,7 @@ export const api = {
    * - `version`: 游戏版本过滤，null 表示不限
    * - `loader`: 模组加载器过滤，只有模组类型有意义，null 表示不限
    *
-   * # 返回值
-   *
-   * 该页文件列表、总数与最大页数
+   * # 返回值 该页文件列表、总数与最大页数
    */
   async getResourceFiles(
     game: string,
@@ -724,48 +598,37 @@ export const api = {
     return commands.addResource.file(game, source, projectId, fileType, page, version, loader);
   },
 
-  /**
-   * 获取某资源的项目详情
-   *
+  /** 获取某资源的项目详情
    * - `source`: 下载源 ID
    * - `projectId`: 项目 ID
    *
-   * # 返回值
-   *
-   * 项目详情；Modrinth 含 markdown 正文，CurseForge 只有简介
+   * # 返回值 项目详情；Modrinth 含 markdown 正文，CurseForge 只有简介
    */
   async getResourceDetail(source: string, projectId: string): Promise<ProjectDetailDto> {
     return commands.addResource.detail(source, projectId);
   },
 
-  /**
-   * 补 mcmod 条目的在线信息
+  /** 补 mcmod 条目的在线信息
    *
    * 列表先返回名字与占位，前端渲染完再调这里补图标 / 简介 / 下载量。
    *
    * - `game`: 实例 uuid，空串表示浏览模式
    * - `items`: 百科条目数组的 JSON 文本
    *
-   * # 返回值
-   *
-   * 补好在线信息的条目
+   * # 返回值 补好在线信息的条目
    */
   async getMcmodInfo(game: string, items: string): Promise<ProjectItemDto[]> {
     return commands.addResource.mcmodInfo(game, items);
   },
 
-  /**
-   * 拉取某个版本需要的前置，含前置的前置
-   *
+  /** 拉取某个版本需要的前置，含前置的前置
    * - `game`: 实例 uuid，用来按实例的版本 / 加载器挑文件，并跳过实例里已经装了的
    * - `source`: 下载源 ID
    * - `projectId`: 项目 ID
    * - `fileId`: 文件 ID
    * - `fileType`: 资源类型；只有模组有前置，其余类型返回空表
    *
-   * # 返回值
-   *
-   * 待勾选的前置；某一项 `fid` 为空串表示该前置在本实例的版本 / 加载器下没有可用文件
+   * # 返回值 待勾选的前置；某一项 `fid` 为空串表示该前置在本实例的版本 / 加载器下没有可用文件
    */
   async getResourceDependencies(
     game: string,
@@ -777,22 +640,16 @@ export const api = {
     return commands.addResource.dependencies(game, source, projectId, fileId, fileType);
   },
 
-  /**
-   * 获取实例的存档列表
-   *
+  /** 获取实例的存档列表
    * - `game`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 未损坏的存档，下载数据包时用来选目标
+   * # 返回值 未损坏的存档，下载数据包时用来选目标
    */
   async getResourceSaves(game: string): Promise<ResourceSaveDto[]> {
     return commands.addResource.saves(game);
   },
 
-  /**
-   * 下载资源到实例
-   *
+  /** 下载资源到实例
    * - `game`: 实例 uuid
    * - `source`: 下载源 ID
    * - `projectId`: 项目 ID
@@ -813,22 +670,17 @@ export const api = {
     return commands.addResource.download(game, source, projectId, fileId, fileType, world);
   },
 
-  /**
-   * 查询资源下载任务总览
+  /** 查询资源下载任务总览
    *
    * 挂载时同步一次，之后靠事件
    *
-   * # 返回值
-   *
-   * 全部下载任务
+   * # 返回值 全部下载任务
    */
   async getResourceStatus(): Promise<ResourceStatusDto> {
     return commands.addResource.status();
   },
 
-  /**
-   * 取消一个进行中的整合包安装任务
-   *
+  /** 取消一个进行中的整合包安装任务
    * - `pid`: 项目 ID
    * - `fid`: 文件 ID，与 pid 一起定位这一条
    */
@@ -846,67 +698,49 @@ export const api = {
     return commands.addResource.clearDone();
   },
 
-  /**
-   * 取消进行中的安装任务
+  /** 取消进行中的安装任务
    *
-   * # 返回值
-   *
-   * 确实取消了返回 true；没有进行中的任务返回 false
+   * # 返回值 确实取消了返回 true；没有进行中的任务返回 false
    */
   async addCancel(): Promise<boolean> {
     return commands.add.cancel();
   },
 
-  /**
-   * 获取加载器的可用版本列表
-   *
+  /** 获取加载器的可用版本列表
    * - `loader`: 加载器 ID，取值见 `addGetLoaders`
    * - `mc`: 游戏版本号
    *
-   * # 返回值
-   *
-   * 该加载器在 `mc` 下的版本号列表
+   * # 返回值 该加载器在 `mc` 下的版本号列表
    */
   async addLoaderVersions(loader: string, mc: string): Promise<string[]> {
     return commands.add.getLoaderVersions(loader, mc);
   },
 
-  /**
-   * 获取加载器 ID 列表
+  /** 获取加载器 ID 列表
    *
-   * # 返回值
-   *
-   * 全部加载器 ID，顺序由内核定
+   * # 返回值 全部加载器 ID，顺序由内核定
    */
   async addGetLoaders(): Promise<string[]> {
     return commands.add.getLoaders();
   },
 
-  /**
-   * 查询指定游戏版本支持的加载器 ID 列表
-   *
+  /** 查询指定游戏版本支持的加载器 ID 列表
    * - `mc`: 游戏版本号
    *
-   * # 返回值
-   *
-   * 该游戏版本支持的加载器 ID
+   * # 返回值 该游戏版本支持的加载器 ID
    */
   async addGetSupportLoaders(mc: string): Promise<string[]> {
     return commands.add.getSupportLoaders(mc);
   },
 
-  /**
-   * 设置添加实例窗口关闭保护
-   *
+  /** 设置添加实例窗口关闭保护
    * - `enabled`: 为 true 期间拒绝关闭请求
    */
   async setCloseGuard(enabled: boolean): Promise<void> {
     await commands.add.setCloseGuard(enabled);
   },
 
-  /**
-   * 确保某个窗口 kind 的模型存在
-   *
+  /** 确保某个窗口 kind 的模型存在
    * - `kind`: 窗口类型
    *
    * 单窗口模式下页面挂载时调用；多窗口模式下模型跟着真实窗口走，这里重复调用无副作用
@@ -915,9 +749,7 @@ export const api = {
     await commands.windows.ensureModel(kind);
   },
 
-  /**
-   * 释放某个窗口 kind 的模型
-   *
+  /** 释放某个窗口 kind 的模型
    * - `kind`: 窗口类型
    *
    * 单窗口模式下页面切走或关闭时调用，别让模型常驻
@@ -926,14 +758,10 @@ export const api = {
     await commands.windows.dropModel(kind);
   },
 
-  /**
-   * 扫描文件夹里可导入的实例
-   *
+  /** 扫描文件夹里可导入的实例
    * - `path`: 待扫描的目录
    *
-   * # 返回值
-   *
-   * 每个可导入的实例目录各占一项，由前端列出来让用户勾选
+   * # 返回值 每个可导入的实例目录各占一项，由前端列出来让用户勾选
    *
    * 选到 `.minecraft` 这类装着若干实例的目录时用：官方启动器看 `versions/*`，
    * MMC 看 `instances/*`，而不是把整个 `.minecraft` 当成一个实例
@@ -942,80 +770,59 @@ export const api = {
     return commands.add.scanFolder(path);
   },
 
-  /**
-   * 获取压缩包类型 ID 列表
+  /** 获取压缩包类型 ID 列表
    *
-   * # 返回值
-   *
-   * 全部压缩包类型 ID
+   * # 返回值 全部压缩包类型 ID
    */
   async addGetPackTypes(): Promise<string[]> {
     return commands.add.getPackTypes();
   },
 
-  /**
-   * 获取游戏版本类型 ID 列表
+  /** 获取游戏版本类型 ID 列表
    *
-   * # 返回值
-   *
-   * 取值是 release / snapshot / old_beta / old_alpha
+   * # 返回值 取值是 release / snapshot / old_beta / old_alpha
    */
   async addGetVersionTypes(): Promise<string[]> {
     return commands.add.getVersionTypes();
   },
 
-  /**
-   * 新建分组
-   *
+  /** 新建分组
    * - `name`: 分组名
    *
-   * # 返回值
-   *
-   * 新分组的 uuid；名字为空或重名返回 null
+   * # 返回值 新分组的 uuid；名字为空或重名返回 null
    */
   async addGroup(name: string): Promise<string | null> {
     return commands.main.addGroup(name);
   },
 
-  /**
-   * 删除分组
+  /** 删除分组
    *
    * 组内实例移入默认分组。
    *
    * - `uuid`: 分组 uuid；为空或非法即默认分组，不可删
    *
-   * # 返回值
-   *
-   * 真删掉了返回 true
+   * # 返回值 真删掉了返回 true
    */
   async removeGroup(uuid: string): Promise<boolean> {
     return commands.main.removeGroup(uuid);
   },
 
-  /**
-   * 调整分组显示顺序
-   *
+  /** 调整分组显示顺序
    * - `uuid`: 分组 uuid
    * - `index`: 目标位置，从 0 起，超出表长按表尾
    *
-   * # 返回值
-   *
-   * 挪成功返回 true
+   * # 返回值 挪成功返回 true
    */
   async moveGroup(uuid: string, index: number): Promise<boolean> {
     return commands.main.moveGroup(uuid, index);
   },
 
-  /**
-   * 创建实例
-   *
+  /** 创建实例
    * - `name`: 实例名，同时作为实例目录名
    * - `version`: 游戏版本号
    * - `opts`: 可选的加载器、分组、整合包类型，见 `CreateInstanceOpts`
    *
-   * # 返回值
-   *
-   * 新实例的信息；实例数据是占位的
+   * # 返回值 新实例的信息；实例数据是占位的
    */
   async createInstance(
     name: string,
@@ -1025,146 +832,105 @@ export const api = {
     return commands.main.createInstance(name, version, opts?.loader ?? null, opts?.loaderVersion ?? null, opts?.group ?? null, opts?.modpackType ?? null, opts?.source ?? null);
   },
 
-  /**
-   * 重命名实例
-   *
+  /** 重命名实例
    * - `uuid`: 实例 uuid
    * - `name`: 新实例名
    *
-   * # 返回值
-   *
-   * 改名成功返回 true；核心实例目录跟随改名，重名抛错
+   * # 返回值 改名成功返回 true；核心实例目录跟随改名，重名抛错
    */
   async renameInstance(uuid: string, name: string): Promise<boolean> {
     return commands.main.renameInstance(uuid, name);
   },
 
-  /**
-   * 复制实例：整份实例目录复制到新名字下
-   *
+  /** 复制实例：整份实例目录复制到新名字下
    * - `uuid`: 源实例 uuid
    * - `name`: 新实例名，重名会抛错
    *
-   * # 返回值
-   *
-   * 复制成功返回 true；目录很大时这一调用会等较久，调用方要给"正在复制"的反馈
+   * # 返回值 复制成功返回 true；目录很大时这一调用会等较久，调用方要给"正在复制"的反馈
    */
   async copyInstance(uuid: string, name: string): Promise<boolean> {
     return commands.main.copyInstance(uuid, name);
   },
 
-  /**
-   * 更新实例元信息
-   *
+  /** 更新实例元信息
    * - `uuid`: 实例 uuid
    * - `patch`: 只带要改的字段，补丁式
    *
-   * # 返回值
-   *
-   * 更新成功返回 true
+   * # 返回值 更新成功返回 true
    */
   async updateInstance(uuid: string, patch: Partial<InstanceInfoDto>): Promise<boolean> {
     return commands.main.updateInstance(uuid, patch);
   },
 
-  /**
-   * 读取实例的清单来源
-   *
+  /** 读取实例的清单来源
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 实例网址、本地清单自带的来源与手动追加的来源
+   * # 返回值 实例网址、本地清单自带的来源与手动追加的来源
    */
   async getServerPackSources(uuid: string): Promise<ServerPackSourcesDto> {
     return commands.main.getServerPackSources(uuid);
   },
 
-  /**
-   * 测试一个清单来源
-   *
+  /** 测试一个清单来源
    * - `url`: 清单地址或发布目录
    *
-   * # 返回值
-   *
-   * 包名与版本；地址不可用时抛出错误
+   * # 返回值 包名与版本；地址不可用时抛出错误
    */
   async testServerPackSource(url: string): Promise<ServerPackSourceTestDto> {
     return commands.main.testServerPackSource(url);
   },
 
-  /**
-   * 获取实例启动参数
-   *
+  /** 获取实例启动参数
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 启动参数；核心实例读配置，遗留数据读内存缓存，两处都取不到时是默认值
+   * # 返回值 启动参数；核心实例读配置，遗留数据读内存缓存，两处都取不到时是默认值
    */
   async getInstanceArgs(uuid: string): Promise<InstanceArgsDto> {
     return commands.main.getInstanceArgs(uuid);
   },
 
-  /**
-   * 更新实例启动参数
-   *
+  /** 更新实例启动参数
    * - `uuid`: 实例 uuid
    * - `args`: 前端提交的启动参数，整份覆盖
    *
-   * # 返回值
-   *
-   * 写入成功返回 true；核心实例写配置并保存
+   * # 返回值 写入成功返回 true；核心实例写配置并保存
    */
   async updateInstanceArgs(uuid: string, args: InstanceArgsDto): Promise<boolean> {
     return commands.main.updateInstanceArgs(uuid, args);
   },
 
-  /**
-   * 启动前检查加载器与最大内存
-   *
+  /** 启动前检查加载器与最大内存
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 模组数、加载器是否原版、最大内存与两项检查开关；实例不存在时 null
+   * # 返回值 模组数、加载器是否原版、最大内存与两项检查开关；实例不存在时 null
    */
   async checkLaunch(uuid: string): Promise<LaunchPrecheckDto | null> {
     return commands.main.checkLaunch(uuid);
   },
 
-  /**
-   * 启动前检查：接了手柄、游戏内手柄开着，但这次不会注入 ColorASM
+  /** 启动前检查：接了手柄、游戏内手柄开着，但这次不会注入 ColorASM
    *
    * 没接手柄时后端一律返回 false，不为一个用不上的手柄多问一次。
    *
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 需要询问用户是否打开 ColorASM 时返回 true
+   * # 返回值 需要询问用户是否打开 ColorASM 时返回 true
    */
   async gamepadNeedsAsm(uuid: string): Promise<boolean> {
     return commands.main.gamepadNeedsAsm(uuid);
   },
 
-  /**
-   * 为实例打开 ColorASM 注入并保存
-   *
+  /** 为实例打开 ColorASM 注入并保存
    * - `uuid`: 实例 uuid
    */
   async enableColorasm(uuid: string): Promise<void> {
     return commands.main.enableColorasm(uuid);
   },
 
-  /**
-   * 删除实例
-   *
+  /** 删除实例
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 删除成功返回 true
+   * # 返回值 删除成功返回 true
    *
    * 连实例文件一起进回收站，后台执行避免卡 UI
    */
@@ -1172,16 +938,12 @@ export const api = {
     return commands.main.deleteInstance(uuid);
   },
 
-  /**
-   * 移动实例到指定分组与组内位置
-   *
+  /** 移动实例到指定分组与组内位置
    * - `uuid`: 实例 uuid
    * - `group`: 目标分组 uuid，null = 默认分组
    * - `index`: 组内目标位置
    *
-   * # 返回值
-   *
-   * 移动成功返回 true
+   * # 返回值 移动成功返回 true
    *
    * 同组排序与跨组移动都走这一条
    */
@@ -1189,9 +951,7 @@ export const api = {
     return commands.main.moveInstance(uuid, group, index);
   },
 
-  /**
-   * 启动游戏
-   *
+  /** 启动游戏
    * - `uuid`: 实例 uuid
    * - `world`: 存档目录名；给了就直接进这个存档（1.20+ 的 quick play），不给按实例配置来
    * - `force`: 账户被其它实例占用时是否跳过检查
@@ -1231,8 +991,7 @@ export const api = {
     );
   },
 
-  /**
-   * 检测本机可用的图形调试器
+  /** 检测本机可用的图形调试器
    *
    * RenderDoc 由启动器按需下载，不依赖本机预装；这里只返回本机装没装 Nsight Graphics。
    */
@@ -1240,39 +999,32 @@ export const api = {
     return commands.main.detectDebuggers();
   },
 
-  /**
-   * 当前实例还没走完的启动阶段
+  /** 当前实例还没走完的启动阶段
    *
    * 窗口重载或日志窗口在启动中途才打开时，用它补一次状态；没有进行中的启动返回 null。
    *
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 见 `StateEvent`；不在启动中时返回 null
+   * # 返回值 见 `StateEvent`；不在启动中时返回 null
    */
   async launchState(uuid: string): Promise<StateEvent | null> {
     return commands.main.launchState(uuid);
   },
 
-  /**
-   * 生成调试参数：调试器界面启动要填的四项
+  /** 生成调试参数：调试器界面启动要填的四项
    *
    * 走的是真实启动那套参数生成，只是不拉起进程；结果里含登录令牌，只给用户复制。
    *
    * - `uuid`: 实例 uuid
    * - `jvmDebug`: JVM 远程调试端口；给了就在参数里加 JDWP
    *
-   * # 返回值
-   *
-   * 见 `DebugLaunchDto`；实例不存在、没有当前账户或生成失败时抛错
+   * # 返回值 见 `DebugLaunchDto`；实例不存在、没有当前账户或生成失败时抛错
    */
   async debugLaunchInfo(uuid: string, jvmDebug?: number): Promise<DebugLaunchDto> {
     return commands.main.debugLaunchInfo(uuid, jvmDebug ?? null);
   },
 
-  /**
-   * 把这次启动的参数导出成文本文件
+  /** 把这次启动的参数导出成文本文件
    *
    * 与调试参数同一份生成结果：可执行文件、工作目录、参数、环境变量。含登录令牌，别外传。
    *
@@ -1284,100 +1036,73 @@ export const api = {
     return commands.main.exportLaunchArgs(uuid, path, format);
   },
 
-  /**
-   * 跳过这次服务器包更新，继续启动
+  /** 跳过这次服务器包更新，继续启动
    *
    * 只停服务器包同步，已经落地的文件保持现状，启动照常进游戏；下次启动会重新比对补上。
    *
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 已发出跳过返回 `true`；不在启动中或进程已经起来返回 `false`
+   * # 返回值 已发出跳过返回 `true`；不在启动中或进程已经起来返回 `false`
    */
   async skipServerPackUpdate(uuid: string): Promise<boolean> {
     return commands.main.skipServerPackUpdate(uuid);
   },
 
-  /**
-   * 取消正在启动中的实例
-   *
+  /** 取消正在启动中的实例
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 已发出取消返回 `true`；进程已经起来或不在启动中返回 `false`
+   * # 返回值 已发出取消返回 `true`；进程已经起来或不在启动中返回 `false`
    */
   async cancelLaunch(uuid: string): Promise<boolean> {
     return commands.main.cancelLaunch(uuid);
   },
 
-  /**
-   * 取实例配的自动进入存档，启动前弹窗确认用
-   *
+  /** 取实例配的自动进入存档，启动前弹窗确认用
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 需要确认时返回目录名与显示名；没配、提醒已关、版本不支持或存档不在了返回 null
+   * # 返回值 需要确认时返回目录名与显示名；没配、提醒已关、版本不支持或存档不在了返回 null
    */
   async autoSaveTarget(uuid: string): Promise<AutoSaveTargetDto | null> {
     return commands.main.autoSaveTarget(uuid);
   },
 
-  /**
-   * 取实例这次启动会执行的启动前 / 后命令，启动前弹窗确认用
-   *
+  /** 取实例这次启动会执行的启动前 / 后命令，启动前弹窗确认用
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 需要确认时返回命令文本；提醒已关或两种命令都没配时返回 null
+   * # 返回值 需要确认时返回命令文本；提醒已关或两种命令都没配时返回 null
    */
   async launchCommands(uuid: string): Promise<LaunchCommandDto | null> {
     return commands.main.launchCommands(uuid);
   },
 
-  /**
-   * 取走启动参数带来的待办（命令行 / `mml:` 协议）
+  /** 取走启动参数带来的待办（命令行 / `mml:` 协议）
    *
-   * # 返回值
-   *
-   * 有启动参数时返回它，否则 null；取过一次就没了
+   * # 返回值 有启动参数时返回它，否则 null；取过一次就没了
    */
   async takeStartArg(): Promise<StartArgDto | null> {
     return commands.main.takeStartArg();
   },
 
-  /**
-   * 读取实例的自定义启动配置（json/ 目录）
-   *
+  /** 读取实例的自定义启动配置（json/ 目录）
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 配置摘要列表；目录不存在时为空
+   * # 返回值 配置摘要列表；目录不存在时为空
    */
   async getCustomJson(uuid: string): Promise<CustomJsonItemDto[]> {
     return commands.main.getCustomJson(uuid);
   },
 
-  /**
-   * 读一份自定义 JSON 的原文
-   *
+  /** 读一份自定义 JSON 的原文
    * - `uuid`: 实例 uuid
    * - `file`: json/ 里的文件名
    *
-   * # 返回值
-   *
-   * 文件内容；读不到时抛错
+   * # 返回值 文件内容；读不到时抛错
    */
   async readCustomJson(uuid: string, file: string): Promise<string> {
     return commands.main.readCustomJson(uuid, file);
   },
 
-  /**
-   * 写回一份自定义 JSON
+  /** 写回一份自定义 JSON
    *
    * 后端落盘前会按 JSON 解析一遍，不合法直接报错，不会把坏文件写进去。
    *
@@ -1389,23 +1114,17 @@ export const api = {
     return commands.main.saveCustomJson(uuid, file, text);
   },
 
-  /**
-   * 新建一份自定义 JSON
-   *
+  /** 新建一份自定义 JSON
    * - `uuid`: 实例 uuid
    * - `name`: 文件名，重名会报错
    *
-   * # 返回值
-   *
-   * 实际写下的文件名
+   * # 返回值 实际写下的文件名
    */
   async createCustomJson(uuid: string, name: string): Promise<string> {
     return commands.main.createCustomJson(uuid, name);
   },
 
-  /**
-   * 打开一份自定义 JSON
-   *
+  /** 打开一份自定义 JSON
    * - `uuid`: 实例 uuid
    * - `file`: json/ 里的文件名
    * - `reveal`: 为真时在文件管理器里定位，否则用系统默认程序打开
@@ -1414,126 +1133,92 @@ export const api = {
     return commands.main.openCustomJson(uuid, file, reveal);
   },
 
-  /**
-   * 测一次游戏内代理能不能连上
+  /** 测一次游戏内代理能不能连上
    *
    * 只测地址与端口的连通性，账号密码要启动时才带上。
    *
    * - `ip`: 代理主机名或 IP
    * - `port`: 代理端口
    *
-   * # 返回值
-   *
-   * 连接耗时，单位毫秒；地址不合法或连不上时抛错
+   * # 返回值 连接耗时，单位毫秒；地址不合法或连不上时抛错
    */
   async testProxy(ip: string, port: number): Promise<number> {
     return commands.main.testProxy(ip, port);
   },
 
-  /**
-   * 停止游戏
-   *
+  /** 停止游戏
    * - `uuid`: 实例 uuid
    */
   async stopGame(uuid: string): Promise<void> {
     return commands.main.stopGame(uuid);
   },
 
-  /**
-   * 获取实例的实时运行日志快照
-   *
+  /** 获取实例的实时运行日志快照
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 当前已产出的日志行
+   * # 返回值 当前已产出的日志行
    */
   async getRuntimeLog(uuid: string): Promise<LogLine[]> {
     return commands.log.getRuntime(uuid);
   },
 
-  /**
-   * 获取运行中实例 uuid 列表
+  /** 获取运行中实例 uuid 列表
    *
-   * # 返回值
-   *
-   * 运行中实例的 uuid，顺序不定
+   * # 返回值 运行中实例的 uuid，顺序不定
    */
   async getRunning(): Promise<string[]> {
     return commands.main.getRunning();
   },
 
-  /**
-   * 列出实例日志文件
-   *
+  /** 列出实例日志文件
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * logs 与 crash-reports 目录下的日志文件绝对路径
+   * # 返回值 logs 与 crash-reports 目录下的日志文件绝对路径
    */
   async getLogFiles(uuid: string): Promise<string[]> {
     return commands.log.getFiles(uuid);
   },
 
-  /**
-   * 读取单个日志文件
-   *
+  /** 读取单个日志文件
    * - `uuid`: 实例 uuid
    * - `path`: 文件绝对路径，取自 `getLogFiles`
    *
-   * # 返回值
-   *
-   * 该文件的全部日志行
+   * # 返回值 该文件的全部日志行
    */
   async readLogFile(uuid: string, path: string): Promise<LogLine[]> {
     return commands.log.readFile(uuid, path);
   },
 
-  /**
-   * 分析一份日志 / 崩溃报告
-   *
+  /** 分析一份日志 / 崩溃报告
    * - `uuid`: 实例 uuid
    * - `path`: 文件绝对路径，取自 `getLogFiles`
    *
-   * # 返回值
-   *
-   * 崩溃类型、异常、命中的结论与可疑模组；第一条结论是主因
+   * # 返回值 崩溃类型、异常、命中的结论与可疑模组；第一条结论是主因
    */
   async analyzeLog(uuid: string, path: string): Promise<CrashAnalysisDto> {
     return commands.log.analyze(uuid, path);
   },
 
-  /**
-   * 在文件管理器里打开日志所在目录
-   *
+  /** 在文件管理器里打开日志所在目录
    * - `uuid`: 实例 uuid
    * - `path`: 文件绝对路径，取自 `getLogFiles`；`null` 表示运行日志，落到实例的 logs 目录
    *
-   * # 返回值
-   *
-   * 打开成功返回；路径不在日志列表里或目录已不存在时报错
+   * # 返回值 打开成功返回；路径不在日志列表里或目录已不存在时报错
    */
   async openLogDir(uuid: string, path: string | null): Promise<void> {
     return commands.log.openDir(uuid, path);
   },
 
-  /**
-   * 读取实例的日志窗口设置
-   *
+  /** 读取实例的日志窗口设置
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 自动换行 / 自动下拉 / 五个等级开关 / 自动打开日志窗口；存在实例的 `gui_setting.json` 里，没写过是默认值
+   * # 返回值 自动换行 / 自动下拉 / 五个等级开关 / 自动打开日志窗口；存在实例的 `gui_setting.json` 里，没写过是默认值
    */
   async getLogSetting(uuid: string): Promise<LogSettingDto> {
     return commands.log.getSetting(uuid);
   },
 
-  /**
-   * 保存实例的日志窗口设置
-   *
+  /** 保存实例的日志窗口设置
    * - `uuid`: 实例 uuid
    * - `setting`: 新的日志设置，整份回写；不含「自动打开日志窗口」，那一项走 `setLogAutoShow`
    */
@@ -1541,9 +1226,7 @@ export const api = {
     return commands.log.setSetting(uuid, setting);
   },
 
-  /**
-   * 设置启动游戏后是否自动打开该实例的日志窗口
-   *
+  /** 设置启动游戏后是否自动打开该实例的日志窗口
    * - `uuid`: 实例 uuid
    * - `autoShow`: 是否自动打开
    */
@@ -1551,22 +1234,17 @@ export const api = {
     return commands.log.setAutoShow(uuid, autoShow);
   },
 
-  /**
-   * 把日志上传到 mclo.gs
-   *
+  /** 把日志上传到 mclo.gs
    * - `uuid`: 实例 uuid
    * - `file`: 日志文件绝对路径，取自 `getLogFiles`；`null` 表示当前运行日志
    *
-   * # 返回值
-   *
-   * 可分享的网址；没有内容或上传失败时抛错
+   * # 返回值 可分享的网址；没有内容或上传失败时抛错
    */
   async uploadLog(uuid: string, file: string | null): Promise<string> {
     return commands.log.upload(uuid, file);
   },
 
-  /**
-   * 用系统默认程序打开启动器自身的日志（运行目录根的 `logs.log`）
+  /** 用系统默认程序打开启动器自身的日志（运行目录根的 `logs.log`）
    *
    * 和实例日志不是一回事：这份是启动器自己的记录，见 `windows_manager/shell/launcher_log.rs`
    */
@@ -1574,77 +1252,57 @@ export const api = {
     return commands.windows.openLauncherLog();
   },
 
-  /**
-   * 把启动器日志的最后 1000 行上传到 mclo.gs
+  /** 把启动器日志的最后 1000 行上传到 mclo.gs
    *
-   * # 返回值
-   *
-   * 可分享的网址；日志为空或上传失败时抛错
+   * # 返回值 可分享的网址；日志为空或上传失败时抛错
    */
   async uploadLauncherLog(): Promise<string> {
     return commands.windows.uploadLauncherLog();
   },
 
-  /**
-   * 获取实例导出信息
-   *
+  /** 获取实例导出信息
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 实例元数据与 `mods` 目录下的模组，有在线来源的带上项目号与下载地址
+   * # 返回值 实例元数据与 `mods` 目录下的模组，有在线来源的带上项目号与下载地址
    */
   async getExportInfo(uuid: string): Promise<ExportInfoDto> {
     return commands.export.getInfo(uuid);
   },
 
-  /**
-   * 浏览游戏目录下的一个目录，给导出窗口的文件树当懒加载用
-   *
+  /** 浏览游戏目录下的一个目录，给导出窗口的文件树当懒加载用
    * - `uuid`: 实例 uuid
    * - `dir`: 相对游戏目录的路径；空串表示游戏目录本身
    *
-   * # 返回值
-   *
-   * 该目录的直接子项，目录在前、同类按路径排序
+   * # 返回值 该目录的直接子项，目录在前、同类按路径排序
    */
   async listExportDir(uuid: string, dir: string): Promise<ExportEntryDto[]> {
     return commands.export.listDir(uuid, dir);
   },
 
-  /**
-   * 浏览游戏目录下的一个目录，目录大小递归统计
+  /** 浏览游戏目录下的一个目录，目录大小递归统计
    *
    * 与 `listExportDir` 的区别只在 `size`：顶层目录也返回整棵子树的大小。
    *
    * - `uuid`: 实例 uuid
    * - `dir`: 相对游戏目录的路径；空串表示游戏目录本身
    *
-   * # 返回值
-   *
-   * 该目录的直接子项，目录的 `size` 为整棵子树大小
+   * # 返回值 该目录的直接子项，目录的 `size` 为整棵子树大小
    */
   async listExportDirSized(uuid: string, dir: string): Promise<ExportEntryDto[]> {
     return commands.export.listDirSized(uuid, dir);
   },
 
-  /**
-   * 浏览实例目录下的一个目录，给「直接压缩」的文件树用
-   *
+  /** 浏览实例目录下的一个目录，给「直接压缩」的文件树用
    * - `uuid`: 实例 uuid
    * - `dir`: 相对实例目录的路径；空串表示实例目录本身
    *
-   * # 返回值
-   *
-   * 该目录的直接子项，路径相对实例目录（含 `.minecraft` 那一段）
+   * # 返回值 该目录的直接子项，路径相对实例目录（含 `.minecraft` 那一段）
    */
   async listExportInstanceDir(uuid: string, dir: string): Promise<ExportEntryDto[]> {
     return commands.export.listInstanceDir(uuid, dir);
   },
 
-  /**
-   * 发起导出
-   *
+  /** 发起导出
    * - `uuid`: 实例 uuid
    * - `config`: 导出配置，见 `ExportConfigDto`
    *
@@ -1654,8 +1312,7 @@ export const api = {
     return commands.export.run(uuid, config);
   },
 
-  /**
-   * 取消正在跑的导出
+  /** 取消正在跑的导出
    *
    * 等后台任务收手才返回：调用方接着关窗口，关窗保护要等它停下才放行
    */
@@ -1663,15 +1320,11 @@ export const api = {
     return commands.export.cancel();
   },
 
-  /**
-   * 生成服务器实例，把清单与托管文件写进指定文件夹
-   *
+  /** 生成服务器实例，把清单与托管文件写进指定文件夹
    * - `uuid`: 源实例 uuid
    * - `options`: 生成选项，见 `ServerInstanceOptionsDto`
    *
-   * # 返回值
-   *
-   * 生成结果，见 `ServerInstanceResultDto`；进度经 onServerInstanceProgress 上报
+   * # 返回值 生成结果，见 `ServerInstanceResultDto`；进度经 onServerInstanceProgress 上报
    */
   async generateServerInstance(
     uuid: string,
@@ -1680,17 +1333,13 @@ export const api = {
     return commands.serverInstance.generate(uuid, options);
   },
 
-  /**
-   * 把生成结果打包成 zip，导出服务器包
-   *
+  /** 把生成结果打包成 zip，导出服务器包
    * - `uuid`: 源实例 uuid
    * - `options`: 生成选项，见 `ServerInstanceOptionsDto`
    * - `file`: 保存的 zip 路径
    * - `complete`: 为 true 时打包完整服务器包，否则只带基础文件
    *
-   * # 返回值
-   *
-   * 保存完成时 resolve；失败时 reject，错误信息交给调用方展示
+   * # 返回值 保存完成时 resolve；失败时 reject，错误信息交给调用方展示
    */
   async exportServerPack(
     uuid: string,
@@ -1701,60 +1350,43 @@ export const api = {
     return commands.serverInstance.exportPack(uuid, options, file, complete);
   },
 
-  /**
-   * 读取上次生成保存的名字 / 版本 / 说明 / 网址等
-   *
+  /** 读取上次生成保存的名字 / 版本 / 说明 / 网址等
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 没有生成过时是 `null`
+   * # 返回值 没有生成过时是 `null`
    */
   async getServerInstanceMeta(uuid: string): Promise<ServerInstanceMetaDto | null> {
     return commands.serverInstance.getMeta(uuid);
   },
 
-  /**
-   * 取实例的游戏目录
-   *
+  /** 取实例的游戏目录
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 游戏目录的绝对路径
+   * # 返回值 游戏目录的绝对路径
    */
   async getServerInstanceGameDir(uuid: string): Promise<string> {
     return commands.serverInstance.gameDir(uuid);
   },
 
-  /**
-   * 读取已保存的自定义编号，给模组 / 资源包表格回填
-   *
+  /** 读取已保存的自定义编号，给模组 / 资源包表格回填
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 每个已保存条目的路径与项目 / 文件编号
+   * # 返回值 每个已保存条目的路径与项目 / 文件编号
    */
   async getServerInstanceIds(uuid: string): Promise<ServerInstanceIdDto[]> {
     return commands.serverInstance.getIds(uuid);
   },
 
-  /**
-   * 读取上次生成保存的模组 / 资源包快照，给生成前的变化预览用
-   *
+  /** 读取上次生成保存的模组 / 资源包快照，给生成前的变化预览用
    * - `uuid`: 实例 uuid
    *
-   * # 返回值
-   *
-   * 快照路径与 SHA1；没有生成过时 `generated` 为 false
+   * # 返回值 快照路径与 SHA1；没有生成过时 `generated` 为 false
    */
   async getServerInstanceSnapshot(uuid: string): Promise<ServerInstanceSnapshotDto> {
     return commands.serverInstance.getSnapshot(uuid);
   },
 
-  /**
-   * 配置文件相对上次生成的变化
+  /** 配置文件相对上次生成的变化
    *
    * 新增 / 内容变化 / 已删除，另给一份当前参与同步的全部路径；
    * 没有生成过时 `generated` 为 false
@@ -1763,45 +1395,33 @@ export const api = {
     return commands.serverInstance.configDiff(uuid);
   },
 
-  /**
-   * 获取下载状态快照
+  /** 获取下载状态快照
    *
-   * # 返回值
-   *
-   * 任务列表、各线程状态与总体速度；下载管理窗口轮询它
+   * # 返回值 任务列表、各线程状态与总体速度；下载管理窗口轮询它
    */
   async getDownloadStatus(): Promise<DownloadStatusDto> {
     return commands.download.getStatus();
   },
 
-  /**
-   * 全局暂停所有下载
+  /** 全局暂停所有下载
    *
-   * # 返回值
-   *
-   * 被暂停的任务数；暂停期间新增的任务同样暂停
+   * # 返回值 被暂停的任务数；暂停期间新增的任务同样暂停
    */
   async pauseAllDownloads(): Promise<number> {
     return commands.download.pauseAll();
   },
 
-  /**
-   * 全局恢复所有下载
+  /** 全局恢复所有下载
    *
-   * # 返回值
-   *
-   * 被恢复的任务数
+   * # 返回值 被恢复的任务数
    */
   async resumeAllDownloads(): Promise<number> {
     return commands.download.resumeAll();
   },
 
-  /**
-   * 全局停止所有下载
+  /** 全局停止所有下载
    *
-   * # 返回值
-   *
-   * 被停止的任务数
+   * # 返回值 被停止的任务数
    */
   async stopAllDownloads(): Promise<number> {
     return commands.download.cancelAll();
@@ -1809,26 +1429,19 @@ export const api = {
 
   // ---------------- 收藏 ----------------
 
-  /**
-   * 获取收藏数据
+  /** 获取收藏数据
    *
-   * # 返回值
-   *
-   * 全部收藏项与分组
+   * # 返回值 全部收藏项与分组
    */
   async collectGetData(): Promise<CollectDataDto> {
     return commands.collect.getData();
   },
 
-  /**
-   * 取项目图标地址
-   *
+  /** 取项目图标地址
    * - `source`: 下载源平台 ID
    * - `pid`: 项目 ID
    *
-   * # 返回值
-   *
-   * 图标地址；取不到返回 null
+   * # 返回值 图标地址；取不到返回 null
    *
    * 收藏时没存到图标的老条目靠它回源
    */
@@ -1836,29 +1449,21 @@ export const api = {
     return commands.collect.projectIcon(source, pid);
   },
 
-  /**
-   * 登记一个原始图片网址
-   *
+  /** 登记一个原始图片网址
    * - `url`: 原始图片网址
    *
-   * # 返回值
-   *
-   * 可直接放到 src 上的地址；收藏里存的是原始网址
+   * # 返回值 可直接放到 src 上的地址；收藏里存的是原始网址
    */
   async collectImageUrl(url: string): Promise<string> {
     return commands.collect.imageUrl(url);
   },
 
-  /**
-   * 取项目条目，收藏窗口跳转到下载窗口时用
-   *
+  /** 取项目条目，收藏窗口跳转到下载窗口时用
    * - `source`: 下载源平台 ID
    * - `pid`: 项目 ID
    * - `fileType`: 资源类型
    *
-   * # 返回值
-   *
-   * 项目条目
+   * # 返回值 项目条目
    *
    * 收藏条目只有名字 / 图标 / 网址 / 源 / 项目 ID，下载次数、更新时间、收藏状态
    * 得现取一次，详情页要显示它们
@@ -1867,18 +1472,14 @@ export const api = {
     return commands.collect.projectItem(source, pid, fileType);
   },
 
-  /**
-   * 添加分组
-   *
+  /** 添加分组
    * - `name`: 分组名；为空或已存在会抛错
    */
   async collectAddGroup(name: string): Promise<void> {
     return commands.collect.addGroup(name);
   },
 
-  /**
-   * 删除分组
-   *
+  /** 删除分组
    * - `name`: 分组名
    *
    * 组内的收藏条目保留
@@ -1887,18 +1488,14 @@ export const api = {
     return commands.collect.removeGroup(name);
   },
 
-  /**
-   * 清空收藏
-   *
+  /** 清空收藏
    * - `group`: 分组名；为空表示清空全部收藏但保留分组，否则只清空该分组的成员
    */
   async collectClear(group: string | null): Promise<void> {
     return commands.collect.clear(group);
   },
 
-  /**
-   * 移除收藏
-   *
+  /** 移除收藏
    * - `uuids`: 目标收藏项 uuid 列表
    * - `group`: 分组名；为空表示从收藏中删除并从所有分组移除，否则只从该分组移除
    */
@@ -1906,9 +1503,7 @@ export const api = {
     return commands.collect.removeItems(uuids, group);
   },
 
-  /**
-   * 把收藏加入分组
-   *
+  /** 把收藏加入分组
    * - `group`: 目标分组名
    * - `uuids`: 要加入该分组的收藏项 uuid 列表
    */
@@ -1916,9 +1511,7 @@ export const api = {
     return commands.collect.setGroupItems(group, uuids);
   },
 
-  /**
-   * 收藏或取消收藏在线项目
-   *
+  /** 收藏或取消收藏在线项目
    * - `source`: 下载源平台 ID
    * - `fileType`: 文件类型 ID
    * - `pid`: 项目 ID
@@ -1956,15 +1549,12 @@ export const api = {
     return commands.colormc.checkColormc();
   },
 
-  /**
-   * 执行迁移并返回兼容性报告
+  /** 执行迁移并返回兼容性报告
    *
    * - `source`: ColorMC 工作目录，把 `checkColorMc` 给的那份传回来
    * - `mode`: `copy` 复制并保留源目录，`move` 按条目重命名搬走并删掉空源目录
    *
-   * # 返回值
-   *
-   * 迁移与兼容性检测的报告
+   * # 返回值 迁移与兼容性检测的报告
    */
   async migrateColorMc(source: string, mode: "copy" | "move"): Promise<ColorMcReportDto> {
     return commands.colormc.migrateColormc(source, mode);
@@ -1988,16 +1578,13 @@ export const api = {
     return commands.minecraft.checkMinecraft();
   },
 
-  /**
-   * 把 .minecraft 的某个版本导入成实例
+  /** 把 .minecraft 的某个版本导入成实例
    *
    * - `path`: .minecraft 目录，把 `checkMinecraft` 给的那份传回来
    * - `version`: 版本 id，即 versions 下的目录名
    * - `name`: 实例名，缺省用版本 id
    *
-   * # 返回值
-   *
-   * 导入结果，含新实例名、版本与文件数
+   * # 返回值 导入结果，含新实例名、版本与文件数
    */
   async importMinecraft(
     path: string,
@@ -2010,6 +1597,17 @@ export const api = {
   /** 选择「不导入」：记下标记，以后不再询问 */
   async skipMinecraft(): Promise<void> {
     return commands.minecraft.skipMinecraft();
+  },
+
+  /**
+   * 把兼容模式下的实例迁回正常模式：游戏数据搬回实例目录并关掉兼容开关
+   *
+   * # 返回值
+   *
+   * 迁移统计，含迁回的实例数、复制文件数与失败条目
+   */
+  async migrateCompat(): Promise<CompatMigrateDto> {
+    return commands.minecraft.migrateCompat();
   },
 };
 

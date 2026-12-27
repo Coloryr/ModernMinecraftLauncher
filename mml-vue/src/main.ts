@@ -79,8 +79,7 @@ function isInspectKey(e: KeyboardEvent): boolean {
   return e.key === "F12" || (e.metaKey && e.altKey && e.key.toLowerCase() === "i");
 }
 
-/**
- * 这个按键要不要拦
+/** 这个按键要不要拦
  *
  * Monaco 的输入节点可能是原生 EditContext 的 div，也可能是 textarea。
  * 整个编辑器接收自己的快捷键，普通文本框保留常用编辑键，其余位置只留 Tab 与修饰键。

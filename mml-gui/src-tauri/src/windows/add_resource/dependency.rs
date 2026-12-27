@@ -1,10 +1,7 @@
-//! 前置依赖：把某个文件的前置（含前置的前置）解析出来，交给「下载资源」窗口勾选下载
+//! 前置依赖：解析某个文件的前置（含前置的前置），交给「下载资源」窗口勾选下载
 //!
-//! 解析本身在内核里，即 `mml_game::modrinth` / `mml_game::curseforge` 的 `get_mod_dependencies`
-//! （递归 + 去重 + 标记可选），这里只做三件事：取根文件对象、把实例里已经装了的过滤掉、
-//! 转成前端 DTO。
-//!
-//! 只处理模组：其它类型的"前置"不是模组，下到 mods/ 反而是错的。
+//! 递归 + 去重 + 标记可选都在内核 `get_mod_dependencies`；这里只取根文件、过滤已装的、
+//! 转 DTO。只处理模组：其它类型的“前置”下到 mods/ 是错的。
 
 use mml_game::launcher::{FileType, ModPackType};
 use mml_game::{curseforge, modrinth};
@@ -26,8 +23,7 @@ use crate::image_manager;
 ///
 /// # 返回值
 ///
-/// 待用户勾选的前置列表，已剔除本实例已装的项目与指向自身的环；参数非法、
-/// 实例不存在或源不受支持返回 `Err`
+/// 待用户勾选的前置列表，已剔除本实例已装的项目与指向自身的环；参数非法、实例不存在或源不受支持返回 `Err`
 #[gui_macros::ipc_group("add_resource")]
 #[gui_macros::command]
 pub async fn add_resource_dependencies(
@@ -129,8 +125,7 @@ pub async fn add_resource_dependencies(
 
 /// 取 Modrinth 的文件对象，即版本接口
 ///
-/// 不走文件列表页留下的缓存：缓存里的对象没实现 `Clone`，为它给几个 API 结构体加 Clone
-/// 不划算，而这里最多多花一次请求。
+/// 不走文件列表页留下的缓存：缓存里的对象没实现 `Clone`，为它给几个 API 结构体加 Clone不划算，而这里最多多花一次请求。
 ///
 /// - `pid`: 项目 ID
 /// - `fid`: 文件 ID，即版本 ID

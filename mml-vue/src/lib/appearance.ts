@@ -1,8 +1,6 @@
-// 界面外观增强：
-// - 动画开关：全局禁用 CSS 过渡 / 动画（前端自持，本地存储）
-// - 背景图：来源与显示参数存 gui_config.json（Rust 侧持久化），处理后的图片
-//   由后端落盘并经 IPC 下发 dataURL，改动经 bg-change 事件同步到所有窗口；
-//   浏览器环境回退本地存储，仅 dataURL 直显，无缩放处理
+// 界面外观增强：动画开关（全局禁用 CSS 过渡 / 动画，前端自持、本地存储）、背景图与窗口底色。
+// 背景图来源与显示参数存 gui_config.json，处理后的图片由后端落盘并经 IPC 下发 dataURL，
+// 改动经 bg-change 事件同步到所有窗口；浏览器环境回退本地存储，仅 dataURL 直显。
 import { computed, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "./util";
@@ -20,11 +18,10 @@ import { resolvedTheme, theme } from "./theme";
 
 export const animations = ref(readFlag(KEYS.animations, true));
 
-/**
- * 开关全局动画
+/** 开关全局动画
  *
- * 真值落 `gui_config.client.animations`：多窗口模式下各窗口是独立 webview、localStorage
- * 不跨窗口，只有走配置广播才能让已经开着的窗口跟着改。localStorage 留一份给浏览器预览。
+ * 真值落 `gui_config.client.animations`：各窗口是独立 webview、localStorage 不跨窗口，
+ * 只有配置广播能让已开的窗口跟着改；localStorage 留一份给浏览器预览。
  *
  * - `v`: 是否启用动画
  */
@@ -34,8 +31,7 @@ export function setAnimations(v: boolean) {
   void saveGuiConfig({ client: { animations: v } });
 }
 
-/**
- * 把动画开关落到 DOM
+/** 把动画开关落到 DOM
  *
  * - `v`: 是否启用动画；缺省沿用当前值，启动恢复用
  */
@@ -76,11 +72,10 @@ export const DEFAULT_BG_BASE_COLOR = "#eef1f5";
 /** 暗色主题的默认窗口底色：暗灰 */
 const DARK_BG_BASE_COLOR = "#22262e";
 
-/**
- * 亮灰 / 暗灰自带的不透明度
+/** 亮灰 / 暗灰自带的不透明度
  *
- * 两种灰是"垫在图上的一层底"，不是实色：滑杆拉到 100% 也留一点透，
- * 否则一拉满就把背景图整块盖掉。黑 / 白与自定义仍是实色。
+ * 两种灰是"垫在图上的一层底"，不是实色：拉满也留一点透，否则会把背景图整块盖掉；
+ * 黑 / 白与自定义仍是实色。
  */
 const GRAY_BASE_ALPHA = 0.9;
 
@@ -104,14 +99,11 @@ export const BASE_COLORS: BaseColorPreset[] = [
   { id: "white", color: "#ffffff", alpha: 1, check: "#1d2229" },
 ];
 
-/**
- * 是否为合法的 `#rrggbb` 显式窗口底色
+/** 是否为合法的 `#rrggbb` 显式窗口底色
  *
  * - `v`: 配置或控件给的原值
  *
- * # 返回值
- *
- * 合法色值的小写形态；空串、非法值返回空串，表示跟随主题默认
+ * # 返回值 合法色值的小写形态；空串、非法值返回空串，表示跟随主题默认
  */
 function normalizeExplicitBaseColor(v: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : "";
@@ -207,8 +199,7 @@ export async function restoreBg() {
   }
 }
 
-/**
- * 设置背景图
+/** 设置背景图
  *
  * - `v`: 直接给 dataURL 的浏览器回退路径；空串表示清除，Tauri 下同时删掉后端落盘的图与配置里的来源
  */
@@ -231,17 +222,13 @@ export async function setBgImage(v: string) {
   }
 }
 
-/**
- * 设置背景图来源
+/** 设置背景图来源
  *
- * Tauri 下由后端加载、按当前原始分辨率缩放、落盘并记入配置；
- * 浏览器模式下把 `source` 当 dataURL 直接显示。
+ * Tauri 下由后端加载、按原始分辨率缩放、落盘并记入配置；浏览器模式把 `source` 当 dataURL 显示。
  *
  * - `source`: 文件路径或网址
  *
- * # 返回值
- *
- * 加载成功返回 `true`；失败时已提示，返回 `false`
+ * # 返回值 加载成功返回 `true`；失败时已提示，返回 `false`
  */
 export async function setBgImageFromOriginal(source: string): Promise<boolean> {
   if (!isTauri()) {
@@ -267,11 +254,9 @@ export async function setBgImageFromOriginal(source: string): Promise<boolean> {
   }
 }
 
-/**
- * 调整背景图的原始分辨率，点「应用」后调用
+/** 调整背景图的原始分辨率，点「应用」后调用
  *
- * 后端用缓存的原图重新缩放，不重新下载，随机图网址不会换图。
- * 只改图片分辨率，不改变图在窗口里的显示，显示始终铺满居中。
+ * 后端用缓存的原图重新缩放，不重新下载，随机图网址不会换图；只改分辨率，显示始终铺满居中。
  *
  * - `percent`: 原始分辨率百分比，会夹到 10–100
  */
@@ -290,24 +275,19 @@ export async function resizeBg(percent: number) {
   }
 }
 
-/**
- * 把选中的源图复制进启动器目录
+/** 把选中的源图复制进启动器目录
  *
- * 只落文件、不写配置：调用方拿到相对路径（`bg/bg_source.png`）后再加载生效，
- * 这样原图删掉、整个启动器目录搬走都还能用。
+ * 只落文件、不写配置：调用方拿到相对路径后再加载生效，这样原图删掉、目录搬走都还能用。
  *
  * - `source`: 刚选中的本地路径或网址
  *
- * # 返回值
- *
- * 副本相对运行目录的路径
+ * # 返回值 副本相对运行目录的路径
  */
 export async function copyBgSource(source: string): Promise<string> {
   return commands.settings.bgCopySource(source);
 }
 
-/**
- * 设置背景图层不透明度
+/** 设置背景图层不透明度
  *
  * - `v`: 不透明度，单位 %
  */
@@ -317,8 +297,7 @@ export function setBgOpacity(v: number) {
   void saveGuiConfig({ bgOpacity: v });
 }
 
-/**
- * 设置背景模糊
+/** 设置背景模糊
  *
  * - `v`: 模糊半径，单位 px
  */
@@ -328,8 +307,7 @@ export function setBgBlur(v: number) {
   void saveGuiConfig({ bgBlur: v });
 }
 
-/**
- * 把窗口底色不透明度落到 CSS 变量上，不改配置
+/** 把窗口底色不透明度落到 CSS 变量上，不改配置
  *
  * 滑杆拖动时即时预览用；落盘走 `setBgBaseOpacity`。
  *
@@ -340,8 +318,7 @@ export function applyBgBaseOpacity(v: number) {
   document.documentElement.style.setProperty("--bg-base-alpha", `${value}%`);
 }
 
-/**
- * 设置窗口底色不透明度
+/** 设置窗口底色不透明度
  *
  * - `v`: 不透明度，单位 %，取值 0–100
  */
@@ -353,8 +330,7 @@ export function setBgBaseOpacity(v: number) {
   void saveGuiConfig({ bgBaseOpacity: value });
 }
 
-/**
- * 把窗口底色落到 CSS 变量与界面状态上
+/** 把窗口底色落到 CSS 变量与界面状态上
  *
  * - `v`: 手动固定色（黑 / 白 / 自定义）；空串、非法值或亮灰 / 暗灰都按当前主题自动（亮色亮灰 / 暗色暗灰）
  */
@@ -371,23 +347,19 @@ export function applyBgBaseColor(v: string) {
   );
 }
 
-/**
- * `#rrggbb` + 不透明度 → `rgba(...)`
+/** `#rrggbb` + 不透明度 → `rgba(...)`
  *
  * - `hex`: `#rrggbb`
  * - `alpha`: 不透明度，0–1
  *
- * # 返回值
- *
- * 可直接写进 CSS 的颜色
+ * # 返回值 可直接写进 CSS 的颜色
  */
 function rgbaOf(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 0xff}, ${(n >> 8) & 0xff}, ${n & 0xff}, ${alpha})`;
 }
 
-/**
- * 设置窗口底色的颜色
+/** 设置窗口底色的颜色
  *
  * - `v`: 黑 / 白 / 自定义记为手动固定；空串、非法值或亮灰 / 暗灰恢复跟随主题
  */
@@ -398,8 +370,7 @@ export function setBgBaseColor(v: string) {
   void saveGuiConfig({ bgBaseColor: value });
 }
 
-/**
- * 设置透明高斯模糊
+/** 设置透明高斯模糊
  *
  * - `v`: 是否启用
  */
@@ -418,14 +389,11 @@ export const terrainBgLoading = ref(false);
 /** 地形背景请求代号：连续切页 / 开关时只认最新一次，晚到的旧结果不落到界面上 */
 let terrainBgRequest = 0;
 
-/**
- * 规范化背景来源，未知值回落「无」
+/** 规范化背景来源，未知值回落「无」
  *
  * - `v`: 配置或后端事件里的模式值
  *
- * # 返回值
- *
- * `None` / `Terrain` / `Custom`
+ * # 返回值 `None` / `Terrain` / `Custom`
  */
 function normalizeBgMode(v: unknown): BgMode {
   return v === "Terrain" || v === "Custom" ? v : "None";
@@ -436,8 +404,7 @@ export function applyBgMode(v: BgMode | string | null | undefined) {
   bgMode.value = normalizeBgMode(v);
 }
 
-/**
- * 切换窗口背景来源并落盘
+/** 切换窗口背景来源并落盘
  *
  * - `mode`: None / Terrain / Custom
  */
@@ -454,8 +421,7 @@ export const activeBgImage = computed(() => {
   return "";
 });
 
-/**
- * 按窗口 kind 取一张地形背景图（实验性功能）
+/** 按窗口 kind 取一张地形背景图（实验性功能）
  *
  * 后端在预渲染池里备好一批图，每次请求按队列取一张，库存不够会在后台补渲染；
  * 背景来源为地形时后端会先补齐客户端 jar 与缺失的方块贴图；背景来源不是地形时清空本地地形图。
@@ -483,8 +449,7 @@ export async function loadTerrainBg(kind: string) {
   }
 }
 
-/**
- * 背景图层的内联样式，App.vue 的 .app-bg 绑定用
+/** 背景图层的内联样式，App.vue 的 .app-bg 绑定用
  *
  * 始终铺满窗口并居中；标题栏与各表面一样半透明透出这层，见 themes.css 的 has-bg。
  */
@@ -497,9 +462,8 @@ export const bgLayerStyle = computed(() => {
   };
 });
 
-// 有背景图时给 <html> 挂 has-bg（themes.css 里的半透明表面变量生效）；
-// 透明高斯模糊按开关挂 bg-frosted，**不要求有背景图**：粘滞分组头这类
-// "背后是页面内容"的表面没有图也能糊，有图时再叠加 has-bg 的半透明表
+// 有背景图时给 <html> 挂 has-bg（themes.css 的半透明表面变量生效）；透明高斯模糊按开关挂
+// bg-frosted，不要求有背景图：粘滞分组头这类表面没有图也能糊，有图时再叠加 has-bg
 function applyBgClasses() {
   const has = !!activeBgImage.value;
   document.documentElement.classList.toggle("has-bg", has);
@@ -534,8 +498,7 @@ if (isTauri()) {
 
 // ---------------- 窗口透明度 ----------------
 
-/**
- * 窗口透明度写进 CSS 变量
+/** 窗口透明度写进 CSS 变量
  *
  * 材质是系统在窗口背后合成的，底色越不透明越看不见它，见 base.css 的 body。
  *
@@ -558,17 +521,13 @@ if (isTauri()) {
 
 // ---------------- 窗口材质 ----------------
 
-// 材质由系统在窗口背后合成：Linux 上没人给它做模糊（见 Rust 侧 windows/effects.rs），
-// 表面调半透明只会变成"透出桌面"，那就保持不透明
-// 只要不是 Linux 就按有系统材质处理：Windows / macOS 都支持，UA 缺失时也按支持算；
-// Linux 上没人给窗口做模糊，保持不透明，见 Rust 侧 windows/effects.rs
+// 材质由系统在窗口背后合成：Windows / macOS 都支持，UA 缺失也按支持算；Linux 没人给它做模糊，
+// 表面只能保持不透明，否则会"透出桌面"，见 Rust 侧 windows/effects.rs
 const MATERIAL_PLATFORM = !/Linux|X11/.test(navigator.userAgent);
 
-/**
- * 窗口材质开关写进 `<html class="has-material">`
+/** 窗口材质开关写进 `<html class="has-material">`
  *
- * 材质躲在窗口背后，表面不透明就只在卡片之间的缝里透出来，看着像没生效，
- * 所以材质开着时各表面转半透明，见 themes.css。
+ * 材质躲在窗口背后，表面不透明就只在卡片缝隙里透出来，所以材质开着时各表面转半透明，见 themes.css。
  *
  * - `effect`: 窗口材质，`none` / `auto` / `mica` / `acrylic` / `blur`
  */

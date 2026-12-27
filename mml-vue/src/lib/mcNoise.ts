@@ -1,13 +1,10 @@
 // 世界生成用得到的随机与噪声：种子出随机流、格点哈希、二维值噪声
 
-/**
- * 线性同余随机数
+/** 线性同余随机数
  *
  * - `seed`: 种子
  *
- * # 返回值
- *
- * 每次调用返回 0 到 1 之间的数
+ * # 返回值 每次调用返回 0 到 1 之间的数
  */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -20,15 +17,12 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/**
- * 格点哈希：同一个坐标永远同一个值
+/** 格点哈希：同一个坐标永远同一个值
  *
  * - `x` / `y`: 格点坐标
  * - `seed`: 种子
  *
- * # 返回值
- *
- * 0 到 1 之间的小数
+ * # 返回值 0 到 1 之间的小数
  */
 export function hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1274126177);
@@ -36,15 +30,12 @@ export function hash2(x: number, y: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/**
- * 二维值噪声：格点取哈希，格内三次平滑插值
+/** 二维值噪声：格点取哈希，格内三次平滑插值
  *
  * - `x` / `y`: 采样坐标，单位格
  * - `seed`: 种子
  *
- * # 返回值
- *
- * 0 到 1 之间的小数
+ * # 返回值 0 到 1 之间的小数
  */
 export function noise2(x: number, y: number, seed: number): number {
   const xi = Math.floor(x);
@@ -60,17 +51,14 @@ export function noise2(x: number, y: number, seed: number): number {
   return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
 }
 
-/**
- * 一维 Perlin 梯度噪声：与游戏地形用的是同一类噪声
+/** 一维 Perlin 梯度噪声：与游戏地形用的是同一类噪声
  *
  * 格点上取随机梯度，格内按五次曲线插值，输出连续且有正负。
  *
  * - `x`: 采样坐标，单位格
  * - `seed`: 种子
  *
- * # 返回值
- *
- * -1 到 1 之间的小数
+ * # 返回值 -1 到 1 之间的小数
  */
 export function perlin1(x: number, seed: number): number {
   const xi = Math.floor(x);
@@ -84,16 +72,13 @@ export function perlin1(x: number, seed: number): number {
   return v0 + (v1 - v0) * u;
 }
 
-/**
- * 多倍频 Perlin 叠加：一层大起伏上叠几层小起伏，地形才有主坡也有碎坡
+/** 多倍频 Perlin 叠加：一层大起伏上叠几层小起伏，地形才有主坡也有碎坡
  *
  * - `x`: 采样坐标，单位格
  * - `seed`: 种子
  * - `octaves`: 叠几层，缺省 4
  *
- * # 返回值
- *
- * -1 到 1 之间的小数
+ * # 返回值 -1 到 1 之间的小数
  */
 export function fbm1(x: number, seed: number, octaves = 4): number {
   let sum = 0;

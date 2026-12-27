@@ -7,8 +7,7 @@ interface MultiDeps {
   selected: Ref<InstanceInfoDto | null>;
   /** 新闻页是否打开；进入多选时关掉 */
   newsActive: Ref<boolean>;
-  /**
-   * 把某个实例滚进视野
+  /** 把某个实例滚进视野
    *
    * 实例行走虚拟滚动，被藏起来的行没有 DOM，所以由调用方转给侧栏按行表下标滚，
    * 不在这里自己 querySelector。
@@ -18,14 +17,11 @@ interface MultiDeps {
   onExit?: () => void;
 }
 
-/**
- * 多选模式：右键分组全选进入、勾选切换、强制展开分组并居中滚动
+/** 多选模式：右键分组全选进入、勾选切换、强制展开分组并居中滚动
  *
  * - `deps`: 当前选中实例、新闻页开关、分组折叠表与退出回调，均由调用方持有
  *
- * # 返回值
- *
- * - `multiSelect`: 多选模式是否开着
+ * # 返回值 - `multiSelect`: 多选模式是否开着
  * - `selectedIds`: 已勾选的实例 uuid 集合
  * - `enterMultiSelect`: 进入多选并勾选给定的一批 uuid
  * - `exitMultiSelect`: 退出多选并清空勾选
@@ -42,8 +38,7 @@ export function useMultiSelect(deps: MultiDeps) {
     deps.scrollToInstance?.(first);
   }
 
-  /**
-   * 进入多选：勾选给定的一批实例，并清空单选与新闻页
+  /** 进入多选：勾选给定的一批实例，并清空单选与新闻页
    *
    * - `ids`: 要勾选的实例 uuid
    */
@@ -63,8 +58,7 @@ export function useMultiSelect(deps: MultiDeps) {
     deps.onExit?.();
   }
 
-  /**
-   * 切换单个实例的勾选
+  /** 切换单个实例的勾选
    *
    * - `inst`: 被点击的实例
    */

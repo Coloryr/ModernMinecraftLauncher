@@ -1,6 +1,6 @@
 //! 启动设置 DTO：运行参数，含内存 / 窗口 / GC / 自定义命令
 //!
-//! 从 `settings_dto/mod.rs` 拆出来的。与 `config.json` 的 `RunArgObj` 双向转换。
+//! 与 `config.json` 的 `RunArgObj` 双向转换。
 
 use serde::{Deserialize, Serialize};
 

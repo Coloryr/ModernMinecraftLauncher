@@ -3,8 +3,8 @@
 //! 把史蒂夫模型的本体、披风与顶层按 [`SkinRenderWgpu`] 的参数离屏渲染成 [`Pixmap`]；
 //! 后端回退链与像素约定见 `mml-gpu`，参数与部件矩阵见 [`crate::skin_3d_render`]。
 //!
-//! 顶点每帧现搭：先按 [`SkinRenderWgpu::get_matrix`] 把各部件的顶点与法线变换到世界坐标，
-//! 再拼成一个顶点缓冲，管线侧只剩「投影 * 视图」一个矩阵。
+//! 顶点每帧现搭：先按 [`SkinRenderWgpu::get_matrix`] 把各部件的顶点与法线变换到世界坐标，再拼成
+//! 一个顶点缓冲，管线侧只剩「投影 * 视图」一个矩阵。
 
 use std::sync::OnceLock;
 
@@ -104,8 +104,8 @@ struct MeshData {
 
 /// 拼一组部件的顶点与索引
 ///
-/// 各部件顶点先乘自己的部件矩阵转到世界坐标，法线按 `w = 0` 变换，即只吃旋转不吃平移；
-/// 索引按已追加的顶点数整体偏移。空部件直接跳过。
+/// 各部件顶点先乘自己的部件矩阵转到世界坐标，法线按 `w = 0` 变换（只吃旋转不吃平移），
+/// 索引按已追加的顶点数整体偏移，空部件跳过。
 fn build_mesh(render: &SkinRenderWgpu, parts: &[PartRef<'_>]) -> MeshData {
     let mut verts = Vec::new();
     let mut indices = Vec::new();
@@ -335,8 +335,8 @@ fn clear_color(color: Vec4) -> wgpu::Color {
 
 /// wgpu 皮肤渲染器
 ///
-/// 持有全部渲染参数与渲染档位：管线是进程级缓存，贴图与顶点每次渲染现搭。
-/// 参数与部件矩阵的方法在 [`crate::skin_3d_render`]。
+/// 持有全部渲染参数与渲染档位：管线是进程级缓存，贴图与顶点每次渲染现搭；参数与部件矩阵
+/// 的方法在 [`crate::skin_3d_render`]。
 pub struct SkinRenderWgpu {
     /// 是否渲染披风
     pub enable_cape: bool,
@@ -413,8 +413,8 @@ impl SkinRenderWgpu {
 
     /// 按当前参数离屏渲染一帧并读回位图
     ///
-    /// 画布尺寸取 [`SkinRenderWgpu::width`] 与 `height`，背景按 `back_color` 清屏；
-    /// 绘制顺序为本体、披风，最后是开混合且不写深度的顶层。
+    /// 画布尺寸取 [`SkinRenderWgpu::width`] 与 `height`，背景按 `back_color` 清屏；绘制顺序为
+    /// 本体、披风，最后是开混合且不写深度的顶层。
     ///
     /// # 返回值
     ///

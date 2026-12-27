@@ -1,10 +1,7 @@
 //! 分组表：`group_save.json`
 //!
-//! 分组以 **uuid 为身份**，组名只是可改的显示数据：
-//! - 一个分组可以没有任何实例，空分组也合法 —— 归属信息若存在实例里，空分组就没有
-//!   任何实例可以承载它，这正是之前"空分组留不住"的根因；
-//! - 组内次序、分组自身的顺序也都由本表表达，不再散落在各实例的 `gui_setting.json` 里；
-//! - 组名不进任何"身份"位置，如键与顺序表，改名不会牵连归属与顺序。
+//! 分组以 **uuid 为身份**，组名只是可改的显示数据：空分组也合法，组内次序与分组
+//! 自身的顺序都由本表表达，组名不进任何身份位置。
 //!
 //! 文件放**实例根目录**下、与各实例目录并列，下面用默认分组举例：
 //! ```json
@@ -16,14 +13,12 @@
 //! }
 //! ```
 //! 四列各管一件事：
-//! - `GroupOrder` — 分组 uuid 的显示顺序，**含默认分组**：它只是初始排首位，
-//!   之后可以和别的分组一样换位置
-//! - `Names` — 分组 uuid → 组名，**显示数据**；空白名字就是默认分组
-//! - `Groups` — 分组 uuid → 组内实例，**只表达归属**，先后一律看 `Order`
+//! - `GroupOrder` — 分组 uuid 的显示顺序，含默认分组
+//! - `Names` — 分组 uuid → 组名，显示数据；空白名字就是默认分组
+//! - `Groups` — 分组 uuid → 组内实例，只表达归属，先后看 `Order`
 //! - `Order` — 实例 uuid → 组内次序
 //!
-//! 实例配置 `game.json` 里**没有** `group` 字段；判断某个实例属于哪一组，
-//! 靠在本表里查它的 uuid，见 [`group_of`]。
+//! 实例配置 `game.json` 里**没有** `group` 字段，归属靠查本表，见 [`group_of`]。
 
 use std::{
     collections::HashSet,
@@ -79,7 +74,7 @@ pub fn init(dir: PathBuf) -> CoreResult<()> {
 /// 把旧版分组文件 `instgroups.json` 并入分组表，并删掉旧文件
 ///
 /// 旧版按"组名 → 实例目录名"存分组，本启动器改用 uuid 为身份的
-/// [`names::GROUP_FILE`]。不迁移的话旧分组永远看不见，用户会以为分组丢了。
+/// [`names::GROUP_FILE`]；不迁移旧分组永远看不见。
 ///
 /// - `dir`: 实例根目录，旧文件与分组表都在这里
 /// - `instances`: 当前加载到的实例，用来把旧文件里的目录名换成 uuid
@@ -125,9 +120,8 @@ pub fn import_legacy(dir: &Path, instances: &[LegacyInstance]) {
 
 /// 把迁移导入的分组归属合并进指定的分组表文件
 ///
-/// 迁移发生在核心加载之后，导入的实例还没登记进内存表，所以这里只改表。
-/// 若 `file` 正是本进程在用的那份表，直接在内存表上合并 —— 否则之后任何分组操作
-/// 都会拿旧表把刚合并的组覆盖掉。导入的实例在下次启动按 uuid 对上归属。
+/// 迁移发生在核心加载之后，导入的实例还没登记进内存表，所以只改表；`file` 正是
+/// 本进程在用的那份时直接在内存表上合并，否则后续操作会拿旧表覆盖掉。
 ///
 /// - `file`: `group_save.json` 的路径
 /// - `items`: 每条含实例 uuid 与组名；组名为 `None` 或空白表示默认分组，不写进表
@@ -149,8 +143,7 @@ pub fn merge_imported(file: &Path, items: &[ImportedGroup]) -> CoreResult<()> {
             merged
         };
 
-        // 同步写盘之外再走一次异步保存：config_save 按 uuid 去重，
-        // 这样队列里更早那份旧表落盘任务会被替换掉
+        // 异步队列按 uuid 去重，这次保存会替换掉更早那份旧表落盘任务
         if merged {
             save();
         }
@@ -211,8 +204,7 @@ pub fn save() {
         return;
     };
 
-    // config_save 入队前就把对象序列化好了，见 `ConfigSaveObj::new`，
-    // 所以直接交引用即可，不必再拷一份整表
+    // config_save 入队前已序列化，见 `ConfigSaveObj::new`，直接交引用即可
     let store = STORE.read().unwrap();
     config_save::save(uuids::GROUP_UUID, &*store, &file);
 }
@@ -339,9 +331,8 @@ pub fn move_group(list: Vec<Uuid>, new: Option<Uuid>) {
 
 /// 把一个实例放到目标分组的第 `index` 位
 ///
-/// 跨组移动与组内排序在这里是**同一件事**：先确保目标分组存在，不存在则落到默认分组，
-/// 再把它从原分组摘掉、插到目标下标。分两步调，即先 [`move_group`] 再排序，会落两次盘，
-/// 调用方也容易漏掉后一半。
+/// 跨组移动与组内排序是同一件事：先确保目标分组存在（不存在落到默认分组），再把它从
+/// 原分组摘掉、插到目标下标。分两步调会落两次盘，调用方也容易漏掉后一半。
 ///
 /// - `uuid`: 实例 uuid
 /// - `new`: 目标分组 uuid；`None` 表示默认分组
@@ -350,8 +341,7 @@ pub fn place_in_group(uuid: &Uuid, new: Option<Uuid>, index: usize) {
     let target = new.unwrap_or(DEFAULT_GROUP_UUID);
 
     let mut store = STORE.write().unwrap();
-    // 落组与定位必须连着做，且排序要针对**实际落到**的那个组：
-    // move_items 在目标组不存在时会把实例放进默认分组
+    // 落组与定位连着做，排序要针对实际落到的那个组：目标组不存在时 move_items 放进默认分组
     let target = store.move_items(&[*uuid], target);
     store.reposition(target, uuid, index);
     drop(store);
@@ -387,8 +377,8 @@ pub(crate) fn forget_instance(uuid: &Uuid) {
 
 /// 登记一个新实例到某分组，创建实例后调用
 ///
-/// **已经在表里的实例保持原分组** —— 加载流程会对每个实例都调一次，
-/// 无条件移动会把用户分好的组全部冲回默认分组。
+/// **已经在表里的实例保持原分组**：加载流程对每个实例都调一次，无条件移动会把用户
+/// 分好的组冲回默认分组。
 ///
 /// - `uuid`: 实例 uuid
 /// - `group`: 目标分组 uuid；`None` 表示默认分组
@@ -404,8 +394,7 @@ pub fn register_instance(uuid: Uuid, group: Option<Uuid>) {
 
 /// 剔除表里指向已不存在实例的悬空项，归属与组内次序一起清
 ///
-/// 实例可能在别处被删，如外部改动目录、别的进程，那时不会有删除事件；
-/// 加载完成后调一次即可保持表与实际数据一致。
+/// 实例可能被外部改动删掉，不会有删除事件；加载完成后调一次即可与磁盘对齐。
 ///
 /// - `alive`: 当前实际存在的实例 uuid 集合
 pub fn prune(alive: &[Uuid]) {
@@ -714,23 +703,19 @@ mod tests {
 
     /// 落盘 / 读盘类用例的**串行锁**
     ///
-    /// `STORE` 与 `GROUP_FILE` 是进程级单例，而 cargo 默认并行跑用例 ——
-    /// 两个用例各 `init` 一次同一个目录，会互相把对方的分组表覆盖掉
-    /// 表现为随机失败，单独跑就过。凡是碰磁盘状态的用例都先拿这把锁。
+    /// `STORE` 与 `GROUP_FILE` 是进程级单例，cargo 并行跑用例会互相覆盖分组表，
+    /// 表现为随机失败。凡是碰磁盘状态的用例都先拿这把锁。
     static DISK_LOCK: Mutex<()> = Mutex::new(());
 
     /// 建地基：起内核那几个进程级单例，见 [`crate::test_support::boot`]
     ///
     /// **不要在这里自己再写一份**：`mml_log::STREAM` 是 `OnceLock`，第二次
-    /// `mml_log::start()` 会 panic，即 `STREAM.set(..).unwrap()` ——
-    /// 这正是本模块与 `game_mods::meta_tests` 曾经互相踩挂的原因。
+    /// `mml_log::start()` 会 panic。
     fn boot() -> std::path::PathBuf {
         crate::test_support::boot()
     }
 
     /// 落盘 → 读回：分组顺序与组内次序都必须真的写进文件、重启后还在
-    ///
-    /// 覆盖"拖完看着对了、重启就乱"的完整链路 —— 只断言内存里的顺序是抓不到这类问题的。
     #[test]
     fn orders_survive_save_and_reload() {
         let _guard = DISK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -791,13 +776,7 @@ mod tests {
 
     /// 默认分组只是**初始**排首位：拖到后面应生效，且重启后保持
     ///
-    /// 这是"默认分组拖不动"那个问题的回归测试 —— 它原先被写死在首位
-    /// 即 `keys()` 里无条件 push、`reorder_groups` 里跳过它。
-    ///
-    /// **用自己的目录**，不复用上面那个用例的：落盘是异步的，两个用例共用一个目录时，
-    /// 先跑完的那个可能在另一个 `remove_dir_all` 之后才把文件写出来，
-    /// 于是后者的 `init` 读到了前者的数据，表现为随机失败、单独跑就过。
-    /// `DISK_LOCK` 已把两个用例串起来，各用各的目录就互不干扰了。
+    /// 用自己的目录：落盘是异步的，两个用例共用一个目录会读到对方的数据。
     #[test]
     fn default_group_can_be_reordered() {
         let _guard = DISK_LOCK.lock().unwrap_or_else(|e| e.into_inner());

@@ -1,18 +1,7 @@
 //! 系统交互模块，封装平台相关的进程 / 路径 / 内存 / 剪贴板等操作
 //!
-//! # 子模块
-//!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`clipboard_helper`] | 剪贴板操作 |
-//! | [`java_scan_helper`] | Java 运行时扫描 |
-//! | [`memory_helper`] | 物理内存查询 |
-//! | [`open_helper`] | 浏览器 / 资源管理器 / 默认程序打开 |
-//! | [`path_helper`] | 路径与文件操作工具 |
-//! | [`process_helper`] | 进程查询与命令执行 |
-//! | [`protocol_helper`] | URL 协议注册 |
-//! | [`shortcut_helper`] | 快捷方式创建 |
-//! | [`text_diff`] | 文本文件的行级差异 |
+//! 子模块：剪贴板、Java 运行时扫描、物理内存、浏览器 / 资源管理器打开、路径文件工具、
+//! 进程查询与提权启动、URL 协议注册、快捷方式、文本行级差异。
 
 use core::fmt;
 use std::sync::LazyLock;
@@ -118,9 +107,7 @@ pub struct SystemInfo {
 static SYSTEM_INFO: LazyLock<SystemInfo> = LazyLock::new(|| SystemInfo::new());
 
 /// 获取系统信息，首次调用时自动检测并缓存
-///
 /// # 返回值
-///
 /// 返回缓存系统信息的副本
 pub fn get_system_info() -> SystemInfo {
     SYSTEM_INFO.clone()

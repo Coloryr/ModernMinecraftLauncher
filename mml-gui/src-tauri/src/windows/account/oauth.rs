@@ -1,8 +1,8 @@
 //! 微软设备码登录 OAuth 流程：发起 / 轮询 / 取消，以及登录过程的事件
 //!
-//! 从 `account/mod.rs` 拆出来的。设备码流程是"前端拿到码 → 用户去浏览器输码 → 后端轮询
-//! 拿 token"，所以状态全靠 `account-oauth` / `account-oauth-state` 事件推给前端。
-//! 命令带分组标记，值填原始组名 `account`，免得组键随文件名变掉，见 AGENTS.md §4。
+//! 设备码流程是"前端拿到码 → 用户去浏览器输码 → 后端轮询拿 token"，状态全靠
+//! `account-oauth` / `account-oauth-state` 事件推给前端。命令带分组标记，值填原始组名
+//! `account`，免得组键随文件名变掉。
 
 use std::fmt::Display;
 use std::sync::RwLock;

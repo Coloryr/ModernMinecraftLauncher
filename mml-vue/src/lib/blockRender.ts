@@ -67,17 +67,14 @@ export type WorldTextures = Partial<Record<keyof typeof WORLD_BLOCK_IDS, HTMLIma
 /** 三面压黑的浓度：顶面不压、左侧、右侧 */
 const SHADE = { top: 0, left: 0.22, right: 0.42 };
 
-/**
- * 拉一个方块某个面的贴图
+/** 拉一个方块某个面的贴图
  *
  * - `id`: 方块 ID，带 `minecraft:` 前缀，如 `minecraft:grass_block`
  * - `face`: `top` / `side` / `bottom`
  * - `base`: mml-image 协议前缀，见 `cachedImageBase()`
  * - `version`: 渲染版本号，拼成 `?v=` 破浏览器缓存；空串不带
  *
- * # 返回值
- *
- * 解码好的贴图；没渲染过该方块、协议不可用或解码失败时返回 null
+ * # 返回值 解码好的贴图；没渲染过该方块、协议不可用或解码失败时返回 null
  */
 export async function loadBlockFace(
   id: string,
@@ -91,14 +88,11 @@ export async function loadBlockFace(
   return loadCanvasImage(base + "/block2d/" + face + "/" + id + query);
 }
 
-/**
- * 拉一个方块的顶面与侧面贴图
+/** 拉一个方块的顶面与侧面贴图
  *
  * - `id` / `base` / `version`: 见 [`loadBlockFace`]
  *
- * # 返回值
- *
- * 两张图都拿到时返回 [`BlockTextures`]；缺一张时返回 null
+ * # 返回值 两张图都拿到时返回 [`BlockTextures`]；缺一张时返回 null
  */
 export async function loadBlockTextures(
   id: string,
@@ -112,16 +106,13 @@ export async function loadBlockTextures(
   return top && side ? { top, side } : null;
 }
 
-/**
- * 拉底图世界要用的整组侧面贴图
+/** 拉底图世界要用的整组侧面贴图
  *
  * 缺的方块直接跳过，不至于少一张就整张底图没有。
  *
  * - `base` / `version`: 见 [`loadBlockFace`]
  *
- * # 返回值
- *
- * 拿到的贴图；一张都没有时是空对象，底图退回纯色
+ * # 返回值 拿到的贴图；一张都没有时是空对象，底图退回纯色
  */
 export async function loadWorldTextures(base: string, version = ""): Promise<WorldTextures> {
   const keys = Object.keys(WORLD_BLOCK_IDS) as (keyof typeof WORLD_BLOCK_IDS)[];
@@ -136,8 +127,7 @@ export async function loadWorldTextures(base: string, version = ""): Promise<Wor
   return out;
 }
 
-/**
- * 画一个等距方块
+/** 画一个等距方块
  *
  * 方块铺满 `size` × `size` 的方框：顶面菱形占上一半，左右两面各半宽、占下一半。
  *
@@ -172,8 +162,7 @@ export function drawIsoBlock(
   ctx.restore();
 }
 
-/**
- * 把一张贴图铺到一条平行四边形上，再压一层黑做明暗
+/** 把一张贴图铺到一条平行四边形上，再压一层黑做明暗
  *
  * - `ox` / `oy`: 平行四边形原点，贴图左上角对应的屏幕点
  * - `ux` / `uy`: u 方向向量，整张贴图铺满一格

@@ -1,12 +1,7 @@
 // 资源管理窗口的视图偏好：左侧分类顺序 / 上次打开的类别 / 模组展示方式 / 搜索字段 / 表格列宽
-//
-// **存在实例自己的 `gui_setting.json` 里**，即 `Gui` 字段，见后端 `gui_setting::GameViewSettingObj`。
-// 不走前端本地存储：这几项都是"这个实例我习惯怎么看"，换个实例就该换一套 ——
-// 本地存储是每台机器一份，切实例时顺序不变反而奇怪。
-//
-// 与模组分组同一份文件、同一套读改写，即 load → 改这一块 → 存回，互不覆盖。
-// **排序口径与默认值全在这里**：后端只保管"一串分类 id"与"一串列宽键值对"，
-// 不认识有哪几个分类、有哪几列，新增分类 / 新增列时只改前端。
+// 存在实例自己的 `gui_setting.json`（`Gui` 字段，见后端 `gui_setting::GameViewSettingObj`）：
+// 这几项是"这个实例我习惯怎么看"，换实例就该换一套。
+// 排序口径与默认值全在前端：后端只保管一串分类 id 与列宽键值对，新增分类 / 列只改前端。
 import { ref } from "vue";
 import { getResourceView, setResourceView } from "../../../lib/api";
 import { defaultColWidths, normalizeColWidths, type ModSort } from "../modColumns";
@@ -44,8 +39,7 @@ function isModView(value: unknown): value is ModView {
 /**
  * 把存下来的顺序补齐成"完整且不重复"的一份
  *
- * 只认已知分类：版本升级后新增了分类，它会自动补在末尾；删掉的分类直接从顺序里消失。
- * 空数组（没存过）也走这条路，得到的就是全部分类的默认顺序。
+ * 只认已知分类：新增的补在末尾、删掉的消失；空数组得到全部分类的默认顺序。
  */
 function normalizeOrder(saved: unknown): CategoryId[] {
   const all = RESOURCE_CATEGORIES.map((c) => c.id);
@@ -63,9 +57,8 @@ function normalizeOrder(saved: unknown): CategoryId[] {
 /**
  * 默认打开的分类
  *
- * 模组是这个窗口最常翻的一类，在 `RESOURCE_CATEGORIES` 里也排第一 ——
- * 打开就停在模组上，与左侧列表的顺序一致。
- * 单独抽成常量：它散在 4 处，初值 / 无实例 / 存的值不认识，改的时候容易漏。
+ * 模组是这个窗口最常翻的一类，在 `RESOURCE_CATEGORIES` 里也排第一；
+ * 抽成常量是因为它散在 4 处（初值 / 无实例 / 存的值不认识）。
  */
 const DEFAULT_CATEGORY: CategoryId = "mods";
 
@@ -104,8 +97,7 @@ export function useResourceView(data: ReturnType<typeof useResourceData>) {
   /**
    * 表格的表头排序（正序 / 倒序 / 不排序）
    *
-   * **不落盘**：用户本轮只要求列宽进 `gui_setting`；排序是"这一眼想看什么"，
-   * 属于临时视图状态，切实例 / 重开窗口都回到默认（modid 正序）。
+   * **不落盘**：属于临时视图状态，切实例 / 重开窗口回到默认（modid 正序）。
    */
   const sort = ref<ModSort | null>(null);
   /** 当前类别；保存时要和 order 一起写回，属于同一份偏好 */
@@ -117,8 +109,7 @@ export function useResourceView(data: ReturnType<typeof useResourceData>) {
   /**
    * 加载代次号
    *
-   * 实例可以切换，而每次加载都要等后端读文件；只有最新一发算数，
-   * 否则先发后到的会把新实例的偏好覆盖成旧实例的；与 useResourceData 的 loadSeq 同一做法。
+   * 实例可切换而每次加载都要等后端读文件；只有最新一发算数，否则先发后到会覆盖新实例的偏好。
    */
   let loadSeq = 0;
 
@@ -208,8 +199,7 @@ export function useResourceView(data: ReturnType<typeof useResourceData>) {
   /**
    * 记下拖出来的列宽；拖动过程高频调用，所以**存盘防抖 400ms**
    *
-   * 内存里立刻生效（表格实时跟手），落盘等停手 —— 否则一次拖动会写几十次
-   * `gui_setting.json`，后端每次都要 load → 改 → 存回整份。
+   * 内存立刻生效，落盘等停手，避免一次拖动写几十次 `gui_setting.json`。
    */
   function setColWidth(key: string, px: number) {
     colWidths.value = normalizeColWidths({ ...colWidths.value, [key]: px });

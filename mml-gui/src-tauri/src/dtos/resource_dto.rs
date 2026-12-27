@@ -43,10 +43,8 @@ pub struct ModItemDto {
     pub coremod: bool,
     /// 是否是**库**，即内置 jar 里没有模组元数据的那些
     ///
-    /// 内置 jar 有一大半是"被别的包当依赖带进来"的库，如 asm / mixinextras，
-    /// 它们没有 `mods.toml` / `fabric.mod.json`。以前这类条目在 DTO 层被整条丢掉，
-    /// file / modid / name 全空就 `return None`，界面上完全看不到 ——
-    /// 用户要求"嵌的内置有可能是库而不是模组，需要体现出来"。
+    /// 内置 jar 有一大半是"被别的包当依赖带进来"的库，如 asm / mixinextras，没有 `mods.toml` /
+    /// `fabric.mod.json`；这类条目不再整条丢掉，标出来让界面也能显示。
     pub library: bool,
     /// modid，可能为空
     pub mod_id: String,
@@ -60,12 +58,9 @@ pub struct ModItemDto {
     pub description: String,
     /// **支持的加载器**，可能不止一个
     ///
-    /// 一个 jar 里可以有多份元数据，例如同时带 `fabric.mod.json` 与 `META-INF/mods.toml`，
-    /// 多加载器发布的包就是这么做的，每一份各自报一个加载器 —— 这里汇总去重后全给出来。
-    ///
-    /// 取值是 `LoaderType::id()`：forge / fabric / quilt / neoforge / optifine /
-    /// liteloader / normal / custom；顺序按 `LoaderType` 的声明顺序，不是元数据出现顺序，
-    /// 展示才稳定。读不出元数据时为空数组。
+    /// 一个 jar 可有多份元数据（多加载器发布的包），每份各报一个加载器，这里汇总去重。
+    /// 取值是 `LoaderType::id()`：forge / fabric / quilt / neoforge / optifine / liteloader /
+    /// normal / custom；顺序按 `LoaderType` 的声明顺序，不是元数据出现顺序。读不出时为空数组。
     pub loaders: Vec<String>,
     /// 加载侧，`LoadSideType` 小写：client / server / both / unknown
     pub side: String,
@@ -183,10 +178,8 @@ pub struct ResourceViewDto {
 
 /// 启用 / 禁用模组之后的**新身份**
 ///
-/// 这两个操作只是给文件名加减后缀，`.jar` ↔ `.jar.disabled`，元数据一个字都没变 ——
-/// 但 `uuid` 是**文件路径的 v5**，展示用的文件名与相对路径也都跟着变。
-/// 返回给前端，让它**就地更新那一行**，不必重扫整个 mods 目录 ——
-/// 重扫要把每个 jar 的元数据重新解析一遍，几百个包要好几秒。
+/// 操作只是给文件名加减后缀，`.jar` ↔ `.jar.disabled`，但 `uuid` 是**文件路径的 v5**，
+/// 展示用的文件名与相对路径也跟着变。返回给前端**就地更新那一行**，不必重扫整个 mods 目录。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModRenameDto {

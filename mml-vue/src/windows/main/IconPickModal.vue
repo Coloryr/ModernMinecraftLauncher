@@ -1,15 +1,12 @@
 <script setup lang="ts">
 // 主窗口 · 修改图标（截图那一步）：把已选图片裁成实例图标
 //
-// 选图片不在这里——右键菜单「选择图片」直接开系统文件对话框，选到才开这个弹窗，
+// 选图片不在这里 —— 右键菜单「选择图片」直接开系统文件对话框，选到才开这个弹窗，
 // 所以本组件只管"显示图片 + 选范围 + 选输出边长 + 应用"。
+// 落盘在后端 `block_set_icon_area`：裁剪 → 缩放到所选边长 → 写 `<实例目录>/icon.png` →
+// 把实例配置的 `Icon` 指过去 → 清缓存 + 广播 `instance-change(edit)` 事件。
 //
-// 落盘在后端 `block_set_icon_area`：按选区裁剪 → 缩放到所选边长 → 写
-// `<实例目录>/icon.png` → 把实例配置的 `Icon` 指过去 → 清缓存 + 广播
-// `instance-change(edit)` 事件，InstanceIcon 靠它刷新。
-//
-// 弹窗**不可误关**：遮罩点击与 Esc 都不关闭，只认「取消 / 应用」两个按钮——
-// 栽好的选区被一下点没，比多点一次按钮烦人得多。
+// 弹窗**不可误关**：遮罩点击与 Esc 都不关闭，只认「取消 / 应用」两个按钮。
 import { ref, watch } from "vue";
 import { t, tErr } from "../../lib/i18n";
 import { commands } from "../../lib/bindings";
@@ -74,9 +71,8 @@ const applying = ref(false);
 /**
  * 读图给截图区用
  *
- * Tauri 的 `<img>` 读不了本地路径，所以经后端转成 data URL；后端给的是**降采样后的预览**
- * 加原图尺寸，见 `IconSourceDto` —— 预览只用于选范围，裁剪仍按原图坐标做，清晰度不受影响。
- * 不要在这里拿 data URL 再 `new Image()` 量尺寸：那等于在页面里把原图整个解一遍，大图会卡住 WebView。
+ * Tauri 的 `<img>` 读不了本地路径，所以经后端转成 data URL；后端给的是**降采样后的预览**加原图尺寸，
+ * 预览只用于选范围，裁剪仍按原图坐标做。不要拿 data URL 再 `new Image()` 量尺寸：大图会卡住 WebView。
  */
 async function loadSource() {
   reading.value = true;

@@ -1,6 +1,4 @@
 //! 设置窗口的零散 DTO：窗口尺寸 / 启动前检查 / 默认值聚合 / 背景图信息
-//!
-//! 从 `settings_dto/mod.rs` 拆出来的。
 
 use serde::{Deserialize, Serialize};
 

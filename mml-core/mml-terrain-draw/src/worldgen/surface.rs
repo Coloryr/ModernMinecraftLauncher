@@ -554,9 +554,9 @@ fn make_bands(
 
 /// 新版材质规则加载器
 ///
-/// 新版数据把地表规则拆成 `material_rule/**.json` 与 `material_condition/*.json`，
-/// 节点里可以直接写 ID 引用别的规则或条件；这里按需读文件、递归展开成 [`SurfaceRuleJson`] 树。
-/// 老版内联的 `surface_rule` 仍然走 serde 反序列化。
+/// 新版数据把地表规则拆成 `material_rule/**.json` 与 `material_condition/*.json`，节点里可以
+/// 写 ID 引用别的规则或条件；这里按需读文件、递归展开成 [`SurfaceRuleJson`] 树，
+/// 老版内联的 `surface_rule` 仍走 serde 反序列化。
 pub struct MaterialRuleLoader<'a> {
     archive: &'a BaseArchive,
     /// 已展开的规则，键是带命名空间的 ID

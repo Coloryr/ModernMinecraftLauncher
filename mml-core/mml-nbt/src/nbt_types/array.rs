@@ -20,22 +20,16 @@ pub struct NbtByteArray {
 
 impl NbtByteArray {
     /// 创建 ByteArray 标签
-    ///
     /// - `data`: 字节数组数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtByteArray` 实例
     pub fn new(data: Vec<u8>) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 ByteArray 类型且数据相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -45,9 +39,7 @@ impl NbtByteArray {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::ByteArray(self)
@@ -86,22 +78,16 @@ pub struct NbtIntArray {
 
 impl NbtIntArray {
     /// 创建 IntArray 标签
-    ///
     /// - `data`: 32 位整数数组数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtIntArray` 实例
     pub fn new(data: Vec<i32>) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 IntArray 类型且数据相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -111,9 +97,7 @@ impl NbtIntArray {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::IntArray(self)
@@ -163,22 +147,16 @@ pub struct NbtLongArray {
 
 impl NbtLongArray {
     /// 创建 LongArray 标签
-    ///
     /// - `data`: 64 位整数数组数据
-    ///
     /// # 返回值
-    ///
     /// 新建的 `NbtLongArray` 实例
     pub fn new(data: Vec<i64>) -> Self {
         Self { data }
     }
 
     /// 判断另一个 NBT 标签是否为 LongArray 类型且数据相等
-    ///
     /// - `nbt`: 待比较的 NBT 标签
-    ///
     /// # 返回值
-    ///
     /// 一致时返回 `true`，否则返回 `false`
     pub fn eq(&self, nbt: &NbtType) -> bool {
         match nbt {
@@ -188,9 +166,7 @@ impl NbtLongArray {
     }
 
     /// 将自身转换为 `NbtType` 枚举变体
-    ///
     /// # 返回值
-    ///
     /// 对应的 `NbtType` 变体
     pub fn to_nbt(self) -> NbtType {
         NbtType::LongArray(self)

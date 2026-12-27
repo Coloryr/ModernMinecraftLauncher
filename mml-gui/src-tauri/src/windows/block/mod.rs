@@ -48,8 +48,8 @@ static BLOCK_RENDER: LazyLock<BlockRenderState> = LazyLock::new(|| BlockRenderSt
 /// 合并后的状态：是否在渲染同时看 GUI 标志与内核的加载标志，其余取内存进度与错误
 fn render_status() -> BlockStatusDto {
     BlockStatusDto {
-        // 用 O(1) 的 has_rendered：原来 `blocks() / items()` 各返回一份**全表克隆**，
-        // 而这个快照在渲染过程中每个进度步都会被调一次，N 个方块就是 N 次整表拷贝
+        // 用 O(1) 的 has_rendered：`blocks() / items()` 各返回**全表克隆**，而快照每个进度步都调一次，
+        // N 个方块就是 N 次整表拷贝
         rendered: mml_tex_draw::has_rendered(),
         version: mml_tex_draw::block_version(),
         running: BLOCK_RENDER.running.load(Ordering::Acquire) || mml_tex_draw::is_loading(),
@@ -113,8 +113,7 @@ pub fn emit_block_render(app: &AppHandle, data: BlockStatusDto) {
 
 /// 渲染是否进行中，供窗口关闭保护用
 ///
-/// 已取消时算「不在渲染」：渲染循环还要几毫秒才退出，若仍拦着，
-/// 前端「取消 → 关窗」会撞上这段窗口期又弹一次确认
+/// 已取消时算「不在渲染」：渲染循环还要几毫秒才退出，若仍拦着，前端「取消 → 关窗」会撞上这段窗口期又弹一次确认
 ///
 /// # 返回值
 ///
@@ -126,8 +125,7 @@ pub fn render_running() -> bool {
 
 /// 注册内核侧的渲染进度回调，启动时调用一次
 ///
-/// 供内核侧自行发起的渲染上报事件与进度，也就是调用 `load_blocks` 时没传回调那种；
-/// 界面触发的渲染自带回调，这里注册的只是兜底
+/// 供内核侧自行发起的渲染上报事件与进度（`load_blocks` 没传回调那种）；界面触发的渲染自带回调，这里只是兜底
 ///
 /// - `app`: 窗口句柄，回调据此广播进度事件
 pub fn set_gui_handel(app: &AppHandle) {
@@ -157,8 +155,7 @@ fn cat_uuid(cat: &str) -> String {
 /// 获取方块与物品列表，按请求语言翻译；顺序＝游戏创造栏顺序
 ///
 /// 顺序完全由 crate 给的合并序列 `mml_tex_draw::ordered_entries` 决定：
-/// **不要**在这里按分类名 / 方块名排序——显示名是翻译后的文字，按它排会随界面语言变化，
-/// 而且与游戏内顺序无关，这正是改之前的问题。
+/// **不要**在这里按分类名 / 方块名排序——显示名是翻译后的文字，随界面语言变，也与游戏内顺序无关。
 ///
 /// - `lang`: 界面语言，`en_us` 取英文、其余一律按中文
 ///
@@ -241,8 +238,7 @@ pub fn block_list(lang: String) -> Vec<BlockItemDto> {
 
 /// 玩家皮肤（头颅）分类的左栏键
 ///
-/// 这一栏在没有皮肤方块时也要留着：「添加玩家皮肤」的入口在它里面，
-/// 而分类键是后端按 [`mml_tex_draw::order::CAT_ORDER`] 派生的 uuid，前端不重复这套规则。
+/// 这一栏在没有皮肤方块时也要留着：「添加玩家皮肤」的入口在它里面，而分类键是后端按 [`mml_tex_draw::order::CAT_ORDER`] 派生的 uuid，前端不重复这套规则。
 ///
 /// # 返回值
 ///
@@ -277,8 +273,7 @@ pub fn block_get_groups() -> BlockGroupsDto {
 
 /// 整份写回方块窗口的用户数据
 ///
-/// 界面一次只改一处（收藏 / 分组 / 顺序），整份都小，直接覆盖最省事；
-/// 落盘是异步的，见 [`crate::block_groups`]。
+/// 界面一次只改一处（收藏 / 分组 / 顺序），整份小，直接覆盖最省事；落盘是异步的，见 [`crate::block_groups`]。
 ///
 /// - `data`: 新的完整数据
 #[gui_macros::command]
@@ -356,8 +351,7 @@ pub async fn block_render_start(app: AppHandle, force: bool) -> Result<bool, Str
 
 /// 取消正在进行的渲染
 ///
-/// 渲染循环与在途下载都是协作式的，取消后几毫秒内退出本轮，
-/// 残留的半成品 PNG 不会被登记，下次全量渲染会覆盖。
+/// 渲染循环与在途下载都是协作式的，取消后几毫秒内退出本轮，残留的半成品 PNG 不会被登记，下次全量渲染会覆盖。
 ///
 /// - `app`: 窗口句柄，取消后广播一次状态
 ///

@@ -19,6 +19,8 @@ const props = defineProps<{
   renderdocAvailable: boolean;
   /** 是否有可用的云同步服务器；没有时不显示实例云同步 */
   cloudReady: boolean;
+  /** .minecraft 兼容模式：云同步整块禁用，不留入口 */
+  compatMode?: boolean;
 }>();
 
 /** 当前右键的分组；空分组时"全选 / 启动全部"置灰 */
@@ -83,15 +85,18 @@ const items = computed<RowMenuItem[]>(() => {
       { id: "rename", label: t("actions.rename") },
       { id: "moveGroup", label: t("multi.moveGroup"), disabled: !canChangeGroup.value },
       { id: "export", label: t("actions.export"), separated: true },
-      {
-        id: "serverInstance",
-        label: t("actions.serverInstance"),
-        disabled: props.menu?.instance?.modpackType === "serverpack",
-      },
+      // 兼容模式下不生成在线实例（服务器实例）
+      ...(props.compatMode
+        ? []
+        : [{
+          id: "serverInstance",
+          label: t("actions.serverInstance"),
+          disabled: props.menu?.instance?.modpackType === "serverpack",
+        }]),
       { id: "shortcut", label: t("actions.shortcut") },
       { id: "copy", label: t("actions.copyInstance") },
     ];
-    if (props.cloudReady) {
+    if (props.cloudReady && !props.compatMode) {
       list.push({ id: "cloudSave", label: t("actions.cloudSync") });
     }
     list.push({ id: "delete", label: t("actions.delete"), danger: true, separated: true });

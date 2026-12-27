@@ -14,9 +14,7 @@ const RENDERDOC_URL: &str = "https://renderdoc.org/stable/latest/RenderDoc_lates
 const RENDERDOC_URL: &str = "https://renderdoc.org/stable/latest/renderdoc_latest.tar.gz";
 
 /// 启动器下载 RenderDoc 的目录，`tools/renderdoc`
-///
 /// # 返回值
-///
 /// 目录路径，不保证存在
 pub fn renderdoc_dir() -> PathBuf {
     crate::tools_dir().join("renderdoc")
@@ -25,18 +23,14 @@ pub fn renderdoc_dir() -> PathBuf {
 /// RenderDoc 捕获文件目录，`tools/renderdoc-captures`
 ///
 /// 不放在 `tools/renderdoc` 里面：那个目录是安装目录，重新下载 / 解压时会被整体删掉。
-///
 /// # 返回值
-///
 /// 目录路径，不保证存在
 pub fn captures_dir() -> PathBuf {
     crate::tools_dir().join("renderdoc-captures")
 }
 
 /// 找已下载的 RenderDoc 命令行工具
-///
 /// # 返回值
-///
 /// 找到返回 `renderdoccmd` 路径；还没下载过返回 `None`
 pub fn find() -> Option<PathBuf> {
     find_in(&renderdoc_dir())
@@ -46,11 +40,8 @@ pub fn find() -> Option<PathBuf> {
 ///
 /// 便携包会多套一层 `RenderDoc_<版本>_64` 或 `renderdoc_<版本>` 目录，
 /// 所以这里按有限深度递归找；Windows 认 `renderdoccmd.exe`，Linux 认 `renderdoccmd`。
-///
 /// - `dir`: 要搜索的根目录
-///
 /// # 返回值
-///
 /// 找到返回路径，找不到返回 `None`
 pub fn find_in(dir: &Path) -> Option<PathBuf> {
     fn search(dir: &Path, depth: u32) -> Option<PathBuf> {
@@ -80,9 +71,7 @@ pub fn find_in(dir: &Path) -> Option<PathBuf> {
 /// 找已下载的 RenderDoc 界面程序，即 Qt 版的 `qrenderdoc`
 ///
 /// 便携包里它与 `renderdoccmd` 同目录，所以按命令行工具的位置找。
-///
 /// # 返回值
-///
 /// 找到返回界面程序路径；还没下载过或包里没带界面程序时返回 `None`
 pub fn find_gui() -> Option<PathBuf> {
     let cmd = find()?;
@@ -97,11 +86,8 @@ pub fn find_gui() -> Option<PathBuf> {
 }
 
 /// 捕获目录里 `since` 之后生成的最新一份捕获
-///
 /// - `since`: 这一局启动的时刻，早于它的是之前几局留下的捕获
-///
 /// # 返回值
-///
 /// 返回最新 `.rdc` 的路径；没有新捕获时返回 `None`
 pub fn latest_capture(since: SystemTime) -> Option<PathBuf> {
     let mut best: Option<(SystemTime, PathBuf)> = None;
@@ -128,15 +114,12 @@ pub fn latest_capture(since: SystemTime) -> Option<PathBuf> {
 /// 命令行形如：
 /// `capture -w -d <游戏目录> -c <捕获文件前缀> <java.exe> <原 Java 参数...>`。
 /// `-w` 让 renderdoccmd 等游戏退出，启动器才能继续跟踪进程句柄。
-///
 /// - `java`: 原 Java 可执行文件
 /// - `args`: 原 Java 启动参数
 /// - `game_dir`: 游戏根目录，作为子进程工作目录
 /// - `captures`: 捕获文件目录，必须已存在
 /// - `stem`: 捕获文件名前缀，不含扩展名
-///
 /// # 返回值
-///
 /// `renderdoccmd` 的完整参数列表
 pub fn capture_args(
     java: &Path,
@@ -164,9 +147,7 @@ pub fn capture_args(
 /// 按需下载并解出 RenderDoc
 ///
 /// 便携包解到 `tools/renderdoc`，里面自带 `renderdoccmd` 与捕获库。
-///
 /// # 返回值
-///
 /// 返回 `renderdoccmd` 路径；下载、解压或找不到命令行工具时返回对应错误
 #[cfg(any(windows, target_os = "linux"))]
 pub async fn ensure() -> mml_names::i18_items::error_type::CoreResult<PathBuf> {

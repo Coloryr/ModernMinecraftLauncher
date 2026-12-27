@@ -17,7 +17,6 @@ enum Attempt {
 }
 
 /// 下载单个文件
-///
 /// - `index`: 下载线程序号
 /// - `obj`: 下载项目，包含任务和文件信息
 pub(crate) fn download(index: u32, mut obj: DownloadObj) {
@@ -125,13 +124,10 @@ pub(crate) fn download(index: u32, mut obj: DownloadObj) {
 }
 
 /// 从一个地址整件下载
-///
 /// - `index`: 下载线程序号
 /// - `obj`: 下载项目
 /// - `url`: 本次尝试的地址
-///
 /// # 返回值
-///
 /// 见 [`Attempt`]
 fn download_whole(index: u32, obj: &mut DownloadObj, url: &str) -> Attempt {
     let mut times = 0;
@@ -283,14 +279,11 @@ fn download_whole(index: u32, obj: &mut DownloadObj, url: &str) -> Attempt {
 ///
 /// 片地址按候选自己的发布根推导：发布根 + chunks/整件 SHA-256/片大小/片号.part。
 /// 同一片瞬时错误最多补试一次，哈希不符直接放弃这个候选。
-///
 /// - `index`: 下载线程序号
 /// - `obj`: 下载项目
 /// - `candidate`: 本次尝试的候选地址
 /// - `chunk`: 分片方案
-///
 /// # 返回值
-///
 /// 见 [`Attempt`]
 fn download_chunks(
     index: u32,
@@ -377,7 +370,6 @@ fn download_chunks(
 }
 
 /// 后处理成功才完成下载项，失败保留文件供下一次重试。
-///
 /// - `index`: 下载线程序号
 /// - `obj`: 下载项目
 fn finish_download(index: u32, obj: &DownloadObj) {

@@ -47,11 +47,8 @@ function onKeyActivate(event: KeyboardEvent) {
     <!-- 展开箭头（有下级的行才给）：放在图标之前 -->
     <slot name="lead" />
     <!--
-      图标：**没有就什么都不画**
-      以前这里会补一个占位，先是 M / P / S 首字母，后来换成"无图"图标，
-      但两种都是在给一个本来就不存在的东西占地方 —— 列表里大片灰框/灰图标反而更花。
-      没有图标就让名字直接靠左，版面更干净。图标列的对齐由 `.item-name` 自己保证，
-      不依赖这一格存在，见 resource.css 里的说明。
+      图标：**没有就什么都不画**。没有图标就让名字直接靠左，版面更干净；
+      图标列的对齐由 `.item-name` 自己保证，不依赖这一格存在，见 resource.css 里的说明。
     -->
     <img v-if="icon" class="item-icon h-9 w-9 shrink-0 rounded-[7px] bg-hover object-cover" :src="icon" alt="" />
     <div class="item-main flex min-w-0 flex-1 flex-col gap-0.5">

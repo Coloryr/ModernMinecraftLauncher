@@ -35,6 +35,21 @@ pub type CustomGameArgList = HashMap<String, CustomGameArgObj>;
 /// 实例根目录
 static BASE_DIR: OnceLock<PathBuf> = OnceLock::new();
 
+/// 直接用给定目录当实例根目录（兼容模式：实例与 `.minecraft/versions/<id>` 一一对应）
+///
+/// - `dir`: 实例根目录，不再追加 `instances`
+///
+/// # 返回值
+///
+/// 创建目录失败时返回对应错误
+pub(crate) fn init_instances<P: AsRef<Path>>(dir: P) -> CoreResult<()> {
+    let dir = BASE_DIR.get_or_init(|| dir.as_ref().to_path_buf());
+    if !dir.exists() {
+        path_helper::create_dir_all(dir)?;
+    }
+    Ok(())
+}
+
 /// 初始化实例路径
 ///
 /// - `dir`: 运行路径

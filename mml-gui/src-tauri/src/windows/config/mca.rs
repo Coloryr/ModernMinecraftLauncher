@@ -19,8 +19,7 @@ use super::source::{get_file_type, resolve_source, resolve_under};
 
 /// 读取一个区域文件（`.mca`）的区块表
 ///
-/// 只读 8 KiB 文件头，**不解析任何一个区块**：一个区域文件最多 1024 个区块，
-/// 全解析一遍只为列个表不值当。要看某个区块的字节走 [`config_get_bytes_slice`]。
+/// 只读 8 KiB 文件头，**不解析任何区块**（最多 1024 个，全解析只为列个表不值当）；要看字节走 [`config_get_bytes_slice`]。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -28,8 +27,7 @@ use super::source::{get_file_type, resolve_source, resolve_under};
 ///
 /// # 返回值
 ///
-/// 有数据的区块，按表项下标升序；空表项不返回。路径非法返回 `err.fileName`，
-/// 扩展名不是 `.mca` 返回 `err.notMcaFile`，文件短于 8 KiB 返回 `err.mcaFileEmpty`
+/// 有数据的区块，按表项下标升序；路径非法 `err.fileName`、扩展名不对 `err.notMcaFile`、短于 8 KiB `err.mcaFileEmpty`
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_get_mca(
@@ -68,9 +66,8 @@ pub async fn config_get_mca(
 
 /// 按方块坐标在存档里找实体或方块实体；不给坐标就整份存档扫一遍
 ///
-/// 文件名与表项下标都由坐标算出来，不需要用户自己挑区域文件：
-/// 方块 `(x, z)` → 区块 `(x >> 4, z >> 4)` → 区域 `(cx >> 5, cz >> 5)` 与表项 `(cx & 31) + (cz & 31) * 32`。
-/// 实体在 `entities/`、方块实体在 `region/`，两边的区域文件各自一套。
+/// 文件名与表项下标都由坐标算出：方块 `(x, z)` → 区块 `(x >> 4, z >> 4)` → 区域 `(cx >> 5, cz >> 5)`、
+/// 表项 `(cx & 31) + (cz & 31) * 32`。实体在 `entities/`、方块实体在 `region/`，各一套区域文件。
 ///
 /// - `game`: 实例 uuid
 /// - `source`: 来源，空串为实例本身，否则是存档目录名
@@ -81,8 +78,7 @@ pub async fn config_get_mca(
 ///
 /// # 返回值
 ///
-/// 命中的区域文件、表项下标与节点路径；没命中时 `file` 与 `path` 都为空。
-/// 路径非法返回 `err.fileName`，这一类取错返回 `err.mcaChunkEmpty`
+/// 命中的区域文件、表项下标与节点路径；没命中时 `file` 与 `path` 都为空，取错 `err.mcaChunkEmpty`
 #[gui_macros::ipc_group("config")]
 #[gui_macros::command]
 pub async fn config_find_chunk(

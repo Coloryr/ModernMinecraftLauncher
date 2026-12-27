@@ -1,20 +1,17 @@
 //! 26.4 固定方块图标表：生成脚本一次性提取，26.4增量更新，提交后可手工维护
 //!
-//! 每行：方块ID、创造模式分类，即itemGroup lang键尾段、渲染规格。
-//! 渲染规格取自 assets/minecraft/items/*.json，即创造物品栏图标定义：
-//! - Model：block/ 或 item/ 模型，引用链上有 elements，走等轴测渲染
-//! - Composite：多模型拼接，用于床；translation 单位为方块，即0-16空间×16
-//! - Skip：实体渲染，即special，无法离线渲染
+//! 每行：方块ID、创造模式分类（itemGroup lang键尾段）、渲染规格。
+//! 渲染规格取自 assets/minecraft/items/*.json：Model 为等轴测渲染 3D 模型，
+//! Composite 为多模型拼接（用于床，translation 单位为方块），Skip 为实体渲染、无法离线出图。
 //! 平面精灵类方块，树苗/花草/火把/铁轨/悬挂式告示牌等纯cross或平面模型、无3D观感，不进表，
 //! 留给item渲染；门/木牌/蛋糕/炼药锅/比较器等有3D方块模型的均进表。
 //! 其中蛋糕/炼药锅/比较器在游戏创造栏走平面贴图，模型无display，
 //! 按需求用IsoModel强制标准gui旋转让其3D化；门为bottom+top拼合，同样强制iso。
 //! 玻璃板/铃铛3D观感差，纯竖直平面或铃身是实体模型，不进表，走item平面贴图。
-//! 双形态方块：按钮 `_pressed` / 压力板 `_down` / 熔炉高炉 `_lit` / 红石灯 `_lit` 等
-//! 两种形态各出一图标，条目用IconSpec::Form(SpecialForm, 规格)标记，
-//! 后缀ID非真实方块名，如 furnace_lit → block/furnace_on 模型，
-//! 出图但不注册进方块列表，经SpecialForm/get_block_path_form按形态取图。
-//! 分类提取自 CreativeModeTabs.class 字节码，即 tab lambda 的 Items/Blocks 引用，
+//! 双形态方块（按钮 `_pressed`、压力板 `_down`、熔炉 `_lit` 等）两种形态各出一图标，
+//! 条目用 IconSpec::Form 标记，后缀 ID 非真实方块名，出图但不注册进方块列表，
+//! 经 SpecialForm/get_block_path_form 按形态取图。
+//! 分类提取自 CreativeModeTabs.class 字节码（tab lambda 的 Items/Blocks 引用），
 //! 未提取到的归 ingredients。
 
 /// 渲染规格
@@ -27,15 +24,14 @@ pub enum IconSpec {
     IsoModel(&'static str),
     /// 多模型拼接：rel, translation[3] 方块单位, 绕Y轴旋转角度，单位度
     Composite(&'static [(&'static str, [f32; 3], f32)]),
-    /// 特殊形态：第二种状态的图标，ID = 基础ID + "_" + 形态后缀，
-    /// 如 minecraft:oak_door + Open → minecraft:oak_door_open。ID非真实方块名，
-    /// 出图但不注册进方块列表，blocks()查不到，经get_block_path_form按形态取图
+    /// 特殊形态：第二种状态的图标，ID = 基础ID + "_" + 形态后缀（oak_door + Open →
+    /// oak_door_open）。ID非真实方块名，出图但不注册进方块列表，经get_block_path_form取图
     Form(SpecialForm, &'static IconSpec),
-    /// 头颅：方块实体渲染器画的头部立方体，照 SkullModel/SkullBlockRenderer 的几何与摆放，
-    /// 值 = 贴图，jar内相对路径，如 entity/zombie/zombie，
-    /// 第二项 = 是否带帽子层：玩家头/僵尸头走 humanoidHeadLayer，64×64，含 texOffs(32,0) 的帽子层，
-    /// 骷髅/凋灵骷髅/苦力怕走 mobHeadLayer，64×32 单层。
-    /// 玩家头离线取不到皮肤缓存，用默认皮肤；猪灵头耳朵/龙头下颌是自定义模型，仍是 Skip
+    /// 头颅：方块实体渲染器画的头部立方体，照 SkullModel/SkullBlockRenderer 的几何与摆放。
+    /// 值 = jar 内相对贴图路径，如 entity/zombie/zombie；第二项 = 是否带帽子层
+    /// （玩家头 / 僵尸头走 humanoidHeadLayer，64×64；骷髅 / 凋灵骷髅 / 苦力怕走
+    /// mobHeadLayer，64×32 单层）。玩家头离线取不到皮肤缓存用默认皮肤；猪灵头耳朵 /
+    /// 龙头下颌是自定义模型，仍是 Skip
     Head(&'static str, bool),
     /// 流体这类没有带 elements 的方块模型（水 / 岩浆由流体渲染器画），
     /// 直接拼一个 0..1 的整块立方体，贴图取 `textures/` 下的相对路径，如 `block/water_still`
@@ -58,10 +54,9 @@ pub(crate) fn block_cat(id: &str) -> Option<&'static str> {
         .map(|(_, cat, _)| *cat)
 }
 
-/// 方块表是否已为该ID渲染图标，非Skip条目即算已渲染；
-/// 物品渲染据此跳过block已有的ID，避免同一图标出两份
-/// Form形态ID非真实方块名，不算
-/// `id`为不带命名空间的裸ID，即jar内items/下的相对名，内部补minecraft:前缀查表
+/// 方块表是否已为该ID渲染图标，非Skip条目即算已渲染；物品渲染据此跳过block已有的ID，
+/// 避免同一图标出两份。Form形态ID非真实方块名，不算。
+/// `id`为不带命名空间的裸ID（jar内items/下的相对名），内部补minecraft:前缀查表
 pub(crate) fn has_icon(id: &str) -> bool {
     let full = format!("minecraft:{id}");
     BLOCK_ICONS.iter().any(|(name, _, spec)| {

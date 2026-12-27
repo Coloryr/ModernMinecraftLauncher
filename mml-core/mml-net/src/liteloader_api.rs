@@ -7,9 +7,7 @@ use mml_names::i18_items::error_type::CoreResult;
 use crate::urls;
 
 /// 获取 LiteLoader 版本元数据，即可用版本列表
-///
 /// # 返回值
-///
 /// 返回元数据 JSON 原文字节
 pub async fn get_meta() -> CoreResult<Vec<u8>> {
     let url = format!("{}versions/versions.json", urls::LITELOADER);

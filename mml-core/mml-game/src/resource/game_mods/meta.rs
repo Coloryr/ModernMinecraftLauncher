@@ -134,7 +134,6 @@ pub(super) fn sanitize_mcmod_json(json: &str) -> String {
             result.push(ch);
             i += 1;
 
-            // 跳过空白
             while i < chars.len() && chars[i].is_whitespace() {
                 result.push(chars[i]);
                 i += 1;
@@ -281,7 +280,6 @@ pub(super) fn read_forge_toml(
         }
     }
 
-    // 处理依赖关系
     if let Some(table) = obj.get_object("dependencies") {
         for (key, value) in table.iter() {
             let key_str = key.to_string();

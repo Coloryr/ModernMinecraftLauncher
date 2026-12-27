@@ -44,12 +44,9 @@ const listLoading = ref(false);
 /** 本机架构：探不出来为 null，回落到选第一项 */
 type PlatformArch = "x86_64" | "x86" | "aarch64" | "arm" | null;
 
-/**
- * 探测本机 CPU 架构
+/** 探测本机 CPU 架构
  *
- * # 返回值
- *
- * 架构名；两项探测都认不出时为 null
+ * # 返回值 架构名；两项探测都认不出时为 null
  */
 async function detectArch(): Promise<PlatformArch> {
   // Chromium 的 userAgentData 能给出真实架构：Windows ARM 的 UA 仍伪装成 x64，
@@ -112,8 +109,7 @@ const SYSTEM_KEYS: Record<string, string> = {
   solaris: "winJavaDownload.systemSolaris",
 };
 
-/**
- * 搜索源显示名
+/** 搜索源显示名
  *
  * - `source`: 后端的搜索源枚举值
  */
@@ -121,8 +117,7 @@ function sourceLabel(source: JavaTypes): string {
   return t(SOURCE_KEYS[source]);
 }
 
-/**
- * 系统显示名
+/** 系统显示名
  *
  * - `system`: 各源给的原始系统名，大小写不敏感
  */
@@ -131,8 +126,7 @@ function systemLabel(system: string): string {
   return key ? t(key) : system;
 }
 
-/**
- * 发行类型显示名，JDK / JRE 这类缩写只统一大写
+/** 发行类型显示名，JDK / JRE 这类缩写只统一大写
  *
  * - `javaType`: 后端的发行类型
  */
@@ -192,14 +186,11 @@ let optionsSeq = 0;
 /** 四个筛选是否已经铺过默认值；刷新时保留用户选择 */
 let optionsReady = false;
 
-/**
- * 本次打开要预选的 Java 主版本
+/** 本次打开要预选的 Java 主版本
  *
  * 启动缺 Java 时从提示弹窗带过来；单窗口模式下读完就清掉，避免之后刷新筛选又跳回去。
  *
- * # 返回值
- *
- * 目标主版本；不是从缺 Java 提示打开时为 null
+ * # 返回值 目标主版本；不是从缺 Java 提示打开时为 null
  */
 function wantedJavaMajor(): number | null {
   const wanted = multiWindow.value ? javaMajorFromUrl() : windowParams.value.javaMajor;
@@ -262,8 +253,7 @@ async function loadOptions(reset = false) {
   await loadList();
 }
 
-/**
- * 这一项是不是正在装
+/** 这一项是不是正在装
  *
  * id 由下载地址派生，重新拉列表也不会变，所以按 id 比对即可。
  *

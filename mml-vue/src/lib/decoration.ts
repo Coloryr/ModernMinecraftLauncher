@@ -19,8 +19,7 @@ import { ref } from "vue";
 /** 插件暴露的全局对象，与插件 js/titlebar.js 的 GLOBAL_NAME 一致 */
 const DECORATION_GLOBAL = "__TAURI_PLUGIN_DECORATION__";
 
-/**
- * 本窗口的装饰是否已由插件接管
+/** 本窗口的装饰是否已由插件接管
  *
  * 只在激活命令返回 `custom` 后置 true；注册热区本身不代表插件接过了标题栏。
  */
@@ -59,8 +58,7 @@ function decorationRuntime(): DecorationRuntime | null {
   return (runtime as DecorationRuntime) ?? null;
 }
 
-/**
- * 注册贴靠热区提供者
+/** 注册贴靠热区提供者
  *
  * 回调里**现查**当前窗口右上角最大化按钮的位置（每次插件要几何时都会调），
  * 所以窗口缩放 / 全屏切换 / 按钮重挂载后都会自动跟上，不需要手动失效。
@@ -70,9 +68,7 @@ function decorationRuntime(): DecorationRuntime | null {
  *
  * - `root`: 在这些元素范围内查（一般是主窗口根节点）
  *
- * # 返回值
- *
- * 清理函数，组件卸载时调用
+ * # 返回值 清理函数，组件卸载时调用
  */
 export function registerSnapTarget(root: HTMLElement | null): () => void {
   const runtime = decorationRuntime();
@@ -136,14 +132,11 @@ function findMaximizeBtn(root: HTMLElement): HTMLElement | null {
 /** TEMP 诊断：上一次写日志的热区几何，避免每次测量都刷一行 */
 let tempMeasure = "";
 
-/**
- * 量最大化按钮，得到插件要的贴靠热区
+/** 量最大化按钮，得到插件要的贴靠热区
  *
  * - `root`: 在这些元素范围内查
  *
- * # 返回值
- *
- * 物理像素的矩形；按钮不存在、不可见或已卸载时为 null
+ * # 返回值 物理像素的矩形；按钮不存在、不可见或已卸载时为 null
  */
 function measure(root: HTMLElement): SnapRect | null {
   if (!root.isConnected) return null;
@@ -192,8 +185,7 @@ function measure(root: HTMLElement): SnapRect | null {
   return out;
 }
 
-/**
- * 等最大化按钮渲染出来
+/** 等最大化按钮渲染出来
  *
  * **激活必须在按钮就绪之后**：插件在激活流程里就要量这个矩形，量不到会以
  * `kind: "disabled"` 完成这次激活，之后再补报也改不回 —— 实测原生 frame 没被摘掉，
@@ -205,9 +197,7 @@ function measure(root: HTMLElement): SnapRect | null {
  * - `root`: 在这些元素范围内查
  * - `timeoutMs`: 超时上限，单位毫秒，缺省 15 秒；到点还没出现就放弃等待，让激活带着无热区继续，至少能起界面
  *
- * # 返回值
- *
- * 按钮出现（或超时）时 resolve
+ * # 返回值 按钮出现（或超时）时 resolve
  */
 export function waitForSnapTarget(root: HTMLElement | null, timeoutMs = 15000): Promise<void> {
   return new Promise((resolve) => {

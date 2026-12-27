@@ -44,6 +44,7 @@ export * from "./dtos/settings_dto/network";
 export * from "./dtos/skin_dto";
 export * from "./dtos/stats_dto";
 export * from "./dtos/theme_dto";
+export * from "./dtos/update_dto";
 export * from "./dtos/upgrade_dto";
 export * from "./dtos/version_dto";
 export * from "./dtos/window_dto";

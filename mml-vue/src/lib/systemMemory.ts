@@ -70,12 +70,9 @@ function stop() {
   document.removeEventListener("visibilitychange", onVisible);
 }
 
-/**
- * 内存参考文案
+/** 内存参考文案
  *
- * # 返回值
- *
- * - `text`: 参考文案，随查询结果变化的响应式文本，结构固定，模板直接渲染一行
+ * # 返回值 - `text`: 参考文案，随查询结果变化的响应式文本，结构固定，模板直接渲染一行
  * - `usedPercent`: 已用占物理内存的百分比，0–100，给那条"左占用右剩余"的细条用；读不到时为 0
  *
  * `text` 始终非空，取值分这几种：

@@ -39,29 +39,23 @@ const POPUP_PAD = 16;
 /** 下方至少要有的可用高度，单位 px；比这还窄就翻上去 */
 const DROP_MIN = 180;
 
-/**
- * 估算弹层高度
+/** 估算弹层高度
  *
  * - `select`: 目标下拉
  *
- * # 返回值
- *
- * 选项数 × 单行高度 + 弹层内边距，最多取视口高度的 60%（长列表不会顶出整屏）
+ * # 返回值 选项数 × 单行高度 + 弹层内边距，最多取视口高度的 60%（长列表不会顶出整屏）
  */
 function estimateHeight(select: HTMLSelectElement): number {
   return Math.min(select.options.length * ITEM_HEIGHT + POPUP_PAD, window.innerHeight * 0.6);
 }
 
-/**
- * 这个下拉能露出来的上下边界
+/** 这个下拉能露出来的上下边界
  *
  * 从最近一层会裁剪内容的祖先算起，再与视口取交集；外层容器只会更宽，不用继续往上找。
  *
  * - `select`: 目标下拉
  *
- * # 返回值
- *
- * - `top` / `bottom`: 可视边界的纵坐标，视口坐标
+ * # 返回值 - `top` / `bottom`: 可视边界的纵坐标，视口坐标
  */
 function visibleBounds(select: HTMLSelectElement): { top: number; bottom: number } {
   let top = 0;
@@ -78,8 +72,7 @@ function visibleBounds(select: HTMLSelectElement): { top: number; bottom: number
   return bottom > top ? { top, bottom } : { top: 0, bottom: window.innerHeight };
 }
 
-/**
- * 按当前位置决定这次向上还是向下
+/** 按当前位置决定这次向上还是向下
  *
  * - `event`: 打开下拉的 pointerdown / keydown 事件
  */

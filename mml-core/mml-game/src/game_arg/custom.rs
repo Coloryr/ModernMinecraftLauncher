@@ -68,12 +68,10 @@ impl InstanceSettingObj {
         let override_minecraft = has_minecraft_component(&custom);
 
         for (_, item) in custom.iter() {
-            // 安全log4j
             if item.base.logging.is_some() {
                 log4j = item.base.logging.as_ref();
             }
 
-            // 下载项
             if !item.base.downloads.client.url.is_empty() {
                 if let Some(mc_version) = &item.minecraft_version {
                     let file = libraries_path::get_game_file(mc_version);
@@ -106,7 +104,6 @@ impl InstanceSettingObj {
                 }
             }
 
-            // 资源文件
             if let Some(asset_index) = &item.base.asset_index {
                 let assets = assets_path::get_index(asset_index);
                 if assets.is_err() {
@@ -122,7 +119,6 @@ impl InstanceSettingObj {
                 obj.assets = asset_index.clone();
             }
 
-            // 运行库
             if item.base.libraries.is_some() {
                 let native_dir = obj.native_dir.clone();
                 // 同上：MMC 的本地库就在实例目录的 libraries 下，Labymod 的 LabyMod-4.jar 是这种
@@ -135,12 +131,10 @@ impl InstanceSettingObj {
                 }
             }
 
-            // Java版本
             if let Some(java_ver) = &item.base.java_version {
                 obj.java_versions.insert(java_ver.major_version);
             }
 
-            // 主类
             if !item.base.main_class.is_empty() {
                 obj.main_class = item.base.main_class.clone();
             }
@@ -288,7 +282,6 @@ impl InstanceSettingObj {
                 .extend(V1_JVM_ARG.iter().map(|s| s.to_string()));
         }
 
-        // 创建启动器自定义JVM参数
         let java_version = obj.java_versions.iter().copied().min().unwrap_or(8);
         let jvm_args = self
             .make_jvm_arg(
@@ -337,7 +330,6 @@ impl InstanceSettingObj {
 
         obj.game_args.extend(game_args);
 
-        // log4j安全处理
         if let Some(logging) = log4j {
             let log4j_item = mojang::build_log4j_item(logging);
             let arg_str = logging

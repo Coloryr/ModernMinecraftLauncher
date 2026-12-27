@@ -13,8 +13,7 @@ export const toasts = ref<ToastItem[]>([]);
 
 let nextId = 1;
 
-/**
- * 同一件事的去重窗口，单位 ms
+/** 同一件事的去重窗口，单位 ms
  *
  * 装完一个整合包时有多份订阅在监听状态：根组件管右下角入口、主窗口接管新实例、
  * 下载整合包那一页自己显示进度。各份"该不该由我提示"的判定独立求值，稍有偏差就会弹
@@ -26,8 +25,7 @@ const DEDUP_MS = 1000;
 /** 最近弹出过的事件键 → 时间戳 */
 const recent = new Map<string, number>();
 
-/**
- * 弹出轻提示，duration 毫秒后自动消失（默认 2200）
+/** 弹出轻提示，duration 毫秒后自动消失（默认 2200）
  *
  * - `msg`: 提示文案，调用方已 `t()` 好的成品
  * - `duration`: 显示时长，单位毫秒，缺省 2200
@@ -52,8 +50,7 @@ export function showToast(msg: string, duration = 2200, key?: string) {
   setTimeout(() => dismissToast(id), duration);
 }
 
-/**
- * 手动关闭某条提示
+/** 手动关闭某条提示
  *
  * - `id`: 提示 id，由 `showToast` 分配
  */

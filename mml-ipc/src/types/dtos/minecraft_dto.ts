@@ -25,3 +25,9 @@ export type MinecraftImportDto = {
   failed: string[],
 };
 
+export type CompatMigrateDto = {
+  moved: number,
+  files: number,
+  failed: string[],
+};
+

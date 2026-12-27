@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 手柄设置页：顶部配置下拉与配置操作，接着是手柄状态图，往下才是按钮 / 轴 / 摇杆设置
 //
-// 状态在 useSettingsGamepad：切到别的标签时本组件会被卸载，未保存的编辑内容
+// 状态在 useSettingsGamepad：切到别的标签时本组件会被卸载，未保存的编辑内容必须留在设置窗口那一层。
 // 必须留在设置窗口那一层。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
@@ -77,7 +77,7 @@ let scroller: HTMLElement | null = null;
 /**
  * 重新量配置条有没有粘在内容区上沿
  *
- * 纯 CSS 判断不了"粘住了"（没有 :stuck 这种伪类），只能量位置：条顶边碰到滚动区上沿就算吸住。
+ * 纯 CSS 判断不了"粘住了"（没有 :stuck 伪类），只能量位置：条顶边碰到滚动区上沿就算吸住。
  * 未吸顶时它只是页面里普通的一行，见样式里的 .gp-bar 与 .gp-bar.is-stuck。
  */
 function syncStuck() {

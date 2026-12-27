@@ -1,11 +1,8 @@
 //! mclo.gs 日志上传
 //!
-//! 把日志文本 POST 到 mclo.gs，换回一个可分享的网页地址，日志窗口的"上传日志"用它。
-//! 上传是**用户主动触发**的，内容会离开本机，界面上要先问一句再传。
-//!
-//! 接口：`POST https://api.mclo.gs/1/log`，表单字段 `content`；成功返回
-//! `{"success":true,"url":"https://mclo.gs/xxxx"}`，失败返回 `{"success":false,"error":"..."}`，
-//! 其中"日志太大"这类业务失败也是 **200**，所以成败要看响应体里的 `success`，不能只看状态码。
+//! 把日志 POST 到 mclo.gs 换回可分享的地址，日志窗口的"上传日志"用它；上传必须由用户主动触发。
+//! 接口 `POST https://api.mclo.gs/1/log`，表单字段 `content`。业务失败（如日志太大）也是 200，
+//! 所以成败只看响应体里的 `success`，不能看状态码。
 
 use mml_names::i18_items::error_type::{CoreResult, ErrorType};
 use serde::Deserialize;
@@ -25,11 +22,8 @@ pub struct McloPushObj {
 }
 
 /// 上传日志文本
-///
 /// - `content`: 日志全文；空串会被对方拒绝，调用方先判
-///
 /// # 返回值
-///
 /// 成功返回可分享的网址；网络失败或对方判为失败时返回相应错误
 pub async fn push(content: String) -> CoreResult<String> {
     let client = crate::get_work_client();

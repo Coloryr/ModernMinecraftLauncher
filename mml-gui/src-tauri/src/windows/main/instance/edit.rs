@@ -203,6 +203,9 @@ pub fn main_update_instance(
         if crate::windows::main::launch_gate::is_launching(id) {
             return Err(err_keys::INSTANCE_BUSY.to_string());
         }
+        // 兼容模式：版本与加载器由外部 `.minecraft/versions` 决定，界面也不能改，
+        // 这里兜底忽略这几项，免得将来别处调用悄悄把实例指到另一个版本
+        let compat = mml_game::launcher_path::legacy_game_root().is_some();
         // 名字改动走 rename：实例目录跟随改名，重名报错
         if let Some(v) = &patch.name {
             let n = v.trim();
@@ -216,21 +219,21 @@ pub fn main_update_instance(
             mml_game::move_group(vec![id], windows_manager::parse_group_id(v));
         }
         let mut obj = instance.write().unwrap();
-        if let Some(v) = &patch.version {
+        if let (false, Some(v)) = (compat, &patch.version) {
             obj.version = v.clone();
         }
         if let Some(v) = &patch.version_type {
             obj.game_type = VersionType::from_id(v);
         }
-        if let Some(v) = &patch.loader
+        if let (false, Some(v)) = (compat, &patch.loader)
             && let Some(l) = LoaderType::from_string(v)
         {
             obj.loader = l;
         }
-        if let Some(v) = patch.loader_version.clone() {
+        if let (false, Some(v)) = (compat, patch.loader_version.clone()) {
             obj.loader_version = v;
         }
-        if let Some(v) = patch.modpack_type.clone() {
+        if let (false, Some(v)) = (compat, patch.modpack_type.clone()) {
             obj.modpack_type = ModPackType::from_string(v.as_deref().unwrap_or("none"));
             obj.is_modpack = obj.modpack_type != ModPackType::None;
         }

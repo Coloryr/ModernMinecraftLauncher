@@ -47,7 +47,6 @@ impl InstanceHandle {
     ///
     /// 返回游戏句柄；启动进程失败返回对应错误
     pub fn new(run: GameRunObj) -> CoreResult<Self> {
-        // 创建工作目录
         path_helper::create_dir_all(&run.path)?;
 
         // 启动进程。调试器是控制台程序，藏掉它的窗口；停止时也要结束整棵进程树
@@ -69,7 +68,6 @@ impl InstanceHandle {
         // 调试器会把完整 Java 命令行再打印一遍，里面有 access token；这层输出要盖掉
         let mask_launch_args = wrapped;
 
-        // 读取 stdout 线程
         if let Some(reader) = result.stdout {
             let exit = is_exit.clone();
             let uuid = run.uuid;
@@ -81,7 +79,6 @@ impl InstanceHandle {
                 });
         }
 
-        // 读取 stderr 线程
         if let Some(reader) = result.stderr {
             let exit = is_exit.clone();
             let uuid = run.uuid;
@@ -131,7 +128,6 @@ impl InstanceHandle {
     ///
     /// 已退出或已标记时忽略。
     pub fn tick(&self) {
-        // 等待进程退出线程
         let process_clone = self.process.clone();
         let exit_clone = self.is_exit.clone();
         if exit_clone.load(Ordering::Relaxed) {

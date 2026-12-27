@@ -1,18 +1,7 @@
 //! 进程管理模块
 //!
-//! 提供跨平台的子进程启动功能，支持：
-//!
-//! - **普通启动** — 标准子进程，stdout/stderr 通过管道捕获
-//! - **管理员权限启动** — Windows (PowerShell + 命名管道) / macOS (osascript) / Linux (pkexec)
-//! - **进程重启** — 以管理员权限重新启动启动器自身
-//!
-//! # 提权机制
-//!
-//! | 平台 | 机制 |
-//! |------|------|
-//! | Windows | PowerShell RunAs + 命名管道转发 stdout/stderr |
-//! | macOS | `osascript do shell script with administrator privileges` |
-//! | Linux | `pkexec` 直接转发 stdin/stdout/stderr |
+//! 跨平台子进程启动：普通启动（stdout/stderr 走管道）、管理员权限启动、以管理员权限重启自身。
+//! 提权：Windows 用 PowerShell RunAs + 命名管道，macOS 用 osascript，Linux 用 pkexec。
 
 use std::{
     collections::HashMap,
@@ -36,11 +25,8 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 ///
 /// 启动器是 GUI 进程，`java -version`、`where` 这类控制台程序默认会自建一个窗口闪一下；
 /// 只跑一次、只要输出的探测类调用都走这里。
-///
 /// - `path`: 可执行文件路径或命令名
-///
 /// # 返回值
-///
 /// 已配好隐藏标志的命令，调用方继续加参数 / 配 stdio
 pub fn hidden_command<P: AsRef<std::ffi::OsStr>>(path: P) -> Command {
     let cmd = Command::new(path);
@@ -119,9 +105,7 @@ impl ElevationControl {
 }
 
 /// 检查当前进程是否以管理员/root 权限运行
-///
 /// # 返回值
-///
 /// 当前进程具有管理员 / root 权限时返回 true
 pub fn is_run_as_admin() -> bool {
     #[cfg(target_os = "windows")]
@@ -146,15 +130,12 @@ pub fn is_run_as_admin() -> bool {
 ///
 /// Windows 上不创建控制台窗口：启动器是 GUI 进程，子进程若是控制台程序
 /// （如用户手动选的 `java.exe`），默认会自建一个黑窗。
-///
 /// - `path`: 可执行文件路径
 /// - `args`: 程序参数
 /// - `env`: 环境变量
 /// - `working_dir`: 工作目录
 /// - `admin`: 是否请求管理员权限
-///
 /// # 返回值
-///
 /// 返回启动结果，进程创建失败时返回相应错误
 pub fn launch<P: AsRef<Path>>(
     path: P,
@@ -200,7 +181,6 @@ pub fn launch_hidden_in_group<P: AsRef<Path>>(
 }
 
 /// 启动进程的实现
-///
 /// - `hidden`: 是否断开 stdin；Windows 上控制台窗口始终不创建
 /// - `new_group`: Unix 上是否让子进程自成进程组，停止时可整组结束
 fn launch_inner<P: AsRef<Path>>(
@@ -267,11 +247,8 @@ fn launch_inner<P: AsRef<Path>>(
 }
 
 /// 结束进程及其子进程
-///
 /// - `child`: 要结束的子进程
-///
 /// # 返回值
-///
 /// 进程已结束（或本来就不在了）返回 `Ok(())`；等待失败返回相应错误
 ///
 /// Windows 走 `taskkill /T /F`，连带子进程一起结束；其它平台只结束直接子进程。
@@ -295,11 +272,8 @@ pub fn kill_tree(child: &mut Child) -> io::Result<()> {
 ///
 /// Unix 上子进程是组长，向负 PID 发信号即可带上 RenderDoc 拉起的游戏；
 /// Windows 上仍走 taskkill /T。
-///
 /// - `child`: 要结束的子进程
-///
 /// # 返回值
-///
 /// 等待进程退出失败时返回错误
 pub fn kill_tree_group(child: &mut Child) -> io::Result<()> {
     #[cfg(unix)]
@@ -327,9 +301,7 @@ pub fn kill_tree_group(child: &mut Child) -> io::Result<()> {
 /// Linux: 使用 pkexec 提权，启动器在目标进程运行期间保持存活
 ///
 /// 参数含义同 [`launch`]。
-///
 /// # 返回值
-///
 /// 返回启动结果，提权启动失败时返回相应错误
 fn launch_with_elevation<P: AsRef<Path>>(
     path: P,
@@ -409,11 +381,8 @@ pub use windows_elevation::{
 /// 以管理员权限重新启动启动器自身
 ///
 /// 对应 C# 的 `ProcessUtils.LaunchAdmin(string[])`。
-///
 /// - `args`: 启动参数
-///
 /// # 返回值
-///
 /// 启动器进程创建或等待失败时返回相应错误，成功返回 `Ok(())`
 pub fn launch_admin(args: &[String]) -> CoreResult<()> {
     let current_exe = std::env::current_exe().map_err(process_err)?;
@@ -466,11 +435,8 @@ pub fn launch_admin(args: &[String]) -> CoreResult<()> {
 }
 
 /// 执行命令并返回输出行列表
-///
 /// - `command`: 命令名
-///
 /// # 返回值
-///
 /// 返回按行拆分、去空的 stdout；命令启动失败报错，非零退出码返回空列表
 pub fn run_command(command: &str) -> CoreResult<Vec<String>> {
     let output = hidden_command(command).output().map_err(process_err)?;
@@ -488,12 +454,9 @@ pub fn run_command(command: &str) -> CoreResult<Vec<String>> {
 }
 
 /// 执行命令并返回输出行列表
-///
 /// - `command`: 命令名
 /// - `args`: 命令参数
-///
 /// # 返回值
-///
 /// 返回按行拆分、去空的 stdout；命令启动失败报错，非零退出码返回空列表
 pub fn run_command_arg<I, S>(command: &str, args: I) -> CoreResult<Vec<String>>
 where

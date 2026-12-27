@@ -4,8 +4,7 @@
 // 是同一件事：位置与显隐统一在这里管；外观与内容交给 components/ui/DragGhost.vue。
 import { ref } from "vue";
 
-/**
- * 拖动遮罩下的最上层元素
+/** 拖动遮罩下的最上层元素
  *
  * 拖动时 DragGhost 会铺一层 `.drag-shield` 挡住底下的界面（不然按钮会跟着悬停高亮、
  * 松手还可能被点到）。命中判定因此不能用 elementFromPoint —— 它只会返回遮罩自己，
@@ -13,9 +12,7 @@ import { ref } from "vue";
  *
  * - `x` / `y`: 视口坐标
  *
- * # 返回值
- *
- * 遮罩之下的最上层元素；指针不在窗口里时是 `null`
+ * # 返回值 遮罩之下的最上层元素；指针不在窗口里时是 `null`
  */
 export function elementBeneathShield(x: number, y: number): Element | null {
   return (
@@ -23,19 +20,15 @@ export function elementBeneathShield(x: number, y: number): Element | null {
   );
 }
 
-/**
- * 跟手浮起副本
+/** 跟手浮起副本
  *
- * # 返回值
- *
- * - `ghost`: 副本状态（被抓住的项 + 指针位置），`null` 表示没在拖
+ * # 返回值 - `ghost`: 副本状态（被抓住的项 + 指针位置），`null` 表示没在拖
  * - `startGhost` / `moveGhost` / `stopGhost`: 开始 / 跟随 / 结束
  */
 export function useDragGhost<T>() {
   const ghost = ref<{ item: T; x: number; y: number } | null>(null);
 
-  /**
-   * 开始拖：记下被抓住的项与指针位置
+  /** 开始拖：记下被抓住的项与指针位置
    *
    * - `item`: 被抓住的那一项，调用方自定义类型
    * - `e`: 触发的那次指针事件

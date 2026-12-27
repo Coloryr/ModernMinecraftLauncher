@@ -362,8 +362,7 @@ function onMenuPick(id: string) {
 
   <!--
     大图预览：与「下载整合包」项目详情的截图**同一套观感**，共用 ImagePreview ——
-    全屏浮层 + 滚轮缩放 + 放大后拖动平移 + 点空白关闭。
-    两个操作放进浮层底部的槽里：原来的弹窗有它们，换成浮层不该弄丢
+    全屏浮层 + 滚轮缩放 + 放大后拖动平移 + 点空白关闭；两个操作放在浮层底部的槽里
   -->
   <ImagePreview :src="previewSrc" :origin="previewOrigin" @close="preview = null">
     <template v-if="preview">
@@ -391,8 +390,7 @@ function onMenuPick(id: string) {
   border: 1px solid var(--on-accent-border);
   background: var(--overlay);
   color: var(--on-accent-strong);
-  /* 与 .mini-btn 同一档字号与字重：浮层里这几颗和列表顶栏那些是同一排按钮，
-     原先少一档字重、字号也是 12px，在暗底上明显更轻 */
+  /* 与 .mini-btn 同一档字号与字重：浮层里这几颗和列表顶栏那些是同一排按钮 */
   font-size: var(--ctl-font);
   font-weight: 600;
   font-family: inherit;

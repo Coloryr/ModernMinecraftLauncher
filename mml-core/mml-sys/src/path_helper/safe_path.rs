@@ -3,12 +3,9 @@
 use super::{CoreResult, ErrorType, Path, PathBuf, fs, fs_error, io};
 
 /// 将不可信相对路径限制在指定目录，拒绝父目录、绝对路径及相对路径上的已有链接。
-///
 /// - `root`: 可信根目录，可以尚未创建
 /// - `name`: 相对路径，同时识别两种平台的分隔符
-///
 /// # 返回值
-///
 /// 返回安全目标路径；路径越界、经过链接或无法检查时返回错误。
 pub fn safe_join(root: &Path, name: &str) -> CoreResult<PathBuf> {
     let canonical_root = match root.canonicalize() {
@@ -22,13 +19,10 @@ pub fn safe_join(root: &Path, name: &str) -> CoreResult<PathBuf> {
 /// 同 [`safe_join`]，但根的规范路径由调用方算好传进来
 ///
 /// 解的条目动辄上万，每条都 canonicalize 一次根路径是纯开销
-///
 /// - `root`: 可信根目录，可以尚未创建
 /// - `canonical_root`: `root.canonicalize()` 的结果，`None` 表示根还不存在
 /// - `name`: 相对路径，同时识别两种平台的分隔符
-///
 /// # 返回值
-///
 /// 返回安全目标路径；路径越界、经过链接或无法检查时返回错误。
 pub fn safe_join_with_root(
     root: &Path,

@@ -6,49 +6,14 @@
 //! # 核心概念
 //!
 //! - **实例** — 一个可启动的 Minecraft 游戏环境，由版本、加载器与独立游戏目录组成，
-//!   对应 [`launcher::instance_setting_obj::InstanceSettingObj`]，
 //!   全局以 [`GameInstance`] 形式共享，即 `Arc<RwLock<...>>`
-//! - **分组** — 实例的分组展示，独立存在 `group_save.json`，内存里有一份缓存
+//! - **分组** — 实例的分组展示，独立存在 `group_save.json`
 //! - **运行句柄** — 启动后的实例由 [`game_launch::InstanceHandle`] 跟踪，
 //!   后台线程每秒轮询退出状态并触发 [`InstanceExit`] 事件
-//! - **事件** — 实例退出 / 变更 / 运行日志 / 目录外部增删分别通过
+//! - **事件** — 退出 / 变更 / 运行日志 / 目录外部增删分别通过
 //!   [`add_exit`] / [`add_change`] / [`add_run_log`] / [`add_watch_change`] 订阅
 //!
-//! # 子模块
-//!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`add_game`] | 添加游戏实例：导入版本、文件夹或压缩包 |
-//! | [`curseforge`] | CurseForge 整合包下载安装 |
-//! | [`game_arg`] | 启动参数生成 |
-//! | [`game_check`] | 实例文件校验 |
-//! | [`game_count`] | 启动与游戏时长统计 |
-//! | [`game_export`] | 实例导出 |
-//! | [`game_group`] | 分组表，独立于实例配置的 `group_save.json` |
-//! | [`game_lan`] | 局域网联机 |
-//! | [`game_launch`] | 游戏实例启动 |
-//! | [`game_libraries`] | 实例运行库处理 |
-//! | [`game_log`] | 实例日志，含运行日志与过往日志 |
-//! | [`game_options`] | options.txt 配置读写 |
-//! | [`game_server`] | 实例服务器管理 |
-//! | [`gui_hook`] | GUI 回调钩子，用于启动与安装进度等界面交互 |
-//! | `instance_event` | 实例事件：退出 / 变更 / 目录外部增删 / 运行日志 |
-//! | `instance_group` | 分组查询、移动与增删的对外 API |
-//! | `instance_lang` | 游戏内语言列表与语言代码匹配 |
-//! | `instance_runtime` | 运行日志与运行句柄 |
-//! | [`launcher`] | 实例设置与运行配置 |
-//! | [`launcher_path`] | 各类目录路径管理，覆盖版本、库、资源、实例 |
-//! | [`loader`] | 加载器安装，覆盖 Forge、Fabric、Quilt、OptiFine、LiteLoader、自定义 |
-//! | [`modpack`] | 整合包安装框架，含 Modrinth 与 CurseForge worker |
-//! | [`modrinth`] | Modrinth 整合包下载安装 |
-//! | [`mojang`] | Mojang 版本数据处理，含版本清单与下载项 |
-//! | [`name_check`] | 实例名 / 分组名的合法性校验 |
-//! | [`other_launcher`] | 其他启动器实例导入，覆盖 HMCL、PCL、官方、MMC |
-//! | [`path_watch`] | 实例目录文件监视 |
-//! | [`player_skin`] | 玩家皮肤获取 |
-//! | [`resource`] | 实例内资源，覆盖模组、资源包、光影包、存档、截图、结构文件、数据包与资源链接 |
-//! | [`scan_game`] | 扫描游戏版本 |
-//! | [`serverpack`] | 服务端整合包生成 |
+//! 子模块见下方 `mod` 声明，各自的 `//!` 头写明用途。
 
 use std::{
     collections::HashMap,
@@ -138,9 +103,7 @@ mod test_support;
 /// 实例共享句柄，全局以 `Arc<RwLock>` 形式持有实例设置
 pub type GameInstance = Arc<RwLock<InstanceSettingObj>>;
 
-// 分组表已拆到 [`game_group`]：分组不再存在实例配置里，也没有 GROUPS 静态表，
-// 而是独立的 group_save.json，这样空分组才能存在、组内顺序也有了落点。
-// 对外接口保留在下面几个函数里，委托给该模块。
+// 分组表已拆到 [`game_group`]，独立存 group_save.json，对外接口在下面几个函数里
 
 /// 已登记的实例，按实例 UUID 索引
 static INSTANCES: LazyLock<RwLock<HashMap<Uuid, GameInstance>>> =

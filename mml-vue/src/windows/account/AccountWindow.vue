@@ -285,9 +285,8 @@ const LITTLESKIN_REGISTER_URL = "https://littleskin.cn/auth/register";
 /**
  * 注册页地址，空串表示这个类型没有现成入口、不显示按钮
  *
- * 统一通行证的注册页挂在**服务器 ID** 下，所以 ID 没填也没锁定条目时不给地址 ——
- * 缺一段 ID 的地址只会打开一个 404。注意它属于 Nide8 的**网页站**，
- * 与本项目做认证的 API 站 `auth.mc-user.com:233` 不是同一个主机。
+ * 统一通行证的注册页挂在**服务器 ID** 下，所以 ID 没填时不给地址 —— 缺一段 ID 只会打开 404。
+ * 它属于 Nide8 的**网页站**，与本项目做认证的 API 站 `auth.mc-user.com:233` 不是同一个主机。
  */
 const registerUrl = computed(() => {
   if (addType.value === "nide8") {
@@ -318,9 +317,8 @@ function onAddTypeChange(value: string) {
 
 // ================= 拖入登录快捷方式：.url / .webloc 预填外置登录地址 =================
 //
-// 从浏览器直接拖网页上的"卡片"是收不到的：wry 在 Windows 上只认 CF_HDROP，
-// 见后端 `window_probe_drop` 的说明。卡片先拖到桌面会变成 `.url` 互联网快捷方式，
-// 再把那个文件拖进来 —— 这两个落点（主窗口 / 本窗口）都走这一段。
+// 从浏览器直接拖网页上的"卡片"收不到：wry 在 Windows 上只认 CF_HDROP（见后端 `window_probe_drop`）。
+// 卡片先拖到桌面会变成 `.url` 快捷方式，再把那个文件拖进来 —— 主窗口与本窗口都走这一段。
 
 /** 拖入的路径是否已经应用过：多窗口模式下 URL 上的参数会一直留着，只能消费一次 */
 let dropApplied = false;

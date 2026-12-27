@@ -198,11 +198,8 @@ pub struct ArchItemObj {
 }
 
 /// 获取通道列表
-///
 /// - `key`: 账户密钥
-///
 /// # 返回值
-///
 /// 返回账户下所有通道
 pub async fn get_channel(key: &str) -> CoreResult<Vec<SakuraFrpChannelObj>> {
     let client = crate::get_work_client();
@@ -212,11 +209,8 @@ pub async fn get_channel(key: &str) -> CoreResult<Vec<SakuraFrpChannelObj>> {
 }
 
 /// 获取用户信息
-///
 /// - `key`: 账户密钥
-///
 /// # 返回值
-///
 /// 用户名、用户组等级与隧道数上限；冻结账户带 `ban`
 pub async fn get_user_info(key: &str) -> CoreResult<SakuraFrpUserInfoObj> {
     let client = crate::get_work_client();
@@ -226,11 +220,8 @@ pub async fn get_user_info(key: &str) -> CoreResult<SakuraFrpUserInfoObj> {
 }
 
 /// 获取节点列表
-///
 /// - `key`: 账户密钥
-///
 /// # 返回值
-///
 /// 按节点 ID 升序排列的节点；接口把 ID 放在键上，解析不出来的项会被跳过
 pub async fn get_nodes(key: &str) -> CoreResult<Vec<SakuraFrpNodeItem>> {
     let client = crate::get_work_client();
@@ -250,12 +241,9 @@ pub async fn get_nodes(key: &str) -> CoreResult<Vec<SakuraFrpNodeItem>> {
 }
 
 /// 创建隧道
-///
 /// - `key`: 账户密钥
 /// - `arg`: 隧道参数，见 [`SakuraFrpCreateTunnelArg`]
-///
 /// # 返回值
-///
 /// 新隧道的 ID、名称与远程地址；平台拒绝时返回带平台说明的错误
 pub async fn create_tunnel(
     key: &str,
@@ -316,12 +304,9 @@ pub async fn create_tunnel(
 }
 
 /// 删除隧道
-///
 /// - `key`: 账户密钥
 /// - `ids`: 要删除的隧道 ID，最多 10 条
-///
 /// # 返回值
-///
 /// 删除结果；平台拒绝时返回带平台说明的错误
 pub async fn delete_tunnels(key: &str, ids: &[i32]) -> CoreResult<SakuraFrpDeleteObj> {
     let client = crate::get_work_client();
@@ -355,11 +340,8 @@ pub async fn delete_tunnels(key: &str, ids: &[i32]) -> CoreResult<SakuraFrpDelet
 ///
 /// SakuraFrp 失败时返回 `{"code":401,"msg":"访问密钥无效"}`，`msg` 就是给用户看的那句；
 /// 解析不出来时退回原始响应文本。
-///
 /// - `text`: 响应体文本
-///
 /// # 返回值
-///
 /// 提取出的错误说明
 fn platform_error_text(text: &str) -> String {
     #[derive(Deserialize)]
@@ -375,13 +357,10 @@ fn platform_error_text(text: &str) -> String {
 }
 
 /// 获取通道配置
-///
 /// - `key`: 账户密钥
 /// - `id`: 通道 ID
 /// - `version`: frpc 版本号
-///
 /// # 返回值
-///
 /// 返回该通道的 frpc 配置文本
 pub async fn get_channel_config(key: &str, id: i32, version: &str) -> CoreResult<String> {
     let client = crate::get_work_client();
@@ -396,9 +375,7 @@ pub async fn get_channel_config(key: &str, id: i32, version: &str) -> CoreResult
 }
 
 /// 获取下载列表
-///
 /// # 返回值
-///
 /// 返回 frpc 各架构的下载信息
 pub async fn get_download() -> CoreResult<SakuraFrpDownloadObj> {
     let client = crate::get_work_client();
@@ -408,9 +385,7 @@ pub async fn get_download() -> CoreResult<SakuraFrpDownloadObj> {
 }
 
 /// 创建 frpc 下载任务
-///
 /// # 返回值
-///
 /// 返回与当前系统架构匹配的 frpc 下载任务；不支持的系统返回 `InvalidOperation`
 pub async fn build_download_item() -> CoreResult<FileItemObj> {
     let obj = get_download().await?;

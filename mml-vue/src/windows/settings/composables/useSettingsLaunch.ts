@@ -1,8 +1,8 @@
 // 设置窗口 · 游戏启动标签：内存 / JVM / 参数 / 启动命令，外加游戏窗口与游戏标题
 //
 // 保存模型：整份 `run` + `win` 一起防抖 500ms 落盘。
-// - 内存冲突（最小 > 最大）不落盘：露出 `memoryConflict` 给界面标红、保存状态标失败，
-//   冲突提示每轮只弹一次，避免"界面显示非法值、磁盘还是旧值"却毫无提示；
+// - 内存冲突（最小 > 最大）不落盘：露出 `memoryConflict` 给界面标红，提示每轮只弹一次；
+// - 关窗前把还在防抖窗口里的改动立刻保存。
 // - 关窗前把还在防抖窗口里的改动立刻保存。
 import { useLineKeys } from "../../../composables/useLineKeys";
 import { computed, onUnmounted, ref, watch } from "vue";

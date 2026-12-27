@@ -38,8 +38,7 @@ let wasOn = false;
 /** 播放器：真的要播时才建，没配音乐的窗口一个 DOM 都不多 */
 let audio: HTMLAudioElement | null = null;
 
-/**
- * 把配置里的来源转成 `<audio>` 能用的地址
+/** 把配置里的来源转成 `<audio>` 能用的地址
  *
  * 本地文件走协议并带时间戳，换文件不吃浏览器缓存；直链原样用。
  */
@@ -119,8 +118,7 @@ export function toggleMusic(): void {
   else void playMusic();
 }
 
-/**
- * 应用客户端设置里的自定义音乐
+/** 应用客户端设置里的自定义音乐
  *
  * 关掉或清空来源就停；换了来源重新起播；来源没变而当前没在播（自动播放被拦）不自动重试，
  * 等用户点标题栏那枚按钮。
@@ -144,12 +142,9 @@ export function applyMusicConfig(cfg: MusicConfig): void {
   wasOn = true;
 }
 
-/**
- * 启动时读一遍配置并订阅变更
+/** 启动时读一遍配置并订阅变更
  *
- * # 返回值
- *
- * 取消监听的函数
+ * # 返回值 取消监听的函数
  */
 export async function initMusic(): Promise<() => void> {
   try {
@@ -161,12 +156,9 @@ export async function initMusic(): Promise<() => void> {
   return onClientConfigChange((cfg) => applyMusicConfig(cfg));
 }
 
-/**
- * 给标题栏那枚按钮用的一组状态
+/** 给标题栏那枚按钮用的一组状态
  *
- * # 返回值
- *
- * - `available`: 本窗口要不要显示入口
+ * # 返回值 - `available`: 本窗口要不要显示入口
  * - `playing`: 是否正在播放
  * - `active`: 是否在播放或暂停
  * - `play` / `pause` / `stop` / `toggle`: 播放控制

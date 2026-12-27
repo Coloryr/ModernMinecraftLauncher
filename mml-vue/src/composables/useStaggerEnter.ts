@@ -16,8 +16,7 @@ type Done = () => void;
 /** 统一的入场缓动，各处动画共用一条曲线 */
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-/**
- * 本页有没有毛玻璃表面：没有背景图时一棵子树里都不会有 backdrop-filter，跳过扫描
+/** 本页有没有毛玻璃表面：没有背景图时一棵子树里都不会有 backdrop-filter，跳过扫描
  *
  * 开关（bg-frosted）在没有背景图时也会挂上，但那时只有侧栏的粘滞分组头带模糊，
  * 不参与换页入场，所以这里仍要求 has-bg
@@ -27,14 +26,11 @@ function frostedMode(): boolean {
   return root.classList.contains("bg-frosted") && root.classList.contains("has-bg");
 }
 
-/**
- * 元素自己是否带背景模糊
+/** 元素自己是否带背景模糊
  *
  * - `el`: 目标元素
  *
- * # 返回值
- *
- * 计算样式里 backdrop-filter 不是 none 时为 true
+ * # 返回值 计算样式里 backdrop-filter 不是 none 时为 true
  */
 function hasBackdrop(el: Element): boolean {
   const style = getComputedStyle(el);
@@ -44,8 +40,7 @@ function hasBackdrop(el: Element): boolean {
   return !!value && value !== "none";
 }
 
-/**
- * 选出可整体淡入的最外层元素；没有毛玻璃的子树合并为一个淡入目标。
+/** 选出可整体淡入的最外层元素；没有毛玻璃的子树合并为一个淡入目标。
  *
  * - `root`: 要淡入的那块
  */
@@ -67,8 +62,7 @@ function fadeTargets(root: Element): Element[] {
   return parts;
 }
 
-/**
- * 生成一组分层错峰的进入 / 离开钩子
+/** 生成一组分层错峰的进入 / 离开钩子
  *
  * - `selector`: 要错峰的元素，按文档顺序播放
  * - `options.duration`: 单个元素的动画时长，单位毫秒
@@ -77,9 +71,7 @@ function fadeTargets(root: Element): Element[] {
  * - `options.max`: 最多错峰的个数，超出的元素直接出现，避免长列表创建上千个动画
  * - `options.fade`: 只做渐变的元素选择器，通常是页面标题；不参与位移和错峰
  *
- * # 返回值
- *
- * - `enter`: 给 `<Transition @enter>` 用；有行就逐行落下，没有行就整块淡入
+ * # 返回值 - `enter`: 给 `<Transition @enter>` 用；有行就逐行落下，没有行就整块淡入
  * - `leave`: 旧页立即移除，不做退场
  */
 export function useStaggerEnter(
@@ -150,8 +142,7 @@ export function useStaggerEnter(
         });
     };
 
-    /**
-     * 建一个动画并登记
+    /** 建一个动画并登记
      *
      * - `target`: 动画作用的元素
      * - `frames`: 关键帧
@@ -165,8 +156,7 @@ export function useStaggerEnter(
     const partsToFade = (target: Element) => frosted ? fadeTargets(target) : [target];
     const fadeFrames: Keyframe[] = [{ opacity: 0 }, {}];
 
-    /**
-     * 淡入：毛玻璃开着时拆给不会破坏模糊的元素，否则就淡它自己
+    /** 淡入：毛玻璃开着时拆给不会破坏模糊的元素，否则就淡它自己
      *
      * - `target`: 原本要淡的那块
      * - `ms` / `delay`: 时长与延迟，单位毫秒
@@ -175,8 +165,7 @@ export function useStaggerEnter(
       partsToFade(target).forEach((part) => make(part, fadeFrames, ms, delay));
     };
 
-    /**
-     * 位移 + 淡入：含毛玻璃的容器只位移，前景跟着同一节奏淡入
+    /** 位移 + 淡入：含毛玻璃的容器只位移，前景跟着同一节奏淡入
      *
      * - `target`: 要入场的元素
      * - `ms` / `delay`: 时长与延迟，单位毫秒

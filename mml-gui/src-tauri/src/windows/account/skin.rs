@@ -1,8 +1,7 @@
 //! 账户皮肤与披风：贴图列表 / 应用 / 上传 / 去官网
 //!
-//! 从 `account/mod.rs` 拆出来的。贴图来自账户档案的 Mojang skin / cape 两项，
-//! 装备走 Mojang services 的换肤 / 显示披风接口，需要该账户自己的 OAuth 令牌。
-//! 命令带分组标记，值填原始组名 `account`，免得组键随文件名变掉，见 AGENTS.md §4。
+//! 贴图来自账户档案的 Mojang skin / cape 两项，装备走 Mojang services 的换肤 / 显示披风接口，
+//! 需要该账户自己的 OAuth 令牌。命令带分组标记，值填原始组名 `account`，免得组键随文件名变掉。
 
 use std::path::Path;
 

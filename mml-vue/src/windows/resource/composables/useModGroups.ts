@@ -1,13 +1,10 @@
 // 模组的自定义分组：分组表的加载、增删改，"把模组归到某个组"，以及**分组块的显示顺序**
 //
-// 分组数据属于实例的 GUI 设置：`gui_setting.json` 的 `Mod.Groups`，见后端 crate::gui_setting。
-// **分组用 uuid 作键**，名字只是对象里的一个字段（可以随便改，键不动）；成员按模组
-// **SHA1** 记 —— 它是内容哈希，启用/禁用（改文件名）之后不变。
+// 分组数据属于实例的 GUI 设置：`gui_setting.json` 的 `Mod.Groups`。**分组用 uuid 作键**，名字只是字段；
+// 成员按模组 **SHA1** 记 —— 它是内容哈希，启用 / 禁用（改文件名）之后不变。
 //
-// 顺序（含三个**状态分组**）存在同一个文件的 `Mod.GroupOrder`：`Groups` 是 HashMap、
-// 没有"建立顺序"，而用户要能拖动状态分组，所以顺序只能单独存一份。
-// 顺序的规范化在后端 `windows/resource/groups/state.rs` 的 `group_order_of`，丢弃已删的分组、补上没记的，
-// 前端只负责把拖出来的那一串原样交过去。
+// 顺序（含三个**状态分组**）存在同一个文件的 `Mod.GroupOrder`：`Groups` 是 HashMap、没有建立顺序。
+// 顺序由后端 `windows/resource/groups/state.rs` 的 `group_order_of` 规范化，前端原样交过去。
 import { computed, ref } from "vue";
 import { tErr } from "../../../lib/i18n";
 import { showError } from "../../../lib/errorDialog";
@@ -30,10 +27,9 @@ import type { useResourceData } from "./useResourceData";
  * 三个**状态分组**的固定 uuid
  *
  * 与后端 `windows/resource/groups/state.rs` 的 `STATE_GROUP_FAIL` / `_ON` / `_OFF` 一一对应，改要一起改。
- * 它们不是用户数据，不进 `Mod.Groups`，但同样参与排序与折叠，所以需要稳定的键 ——
- * 现在与自建分组同一套形状（都是 uuid），前端不必再维护"两套键"的映射。
+ * 它们不是用户数据、不进 `Mod.Groups`，但同样参与排序与折叠，所以需要稳定的键。
  *
- * 取值是"全 0 / 尾号 1 / 尾号 2"：调试时一眼认得出是状态分组，不用查表。
+ * 取值是"全 0 / 尾号 1 / 尾号 2"：调试时一眼认得出是状态分组。
  */
 export const STATE_GROUP_ID_FAIL = "00000000-0000-0000-0000-000000000000";
 export const STATE_GROUP_ID_ON = "00000000-0000-0000-0000-000000000001";
@@ -63,22 +59,19 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   const { instanceUuid } = data;
 
   /**
-   * 分组表，顺序 = 后端下发的顺序 = 用户拖出来的顺序，没拖过则是默认顺序
+   * 分组表，顺序 = 后端下发的顺序 = 用户拖出来的顺序
    *
-   * `gui_setting.json` 的 `Groups` 是 HashMap，没有"建立顺序"可言，所以顺序由后端
-   * `resource.rs::group_order_of` 统一决定再下发；前端**不要**再排一次，
-   * 两处排序规则一旦不一致，就会出现"看着没变但顺序变了"。
+   * `Groups` 是 HashMap，顺序由后端 `resource.rs::group_order_of` 统一决定再下发；前端**不要**再排一次，
+   * 两处规则不一致就会出现"看着没变但顺序变了"。
    */
   const groups = ref<ModGroupDto[]>([]);
 
   /**
    * 分组块的顺序，**含状态分组**，键都是分组 uuid
    *
-   * 与 `groups` 是两份数据：这一份管排列，`groups` 管分组内容。
-   *
-   * **整份都从后端读**，命令是 `resource_mod_group_order`，不在这里拼：状态分组不是用户数据、
-   * 不在 `resource_mod_groups` 里，自己拼的话永远拼不出"用户把「已启用」拖到了某个
-   * 自建分组前面"—— 表现就是拖完松手又弹回原位，用户报的"模组分组无法移动顺序"。
+   * 与 `groups` 是两份数据：这一份管排列，`groups` 管内容。
+   * **整份都从后端读**（`resource_mod_group_order`）：状态分组不在 `resource_mod_groups` 里，
+   * 自己拼就永远拼不出"把「已启用」拖到某个自建分组前面"，表现是拖完松手弹回原位。
    */
   const order = ref<string[]>([]);
 
@@ -96,8 +89,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   /**
    * **收起**的分组块键集合，键是分组 uuid，与 `order` 同一套口径
    *
-   * 存"收起的那些"：默认全展开，空集合即初始状态。落盘在实例的
-   * `gui_setting.json` 的 `Mod.GroupCollapsed`，所以切换实例各记各的。
+   * 存"收起的那些"：默认全展开，空集合即初始状态。落盘在实例的 `Mod.GroupCollapsed`。
    */
   const collapsed = ref<Set<string>>(new Set());
 
@@ -130,9 +122,8 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   /**
    * 保存块顺序，拖完调用
    *
-   * 只把新顺序写回后端，**不重读**：落盘是异步排队的，立刻读会读到**旧顺序**，
-   * 于是刚拖好的顺序又被拼回去，看着就是"松手弹回原位"。
-   * 失败只提示，不回滚；下次进模组页 load 会拿到后端的真实顺序。
+   * 只把新顺序写回后端，**不重读**：落盘是异步排队的，立刻读会读到**旧顺序**，看着就是"松手弹回原位"。
+   * 失败只提示，不回滚。
    */
   async function setOrder(next: string[]) {
     order.value = next;
@@ -147,7 +138,6 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
    * 切换某个块的收起 / 展开
    *
    * 先改内存再落盘：折叠要立刻有反馈，等 IPC 回来才动会让点击看着"没反应"。
-   * 失败只提示，不回滚；下次 load 会拿到后端的真实状态。
    */
   function toggleCollapsed(key: string) {
     const next = new Set(collapsed.value);
@@ -169,10 +159,8 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   /**
    * 新建分组
    *
-   * **写完之后不重读**：落盘是**异步排队**的，跑在 `config_save` 后台线程，
-   * 立刻 `load()` 读到的还是旧文件 —— 新分组不出现，用户看到的就是
-   * "新建完了却选不到分组"，踩过。后端会把新 uuid 回给我们，
-   * 本地按同样的位置（末尾）补一条即可。
+   * **写完不重读**：落盘是**异步排队**的，立刻 `load()` 读到的还是旧文件 —— 新分组不出现，
+   * 用户看到的就是"新建完了却选不到分组"，踩过。后端会回新 uuid，本地按末尾补一条即可。
    *
    * - `name`: 分组名，前后空白会去掉；去掉后为空则不建
    *
@@ -201,7 +189,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
    * 同样不重读，本地改名。
    *
    * - `group`: 分组 uuid
-   * - `newName`: 新名字，前后空白会去掉；去掉后为空则不重命名
+   * - `newName`: 新名字，前后空白会去掉；为空则不重命名
    *
    * # 返回值
    *
@@ -223,7 +211,7 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   /**
    * 删除分组，组内模组回到"未分组"，磁盘文件不动
    *
-   * 同样不重读：本地摘掉这条即可，分组数据不在模组列表里，也不用重拉列表。
+   * 同样不重读：本地摘掉这条即可，分组数据不在模组列表里。
    */
   async function remove(group: string) {
     try {
@@ -241,11 +229,10 @@ export function useModGroups(data: ReturnType<typeof useResourceData>) {
   /**
    * 把若干模组移到某个分组
    *
-   * **不重读**：落盘是异步排队的，立刻 `load()` 读到的还是旧成员表 ——
-   * 移进分组的模组会看着"没进去"。本地按同一套规则改成员即可：
-   * 先从所有分组里摘掉，再进目标组（一个模组同时只属于一个组）。
+   * **不重读**：落盘异步排队，立刻 `load()` 读到的是旧成员表 —— 移进分组的模组会看着"没进去"。
+   * 本地按同一套规则改成员：先从所有分组里摘掉，再进目标组。
    *
-   * - `group`: 目标分组 uuid；`null` 表示移出所有分组，回到"未分组"
+   * - `group`: 目标分组 uuid；`null` 表示移出所有分组
    * - `keys`: 要移动的模组键，即 SHA1
    */
   async function setGroup(group: string | null, keys: string[]) {

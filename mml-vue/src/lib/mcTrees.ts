@@ -23,17 +23,14 @@ export interface McTree {
 /** 树干高度区间，两端都取得到：2–5 格 */
 export const TRUNK_HEIGHT: [number, number] = [2, 5];
 
-/**
- * 一棵树的树冠每层半宽，从树冠顶往下
+/** 一棵树的树冠每层半宽，从树冠顶往下
  *
  * 干高 4 以上用原版 BlobFoliagePlacer 的四层（1/1/2/2，顶上两层 3 格、下面两层 5 格）；
  * 干只有 2–3 格时全给四层会盖成一顶大帽子，按干高减层，看着才是小树。
  *
  * - `trunk`: 树干高度，单位格
  *
- * # 返回值
- *
- * 从树冠顶到树冠底的半宽
+ * # 返回值 从树冠顶到树冠底的半宽
  */
 export function canopyOf(trunk: number): number[] {
   if (trunk >= 4) return [1, 1, 2, 2];
@@ -52,8 +49,7 @@ const BIRCH_MAX = 0.85;
 /** 两棵树之间至少隔几列：树冠最宽 5 格，隔 4 列还会碰上，隔 5 列才各长各的 */
 const TREE_GAP = 5;
 
-/**
- * 生成地表的树
+/** 生成地表的树
  *
  * 先把整幅宽度均分成 `count` 段，每段里随机落一棵，落在干地上才保留；
  * 树种按这个世界的白桦占比取，树干高度在 2–5 格之间取。
@@ -63,9 +59,7 @@ const TREE_GAP = 5;
  * - `surface`: 每列地表行号，见 `generateGround`
  * - `dry`: 判断某列是不是干地（没水、没沙）
  *
- * # 返回值
- *
- * 按列排好的树，见 [`McTree`]
+ * # 返回值 按列排好的树，见 [`McTree`]
  */
 export function generateTrees(
   seed: number,

@@ -292,8 +292,7 @@ pub async fn export_list_dir_sized(
 
 /// 浏览实例目录下的一个目录，给「直接压缩」的文件树用
 ///
-/// 与 [`export_list_dir`] 的区别只在根：这里从实例目录（含 `.minecraft`、`game.json`）起，
-/// 返回的路径也相对实例目录，导出时按同一口径解回绝对路径。
+/// 与 [`export_list_dir`] 的区别只在根：这里从实例目录（含 `.minecraft`、`game.json`）起，返回的路径也相对实例目录，导出时按同一口径解回绝对路径。
 ///
 /// - `uuid`: 实例 uuid
 /// - `dir`: 相对实例目录的路径；空串表示实例目录本身

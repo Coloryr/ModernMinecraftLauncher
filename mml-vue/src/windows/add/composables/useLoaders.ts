@@ -1,7 +1,7 @@
 // 添加实例 · 加载器联动：某个游戏版本支持哪些加载器 + 该加载器的版本列表
 //
-// 数据两级缓存：支持列表按游戏版本、加载器版本按 `loader:mc`；
-// 刷新按钮清缓存重查，联动（选版本 / 换加载器）只查不提示 —— 提示只属于用户主动点的刷新。
+// 数据两级缓存：支持列表按游戏版本、加载器版本按 `loader:mc`；刷新按钮清缓存重查，联动只查不提示。
+// 查询期间后端拦关闭请求（CloseRequested），这里统一维护那个开关。
 // 查询期间后端拦关闭请求（CloseRequested），这里统一维护那个开关。
 import { onMounted, ref, watch, type Ref } from "vue";
 import { api, onAddLoaderProgress } from "../../../lib/api";
@@ -206,8 +206,7 @@ export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
   });
 
   // 查询数据期间开启窗口关闭保护，后端在 CloseRequested 阶段拒绝关闭
-  //
-  // 只在"这一页正被用户看着、且真的在查"时才拦：单窗口模式下页面离开即卸载，
+  // 只在"这一页正被用户看着、且真的在查"时才拦：页面卸载时 AddInstanceWindow 会主动把守卫关掉
   // 卸载时 AddInstanceWindow 会主动把守卫关掉，只留 loading 标志不会让守卫一直按着。
   watch(
     [loaderLoading, loaderVerLoading],

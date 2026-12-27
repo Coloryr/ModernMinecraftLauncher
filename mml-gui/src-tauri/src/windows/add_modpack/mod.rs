@@ -1,12 +1,8 @@
 //! 下载整合包窗口：在线整合包的搜索 / 版本列表 / 安装
 //!
-//! 安装走 `mml_game::add_game`，CurseForge / Modrinth 各自一套流程，
-//! 进度与重名确认复用添加实例窗口的回调 `super::add`，因为压缩包 / 网址
-//! 导入走的是同一套安装流程。
-//!
-//! 安装是多任务的：任务登记在 `modpack_task` 的全局任务表，键为 pid+fid，同键
-//! 不允许重复安装；与窗口生命周期解耦——窗口关闭任务照跑，进度改由主窗口
-//! 显示；任务进度通过 `add-modpack-status` 事件广播，携带窗口开关状态。
+//! 安装走 `mml_game::add_game`，进度与重名确认复用添加实例窗口的回调 `super::add`；
+//! 任务登记在 `modpack_task` 全局表（键 pid+fid），与窗口生命周期解耦，进度走
+//! `add-modpack-status` 事件。
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};

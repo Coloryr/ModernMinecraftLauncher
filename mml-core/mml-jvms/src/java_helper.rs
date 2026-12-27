@@ -15,11 +15,8 @@ use crate::JavaInfoObj;
 ///
 /// 传统格式：1.8.0_201 -> 8
 /// 新格式：11.0.2 -> 11, 17.0.1 -> 17
-///
 /// - `version`: 输入版本号
-///
 /// # 返回值
-///
 /// 无法解析时返回 0
 fn get_major_version(version: &str) -> i32 {
     if version.starts_with("1.") {
@@ -44,13 +41,10 @@ fn get_major_version(version: &str) -> i32 {
 /// 版本行首词只区分 `openjdk` / `java`，真正的发行商写在运行时行里：
 /// `OpenJDK Runtime Environment Temurin-...`、`... Zulu...`；Oracle JDK 只写 `Java(TM)`。
 /// 路径只作兜底，因为 `C:\Program Files\Java\openjdk\...` 里也可能装的是 Temurin。
-///
 /// - `output`: `java -version` 的 stdout 与 stderr
 /// - `path`: Java 可执行文件路径
 /// - `java_type`: 版本行首词，`openjdk` / `java`
-///
 /// # 返回值
-///
 /// 发行商名；认不出时回落到 `OpenJDK` / `Java`
 fn detect_vendor(output: &str, path: &Path, java_type: &str) -> String {
     const KNOWN: &[(&str, &str)] = &[
@@ -110,11 +104,8 @@ fn detect_vendor(output: &str, path: &Path, java_type: &str) -> String {
 }
 
 /// 获取 Java 信息
-///
 /// - `file`: 需要检测的 Java 可执行文件路径
-///
 /// # 返回值
-///
 /// 解析 `java -version` 成功返回 Java 信息，路径无效或输出异常返回 `None`
 pub fn test_java<P: AsRef<Path>>(file: P) -> Option<JavaInfoObj> {
     let path = file.as_ref().to_path_buf();

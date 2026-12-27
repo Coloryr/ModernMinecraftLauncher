@@ -1,12 +1,8 @@
 //! 分组口径：名称、顺序与状态
 //!
-//! 分组**不是窗口 model 的数据**：它属于实例的 GUI 设置，即 `gui_setting.json` 的
-//! `Mod.Groups`，分组 uuid → 分组对象，见 crate::gui_setting。
-//!
-//! - 写入一律 load → 改 → save：那份文件还存着日志设置、方块图标等，不能整份覆盖
-//! - 顺序由用户拖出来，存在 `Mod.GroupOrder`；没存过则用默认顺序：
-//!   识别失败 → 已启用 → 已禁用 → 自建分组按名字
-//! - 成员用 SHA1 而不是 uuid：启用 / 禁用会改文件名，uuid 跟着变，SHA1 不变
+//! 分组属于实例的 GUI 设置（`gui_setting.json` 的 `Mod.Groups`）。写入一律 load → 改 → save，
+//! 那份文件还存着日志设置、方块图标等。顺序存 `Mod.GroupOrder`，没存过按：识别失败 →
+//! 已启用 → 已禁用 → 自建分组按名字。成员用 SHA1 而非 uuid：启用 / 禁用会改文件名。
 
 use std::collections::HashSet;
 
@@ -17,20 +13,12 @@ use crate::dtos::ModGroupDto;
 
 /// 「识别失败」状态分组的固定 uuid，也是三个状态分组这一套键的说明
 ///
-/// 三个状态分组都不是用户数据，所以不进 `gui_setting.json` 的 `Mod.Groups`；但要参与"顺序"与
-/// "收起状态"，也就是用户能拖、能折叠，所以需要**稳定的键**。用固定 uuid 而不是
-/// 原先的 `$on` / `$off` / `$fail` 字符串：
-/// - 与自建分组同一套键形状，都是 uuid，前端不必维护"两套键"的映射；
-/// - 建组时不可能撞上，用户分组是 `Uuid::new_v4()`；
-/// - 看起来就是分组，不再是一串带 `$` 的魔法字符串。
+/// 三个状态分组不进 `Mod.Groups`；但要参与顺序与收起状态，所以需要**稳定的键**。用固定 uuid 而
+/// 不是 `$on` / `$off` / `$fail`：与自建分组同一套键形状，建组用 `Uuid::new_v4()` 不会撞上。
 ///
-/// 取值刻意用"全 0 / 尾号 1 / 尾号 2"这种一眼能认出的形式，与内核里
-/// `DEFAULT_GROUP_UUID = Uuid::nil()` 同一套思路：调试时看到
-/// `00000000-…-000000000001` 就知道是状态分组，不用去查表。
+/// 取值用“全 0 / 尾号 1 / 尾号 2”，与内核 `DEFAULT_GROUP_UUID = Uuid::nil()` 同一套思路：调试时一眼认出状态分组。
 ///
-/// **一旦发布就不能改** —— 改了等于所有用户的状态分组顺序与折叠状态重置。
-/// 前端 `resource/composables/useModGroups.ts` 的 `STATE_GROUP_ID_*` 与此一一对应，
-/// 改要一起改。
+/// **一旦发布就不能改** —— 改了等于所有用户的状态分组顺序与折叠状态重置；前端 `resource/composables/useModGroups.ts` 的 `STATE_GROUP_ID_*` 与此对应。
 pub(super) const STATE_GROUP_FAIL: &str = "00000000-0000-0000-0000-000000000000";
 
 /// 「已启用」状态分组的固定 uuid，值与上面同一套口径
@@ -71,8 +59,7 @@ pub(super) fn is_state_group(key: &str) -> bool {
 ///
 /// # 返回值
 ///
-/// 规范化后的分组键列表：丢掉不存在的、补上没记的，自建分组按名字排在后面。
-/// 存下来的顺序可能过时，分组删了 / 换了台机器 / 手改过文件都会出现这种偏差
+/// 规范化后的分组键列表：丢掉不存在的、补上没记的，自建分组按名字排后面；存下的顺序可能是过时的。
 pub(super) fn group_order_of(mods: &crate::gui_setting::GameModSettingObj) -> Vec<String> {
     // 自建分组：按名字排序当兜底顺序，HashMap 无序，总要有个确定的补位规则
     let mut custom: Vec<(String, String)> = mods
@@ -106,8 +93,7 @@ pub(super) fn group_order_of(mods: &crate::gui_setting::GameModSettingObj) -> Ve
 
 /// 模组的自定义分组，**按用户拖出来的顺序**下发
 ///
-/// 顺序取自 [`group_order_of`]：它同时管自建分组与状态分组的排列，所以这里按它遍历、
-/// 跳过状态分组即可 —— 状态分组不是用户数据，前端自己按固定 uuid 拼。
+/// 顺序取自 [`group_order_of`]：它同时管自建分组与状态分组的排列，所以这里按它遍历、跳过状态分组即可 —— 状态分组不是用户数据，前端自己按固定 uuid 拼。
 ///
 /// - `instance`: 实例设置本体
 ///
@@ -138,8 +124,7 @@ pub(super) fn mod_groups_of(instance: &InstanceSettingObj) -> Vec<ModGroupDto> {
 /// - `instance`: 实例句柄
 /// - `edit`: 就地修改模组设置那一段的回调
 ///
-/// `gui_setting.json` 里除分组外还存着备注、日志设置、方块图标等，
-/// 所以每个命令都是 load → 改 → save，**不能整份覆盖**。
+/// `gui_setting.json` 里除分组外还存着备注、日志设置、方块图标等，所以每个命令都是 load → 改 → save，**不能整份覆盖**。
 pub(super) fn edit_mod_setting(
     instance: &GameInstance,
     edit: impl FnOnce(&mut crate::gui_setting::GameModSettingObj),

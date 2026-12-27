@@ -13,8 +13,7 @@ pub(super) const KIND: &str = "resource";
 
 /// 一次模组扫描的结果
 ///
-/// 与列表命令返回给前端的那份是同一趟扫描：列表走 DTO，这里留内核口径的原始数据，
-/// 更新检查、依赖检测直接在上面算。
+/// 与列表命令返回给前端的那份是同一趟扫描：列表走 DTO，这里留内核口径的原始数据，更新检查、依赖检测直接在上面算。
 pub(crate) struct ModCache {
     /// 内核扫描出的条目，含 jar-in-jar 内置项
     pub(crate) list: Vec<ModObj>,

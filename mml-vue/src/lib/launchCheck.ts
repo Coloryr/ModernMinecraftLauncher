@@ -17,8 +17,7 @@ export const launchCheckKind = ref<LaunchCheckKind>("loader");
 /** 本次要展示的检查结果 */
 export const launchCheckInfo = ref<LaunchPrecheckDto | null>(null);
 
-/**
- * 用户的选择
+/** 用户的选择
  *
  * - `ok`: 是否继续启动
  * - `disable`: 是否关掉这一项检查
@@ -33,15 +32,12 @@ export type LaunchCheckAnswer = {
 /** 等待回答的 promise 回调 */
 let pending: ((answer: LaunchCheckAnswer) => void) | null = null;
 
-/**
- * 打开启动前检查弹窗并等待用户选择
+/** 打开启动前检查弹窗并等待用户选择
  *
  * - `kind`: 加载器检查或内存检查
  * - `info`: 后端返回的模组数 / 最大内存等
  *
- * # 返回值
- *
- * 用户选择继续 / 取消，以及是否关掉这项检查
+ * # 返回值 用户选择继续 / 取消，以及是否关掉这项检查
  */
 export function askLaunchCheck(kind: LaunchCheckKind, info: LaunchPrecheckDto): Promise<LaunchCheckAnswer> {
   // 与账户占用同一口径：上一问未回答时按“取消、保留检查”放掉，别让旧 Promise 悬着
@@ -56,8 +52,7 @@ export function askLaunchCheck(kind: LaunchCheckKind, info: LaunchPrecheckDto): 
   });
 }
 
-/**
- * 关闭弹窗并回答等待方
+/** 关闭弹窗并回答等待方
  *
  * - `ok`: 是否继续启动
  * - `disable`: 是否关掉这项检查

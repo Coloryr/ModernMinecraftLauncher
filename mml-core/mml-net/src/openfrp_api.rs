@@ -327,11 +327,8 @@ pub struct SourceObj {
 /// 获取通道列表
 ///
 /// 这是只用账户密钥的旧接口，响应按节点分组。
-///
 /// - `key`: 账户密钥，即用户信息里的 `token`
-///
 /// # 返回值
-///
 /// 返回账户下所有节点分组
 pub async fn get_channel(key: &str) -> CoreResult<OpenFrpChannelObj> {
     let client = crate::get_work_client();
@@ -341,11 +338,8 @@ pub async fn get_channel(key: &str) -> CoreResult<OpenFrpChannelObj> {
 }
 
 /// 获取用户信息
-///
 /// - `authorization`: 登录后拿到的 `Authorization`
-///
 /// # 返回值
-///
 /// 返回账户信息，其中 `data.token` 可用于 `get_channel`
 pub async fn get_user_info(authorization: &str) -> CoreResult<OpenFrpUserInfoObj> {
     let client = crate::get_work_client();
@@ -355,11 +349,8 @@ pub async fn get_user_info(authorization: &str) -> CoreResult<OpenFrpUserInfoObj
 }
 
 /// 获取用户隧道列表
-///
 /// - `authorization`: 登录后拿到的 `Authorization`
-///
 /// # 返回值
-///
 /// 返回账户下所有隧道的详情
 pub async fn get_user_proxies(authorization: &str) -> CoreResult<OpenFrpUserProxyListObj> {
     let client = crate::get_work_client();
@@ -371,12 +362,9 @@ pub async fn get_user_proxies(authorization: &str) -> CoreResult<OpenFrpUserProx
 /// 获取通道配置
 ///
 /// 新接口没有单独的通道配置端点，这里从 `get_user_proxies` 的结果里按 ID 取。
-///
 /// - `authorization`: 登录后拿到的 `Authorization`
 /// - `id`: 隧道 ID，取隧道列表里的 `id`
-///
 /// # 返回值
-///
 /// 找到时返回该隧道的详情；找不到返回 `InvalidOperation`
 pub async fn get_channel_config(authorization: &str, id: i64) -> CoreResult<OpenFrpUserProxyObj> {
     let list = get_user_proxies(authorization).await?;
@@ -389,11 +377,8 @@ pub async fn get_channel_config(authorization: &str, id: i64) -> CoreResult<Open
 }
 
 /// 获取节点列表
-///
 /// - `authorization`: 登录后的 `Authorization`
-///
 /// # 返回值
-///
 /// 节点列表；账户没有权限的节点主机名 / 端口是提示文本
 pub async fn get_node_list(authorization: &str) -> CoreResult<OpenFrpNodeListObj> {
     let client = crate::get_work_client();
@@ -403,12 +388,9 @@ pub async fn get_node_list(authorization: &str) -> CoreResult<OpenFrpNodeListObj
 }
 
 /// 新建隧道
-///
 /// - `authorization`: 登录后的 `Authorization`
 /// - `arg`: 隧道参数，见 [`OpenFrpCreateArg`]
-///
 /// # 返回值
-///
 /// 平台响应；`flag` 为 false 时 `msg` 是拒绝原因
 pub async fn create_proxy(
     authorization: &str,
@@ -438,12 +420,9 @@ pub async fn create_proxy(
 }
 
 /// 删除隧道
-///
 /// - `authorization`: 登录后的 `Authorization`
 /// - `id`: 隧道 ID
-///
 /// # 返回值
-///
 /// 平台响应；`flag` 为 false 时 `msg` 是拒绝原因
 pub async fn remove_proxy(authorization: &str, id: i64) -> CoreResult<OpenFrpActionObj> {
     let client = crate::get_work_client();
@@ -456,9 +435,7 @@ pub async fn remove_proxy(authorization: &str, id: i64) -> CoreResult<OpenFrpAct
 }
 
 /// 获取下载列表
-///
 /// # 返回值
-///
 /// 返回 frpc 各版本的下载源信息
 pub async fn get_download() -> CoreResult<OpenFrpDownloadObj> {
     let client = crate::get_work_client();
@@ -467,14 +444,11 @@ pub async fn get_download() -> CoreResult<OpenFrpDownloadObj> {
 }
 
 /// 拼 frpc 下载地址
-///
 /// - `source`: 下载源前缀，可能带结尾斜杠
 /// - `latest`: 版本目录，可能带首尾斜杠
 /// - `latest_full`: 版本目录的备用值，`latest` 为空时用它
 /// - `file`: 文件名
-///
 /// # 返回值
-///
 /// 三段用单个斜杠拼起来的地址
 fn download_url(source: &str, latest: &str, latest_full: &str, file: &str) -> String {
     let dir = if latest.trim_matches('/').is_empty() {
@@ -495,14 +469,11 @@ fn download_url(source: &str, latest: &str, latest_full: &str, file: &str) -> St
 ///
 /// `soft[].arch[].file` 有时是完整 URL，有时只是文件名（如 `frpc_windows_amd64.zip`），
 /// 后者要拼上 `source` 前缀与版本目录，直接当 URL 用会报「relative URL without a base」。
-///
 /// - `file`: 下载项里的 `file`
 /// - `source`: 下载源前缀；没有前缀时返回空串
 /// - `latest`: 版本目录
 /// - `latest_full`: 备用版本目录
-///
 /// # 返回值
-///
 /// 完整下载地址；拼不出来时是空串
 fn resolve_arch_url(
     file: &str,
@@ -524,9 +495,7 @@ fn resolve_arch_url(
 ///
 /// 新接口把每个平台的下载项列在 `soft[].arch[]` 里，旧接口才用 `source` 拼；
 /// 两种都认，优先用新接口。
-///
 /// # 返回值
-///
 /// 返回与当前系统架构匹配的 frpc 下载任务；不支持的系统返回 `InvalidOperation`
 pub async fn build_download_item() -> CoreResult<FileItemObj> {
     let data = get_download().await?;

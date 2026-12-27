@@ -1,19 +1,13 @@
 //! 实例 GUI 设置，文件 gui_setting.json
 //!
-//! **归属 GUI，不属于内核**：日志窗口开关、模组分组与备注、方块背景、启动后自开日志窗、
-//! 排列顺序 —— 这些都是"界面怎么看"，与启动流程无关，所以内核不读也不写它：
-//! `InstanceSettingObj` 里没有对应字段，内核只提供 `get_gui_setting_file()` 定位路径。
+//! **归属 GUI，不属于内核**：日志窗口开关、模组分组与备注、方块背景、排列顺序都是"界面怎么看"，
+//! 与启动流程无关，`InstanceSettingObj` 里没有对应字段，内核只提供 `get_gui_setting_file()` 定位路径。
+//! 例外是 `ServerPack` 段：服务器包同步的跳过记录由内核在启动线程里直接读写；其余仍只由 GUI 维护。
 //!
-//! 唯一的例外是 `ServerPack` 段：服务器包同步的跳过记录由内核在同步时直接读写，
-//! 因为那份状态是同步流程的输入，且要在启动线程里落盘；其余字段仍只由 GUI 维护。
+//! 存在实例目录下，与 `game.json` 并列。
 //!
-//! 存在实例目录下、与 `game.json` 并列的独立文件 `gui_setting.json`。
-//!
-//! **文件名是 M²L 自己的，与 ColorMC 的 `guisetting.json` 故意不同**：字段名虽然是大写开头、
-//! 抄的是 ColorMC 的结构，但 `Mod.Groups` 的形状已经改过：对方是"组名 → SHA1 数组"，M²L 是
-//! "分组 uuid → 对象"。若沿用同名文件，从 ColorMC 搬过来的实例会让 M²L 整份解析失败、
-//! 回落成默认值，随后又把它覆盖掉 —— 改名之后，ColorMC 那份 `guisetting.json` 只是
-//! 一个 M²L 不读的额外文件，迁移不会毁掉它，见 `windows/colormc/mod.rs`。
+//! **文件名与 ColorMC 的 `guisetting.json` 故意不同**：`Mod.Groups` 已经改成"分组 uuid → 对象"，
+//! 沿用同名会让从 ColorMC 搬来的实例整份解析失败并回落默认值，见 `windows/colormc/mod.rs`。
 
 use std::collections::{HashMap, HashSet};
 
@@ -54,8 +48,7 @@ pub struct GameLogSettingObj {
 impl Default for GameLogSettingObj {
     /// 默认：换行开、自动下拉关、五个等级全开
     ///
-    /// 等级默认全开是刻意的 —— 日志窗口的价值就在于"出事时能看到全部"，
-    /// 默认关掉某些等级会让用户以为日志里没有那条记录。
+    /// 等级默认全开是刻意的：日志窗口的价值就在"出事时能看到全部"。
     fn default() -> Self {
         Self {
             word_wrap: true,
@@ -73,8 +66,7 @@ impl Default for GameLogSettingObj {
 ///
 /// 分组用 **uuid 作键**，见 [`GameModSettingObj::groups`]：
 /// - 改名不影响归属，名字可以随便改，键不动；
-/// - 分组名允许任意文本，也不会再和"状态分组"这种内部块撞名。原先自建分组用组名作键，
-///   得靠 `$` 前缀把状态分组区分开。
+/// - 分组名允许任意文本，不会和"状态分组"这种内部块撞名。
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct GameModGroupObj {
@@ -83,30 +75,26 @@ pub struct GameModGroupObj {
     pub name: String,
     /// 该组的模组 **SHA1** 列表
     ///
-    /// 用内容哈希而不是文件名 / uuid：启用 / 禁用只改文件名，SHA1 不变，
-    /// 详见 `windows/resource/mod.rs` 里 `groups` 的模块说明。
+    /// 用内容哈希而不是文件名 / uuid：启用 / 禁用只改文件名，SHA1 不变，见 `windows/resource/mod.rs`。
     #[serde(rename = "Mods")]
     pub mods: HashSet<String>,
 }
 
 /// 模组显示设置
 ///
-/// **不再与 ColorMC 互通**，用户明确要求：`Groups` 从原来的
-/// 「分组名 → SHA1 集合」改成「分组 uuid → [`GameModGroupObj`]」，
-/// 分组名挪进对象里当一个普通字段。ColorMC 按名字查 `Groups[name]`，读这份文件会
-/// 看不到分组 —— 这是有意为之，换来的是"改名不改键、不会与内部块撞名"。
+/// **不再与 ColorMC 互通**：`Groups` 从「分组名 → SHA1 集合」改成「分组 uuid → [`GameModGroupObj`]」，
+/// 分组名挪进对象里当普通字段。ColorMC 按名字查 `Groups[name]` 会看不到分组，这是有意为之。
 ///
-/// 注意 `#[serde(default)]` 的语义：整个 `Mod` 字段缺失时用 [`Default`]，
-/// 而**单个**字段缺失时用该字段类型的默认值，`Vec::default()` 就是空表。
-/// 所以"已启用默认收起"不能只写在 [`Default`] 里 —— 老文件有 `Mod` 但没有
-/// `GroupCollapsed`，那个分支会给出空表。缺字段的兜底见 `windows/resource/groups/cmds.rs` 的读取处。
+/// 注意 `#[serde(default)]` 的语义：整个 `Mod` 字段缺失时用 [`Default`]，**单个**字段缺失时用该
+/// 字段类型的默认值，`Vec::default()` 就是空表，所以"已启用默认收起"不能只写在 [`Default`] 里；
+/// 缺字段的兜底见 `windows/resource/groups/cmds.rs` 的读取处。
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct GameModSettingObj {
     /// 模组自定义分组：**分组 uuid → 分组**，分组含名字与模组 SHA1 列表
     ///
-    /// 状态分组即已启用 / 已禁用 / 识别失败这三块，**不在这一列**：它们不是用户数据，
-    /// 由 `windows/resource/groups/state.rs` 用固定 uuid 现拼，见那里的 `STATE_GROUP_*`。
+    /// 已启用 / 已禁用 / 识别失败三块状态分组**不在这一列**：不是用户数据，
+    /// 由 `windows/resource/groups/state.rs` 用固定 uuid 现拼，见 `STATE_GROUP_*`。
     #[serde(rename = "Groups")]
     pub groups: HashMap<String, GameModGroupObj>,
     /// 备注：模组SHA1 → 用户写的说明
@@ -114,8 +102,8 @@ pub struct GameModSettingObj {
     pub mod_name: HashMap<String, Option<String>>,
     /// 手动指定的下载源：模组文件名（归一后的键，见 `mod_note_key`）→ curseforge / modrinth
     ///
-    /// 下载源平时按项目号 / 文件号的形态判定，但两边都有反例（Modrinth 的项目号也可能全是数字），
-    /// 所以留一个能手动盖住的地方：表里没有的按判定来。
+    /// 下载源平时按项目号 / 文件号的形态判定，两边都有反例（Modrinth 项目号也可能全是数字），
+    /// 这里留一个手动盖住的地方：表里没有的按判定来。
     #[serde(rename = "ModSource")]
     pub mod_source: HashMap<String, String>,
     /// 分组块的显示顺序，存**分组 uuid**，含三个状态分组的固定 uuid
@@ -127,9 +115,9 @@ pub struct GameModSettingObj {
     ///
     /// 存"收起的那些"而不是"展开的那些"：默认全展开，空数组即"全部展开"。
     ///
-    /// `Option` 是为了区分**两种情况**，两者行为不同，不能都用空表表示：
-    /// - `None`：这个字段从来没写过，老文件 / 新实例都走这里 → 用"已启用默认收起"的初值；
-    /// - `Some(vec![])`：用户手动把「已启用」展开了 → 尊重用户，保持展开。
+    /// `Option` 区分两种情况，行为不同：
+    /// - `None`：字段从来没写过，老文件 / 新实例都走这里 → 用"已启用默认收起"的初值；
+    /// - `Some(vec![])`：用户手动把「已启用」展开了 → 保持展开。
     #[serde(rename = "GroupCollapsed")]
     pub group_collapsed: Option<Vec<String>>,
 }
@@ -137,19 +125,16 @@ pub struct GameModSettingObj {
 /// 实例的**界面视图**设置，跟着实例走的那部分
 ///
 /// 只放"换实例就该换一套"的东西：资源窗口的左侧分类顺序 / 上次打开的类别 / 模组展示方式。
-/// 全局性的界面设置如主题、颜色、字体、语言、窗口模式**不在这里** ——
-/// 它们与实例无关，放在 `gui_config.json`，也就是跨窗口那份"界面状态"里。
+/// 主题、颜色、字体、语言、窗口模式与实例无关，在跨窗口的 `gui_config.json` 里。
 ///
-/// 这是本启动器自己的扩展字段，ColorMC 的结构里没有，存在 `Gui` 之下 ——
-/// 文件名与对方不同，见文件头，所以这份数据只在 M²L 这边有意义。
+/// 这是本启动器自己的扩展字段，ColorMC 的结构里没有，存在 `Gui` 之下，只在 M²L 这边有意义。
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]
 #[serde(default)]
 pub struct GameViewSettingObj {
     /// 资源窗口：左侧分类的显示顺序，由用户拖出来
     ///
-    /// 存分类 id 字符串，如 saves / mods。**没存过就是空数组** ——
-    /// 排序口径由前端 `useResourceView` 负责，新增分类补末尾、未知分类丢弃，
-    /// 后端只当它是"一串字符串"保管，不认识具体分类。
+    /// 存分类 id 字符串，如 saves / mods；**没存过就是空数组**。
+    /// 排序口径在前端 `useResourceView`：新增分类补末尾、未知分类丢弃，后端只保管字符串。
     #[serde(rename = "ResourceOrder")]
     pub resource_order: Vec<String>,
     /// 资源窗口：上次打开的类别；空串表示没记过，前端用默认值
@@ -164,8 +149,8 @@ pub struct GameViewSettingObj {
     pub resource_mod_search_field: String,
     /// 资源窗口：**表格视图的列宽**，键是列 key，值是像素宽
     ///
-    /// 与 `resource_order` 同理：后端只当它是"一串键值对"保管，不认识有哪几列，
-    /// 也不做范围校验，那是前端 `MOD_COLS` / `normalizeColWidths` 的事，新增列只改前端。
+    /// 与 `resource_order` 同理：后端只保管键值对，不做范围校验；
+    /// 列定义与归一化在前端 `MOD_COLS` / `normalizeColWidths`。
     #[serde(rename = "ResourceModColWidths")]
     pub resource_mod_col_widths: HashMap<String, u32>,
 }
@@ -225,9 +210,8 @@ pub struct GameCloudSettingObj {
 
 /// 读取某实例的 GUI 设置
 ///
-/// 文件不存在 / 解析失败时返回默认值而不是报错：GUI 设置是**可选**的附属数据，
-/// 老实例、手改坏的、别的启动器建的目录都可能没有这个文件，
-/// 不该因为它缺了就影响实例的使用。
+/// 文件不存在 / 解析失败时返回默认值而不是报错：GUI 设置是**可选**附属数据，
+/// 老实例、手改坏的、别的启动器建的目录都可能没有这个文件，缺了不该影响实例使用。
 ///
 /// - `instance`: 实例配置，用它的目录定位文件
 ///
@@ -260,7 +244,7 @@ pub fn save(instance: &InstanceSettingObj, obj: &GameGuiSettingObj) {
 /// 读-改-写：把方块 ID 设为 `block` 并落盘
 ///
 /// 图标与方块 ID 二选一，这里只写 `Block`；`InstanceSettingObj.icon` 由调用方清空，
-/// 见 `windows::block::icon::block_set_icon`。两步必须一起做，只写一个会让图标读取走错分支。
+/// 见 `windows::block::icon::block_set_icon`。两步必须一起做，只写一个会让读取走错分支。
 ///
 /// - `instance`: 实例配置，用它定位文件
 /// - `block`: 方块 ID

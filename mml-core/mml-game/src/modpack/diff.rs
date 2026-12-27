@@ -137,7 +137,6 @@ pub fn diff_curseforge_online(
                     remove.push(existing_mod.clone());
                 }
             }
-            // 新清单里没有 → 删除
             None => remove.push(existing_mod.clone()),
         }
     }
@@ -234,13 +233,11 @@ pub fn diff_modrinth_online(
             }
             break;
         }
-        // 新整合包里没有 → 删除
         if !matched {
             remove.push(item.clone());
         }
     }
 
-    // 新整合包中有、当前未安装 → 新增
     for item in temp2.iter().flatten() {
         add.push(item.clone());
     }

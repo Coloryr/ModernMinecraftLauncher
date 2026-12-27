@@ -1,11 +1,7 @@
 
-// 服务器实例生成窗口：左侧分页 + 右侧内容
-//
-// 分页：总体设定 / 模组 / 资源包 / 配置文件 / 开始生成。
-// 配置文件不是文件树，而是"添加要同步的目录"，每个目录各自选同步方式：
-// 压缩包同步是整目录打一个 zip，逐文件下载是目录里的文件一条一条列进清单。
-//
-// 目标实例按优先级取：openWindow 带入的参数 → server-instance-focus 事件 → 标题栏下拉。
+// 服务器实例生成窗口：左侧分页 + 右侧内容，分页为总体设定 / 模组 / 资源包 / 配置文件 / 开始生成。
+// 配置文件是"要同步的目录"而不是文件树，每个目录各选同步方式：整目录打 zip，或逐文件列进清单。
+// 目标实例按 openWindow 参数 → server-instance-focus 事件 → 标题栏下拉的优先级取。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { api, onServerInstanceFocus, onServerInstanceProgress } from "../../lib/api";
@@ -131,35 +127,13 @@ const GUIDE_URL =
   "https://github.com/Coloryr/ModernMinecraftLauncher/blob/master/docs/server-instance.md";
 
 
-/**
- * 服务器实例生成窗口的数据与状态
+/** 服务器实例生成窗口的数据与状态
  *
  * 管理总体设定、基础文件、模组 / 资源包勾选、同步配置树、一次更新与生成进度；
  * 目标实例按窗口参数 → server-instance-focus 事件 → 标题栏下拉的优先级确定。
  *
- * # 返回值
- *
- * - `instances` / `currentUuid` / `current` / `section` / `sections` / `busy` / `loading` / `ready`: 实例列表、当前目标、左侧分页、忙态 / 加载态与必填项是否齐全
- * - `name` / `version` / `text` / `url` / `folder` / `pickFolder`: 总体设定字段与目录选择
- * - `sources` / `mirrors` / `chunkOn` / `chunkThreshold` / `chunkSize` / `updateOnce`: 发布与同步字段、一次更新条目
- * - `pickOnceFile` / `pickOnceLocalFile` / `addOnceEntry` / `removeOnceEntry`: 从实例游戏目录或本机选一次更新文件、增删条目
- * - `baseEntries` / `pickedBase` / `baseArchive` / `baseArchiveType` / `baseMode` / `pickAllBase` / `toggleBase` / `refreshBase`: 基础文件列表、勾选与网络压缩包方式
- * - `mods` / `modsShown` / `modQuery` / `modView` / `modGroups` / `pickedMods` / `pickAllMods` / `toggled` / `refreshMods`: 模组列表、搜索 / 分组视图、勾选切换与重拉；`baseName` 取路径里的文件名
- * - `modPidOf` / `modFidOf` / `setModId` / `modIdTypeOf` / `isCustomType` / `setModIdType` / `urlOf` / `setModUrl` / `modTextOf` / `setModText`: 模组编号、类型、下载地址与说明
- * - `optionalMods` / `optionalOf` / `toggleModOptional`: 模组的可选标记
- * - `optionalPacks` / `optionalPackOf` / `togglePackOptional`: 资源包的可选标记
- * - `lockedProjectIds` / `changedPaths`: 生成后锁定的项目编号路径、相对上次生成有变化的路径
- * - `packs` / `packsShown` / `packQuery` / `packView` / `packGroups` / `pickedPacks` / `pickAllPacks` / `refreshPacks`: 资源包列表、搜索 / 分组视图、勾选与重拉
- * - `packPidOf` / `packFidOf` / `packUrlOf` / `setPackId` / `setPackUrl` / `packIdTypeOf` / `isPackCustomType` / `setPackIdType`: 资源包编号、类型与下载地址
- * - `configDirs` / `configModes` / `configRows` / `configCount` / `configModeOf` / `configAncestorLock`: 可同步目录、同步方式与配置树可见行
- * - `configDiff` / `configView` / `configQuery` / `configRowChange` / `configSearchRows` / `configGroups`: 配置变化、搜索与分组视图
- * - `configDeleteLocked` / `configFileState` / `setConfigFile` / `setConfigFileAction` / `toggleConfigFile`: 文件处理方式与锁定
- * - `configDirOn` / `configDirEditable` / `setConfigDir` / `configDeleteOldOf` / `setConfigDeleteOld` / `configArchiveOwner` / `configRowDeleteOld` / `configUnderRecursive` / `configModeSelect` / `setAllConfigs` / `setConfigMode`: 目录勾选、删旧口径与同步方式选择
- * - `toggleConfigExpand` / `isConfigOpen` / `isConfigLoading` / `refreshConfigs`: 配置目录展开、加载态与重拉
- * - `pickInstance` / `openGuide`: 切换目标实例与打开操作指导
- * - `pickedCount` / `generate` / `exportPack` / `packing` / `percent` / `progress` / `result`: 已选条目数、生成 / 导出操作与打包 / 进度 / 结果
- * - `modChanges` / `addedMods` / `removedMods` / `modifiedMods`: 模组相对上次生成的新增 / 删除 / 修改
- * - `packChanges` / `addedPacks` / `removedPacks` / `modifiedPacks`: 资源包相对上次生成的新增 / 删除 / 修改
+ * # 返回值 按左侧分页分组的状态与操作，字段见返回类型：列表 / 分页 / 忙态、发布字段、基础文件、
+ * 模组与资源包的勾选和编号、同步配置树、一次更新条目、生成与导出进度。
  */
 export function useServerInstance() {
 const instances = ref<InstanceInfoDto[]>([]);
@@ -405,15 +379,12 @@ const configDirChanges = computed(() => {
   return map;
 });
 
-/**
- * 一个树行的变化状态
+/** 一个树行的变化状态
  *
  * - `path`: 相对游戏目录的路径
  * - `dir`: 这一行是不是目录
  *
- * # 返回值
- *
- * `add` / `mod` / `del`；没有变化时是空串，目录取子树汇总
+ * # 返回值 `add` / `mod` / `del`；没有变化时是空串，目录取子树汇总
  */
 function configRowChange(path: string, dir: boolean): "add" | "mod" | "del" | "" {
   return configChanges.value.get(path) ?? (dir ? (configDirChanges.value.get(path) ?? "") : "");
@@ -595,8 +566,7 @@ function isCustomType(path: string, fallbackCustom: boolean): boolean {
   return modIdTypeOf(path, fallbackCustom) === "custom";
 }
 
-/**
- * 改模组的编号类型
+/** 改模组的编号类型
  *
  * - `path`: 模组路径
  * - `input`: 表格下拉的 change 事件，或弹窗直接给的新值
@@ -609,8 +579,7 @@ function setModIdType(path: string, input: Event | IdType) {
   modIdTypeEdits.value = new Set([...modIdTypeEdits.value, path]);
 }
 
-/**
- * 改某一行的下载地址
+/** 改某一行的下载地址
  *
  * - `path`: 模组路径
  * - `input`: 输入框事件，或弹窗直接给的新值
@@ -658,8 +627,7 @@ function setModText(path: string, event: Event) {
   modTexts.value = next;
 }
 
-/**
- * 改模组的项目编号 / 文件编号；记下改过，生成时优先用这份值
+/** 改模组的项目编号 / 文件编号；记下改过，生成时优先用这份值
  *
  * - `path`: 模组路径
  * - `field`: pid 项目编号或 fid 文件编号
@@ -700,8 +668,7 @@ function isPackCustomType(path: string, fallbackCustom: boolean): boolean {
   return packIdTypeOf(path, fallbackCustom) === "custom";
 }
 
-/**
- * 改资源包的编号类型
+/** 改资源包的编号类型
  *
  * - `path`: 资源包路径
  * - `input`: 表格下拉的 change 事件，或弹窗直接给的新值
@@ -714,8 +681,7 @@ function setPackIdType(path: string, input: Event | IdType) {
   packIdTypeEdits.value = new Set([...packIdTypeEdits.value, path]);
 }
 
-/**
- * 改资源包的下载地址
+/** 改资源包的下载地址
  *
  * - `path`: 资源包路径
  * - `input`: 输入框事件，或弹窗直接给的新值
@@ -727,8 +693,7 @@ function setPackUrl(path: string, input: Event | string) {
   packUrls.value = next;
 }
 
-/**
- * 改资源包的编号；生成时优先用这份值
+/** 改资源包的编号；生成时优先用这份值
  *
  * - `path`: 资源包路径
  * - `field`: pid 项目编号或 fid 文件编号
@@ -814,17 +779,13 @@ function configModeOf(path: string): ConfigMode {
   return configModes.value.get(path) ?? (path.includes("/") ? "none" : defaultConfigMode(path));
 }
 
-/**
- * 一个目录实际生效的同步方式
+/** 一个目录实际生效的同步方式
  *
- * 自己没配、上级又是整包 / 整目录时，它跟着上级走；上级不覆盖时才按"子目录默认不同步"。
- * 少了这一步，第二层往后没单独配过的目录会被当成"不同步"，界面上就显示成不同步而不是跟随上级。
+ * 自己没配、上级是整包 / 整目录时跟随上级，否则按"子目录默认不同步"。
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 实际生效的方式
+ * # 返回值 实际生效的方式
  */
 function configEffectiveMode(path: string): ConfigMode {
   const own = configModes.value.get(path);
@@ -835,17 +796,14 @@ function configEffectiveMode(path: string): ConfigMode {
   return parent === "archiveAll" || parent === "filesAll" ? parent : "none";
 }
 
-/**
- * 上级目录对当前行的锁定类型
+/** 上级目录对当前行的锁定类型
  *
  * - `none`：上级选了不同步，内容不再跟着同步，只允许把这一层改成「删除目录」；
  * - `recursive`：上级选了整目录逐文件，方式跟着上级走；
  * - `delete`：上级要删目录，子树不能展开也不能选；
  * - `null`：没有上级锁定，按自己的方式同步。
  *
- * 整包同步不锁子目录：子目录可以取消勾选，从父包的压缩包里排出去。
- * 从最近的上级往上找，整包 / 本目录这类不锁的方式继续往上，别让近处的整包
- * 盖掉更外层的「不同步」。
+ * 整包同步不锁子目录（可取消勾选、从父包排除）；从最近的上级往上找，别让近处的整包盖掉外层的「不同步」。
  */
 function configAncestorLock(path: string): "none" | "recursive" | "delete" | null {
   const parts = path.split("/");
@@ -858,16 +816,13 @@ function configAncestorLock(path: string): "none" | "recursive" | "delete" | nul
   return null;
 }
 
-/**
- * 上级里有没有整包 / 整目录的目录
+/** 上级里有没有整包 / 整目录的目录
  *
- * 有的话"跟随上级"是一个可选项：不给自己配方式，就跟着上级的包一起下发。
+ * 有的话"跟随上级"是可选项：不给自己配方式，跟着上级的包一起下发。
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 有整包 / 整目录的上级时为 true
+ * # 返回值 有整包 / 整目录的上级时为 true
  */
 function configUnderRecursive(path: string): boolean {
   const parts = path.split("/");
@@ -883,18 +838,14 @@ function configCovered(path: string): boolean {
   return configAncestorLock(path) !== null;
 }
 
-/**
- * 这个目录自己的设置会不会跟着选项下发
+/** 这个目录自己的设置会不会跟着选项下发
  *
- * 被上级覆盖的子目录不单独下发，交给上级那一条；只有「上级不同步、自己删目录」是例外，
- * 那正是不同步之后还要清掉客户端旧内容的情况。
+ * 被上级覆盖的子目录不单独下发，交给上级那一条；只有「上级不同步、自己删目录」例外。
  *
  * - `path`: 目录路径
  * - `mode`: 这个目录自己配的同步方式
  *
- * # 返回值
- *
- * 要写进生成选项时为 true
+ * # 返回值 要写进生成选项时为 true
  */
 function configEmits(path: string, mode: ConfigMode): boolean {
   if (!configCovered(path)) return true;
@@ -911,11 +862,9 @@ function configDeleteLocked(path: string): boolean {
   return false;
 }
 
-/**
- * 文件归属的同步条目；没有任何目录覆盖时返回 null
+/** 文件归属的同步条目；没有任何目录覆盖时返回 null
  *
- * 从最近的上级往上找第一个定过方式的目录：近的说了算，否则外层整包会把里层的
- * 「不同步」盖掉，表现为子目录已经灰了、里面的文件却还能勾。
+ * 从最近的上级往上找第一个定过方式的目录，免得外层整包把里层的「不同步」盖掉。
  */
 function configFileOwner(path: string): { dir: string; mode: ConfigMode } | null {
   const parts = path.split("/");
@@ -939,14 +888,11 @@ function modeDeletesOld(mode: ConfigMode): boolean {
   return mode === "archiveAll" || mode === "delete";
 }
 
-/**
- * 这个目录的压缩包解压前删不删旧目录
+/** 这个目录的压缩包解压前删不删旧目录
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 单独改过就用改过的值，否则按当前同步方式的默认值
+ * # 返回值 单独改过就用改过的值，否则按当前同步方式的默认值
  */
 function configDeleteOldOf(path: string): boolean {
   const own = configDeleteOld.value.get(path);
@@ -954,17 +900,14 @@ function configDeleteOldOf(path: string): boolean {
   return modeDeletesOld(configModeOf(path));
 }
 
-/**
- * 这一行由哪个压缩包带走
+/** 这一行由哪个压缩包带走
  *
- * 自己有压缩包方式就是它自己；否则看最近一层有配置的上级——整包会把它一起带走，
- * 逐文件 / 本目录 / 不同步都不算。都没配过时按顶层默认方式算。
+ * 自己有压缩包方式就是它自己；否则看最近一层有配置的上级，整包会把它一起带走，
+ * 逐文件 / 本目录 / 不同步都不算；都没配过按顶层默认方式。
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 负责它的目录路径；不在任何压缩包里时为 null
+ * # 返回值 负责它的目录路径；不在任何压缩包里时为 null
  */
 function configArchiveOwner(path: string): string | null {
   const own = configModes.value.get(path);
@@ -982,24 +925,20 @@ function configArchiveOwner(path: string): string | null {
   return defaultConfigMode(top) === "archiveAll" ? top : null;
 }
 
-/**
- * 这一行实际生效的"解压前删旧目录"
+/** 这一行实际生效的"解压前删旧目录"
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 跟着带它的那个压缩包走；不在压缩包里时为 false
+ * # 返回值 跟着带它的那个压缩包走；不在压缩包里时为 false
  */
 function configRowDeleteOld(path: string): boolean {
   const owner = configArchiveOwner(path);
   return owner ? configDeleteOldOf(owner) : false;
 }
 
-/**
- * 改一个目录的"解压前删旧目录"
+/** 改一个目录的"解压前删旧目录"
  *
- * 删除目录恒为真（delete 条目就是用来删目录的），这里直接挡掉。
+ * 删除目录恒为真，这里直接挡掉。
  *
  * - `path`: 目录路径
  * - `on`: 是否先删旧目录
@@ -1011,16 +950,13 @@ function setConfigDeleteOld(path: string, on: boolean) {
   configDeleteOld.value = next;
 }
 
-/**
- * 目录的勾选状态：这个目录参不参与同步
+/** 目录的勾选状态：这个目录参不参与同步
  *
- * 与右侧「同步方式」是同一个开关的两种说法：勾上按默认方式同步，取消就是不同步。
+ * 与右侧「同步方式」是同一个开关：勾上按默认方式同步，取消就是不同步。
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 参与同步时为 true
+ * # 返回值 参与同步时为 true
  */
 function configDirOn(path: string): boolean {
   const own = configModes.value.get(path);
@@ -1031,26 +967,22 @@ function configDirOn(path: string): boolean {
   return configUnderRecursive(path);
 }
 
-/**
- * 目录的勾选框能不能点
+/** 目录的勾选框能不能点
  *
  * 上级已经决定（整棵子树不同步、整目录逐文件）或目录要删除时，自己的设置不生效。
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 可以自由切换时为 true
+ * # 返回值 可以自由切换时为 true
  */
 function configDirEditable(path: string): boolean {
   return configAncestorLock(path) === null && !configDeleteLocked(path);
 }
 
-/**
- * 勾选 / 取消一个目录
+/** 勾选 / 取消一个目录
  *
  * - 取消：显式记成不同步，父目录整包时会把这块排出去；
- * - 勾上：已经有自己的方式就保持，否则在整包 / 整目录的上级底下收回条目，回到"跟着上级"。
+ * - 勾上：已有自己的方式就保持，否则在整包 / 整目录的上级底下收回条目。
  */
 function setConfigDir(path: string, on: boolean) {
   if (!configDirEditable(path)) return;
@@ -1133,14 +1065,11 @@ function dropConfigMode(dir: string) {
   configModes.value = next;
 }
 
-/**
- * 同步方式下拉当前该显示什么
+/** 同步方式下拉当前该显示什么
  *
  * - `path`: 目录路径
  *
- * # 返回值
- *
- * 自己配过就用自己的方式；否则在整包 / 整目录底下显示"跟随上级"的占位值
+ * # 返回值 自己配过就用自己的方式；否则在整包 / 整目录底下显示"跟随上级"的占位值
  */
 function configModeSelect(path: string): string {
   const own = configModes.value.get(path);
@@ -1630,11 +1559,9 @@ async function refreshPacks() {
   }
 }
 
-/**
- * 重新扫描配置目录与改动对比
+/** 重新扫描配置目录与改动对比
  *
- * 目录被删掉时连它的同步方式一起清掉，免得生成时指向不存在的路径；文件改动对比也重新算一遍。
- * 生成过的实例里，新出现的顶层目录按不同步处理，与第一次打开时的口径一致。
+ * 目录被删掉时连同步方式一起清掉；新出现的顶层目录按不同步处理，与首次打开口径一致。
  */
 async function refreshConfigs() {
   const uuid = currentUuid.value;
@@ -1805,11 +1732,9 @@ async function pickFolder() {
   }
 }
 
-/**
- * 从本机任意位置挑一个文件，作为一次更新的添加来源
+/** 从本机任意位置挑一个文件，作为一次更新的添加来源
  *
- * 只记路径，生成时复制进输出文件夹；客户端上的目标路径用上面那行填，
- * 没填时默认用文件名放到游戏目录根下。
+ * 只记路径，生成时复制进输出文件夹；客户端目标路径没填时用文件名放到游戏目录根下。
  *
  * - `index`: 一次更新条目的下标
  */
@@ -1832,10 +1757,9 @@ async function pickOnceLocalFile(index: number) {
   }
 }
 
-/**
- * 从实例的游戏目录里挑一个一次更新文件
+/** 从实例的游戏目录里挑一个一次更新文件
  *
- * 选完把绝对路径转成相对游戏目录的写法；选在目录外的文件不认。
+ * 选完把绝对路径转成相对游戏目录的写法；目录外的文件不认。
  *
  * - `index`: 一次更新条目的下标
  */
@@ -1934,12 +1858,9 @@ function hasDuplicateProjectId(): boolean {
   return false;
 }
 
-/**
- * 按当前填表与勾选拼出生成选项，生成与导出服务器包共用
+/** 按当前填表与勾选拼出生成选项，生成与导出服务器包共用
  *
- * # 返回值
- *
- * 生成选项，见 `ServerInstanceOptionsDto`
+ * # 返回值 生成选项，见 `ServerInstanceOptionsDto`
  */
 function buildOptions(): ServerInstanceOptionsDto {
   return {
@@ -2057,10 +1978,9 @@ async function generate() {
   }
 }
 
-/**
- * 把当前实例导出成服务器包 zip
+/** 把当前实例导出成服务器包 zip
  *
- * 导出前要先生成过一次：包里会附带生成出来的 `server.json`，没有时后端直接报错。
+ * 导出前要先生成过一次：包里附带生成的 `server.json`，没有时后端报错。
  *
  * - `complete`: 为 true 时导出完整服务器包，否则只带基础文件
  */

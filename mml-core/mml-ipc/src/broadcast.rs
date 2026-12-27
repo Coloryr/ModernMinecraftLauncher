@@ -26,7 +26,6 @@ pub(crate) async fn broadcast_servers() {
 }
 
 /// 把通过验证的连接加入广播列表
-///
 /// - `tx`: 该连接的出站通道
 pub(crate) fn add_client(tx: &TcpChannel) {
     cleanup();
@@ -47,7 +46,6 @@ pub(crate) fn cleanup() {
 }
 
 /// 广播消息给所有客户端
-///
 /// - `msg`: 完整消息，含类型头与消息体
 pub(crate) fn broadcast(msg: BytesMut) {
     cleanup();
@@ -57,12 +55,9 @@ pub(crate) fn broadcast(msg: BytesMut) {
 }
 
 /// 发送消息给指定游戏实例
-///
 /// - `uuid`: 游戏实例 ID
 /// - `msg`: 完整消息，含类型头与消息体
-///
 /// # 返回值
-///
 /// 发送成功返回 `true`，实例未注册通道或通道已关闭时返回 `false`
 pub(crate) fn send_to_game(uuid: Uuid, msg: BytesMut) -> bool {
     cleanup();

@@ -59,7 +59,6 @@ pub struct ChunkData {
 }
 
 /// 读取文件头的 1024 项位置表，把扇区偏移换算成字节偏移
-///
 /// - `stream`: 区域文件流，从当前位置起必须能读出 8192 字节文件头
 fn read_chunk_head<R: Read>(stream: &mut R) -> CoreResult<Vec<ChunkInfo>> {
     let mut temp = vec![0u8; 8192];
@@ -91,22 +90,16 @@ impl ChunkData {
     ///
     /// 给"先看一眼这个区域文件里有什么"的用：`read_chunk` 会把 1024 个区块全解析一遍，
     /// 只为列个表不值当。
-    ///
     /// - `stream`: 区域文件流，从当前位置起必须能读出 8192 字节文件头
-    ///
     /// # 返回值
-    ///
     /// 1024 项位置表，下标即表项序号；文件头读不满时返回对应错误
     pub fn read_head<R: Read>(stream: &mut R) -> CoreResult<Vec<ChunkInfo>> {
         read_chunk_head(stream)
     }
 
     /// 读取整个区域文件，逐个解析有数据的区块
-    ///
     /// - `stream`: 区域文件流，会跨线程共享，内部加锁串行 seek
-    ///
     /// # 返回值
-    ///
     /// `nbt` 与 `pos` 都是 1024 项，下标与文件头表项一致；`count` 为 0 的表项填 `None`
     pub fn read_chunk<R: Read + Seek + Send + Sync>(stream: &mut R) -> CoreResult<ChunkData> {
         let head = read_chunk_head(stream)?;
@@ -185,7 +178,6 @@ impl ChunkData {
     }
 
     /// 写出数据区，并把每个区块的偏移与扇区数回填到位置表
-    ///
     /// - `stream`: 目标区域文件流，从当前位置起写 8192 字节文件头占位与数据区
     fn write_chunk_data<W: Write + Seek>(&mut self, stream: &mut W) -> CoreResult<()> {
         if self.nbt.len() == 0 {
@@ -236,7 +228,6 @@ impl ChunkData {
     }
 
     /// 把位置表与时间戳表写回文件开头
-    ///
     /// - `stream`: 目标区域文件流，会先 seek 回起点
     fn write_head<W: Write + Seek>(&mut self, stream: &mut W) -> CoreResult<()> {
         stream
@@ -271,11 +262,8 @@ impl ChunkData {
     }
 
     /// 先写数据区再回填文件头，写出的区域文件可被 `read_chunk` 读回
-    ///
     /// - `stream`: 目标区域文件流，起始位置必须是文件开头
-    ///
     /// # 返回值
-    ///
     /// 写成功返回 `Ok(())`，否则返回相应错误
     pub fn write_chunk<W: Write + Seek>(&mut self, stream: &mut W) -> CoreResult<()> {
         self.write_chunk_data(stream)?;
@@ -286,11 +274,8 @@ impl ChunkData {
 }
 
 /// 世界坐标转区块坐标，按 16 取整
-///
 /// - `pos`: 世界坐标
-///
 /// # 返回值
-///
 /// 区块坐标；负坐标用算术右移，向负无穷取整
 pub fn pos_to_chunk(pos: &PointI32) -> PointI32 {
     PointI32 {
@@ -300,11 +285,8 @@ pub fn pos_to_chunk(pos: &PointI32) -> PointI32 {
 }
 
 /// 区块坐标转 MCA 区域坐标，按 32 取整
-///
 /// - `pos`: 区块坐标
-///
 /// # 返回值
-///
 /// 区域坐标，即 `.mca` 文件名里的那一对数字
 pub fn chunk_to_region(pos: &PointI32) -> PointI32 {
     PointI32 {
@@ -314,18 +296,14 @@ pub fn chunk_to_region(pos: &PointI32) -> PointI32 {
 }
 
 /// 区块坐标转文件头表项下标
-///
 /// - `pos`: 区域内的区块坐标
-///
 /// # 返回值
-///
 /// 位置表下标，取值 0–1023；坐标超出区域时按低 5 位折回
 pub fn chunk_to_head_pos(pos: &PointI32) -> i32 {
     (pos.x & 31) + (pos.y & 31) * 32
 }
 
 /// 把压缩类型映射成 MCA 区块头里的压缩代号
-///
 /// - `compress`: 压缩类型
 fn get_chunk_compress_type(compress: &CompressType) -> u8 {
     match compress {

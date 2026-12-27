@@ -1,18 +1,7 @@
 //! Modrinth API
 //!
-//! 提供从 Modrinth 搜索与获取内容的功能：整合包 / 模组 / 资源包 / 光影包 /
-//! 数据包的项目列表、项目详情、版本与文件、团队成员、分类标签，
-//! 以及按文件哈希反查项目版本。
-//!
-//! # 子模块
-//!
-//! | 模块 | 用途 |
-//! |------|------|
-//! | [`project_obj`] | 项目详情 DTO |
-//! | [`search_obj`] | 搜索结果 DTO |
-//! | [`team_obj`] | 团队成员 DTO |
-//! | [`user_obj`] | 用户 DTO，按作者 ID 批量查头像用 |
-//! | [`version_obj`] | 版本与文件 DTO |
+//! 整合包 / 模组 / 资源包 / 光影包 / 数据包的项目与版本检索：列表、详情、版本与文件、
+//! 团队成员、分类标签，以及按文件哈希反查项目版本；DTO 在 `*_obj` 子模块。
 
 use std::collections::HashMap;
 
@@ -79,9 +68,7 @@ impl Default for ModrinthSortType {
 
 impl ModrinthSortType {
     /// 获取排序方式名称
-    ///
     /// # 返回值
-    ///
     /// 返回 API 的 `index` 参数取值
     pub fn to_string(&self) -> String {
         String::from(match self {
@@ -94,11 +81,8 @@ impl ModrinthSortType {
     }
 
     /// 按名称解析排序方式
-    ///
     /// - `id`: 排序方式名称
-    ///
     /// # 返回值
-    ///
     /// 返回对应的排序方式；未知名称返回 `None`
     pub fn from_string(id: &str) -> Option<ModrinthSortType> {
         match id {
@@ -132,11 +116,8 @@ pub struct ModrinthSearchArg {
 }
 
 /// 构建 facets 查询参数 JSON
-///
 /// - `list`: 过滤条件列表
-///
 /// # 返回值
-///
 /// 返回形如 `[["versions:1.20.4"],["categories:forge"]]` 的 JSON 字符串
 fn build_facets(list: Vec<FacetsObj>) -> String {
     let mut str = String::new();
@@ -160,11 +141,8 @@ fn build_facets(list: Vec<FacetsObj>) -> String {
 }
 
 /// 构建分类过滤条件
-///
 /// - `values`: 分类名列表
-///
 /// # 返回值
-///
 /// 返回 categories 过滤条件
 fn build_categories(values: Vec<String>) -> FacetsObj {
     FacetsObj {
@@ -174,11 +152,8 @@ fn build_categories(values: Vec<String>) -> FacetsObj {
 }
 
 /// 构建游戏版本过滤条件
-///
 /// - `values`: 游戏版本号列表
-///
 /// # 返回值
-///
 /// 返回 versions 过滤条件
 fn build_versions(values: Vec<String>) -> FacetsObj {
     FacetsObj {
@@ -188,11 +163,8 @@ fn build_versions(values: Vec<String>) -> FacetsObj {
 }
 
 /// 构建项目类型过滤条件
-///
 /// - `values`: 项目类型列表
-///
 /// # 返回值
-///
 /// 返回 project_type 过滤条件
 fn build_project_type(values: Vec<String>) -> FacetsObj {
     FacetsObj {
@@ -202,15 +174,12 @@ fn build_project_type(values: Vec<String>) -> FacetsObj {
 }
 
 /// 搜索内容
-///
 /// - `query`: 搜索词
 /// - `index`: 排序方式
 /// - `offset`: 结果偏移量
 /// - `limit`: 单页数量
 /// - `facets`: 过滤条件列表
-///
 /// # 返回值
-///
 /// 返回搜索结果，请求走速率限制
 async fn search(
     query: &str,
@@ -235,11 +204,8 @@ async fn search(
 }
 
 /// 获取整合包列表
-///
 /// - `arg`: 搜索参数，`loader` 字段在这里不生效
-///
 /// # 返回值
-///
 /// 返回整合包搜索结果
 pub async fn get_modpack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchObj> {
     let page_size = arg.page_size.unwrap_or(20);
@@ -266,11 +232,8 @@ pub async fn get_modpack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSear
 }
 
 /// 获取模组列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回模组搜索结果
 pub async fn get_mod_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchObj> {
     let page_size = arg.page_size.unwrap_or(20);
@@ -305,11 +268,8 @@ pub async fn get_mod_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchOb
 }
 
 /// 获取资源包列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回资源包搜索结果
 pub async fn get_resourcepack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchObj> {
     let page_size = arg.page_size.unwrap_or(20);
@@ -336,11 +296,8 @@ pub async fn get_resourcepack_list(arg: ModrinthSearchArg) -> CoreResult<Modrint
 }
 
 /// 获取光影包列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回光影包搜索结果
 pub async fn get_shaderpack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchObj> {
     let page_size = arg.page_size.unwrap_or(20);
@@ -367,11 +324,8 @@ pub async fn get_shaderpack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthS
 }
 
 /// 获取数据包列表
-///
 /// - `arg`: 搜索参数
-///
 /// # 返回值
-///
 /// 返回数据包搜索结果
 pub async fn get_datapack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSearchObj> {
     let page_size = arg.page_size.unwrap_or(20);
@@ -402,12 +356,9 @@ pub async fn get_datapack_list(arg: ModrinthSearchArg) -> CoreResult<ModrinthSea
 }
 
 /// 获取指定版本号的内容
-///
 /// - `id`: 项目编号
 /// - `version`: 版本号
-///
 /// # 返回值
-///
 /// 返回该版本的信息，含文件列表
 pub async fn get_version(id: &str, version: &str) -> CoreResult<ModrinthVersionObj> {
     let url = format!("{}project/{id}/version/{version}", urls::MODRINTH_API);
@@ -418,11 +369,8 @@ pub async fn get_version(id: &str, version: &str) -> CoreResult<ModrinthVersionO
 }
 
 /// 根据版本号获取项目信息
-///
 /// - `ids`: 版本号
-///
 /// # 返回值
-///
 /// 返回各版本的信息列表
 pub async fn get_versions(ids: Vec<String>) -> CoreResult<Vec<ModrinthVersionObj>> {
     // 用紧凑 JSON + URL 编码：`json_to_string` 输出 pretty 多行格式，
@@ -438,11 +386,8 @@ pub async fn get_versions(ids: Vec<String>) -> CoreResult<Vec<ModrinthVersionObj
 }
 
 /// 获取团队列表
-///
 /// - `id`: 项目编号
-///
 /// # 返回值
-///
 /// 返回项目团队成员列表
 pub async fn get_team(id: &str) -> CoreResult<Vec<ModrinthTeamObj>> {
     let url = format!("{}project/{id}/members", urls::MODRINTH_API);
@@ -456,11 +401,8 @@ pub async fn get_team(id: &str) -> CoreResult<Vec<ModrinthTeamObj>> {
 ///
 /// 搜索结果只给作者名与作者 ID，没有头像；列表要显示作者头像就得按 ID 再查一次。
 /// 一批 ID 走一次请求（服务端上限 100 个），比逐个查省得多。
-///
 /// - `ids`: 用户 ID 列表；空列表不发请求
-///
 /// # 返回值
-///
 /// 查到的用户；请求失败返回对应错误
 pub async fn get_users(ids: &[String]) -> CoreResult<Vec<ModrinthUserObj>> {
     if ids.is_empty() {
@@ -478,11 +420,8 @@ pub async fn get_users(ids: &[String]) -> CoreResult<Vec<ModrinthUserObj>> {
 }
 
 /// 获取指定项目的内容
-///
 /// - `id`: 项目编号
-///
 /// # 返回值
-///
 /// 返回项目详情
 pub async fn get_project(id: &str) -> CoreResult<ModrinthProjectObj> {
     let url = format!("{}project/{id}", urls::MODRINTH_API);
@@ -493,13 +432,10 @@ pub async fn get_project(id: &str) -> CoreResult<ModrinthProjectObj> {
 }
 
 /// 获取文件列表
-///
 /// - `id`: 项目编号
 /// - `version`: 游戏版本
 /// - `loader`: 加载器版本
-///
 /// # 返回值
-///
 /// 返回符合条件的版本文件列表
 pub async fn get_file_versions(
     id: &str,
@@ -544,9 +480,7 @@ pub struct ModrinthGameVersionObj {
 }
 
 /// 获取所有游戏版本
-///
 /// # 返回值
-///
 /// 返回 Modrinth 支持的所有游戏版本
 pub async fn get_game_versions() -> CoreResult<Vec<ModrinthGameVersionObj>> {
     let url = format!("{}tag/game_version", urls::MODRINTH_API);
@@ -571,9 +505,7 @@ pub struct ModrinthCategoriesObj {
 }
 
 /// 获取所有类型
-///
 /// # 返回值
-///
 /// 返回 Modrinth 的所有分类标签
 pub async fn get_categories() -> CoreResult<Vec<ModrinthCategoriesObj>> {
     let url = format!("{}tag/category", urls::MODRINTH_API);
@@ -594,9 +526,7 @@ pub struct ModrinthLoaderObj {
 /// 获取所有加载器名
 ///
 /// 与分类表互不重叠：搜索结果把加载器混在 `categories` 里返回，只能拿这张表认出来。
-///
 /// # 返回值
-///
 /// 返回 Modrinth 的加载器标签表
 pub async fn get_loaders() -> CoreResult<Vec<ModrinthLoaderObj>> {
     let url = format!("{}tag/loader", urls::MODRINTH_API);
@@ -617,11 +547,8 @@ struct VersionHashObj {
 }
 
 /// 从文件 SHA1 获取项目
-///
 /// - `sha1`: 文件 SHA1 列表，一次可查多个
-///
 /// # 返回值
-///
 /// 返回哈希到版本信息的映射，查不到的哈希不会出现在结果里
 pub async fn get_version_from_sha1(
     sha1: Vec<String>,
@@ -641,11 +568,8 @@ pub async fn get_version_from_sha1(
 }
 
 /// 从文件 SHA512 获取项目
-///
 /// - `sha512`: 文件 SHA512 列表，一次可查多个
-///
 /// # 返回值
-///
 /// 返回哈希到版本信息的映射，查不到的哈希不会出现在结果里
 pub async fn get_version_from_sha512(
     sha512: Vec<String>,

@@ -17,8 +17,7 @@ use uuid::Uuid;
 ///
 /// # 返回值
 ///
-/// 前端启动参数 DTO。核心侧没设的内存 / 窗口填的是**全局生效值**，同时把
-/// `memory_inherit` / `window_inherit` 置真，界面据此把对应输入框禁掉
+/// 前端启动参数 DTO。核心侧没设的内存 / 窗口填的是**全局生效值**，同时把`memory_inherit` / `window_inherit` 置真，界面据此把对应输入框禁掉
 pub(super) fn args_from_core(inst: &InstanceSettingObj) -> InstanceArgsDto {
     let mut a = InstanceArgsDto::default();
     let global = mml_config::read_config();
@@ -145,8 +144,7 @@ pub(super) fn args_from_core(inst: &InstanceSettingObj) -> InstanceArgsDto {
 
 /// 前端启动参数 DTO -> 写入核心实例配置，不保存，由调用方 save
 ///
-/// `memory_inherit` / `window_inherit` 为真时把实例这一层的值**清成 `None`**，
-/// 启动时才会回落到 `mml_config` 里的全局设置。
+/// `memory_inherit` / `window_inherit` 为真时把实例这一层的值**清成 `None`**，启动时才会回落到 `mml_config` 里的全局设置。
 ///
 /// - `inst`: 待写入的核心实例配置，缺失的子对象就地创建
 /// - `a`: 前端提交的启动参数
@@ -222,8 +220,7 @@ pub(super) fn apply_args_to_core(inst: &mut InstanceSettingObj, a: &InstanceArgs
 
 /// 已解析出来的核心实例：uuid 与实例句柄
 ///
-/// 两者一起返回，是因为调用方几乎总要拿 uuid 去发事件或清缓存，而 `GameInstance` 自身
-/// 只有设置内容、没有 uuid。
+/// 两者一起返回，是因为调用方几乎总要拿 uuid 去发事件或清缓存，而 `GameInstance` 自身只有设置内容、没有 uuid。
 pub(crate) struct CoreInstance {
     /// 实例 uuid，由调用方传入的字符串解析而来
     pub(crate) uuid: Uuid,

@@ -371,7 +371,6 @@ async fn check_upgrade_with_old_manifest(
         return Err(ErrorType::TaskCancel);
     }
 
-    // 删除已移除的模组
     {
         let game = game.read().unwrap();
         let game_path = game.get_game_path();
@@ -502,11 +501,9 @@ async fn check_upgrade_sha1(
 
         let mut files = Vec::new();
 
-        // 批量获取
         if let Ok(items) = curseforge_api::get_files(file_ids.clone()).await {
             files = items;
         } else {
-            // 逐文件降级
             let total = file_ids.len();
             for (idx, &fid) in file_ids.iter().enumerate() {
                 if cancel.is_cancelled() {
@@ -579,7 +576,6 @@ async fn check_upgrade_sha1(
     let add_list = diff.add;
     let remove_list = diff.remove;
 
-    // 删除旧文件
     for item in &remove_list {
         let target = game_path.join(&item.path).join(&item.file);
         delete_with_disabled(&target);
@@ -587,7 +583,6 @@ async fn check_upgrade_sha1(
         online_info.remove(&item.modid);
     }
 
-    // 构建下载列表
     let mut new_downloads: Vec<FileItemObj> = Vec::new();
 
     for item in &add_list {

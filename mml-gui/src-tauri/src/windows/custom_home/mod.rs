@@ -6,24 +6,16 @@
 //! 不会把文件铺到磁盘上。页面经自定义协议 `mml-home` 供主窗口的 iframe 加载，
 //! 地址形如 `http://mml-home.localhost/...`，见 [`home_base_url`]。
 //!
-//! | 部分 | 说明 |
-//! | --- | --- |
-//! | [`custom_home_import`] | 导入 zip：校验入口后原子替换 `home`，并重开句柄 |
-//! | [`HomeArchive`] | 常驻的只读句柄，`BaseArchive` 内部用 `Mutex`，逐条目读取 |
-//! | [`custom_home_status`] | 现算状态：zip 的 mtime 即破缓存版本号，磁盘上不存派生状态 |
-//! | [`remote::custom_home_check`] | 拉更新清单、比 SHA1，只回答"有没有新版本"，不下载 zip |
-//! | [`remote::custom_home_update`] | 按清单下载 zip，校验 SHA1 后原子替换并重开句柄，进度发给调用窗口 |
-//! | [`custom_home_remove`] | 删除 zip 并释放句柄 |
-//! | [`custom_home_open_dir`] | 在文件管理器里定位压缩包，便于服主替换 / 备份 |
-//! | [`url_custom_home`] | `mml-home` 协议 handler，路径穿越防护的唯一强制安全项 |
+//! 命令：[`custom_home_import`] 校验入口后原子替换 `home`；[`custom_home_status`] 现算状态
+//! （zip 的 mtime 即破缓存版本号，磁盘上不存派生状态）；[`custom_home_remove`] 删 zip 释放句柄；
+//! [`custom_home_open_dir`] 在文件管理器里定位压缩包；远端升级见 [`remote`]（拉清单比 SHA1，
+//! 再下载校验替换）；协议 handler 是 [`url_custom_home`]，路径穿越防护的唯一强制安全项。
 //!
-//! 桥接脚本是内置资源，源码在 `src-tauri/resources/custom_home_bridge.js`，
-//! 不在包里：返回 HTML 时注入 `<script src="/__mml_bridge.js">`，
-//! 页面据此拿到 `window.mml` 的 invoke / on / ready。脚本与注入逻辑在
-//! `windows/web_assets.rs`，与自定义界面的整页包共用。
+//! 桥接脚本是内置资源 `src-tauri/resources/custom_home_bridge.js`，不在包里：返回 HTML 时注入
+//! `<script src="/__mml_bridge.js">`，页面据此拿到 `window.mml`；注入逻辑在 `windows/web_assets.rs`。
 //!
-//! **安全边界**：自定义页面通过 `invoke` 能调任意已注册命令，这与「服主给的整合包
-//! 本身就是代码」的信任级别一致，是确认过的设计；唯一的强制项是协议层的路径穿越防护。
+//! **安全边界**：自定义页面通过 `invoke` 能调任意已注册命令，与「服主给的整合包本身就是代码」
+//! 同一信任级；唯一的强制项是协议层的路径穿越防护。
 
 use std::{
     path::{Path, PathBuf},

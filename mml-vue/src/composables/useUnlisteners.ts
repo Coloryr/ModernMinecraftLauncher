@@ -14,12 +14,9 @@
 // ```
 import { onUnmounted } from "vue";
 
-/**
- * 收集 Tauri 事件订阅的退订函数，组件卸载时统一注销
+/** 收集 Tauri 事件订阅的退订函数，组件卸载时统一注销
  *
- * # 返回值
- *
- * - `track`: 登记一个订阅；组件卸载时调用它的 unlisten，订阅还没完成则等完成后立即退订
+ * # 返回值 - `track`: 登记一个订阅；组件卸载时调用它的 unlisten，订阅还没完成则等完成后立即退订
  */
 export function useUnlisteners() {
   const unlisteners: Array<() => void> = [];

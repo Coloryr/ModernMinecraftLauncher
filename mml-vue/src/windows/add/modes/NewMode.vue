@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 添加实例 · 模式一：从头新建，含版本类型 / 版本 / 加载器 / 加载器版本 / 自定义加载器路径
-// 选项数据全部来自 mml-core 的独立 ID，显示名走 i18n
+// 选项数据全部来自 mml-core 的独立 ID，显示名走 i18n；版本类型为多选，选中多个时版本列表按类型分组
 // 版本类型为多选：下拉展开后是复选项；选中多个类型时，右侧版本列表按类型分组
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { t } from "../../../lib/i18n";

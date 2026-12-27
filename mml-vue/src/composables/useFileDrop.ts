@@ -1,17 +1,11 @@
-// 拖拽外部文件 / 文本到窗口
+// 拖拽外部文件 / 文本到窗口：按平台二选一，两套不能同时开（建窗开关见
+// `mml-gui/src-tauri/src/windows/lifecycle/create.rs`）。
 //
-// 按平台二选一，两套不能同时开，建窗那边的开关见
-// `mml-gui/src-tauri/src/windows/lifecycle/create.rs`：
-//
-// - **Windows**：建窗时关掉了 wry 的拖放句柄，走 **DOM 拖放**（`dragenter` / `dragover` /
-//   `dragleave` / `drop`）。框架那份实现会顶掉 WebView2 的拖放目标、只认文件，网页上
-//   拖下来的卡片连 `dragenter` 都收不到。DOM 全功能，只缺**文件真实路径** —— 由 Rust 侧
-//   的"路径桥"补：注入脚本把 `File` 对象交给原生，原生取路径后发 `file-drop`，
-//   见 `windows/file_drop.rs`。
-// - **macOS**：wry 的句柄还在，DOM 收不到拖放事件，路径与进出都来自
-//   `DragDrop` 原生事件（`onDragDropEvent`）。
-// - **Linux**：同一个原生句柄管文件，但 wry 的 `drag-motion` 放行，WebKit 照旧把
-//   **文本 / 链接**派给页面。文件拖入两条都会到，原生先给出路径，DOM 那条让开。
+// - Windows：关掉 wry 拖放句柄，走 DOM 拖放；文件真实路径由 Rust 的"路径桥"补
+//   （注入脚本把 `File` 交给原生，原生取路径后发 `file-drop`，见 `windows/file_drop.rs`）。
+// - macOS：wry 句柄还在，DOM 收不到拖放事件，路径与进出都来自 `DragDrop` 原生事件。
+// - Linux：同一个原生句柄管文件，WebKit 仍把文本 / 链接派给页面；文件两条都会到，
+//   原生先给路径，DOM 那条让开。
 //
 // 几个来源合成同一个回调，调用方只看 `paths` 与 `url`。
 import { onActivated, onDeactivated, onMounted, onUnmounted, ref } from "vue";
@@ -34,8 +28,7 @@ export interface FileDropPayload {
   url: string;
   /** 拖入数据的类型清单，含 `Files` 表示拖的是文件；**悬停阶段只有它可用** */
   types: string[];
-  /**
-   * 悬停阶段的"是不是目录"；**只有悬停时有值**，松手后为 `null`
+  /** 悬停阶段的"是不是目录"；**只有悬停时有值**，松手后为 `null`
    *
    * 靠 Chromium 的 `webkitGetAsEntry()` 认，拿不到就退回按 MIME 猜。松手后以 `paths` 为准。
    */
@@ -44,8 +37,7 @@ export interface FileDropPayload {
 
 /** 拖放判定选项 */
 export interface FileDropOptions {
-  /**
-   * 这次拖入能不能接
+  /** 这次拖入能不能接
    *
    * **只在悬停阶段问一次**：结果决定遮罩显不显示、`dragover` 放不放行。不接的内容
    * 连拖都拖不进来 —— 不 `preventDefault`，系统会画"禁止"光标、松手也没有 drop。
@@ -65,22 +57,18 @@ function readDropText(data: DataTransfer | null): string {
   return data.getData("text/html");
 }
 
-/**
- * 这次拖入的细分类型，遮罩文案按它变
+/** 这次拖入的细分类型，遮罩文案按它变
  *
  * 悬停阶段 `getData` / `files` 都是空的，浏览器安全设计如此，只能靠
  * `webkitGetAsEntry()` 与每项的 MIME 凑：它认不出目录时，MIME 全为空才按 `folder` 猜。
  */
 export type DragKind = "" | "text" | "archive" | "folder" | "files";
 
-/**
- * 这一平台的文件拖放走 wry 原生事件
+/** 这一平台的文件拖放走 wry 原生事件
  *
- * Windows 要关掉 wry 的句柄，WebView2 才会把拖放事件交给页面；其余平台反过来，
- * 路径只在原生事件里。开关在建窗那边，见 `mml-gui/src-tauri/src/windows/lifecycle/create.rs`。
- *
- * Linux 上 WebKit 与原生句柄会同时看到同一次拖入，所以 DOM 那条不能整个关掉：
- * 文本 / 链接只有 DOM 拿得到，文件要避让原生（见 `wryDropAt`）。
+ * Windows 要关掉 wry 的句柄，WebView2 才会把拖放事件交给页面；其余平台路径只在原生事件里。
+ * Linux 上两者会同时看到同一次拖入，DOM 那条不能整个关掉：文本 / 链接只有 DOM 拿得到，
+ * 文件要避让原生（见 `wryDropAt`）。
  */
 const USE_WRY_DROP = isTauri() && detectOs() !== "windows";
 
@@ -114,8 +102,7 @@ function dragKindOf(
   return "files";
 }
 
-/**
- * 悬停阶段判断"是不是目录"，尽力而为
+/** 悬停阶段判断"是不是目录"，尽力而为
  *
  * 拿不到就返回 `null` = 认不出来，调用方退回按 MIME 猜。`webkitGetAsEntry()` 不可用
  * 或返回 null 都算拿不到。多个文件里只要有一个是目录就按目录算。
@@ -135,15 +122,12 @@ function hoverIsDirectory(items: DataTransferItem[]): boolean | null {
   return entries.some((entry) => entry!.isDirectory);
 }
 
-/**
- * 给本窗口挂上拖放监听
+/** 给本窗口挂上拖放监听
  *
  * - `onDrop`: 松手时回调，文件路径与文本地址都在这份数据里
  * - `options.accept`: 自定义"这次拖入接不接"
  *
- * # 返回值
- *
- * - `fileDragOver`: 是否正拖在窗口上，给遮罩层用
+ * # 返回值 - `fileDragOver`: 是否正拖在窗口上，给遮罩层用
  * - `dragKind`: 这次拖的是哪一档，见 `DragKind`；`""` 表示未知或拖入已结束
  */
 export function useFileDrop(
@@ -157,16 +141,14 @@ export function useFileDrop(
   let dragSeq = 0;
   /** 等路径桥那一步的暂存：DOM 的 drop 有文件时先不发，等 `file-drop` 送来真实路径 */
   let pending: { url: string; types: string[]; timer: number } | null = null;
-  /**
-   * 最近一次原生 drop 的时刻
+  /** 最近一次原生 drop 的时刻
    *
    * Linux 上 wry 的 `drag-motion` 放行，WebKit 仍会把拖放派给页面，同一次文件拖入
    * 原生与 DOM 都会到；原生已经给出路径时 DOM 那条要让开，免得处理两遍
    */
   let wryDropAt = 0;
 
-  /**
-   * 本页是不是在前台
+  /** 本页是不是在前台
    *
    * 非缓存页面离开即卸载，监听随 onUnmounted 摘掉；唯一会被 KeepAlive 失活的是常驻主页面，
    * 它挂在 window 上的监听仍在，一次拖入不能在不可见时还去处理。
@@ -205,8 +187,7 @@ export function useFileDrop(
     return paths.some(isArchivePath) ? "archive" : "files";
   }
 
-  /**
-   * wry 原生拖放事件（macOS / Linux）
+  /** wry 原生拖放事件（macOS / Linux）
    *
    * 没有路径的拖入是文本 / 链接：原生这边读不到内容，直接忽略，别亮一个最后什么也做不了的遮罩。
    *
@@ -298,8 +279,7 @@ export function useFileDrop(
     }
   }
 
-  /**
-   * 原生 dragstart 一律挡掉
+  /** 原生 dragstart 一律挡掉
    *
    * 本应用的拖动都走指针模拟；但**图片与文字默认能发起原生拖拽** —— 拖一行存档
    * （起点落在图标上）就会触发它，窗口的 dragenter / dragover 随即把"拖入文件"的遮罩

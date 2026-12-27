@@ -2,12 +2,9 @@
 // 依赖图子页面：整窗铺开，画与交互全部交给 @vue-flow/core —— 拖节点、滚轮缩放、拖画布平移、
 // 点连线都是它自带的。
 //
-// **关系在后端**：节点与连线由 `resource_mods_dep_tree` 算好（见 AGENTS.md §12.1），
-// 这个组件打开 / 换目标时向后端要一张，交给 dagre 布局（composables/modDepGraph.ts）
-// 后翻成 vue-flow 的 nodes / edges。这里只做三件事：
-// - 取图、布局、翻成 vue-flow 的两张表，节点上的"装没装"标记直接读后端给的 problem；
-// - 点连线时在鼠标旁说明"谁需要谁、要什么版本"；
-// - 打开 / 换目标时按 100% 缩放把根节点摆在视口中央；「重置视图」缩到全图可见。
+// **关系在后端**：节点与连线由 `resource_mods_dep_tree` 算好（见 AGENTS.md §12.1），这个组件向后端
+// 要一张，交给 dagre 布局后翻成 vue-flow 的 nodes / edges。这里只做三件事：取图与布局；点连线时在
+// 鼠标旁说明"谁需要谁、要什么版本"；打开 / 换目标时按 100% 缩放把根节点摆在视口中央。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   MarkerType,
@@ -75,10 +72,8 @@ const flowEdges = computed<Edge[]>(() =>
     id: edge.id,
     source: edge.from,
     target: edge.to,
-    // 不指定 type 就是 vue-flow 的默认边，即贝塞尔曲线；
-    // smoothstep 是直角折线（带圆角），之前误用它，整张图看着像电路图
-    // 加载器 → minecraft 那条走黄色（与虚拟前置的边框同色）；环上的回边走主色虚线、
-    // 可选前置走点线。都写在 style 里，免得被主题默认样式盖掉
+    // 不指定 type 就是 vue-flow 的默认边（贝塞尔曲线）；smoothstep 是直角折线，误用会让整张图像电路图。
+    // 加载器 → minecraft 那条走黄色；环上的回边走主色虚线、可选前置走点线。都写在 style 里，免得被主题盖掉
     style: edge.loader
       ? { stroke: "var(--yellow)" }
       : edge.backward
@@ -100,9 +95,8 @@ const flowEl = ref<HTMLElement | null>(null);
 /**
  * 从连线上按下也能平移画布
  *
- * vue-flow 给每条线的组都挂了 `nopan`，它的 d3 平移筛选因此拒绝从连线起手。
- * 这里把这次按下按"落在画布上"再派发一次 mousedown，交给 d3 的平移接管：
- * 拖动时 d3 会把随后的 click 一并吞掉，所以轻点连线仍然会触发 edge-click 弹说明。
+ * vue-flow 给每条线的组都挂了 `nopan`，它的 d3 平移筛选因此拒绝从连线起手。这里把这次按下按
+ * "落在画布上"再派发一次 mousedown，交给 d3 接管；拖动时 d3 会吞掉随后的 click，轻点仍会弹说明。
  *
  * - `event`: 画布内按下的 mousedown
  */
@@ -156,9 +150,8 @@ function versionPart(node: ModDepGraphNode): string {
 /**
  * 一条线怎么念
  *
- * 以**被依赖的那个**为主语："Fabric API 版本 0.15.0 是 Sodium 的前置"，
- * 比"谁需要谁"更贴依赖表的读法。游戏 / 加载器另说一套：它们是"工作在什么版本上"，
- * 不是"前置"。环再按一句"循环依赖"。
+ * 以**被依赖的那个**为主语："Fabric API 版本 0.15.0 是 Sodium 的前置"。游戏 / 加载器另说一套：
+ * 它们是"工作在什么版本上"，不是"前置"。环再按一句"循环依赖"。
  *
  * - `edge`: 点中的那条线
  *
@@ -200,8 +193,7 @@ function hidePopup() {
 /**
  * 把说明浮在鼠标旁边
  *
- * 先按落点右下摆，量到实际宽高后再往回收 —— 与 lib/tip.ts 同一套口径：
- * 右缘放不下就翻到左边，底边放不下就翻到上边。
+ * 先按落点右下摆，量到实际宽高后再往回收 —— 与 lib/tip.ts 同一套口径：右缘放不下翻左边，底边放不下翻上边。
  *
  * - `event`: 触发这次显示的指针事件
  * - `text`: 要显示的那句话
@@ -257,9 +249,8 @@ function onEdgeClick(payload: { edge: Edge; event: MouseEvent | TouchEvent }) {
 /**
  * 等节点量好尺寸
  *
- * 刚加进来的节点还没有 bounds（量尺寸是 ResizeObserver 的异步回调），
- * 这时候摆视图会按 0 尺寸算。尺寸已经在的（换目标 / 重置）第一轮就过，
- * 最多等 30 帧，免得量不出来时卡住。
+ * 刚加进来的节点还没有 bounds（量尺寸是 ResizeObserver 的异步回调），这时摆视图会按 0 尺寸算。
+ * 尺寸已经在的（换目标 / 重置）第一轮就过，最多等 30 帧，免得量不出来时卡住。
  */
 async function waitForNodes() {
   for (let frame = 0; frame < 30; frame += 1) {
@@ -272,8 +263,7 @@ async function waitForNodes() {
 /**
  * 打开或换目标后的默认视图，也是「重置视图」回到的那个视图
  *
- * 100% 缩放、把根节点摆到视口中央：图大时一次性缩到全图会把节点缩到看不清，
- * 默认先看清当前模组；看全图交给「全部显示」。
+ * 100% 缩放、把根节点摆到视口中央；看全图交给「全部显示」。
  */
 async function centerOnRoot() {
   await waitForNodes();

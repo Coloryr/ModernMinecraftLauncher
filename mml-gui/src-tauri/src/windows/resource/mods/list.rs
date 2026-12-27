@@ -25,8 +25,7 @@ use super::item::{ModCtx, mod_item};
 
 /// 模组扫描进度回调：把 `x/x` 直接 emit 给发起扫描的那个窗口
 ///
-/// 与方块渲染的 `BlockRenderGui` 同一套做法，见 windows/block.rs：实现
-/// [`IProgressGui`]，内核在扫描过程中回调，桌面壳负责转成前端事件。
+/// 与方块渲染的 `BlockRenderGui` 同一套做法，见 windows/block.rs：实现[`IProgressGui`]，内核在扫描过程中回调，桌面壳负责转成前端事件。
 pub(super) struct ModScanGui {
     /// 发起这次扫描的资源窗口，进度事件只发给它
     pub(super) window: WebviewWindow,
@@ -37,8 +36,7 @@ pub(super) struct ModScanGui {
 /// - `window`: 接收事件的那个资源窗口，由 Tauri 注入
 /// - `dto`: 进度载荷，已完成与总数
 ///
-/// 解析一个 jar 要读元数据 / 图标 / 扫 class，几百个包要好几秒 ——
-/// 界面靠它显示 `x/x`，否则用户面对空列表不知道是在跑还是卡住了。
+/// 解析一个 jar 要读元数据 / 图标 / 扫 class，几百个包要好几秒 ——界面靠它显示 `x/x`，否则用户面对空列表不知道是在跑还是卡住了。
 #[gui_macros::emit]
 pub fn emit_resource_list_mods_progress(window: &WebviewWindow, dto: ModScanProgressDto) {
     let _ = window.emit(listens::RESOURCE_LIST_MODS_PROGRESS, dto);
@@ -49,8 +47,7 @@ pub fn emit_resource_list_mods_progress(window: &WebviewWindow, dto: ModScanProg
 /// - `window`: 接收事件的那个资源窗口，由 Tauri 注入
 /// - `dto`: 重复的 modid 列表，非空
 ///
-/// 重复不是依赖问题，列表加载完就报：前端自动弹窗列出每个 modid 与涉及的文件，
-/// 不必用户自己点「依赖检测」。
+/// 重复不是依赖问题，列表加载完就报：前端自动弹窗列出每个 modid 与涉及的文件，不必用户自己点「依赖检测」。
 #[gui_macros::emit]
 pub fn emit_resource_mods_duplicate(window: &WebviewWindow, dto: Vec<ModDuplicateDto>) {
     let _ = window.emit(listens::RESOURCE_MODS_DUPLICATE, dto);
@@ -58,8 +55,7 @@ pub fn emit_resource_mods_duplicate(window: &WebviewWindow, dto: Vec<ModDuplicat
 
 /// 模组列表：解析 jar 元数据，条目多时耗时数秒
 ///
-/// 扫描结果会存进**窗口模型**（见 [`crate::windows::resource::model`]）：更新检查、依赖检测都按这份数据算，
-/// 所以一个窗口里真正扫 mods 目录的只有这里。
+/// 扫描结果会存进**窗口模型**（见 [`crate::windows::resource::model`]）：更新检查、依赖检测都按这份数据算，所以一个窗口里真正扫 mods 目录的只有这里。
 ///
 /// - `window`: 发起这次扫描的那个资源窗口，由 Tauri 注入；扫描进度 `x/x` 只发给它，
 ///   全局广播会让主窗口等也白跑一遍状态更新
@@ -165,8 +161,7 @@ pub(crate) struct ModDependencyRef {
 
 /// 取一个模组条目声明的依赖
 ///
-/// 只收与实例加载器一致的那份元数据，与依赖检测同一口径；同一条前置可能被多份元数据
-/// 重复声明，按 (modid, 版本范围, 是否可选) 去重。
+/// 只收与实例加载器一致的那份元数据，与依赖检测同一口径；同一条前置可能被多份元数据重复声明，按 (modid, 版本范围, 是否可选) 去重。
 ///
 /// - `item`: 模组条目
 /// - `loader`: 实例的加载器

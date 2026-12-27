@@ -21,13 +21,10 @@ pub struct AgentObj {
 
 impl AgentObj {
     /// 创建启动器代理信息
-    ///
     /// - `use_minecraft`: 是否伪装为 Minecraft 原版启动器头
     ///   - `true` → 使用 "Minecraft" 名称和版本 1
     ///   - `false` → 使用本启动器名称和当前版本号
-    ///
     /// # 返回值
-    ///
     /// 新建的代理信息：`name` 与 `version` 按 `use_minecraft` 取原版或本启动器的值
     pub fn new(use_minecraft: bool) -> Self {
         AgentObj {

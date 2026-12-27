@@ -10,11 +10,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// 提升权限
-///
 /// - `path`: 要加上可执行位的文件路径
-///
 /// # 返回值
-///
 /// 命令执行成功返回 `Ok(())`，失败时返回相应错误
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn chmod(path: &str) -> io::Result<()> {
@@ -35,11 +32,8 @@ pub fn chmod(path: &str) -> io::Result<()> {
 }
 
 /// 提升 Java 文件夹权限
-///
 /// - `path`: Java 可执行文件路径，按它推出要放权的目录
-///
 /// # 返回值
-///
 /// 命令执行成功返回 `Ok(())`，失败时返回相应错误
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn per_java_chmod(path: &str) -> io::Result<()> {

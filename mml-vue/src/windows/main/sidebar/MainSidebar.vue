@@ -1,11 +1,9 @@
 <script setup lang="ts">
 // 主窗口侧栏：搜索 / 分组列表（拖拽排序）
-// 状态与交互全部通过 props / emits 与 MainWindow 联通；
-// 分组 / 列表的切换入口不在这里，在设置窗口「界面 → 主窗口」
+// 状态与交互全部通过 props / emits 与 MainWindow 联通；分组 / 列表的切换入口在设置窗口「界面 → 主窗口」
 //
-// 实例列表走虚拟滚动（components/ui/VirtualList）：实例上百时只渲染视口附近
-// 那几行。行高按行种钉死（分组标题 / 添加 / 实例各一档，见 ROW_H_*），窗口与
-// 滚动条长度都按常量算，不用渲染出来再量。
+// 实例列表走虚拟滚动（components/ui/VirtualList）：实例上百时只渲染视口附近那几行。
+// 行高按行种钉死（分组标题 / 添加 / 实例各一档，见 ROW_H_*），窗口与滚动条长度都按常量算。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import DragGhost from "../../../components/ui/DragGhost.vue";
 import GlyphIcon from "../../../components/ui/GlyphIcon.vue";
@@ -96,8 +94,7 @@ const searchCollapsed = ref<Set<string>>(new Set());
 /**
  * 分组当前是否收起
  *
- * 搜索时分组的默认状态是展开（好看见命中结果），这时点标题只改本次搜索的临时状态，
- * 不动持久化的收起记录；非搜索时直接读持久状态。
+ * 搜索时分组的默认状态是展开（好看见命中结果），这时点标题只改本次搜索的临时状态，不动持久记录。
  *
  * - `id`: 分组 uuid
  */
@@ -132,8 +129,8 @@ watch(
 /**
  * 某个分组的实例列表是否展开
  *
- * 收起动画期间虽然状态已经变成收起，也要继续渲染组内行，等高度动画走完再卸掉。
- * 拖拽实例 / 多选时强制展开，便于投放与查看结果；搜索时由 groupCollapsed 决定。
+ * 收起动画期间虽然状态已经是收起，也要继续渲染组内行，等高度动画走完再卸掉；
+ * 拖拽实例 / 多选时强制展开。
  */
 function isGroupOpen(id: string) {
   return (
@@ -390,9 +387,8 @@ let listEl: HTMLElement | null = null;
 /**
  * 按当前滚动位置与行高重算粘滞分组
  *
- * 只有下标真的变化时才改 ref：滚动事件很密，每帧都换一个新值会让整列跟着重渲染。
- * 已经收起的分组不挂粘滞头 —— 组里没有可滚的内容，钉着只会多出一条重复的标题；
- * 搜索 / 多选 / 拖实例会把收起的分组强制展开，这时仍按展开处理。
+ * 只有下标真的变化时才改 ref：滚动事件很密，每帧都换新值会让整列跟着重渲染。
+ * 已经收起的分组不挂粘滞头 —— 组里没有可滚的内容。
  */
 function updateStickyIndex() {
   let next = -1;
@@ -487,8 +483,7 @@ function chunkGridCells(
 /**
  * 分组列表的行表：分组标题 + 添加行 + 实例行
  *
- * 收起的组只留标题行 —— 组内一行都不渲染，滚起来才省事。
- * 向右占满时组内仍是原来的实例行，只是按容器宽度一行排多个。
+ * 收起的组只留标题行；向右占满时组内仍是实例行，只是按容器宽度一行排多个。
  */
 const rows = computed<Row[]>(() => {
   const out: Row[] = [];
@@ -564,8 +559,7 @@ function rowScale(row: Row): number {
 /**
  * 动画期间给行加的内联高度
  *
- * 虚拟列表按 `rowHeights` 算窗口，DOM 行必须同步缩到同一高度，
- * 否则滚动条长度与实际内容对不上。
+ * 虚拟列表按 `rowHeights` 算窗口，DOM 行必须同步缩到同一高度，否则滚动条长度与实际内容对不上。
  *
  * - `row`: 行表里的一行
  *
@@ -674,10 +668,10 @@ watch(animatingGroups, (animating) => {
 /**
  * 把某个实例滚进视野
  *
- * 虚拟列表里被藏起来的行没有 DOM，scrollIntoView 找不到，所以按行表下标滚。
- * 目标分组正在展开 / 收起时等动画落定再滚，见 `applyReveal`。
+ * 虚拟列表里被藏起来的行没有 DOM，scrollIntoView 找不到，所以按行表下标滚；
+ * 目标分组正在展开 / 收起时等动画落定再滚。
  *
- * - `uuid`: 实例 uuid；行表里没有（分组收起 / 搜索过滤掉）时什么都不做
+ * - `uuid`: 实例 uuid；行表里没有时什么都不做
  * - `align`: `nearest` 只在看不见时滚，`center` 居中
  */
 function scrollToInstance(uuid: string, align: "nearest" | "center" = "center") {

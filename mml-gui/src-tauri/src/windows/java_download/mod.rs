@@ -1,15 +1,13 @@
 //! Java 下载窗口：Java 运行时下载的规格 + IPC 命令
 //!
-//! 搜索源 Adoptium / Zulu / OpenJ9 / Foojay 选定后，经 java_download_get_options
-//! 取该源的四个下拉框候选，即发行类型 / 主版本 / 系统 / 架构，筛选拟下载的 Java，
-//! 选好后经 java_download_start 触发下载，完成后经 java-change 事件
-//! 通知各窗口刷新 Java 列表，与手动添加是同一条刷新链路。
+//! 选定搜索源 Adoptium / Zulu / OpenJ9 / Foojay 后，经 java_download_get_options 取该源的
+//! 发行类型 / 主版本 / 系统 / 架构四个候选，再经 java_download_start 下载；完成后经 java-change
+//! 事件通知各窗口刷新 Java 列表，与手动添加同一条刷新链路。
 //!
-//! 列表项的 id 由下载地址派生（见 list::uuid_of），换列表也不变：
-//! 正在安装的判断、重复点击的拦截与解压目录都用它，不再依赖显示名。
+//! 列表项 id 由下载地址派生（见 list::uuid_of），换列表也不变：正在安装的判断、重复点击的
+//! 拦截与解压目录都用它。
 //!
-//! 安装任务支持取消，结果分完成 / 取消 / 失败三种；安装过程不挂在窗口上，
-//! 窗口关掉也照跑，结束时会按需发系统通知。
+//! 安装任务支持取消，结果分完成 / 取消 / 失败；安装不挂在窗口上，窗口关掉也照跑。
 
 use std::{
     collections::HashMap,

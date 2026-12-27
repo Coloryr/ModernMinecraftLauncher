@@ -1,6 +1,6 @@
 //! 迁移后的**兼容性检测**：哪些能直接用、哪些有偏差、哪些 ColorMC 有而 M²L 读不懂
 //!
-//! 从 `colormc/mod.rs` 拆出来的。结论表 `COMPAT_TABLE` 与判定逻辑放在一起，
+//! 结论表 `COMPAT_TABLE` 与判定逻辑放在一起，
 //! 改口径时只动这一个文件。
 
 use std::path::Path;

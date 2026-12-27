@@ -37,17 +37,14 @@ function relief(col: number, seed: number): number {
   return sum / norm;
 }
 
-/**
- * 生成地表
+/** 生成地表
  *
  * - `seed`: 种子，同一个种子地表完全一样
  * - `cols`: 列数
  * - `base`: 地表基准行号
  * - `seaRow`: 水位所在行，地形比它低就积水
  *
- * # 返回值
- *
- * 见 [`McGround`]
+ * # 返回值 见 [`McGround`]
  */
 export function generateGround(seed: number, cols: number, base: number, seaRow = base + 1): McGround {
   const surface = Array.from({ length: cols }, (_, col) => {

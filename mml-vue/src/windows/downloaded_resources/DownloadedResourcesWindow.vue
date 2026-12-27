@@ -210,8 +210,7 @@ async function load() {
 /** 本窗口已经尝试补过项目名的项目 ID：同一个项目补不上时不再反复请求 */
 const tidyTried = new Set<string>();
 
-/**
- * 补全这一页里缺项目名的项目
+/** 补全这一页里缺项目名的项目
  *
  * 列表刷新后会带上新下载的项目，只对没试过的项目发一次请求。
  *
@@ -224,8 +223,7 @@ function autoTidy(items: LinkResourceDto[]) {
   void tidy(true);
 }
 
-/**
- * 整理缺失的项目名，完成后刷新当前列表
+/** 整理缺失的项目名，完成后刷新当前列表
  *
  * - `silent`: 自动补全时不在界面上弹结果提示，失败也不打扰
  */
@@ -262,8 +260,7 @@ async function tidy(silent = false) {
   }
 }
 
-/**
- * 点表头：正序 → 倒序 → 不排序
+/** 点表头：正序 → 倒序 → 不排序
  *
  * - `key`: 排序键
  */
@@ -299,8 +296,7 @@ function ariaSort(key: ColKey): "ascending" | "descending" | "none" {
   return cur.dir === "asc" ? "ascending" : "descending";
 }
 
-/**
- * 按住表头右缘拖动改列宽
+/** 按住表头右缘拖动改列宽
  *
  * 监听挂在 window 上：指针移出表头甚至移出窗口也不会丢；松手时才把宽度写进本地缓存。
  *
@@ -325,8 +321,7 @@ function startResize(event: PointerEvent, key: ColKey) {
   window.addEventListener("pointercancel", up);
 }
 
-/**
- * 翻到某一页
+/** 翻到某一页
  *
  * - `target`: 页码，从 1 开始
  */
@@ -364,8 +359,7 @@ const menuItems = computed<RowMenuItem[]>(() => [
   { id: "open-location", label: t("winSettings.resourceLinkOpenLocation") },
 ]);
 
-/**
- * 在指针处弹项目菜单
+/** 在指针处弹项目菜单
  *
  * - `event`: 右键事件，菜单按它的坐标定位
  * - `group`: 右键的那一组
@@ -379,8 +373,7 @@ function sourceOf(pid: string): string {
   return /^\d+$/.test(pid) ? "curseforge" : "modrinth";
 }
 
-/**
- * 菜单动作
+/** 菜单动作
  *
  * - `id`: 菜单项 id，见 {@link menuItems}
  */
@@ -408,8 +401,7 @@ async function onMenuPick(id: string) {
   }
 }
 
-/**
- * 在资源管理器里定位一份资源
+/** 在资源管理器里定位一份资源
  *
  * - `item`: 列表里的一行
  */
@@ -431,8 +423,7 @@ function shortHash(hash: string): string {
   return hash.slice(0, 8) || "—";
 }
 
-/**
- * 复制一个 ID 到剪贴板
+/** 复制一个 ID 到剪贴板
  *
  * - `text`: 要复制的 ID；空串不动作
  */

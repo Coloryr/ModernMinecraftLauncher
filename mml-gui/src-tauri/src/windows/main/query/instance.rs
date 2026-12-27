@@ -103,8 +103,7 @@ pub fn main_get_instances() -> Vec<InstanceInfoDto> {
 
 /// 获取分组列表，含空分组
 ///
-/// 返回 uuid + 组名：分组以 uuid 为身份、组名只是显示数据，
-/// 前端要用 uuid 回传，用于移动实例 / 删组 / 调序。
+/// 返回 uuid + 组名：分组以 uuid 为身份、组名只是显示数据，前端要用 uuid 回传，用于移动实例 / 删组 / 调序。
 ///
 /// # 返回值
 ///
@@ -123,11 +122,9 @@ pub fn main_get_groups() -> Vec<GroupDto> {
 
 /// 获取实例的游戏内语言列表，从资源索引查 minecraft/lang/*.json，资源未下载时为空
 ///
-/// 每项带显示名：名字取自对应语言文件里的 `language.name`，如 zh_cn → 简体中文，
-/// 读不到时回落为语言代码，见 `mml_game::get_instance_langs`。
+/// 每项带显示名：名字取自对应语言文件里的 `language.name`，如 zh_cn → 简体中文，读不到时回落为语言代码，见 `mml_game::get_instance_langs`。
 ///
-/// 查询要读整份资源索引 JSON、再逐个读语言文件，是同步重活：丢到阻塞线程执行，
-/// 不要占住 async runtime —— 否则同期的其它 IPC 与图片协议请求会被一起拖住。
+/// 查询要读整份资源索引 JSON、再逐个读语言文件，是同步重活：丢到阻塞线程执行，不要占住 async runtime —— 否则同期的其它 IPC 与图片协议请求会被一起拖住。
 ///
 /// - `uuid`: 实例 uuid
 ///

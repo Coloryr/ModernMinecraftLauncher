@@ -49,11 +49,8 @@ impl fmt::Debug for Client {
 ///
 /// 超时与连不上主机说明网络或对端本身不通，重试只会再等满一个超时；
 /// 连接池里的旧连接被对端关掉这类"发出去就失败"的情况，换新连接才有意义。
-///
 /// - `error`: reqwest 报的错
-///
 /// # 返回值
-///
 /// 值得重试返回 `true`
 fn worth_retry(error: &reqwest::Error) -> bool {
     !error.is_timeout() && !error.is_connect()
@@ -61,11 +58,8 @@ fn worth_retry(error: &reqwest::Error) -> bool {
 
 impl Client {
     /// 创建 HTTP 客户端
-    ///
     /// - `proxy`: 代理策略；`None` 显式禁用代理，其余策略跟随系统代理
-    ///
     /// # 返回值
-    ///
     /// 返回配好超时与默认请求头的客户端
     pub fn new(proxy: ProxyState) -> Self {
         let mut headers = HeaderMap::new();
@@ -93,15 +87,12 @@ impl Client {
     }
 
     /// 创建一个使用自定义代理的客户端
-    ///
     /// - `ptype`: 代理类型：HTTP / SOCKS4 / SOCKS5
     /// - `ip`: 代理服务器 IP
     /// - `port`: 代理服务器端口
     /// - `user`: 代理认证用户名，空字符串表示无认证
     /// - `pass`: 代理认证密码，`user` 为空时不生效
-    ///
     /// # 返回值
-    ///
     /// 返回走该代理的客户端
     pub fn new_proxy(
         ptype: ProxyType,
@@ -148,11 +139,8 @@ impl Client {
     }
 
     /// 发送自定义 HTTP 请求
-    ///
     /// - `build`: 已构造好的请求，方法、URL、请求体都在里面
-    ///
     /// # 返回值
-    ///
     /// 返回原始响应
     pub async fn send(&self, build: Request) -> CoreResult<Response> {
         let inner = self.inner.clone();
@@ -187,11 +175,8 @@ impl Client {
     }
 
     /// 发送 GET 请求，返回原始响应
-    ///
     /// - `url`: 请求地址
-    ///
     /// # 返回值
-    ///
     /// 返回原始响应，失败时自动重试一次
     pub async fn get(&self, url: &str) -> CoreResult<Response> {
         self.get_with_retry(url).await
@@ -201,12 +186,9 @@ impl Client {
     ///
     /// 本地存有资源的 ETag 时带上做校验；服务器返回 304 表示资源没变、
     /// 响应体为空，返回 200 时响应头里会带新的 ETag。失败时自动重试一次。
-    ///
     /// - `url`: 请求地址
     /// - `etag`: 本地已存资源的 ETag，没有就传 `None`
-    ///
     /// # 返回值
-    ///
     /// 返回 [`AssetCheckResponse`]：304 标记、新 ETag、响应体
     pub async fn get_bytes_with_check(
         &self,
@@ -268,11 +250,8 @@ impl Client {
     }
 
     /// 发送 GET 请求，返回响应体文本
-    ///
     /// - `url`: 请求地址
-    ///
     /// # 返回值
-    ///
     /// 返回响应体文本
     pub async fn get_text(&self, url: &str) -> CoreResult<String> {
         let resp = self.get_with_retry(url).await?;
@@ -284,11 +263,8 @@ impl Client {
     ///
     /// 请求失败时的响应同样带正文，404 多数是一页 HTML 错误页，[`Self::get_text`] 会把它
     /// 当成正常正文返回；只在"成功才有正文"的场合用本方法。
-    ///
     /// - `url`: 请求地址
-    ///
     /// # 返回值
-    ///
     /// 返回响应体文本；HTTP 状态不是 2xx 时返回 [`ErrorType::HttpError`]
     pub async fn get_text_success(&self, url: &str) -> CoreResult<String> {
         let resp = self.get_with_retry(url).await?;
@@ -308,11 +284,8 @@ impl Client {
     }
 
     /// 发送 GET 请求，返回响应体字节
-    ///
     /// - `url`: 请求地址
-    ///
     /// # 返回值
-    ///
     /// 返回响应体字节
     pub async fn get_bytes(&self, url: &str) -> CoreResult<Vec<u8>> {
         let resp = self.get_with_retry(url).await?;
@@ -323,11 +296,8 @@ impl Client {
     }
 
     /// 发送 GET 请求，返回反序列化的 JSON
-    ///
     /// - `url`: 请求地址
-    ///
     /// # 返回值
-    ///
     /// 响应体反序列化成 `T`
     pub async fn get_json<T: DeserializeOwned + Send + 'static>(&self, url: &str) -> CoreResult<T> {
         let resp = self.get_with_retry(url).await?;
@@ -335,12 +305,9 @@ impl Client {
     }
 
     /// 发送带有 Range 头的 GET 请求，用于断点续传
-    ///
     /// - `url`: 请求地址
     /// - `pos`: 已下载的字节数，从该位置继续下载
-    ///
     /// # 返回值
-    ///
     /// 返回原始响应，调用方按 206 / 200 自行决定是续传还是重下
     pub async fn get_ranges(&self, url: &str, pos: u64) -> CoreResult<Response> {
         let req = self

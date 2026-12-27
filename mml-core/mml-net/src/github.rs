@@ -18,11 +18,8 @@ const PROBE_BYTES: u64 = 128 * 1024;
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// 为 GitHub 下载地址生成直连和镜像候选。
-///
 /// - `url`: GitHub 上的发布包下载地址
-///
 /// # 返回值
-///
 /// 直连在前，随后为各镜像前缀拼接出的地址
 fn candidates(url: &str) -> Vec<String> {
     let mut urls = vec![url.to_string()];
@@ -33,11 +30,8 @@ fn candidates(url: &str) -> Vec<String> {
 }
 
 /// 自动测速并返回下载地址顺序。
-///
 /// - `url`: GitHub 上的发布包下载地址
-///
 /// # 返回值
-///
 /// 最先读满探测量的候选排第一，其余仍按候选顺序留作回退；
 /// 五秒内没有候选读满时保持直连、镜像的原顺序
 pub async fn ordered_urls(url: &str) -> Vec<String> {
@@ -51,12 +45,9 @@ pub async fn ordered_urls(url: &str) -> Vec<String> {
 }
 
 /// 同时探测各候选，返回最先读满 [`PROBE_BYTES`] 的下标。
-///
 /// - `client`: 当前工作 HTTP 客户端（沿用用户配置的代理）
 /// - `urls`: 候选下载地址
-///
 /// # 返回值
-///
 /// 最先读到足够正文的下标；五秒内全都未读满（或都失败）时为 `None`
 async fn fastest(client: &Arc<Client>, urls: &[String]) -> Option<usize> {
     let mut tasks = JoinSet::new();
@@ -81,12 +72,9 @@ async fn fastest(client: &Arc<Client>, urls: &[String]) -> Option<usize> {
 }
 
 /// 读取候选响应开头的一小段正文，确认它真的在传文件。
-///
 /// - `client`: 当前工作 HTTP 客户端
 /// - `url`: 候选下载地址
-///
 /// # 返回值
-///
 /// 成功状态且读完 [`PROBE_BYTES`]（文件更小时读完声明长度）返回 `true`
 async fn probe(client: &Client, url: &str) -> bool {
     let Ok(mut response) = client.get(url).await else {

@@ -2,7 +2,7 @@
 // Monaco 只读日志视图：把给它的日志行画成控制台，管自动下拉 / 页内查找。
 // 自动换行是**全局偏好**（lib/editorWrap，Alt+Z 切），日志与配置编辑器共用，这里只把它喂给编辑器。
 //
-// **筛选不在这里**：等级 / 线程 / 分组都归日志窗口的工具栏管，筛完的行才传进来，
+// **筛选不在这里**：等级 / 线程 / 分组都归日志窗口的工具栏管，筛完的行才传进来。
 // 免得同一套筛选条件在两边各存一份、还要互相同步。
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { editor } from "monaco-editor/editor/editor.api";
@@ -286,9 +286,8 @@ onMounted(() => {
     // 菜单贴的是视口坐标，编辑器一滚就跟内容对不上了
     menu.value = null;
     const top = monacoEditor?.getScrollTop() ?? 0;
-    // 判据只能是"滚动位置变小"：日志爆发时内容一次涨很多、重建整篇、我们自己下拉，
-    // 都会触发滚动事件但位置不变或变大。之前按"不在底部"判，这些情况都会被误判成
-    // 用户往上滚，于是自动下拉自己关掉
+    // 判据只能是"滚动位置变小"：日志爆发时内容涨很多、重建整篇、我们自己下拉都会触发滚动事件但位置不变或变大。
+    // 之前按"不在底部"判，这些情况都会被误判成用户往上滚，于是自动下拉自己关掉
     if (
       props.autoScroll &&
       Date.now() >= ignoreScrollUntil &&
@@ -317,8 +316,7 @@ watch(
   () => props.logs,
   (now, before) => {
     if (!monacoEditor || !logModel) return;
-    // 首行是不是同一行，决定"只是尾部长了"还是"整窗换了内容"：
-    // 日志撞到行数上限后是抽掉最旧、补上最新（长度不变、首行变了），
+    // 首行是不是同一行，决定"只是尾部长了"还是"整窗换了内容"：日志撞到行数上限后是抽掉最旧、补上最新，
     // 只按长度判断的话这时既不追加也不重建，正文会定格在第一次满窗那一刻。
     const sameHead = now.length > 0 && now[0] === before?.[0];
     if (sameHead && now.length > appliedCount) {

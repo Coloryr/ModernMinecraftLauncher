@@ -54,7 +54,7 @@ import {
   startupPage,
   viewMode,
 } from "../../lib/settings";
-import type { AccountStoreDto, ColorMcInfoDto, CustomHomeInfoDto, GroupDto, InstanceInfoDto, JavaInfoDto, LoadState, MinecraftInfoDto, NewsItem, NsightInstallDto, StartArgDto, StateEvent, VersionInfoDto, ViewMode } from "../../lib/bindings";
+import type { AccountStoreDto, ColorMcInfoDto, CustomHomeInfoDto, GroupDto, InstanceInfoDto, JavaInfoDto, LoadState, MinecraftInfoDto, NewsItem, NsightInstallDto, StartArgDto, StateEvent, UpdateInfoDto, VersionInfoDto, ViewMode } from "../../lib/bindings";
 import InstanceIcon from "../../components/InstanceIcon.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import DropOverlay from "../../components/ui/DropOverlay.vue";
@@ -2119,6 +2119,7 @@ function onOldDataDone() {
  * 都答完才关启动页 —— 于是整个向导都跑在主页面之前。
  */
 void checkFirstRun();
+void checkUpdate();
 const oldDataReady = checkOldData();
 
 async function doInit() {
@@ -2735,6 +2736,121 @@ function onPickInstance(uuid: string) {
   if (inst) select(inst);
 }
 
+// ================= 自更新 =================
+
+/** 发现的新版本信息；null 表示没有新版本或还没查完 */
+const updateInfo = ref<UpdateInfoDto | null>(null);
+
+/** 更新确认弹窗是否打开 */
+const updateAsk = ref(false);
+
+/** 下载 + 安装进行中，按钮据此置灰 */
+const updating = ref(false);
+
+/** 当前选中的下载产物名 */
+const updateAsset = ref("");
+
+/** 直接由后端替换安装、不需要用户挑保存位置的产物类型 */
+function isDirectInstall(kind: string): boolean {
+  return kind === "exe" || kind === "msi" || kind === "setup" || kind === "app";
+}
+
+/** 当前选中的产物是不是需要用户挑保存位置（Linux 的 deb / rpm / AppImage） */
+const needsUpdateTarget = computed(() => {
+  const asset = updateInfo.value?.assets.find((item) => item.name === updateAsset.value);
+  return !!asset && !isDirectInstall(asset.kind);
+});
+
+/** 启动后查一次最新版本；离线、限流都静默跳过，不打扰使用 */
+async function checkUpdate() {
+  try {
+    const info = await commands.update.check();
+    updateInfo.value = info.available ? info : null;
+    updateAsset.value = info.assets[0]?.name ?? "";
+  } catch {
+    /* 拉不到发布信息就当作没有新版本 */
+  }
+}
+
+/** 主页提示条上的「更新」：打开确认弹窗 */
+function openUpdate() {
+  if (updateInfo.value) updateAsk.value = true;
+}
+
+/**
+ * 下载并应用更新
+ *
+ * Linux 的 deb / rpm / AppImage 先让用户挑保存位置，Windows / macOS 由后端
+ * 替换当前安装并重启，调用成功后进程会自己退出
+ */
+async function applyUpdate() {
+  const info = updateInfo.value;
+  const asset = info?.assets.find((item) => item.name === updateAsset.value);
+  if (!asset || updating.value) return;
+  updating.value = true;
+  try {
+    let target: string | null = null;
+    if (!isDirectInstall(asset.kind)) {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const picked = await save({ defaultPath: asset.name });
+      if (typeof picked !== "string") return;
+      target = picked;
+    }
+    await commands.update.apply(asset.url, asset.name, target);
+    updateAsk.value = false;
+    updateInfo.value = null;
+    if (target) showToast(t("update.saved", { path: target }));
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    updating.value = false;
+  }
+}
+
+// ================= 兼容模式迁移 =================
+
+/** 是否以 .minecraft 兼容模式运行：主页顶部据此显示迁移提示 */
+const compatMode = ref(false);
+
+/** 迁移确认弹窗是否打开 */
+const migrateAsk = ref(false);
+
+/** 迁移进行中，按钮据此置灰 */
+const migrating = ref(false);
+
+void configReady.then((cfg) => {
+  compatMode.value = !!cfg?.experimental?.minecraftFolderCompat;
+});
+
+/** 主页提示条上的「迁移实例」：先确认再执行，见 confirmMigrateCompat */
+function openMigrateCompat() {
+  if (migrating.value) return;
+  migrateAsk.value = true;
+}
+
+/**
+ * 执行兼容模式迁移：游戏数据复制回各实例目录，成功后关掉兼容开关并直接重启
+ *
+ * 有文件没搬成功时后端保持兼容模式不变，这里只报错不重启，数据不会两边不全
+ */
+async function confirmMigrateCompat() {
+  if (migrating.value) return;
+  migrating.value = true;
+  try {
+    const res = await api.migrateCompat();
+    if (res.failed.length) {
+      showError(t("compatMode.failed", { failed: res.failed.length }));
+      return;
+    }
+    migrateAsk.value = false;
+    await commands.windows.restartApp();
+  } catch (reason) {
+    showError(tErr(reason));
+  } finally {
+    migrating.value = false;
+  }
+}
+
 // ================= 添加实例（独立窗口） =================
 
 function openAdd() {
@@ -2975,7 +3091,10 @@ onMounted(async () => {
           <section v-else class="news-page">
             <HomePage :items="news" :loading="newsLoading" @refresh="fetchNews(newsPage)" :page="newsPage"
               :has-more="newsHasMore" @prev="prevNewsPage" @next="nextNewsPage" @open="openNews"
-              :current-instance="null" :empty="true" @add-instance="openAdd" @add-account="openWindow('account')" />
+              :current-instance="null" :empty="true" :compat-mode="compatMode"
+              :update-version="updateInfo?.latest ?? ''" @update="openUpdate"
+              @migrate-compat="openMigrateCompat"
+              @add-instance="openAdd" @add-account="openWindow('account')" />
           </section>
         </template>
 
@@ -2994,7 +3113,10 @@ onMounted(async () => {
                 :current-instance="selected" :launching="isLaunching" :launch-stage-text="homeLaunchText"
                 :launch-percent="homeLaunchPct" :can-launch-menu="canLaunchMenu" :launch-menu-open="launchMenuOpen"
                 :offline-blocked="offlineLaunchBlocked" @quick-launch="onLaunchAction"
-                @launch-menu="openLaunchMenu" back-label-key="home.backToList" @back="newsActive = false" />
+                @launch-menu="openLaunchMenu" :compat-mode="compatMode"
+                :update-version="updateInfo?.latest ?? ''" @update="openUpdate"
+                @migrate-compat="openMigrateCompat" back-label-key="home.backToList"
+                @back="newsActive = false" />
             </section>
 
             <section v-else key="list" class="list-mode">
@@ -3101,7 +3223,7 @@ onMounted(async () => {
                       <GlyphIcon name="export" :size="15" />
                     </BaseButton>
                     <!-- 实例云同步：有可用云同步服务器时才出现 -->
-                    <BaseButton v-if="cloudReady" size="sm" class="icon-btn-head" v-tip="t('actions.cloudSync')"
+                    <BaseButton v-if="cloudReady && !compatMode" size="sm" class="icon-btn-head" v-tip="t('actions.cloudSync')"
                       :aria-label="t('actions.cloudSync')" :disabled="!selected" @click="openCloudWindow">
                       <GlyphIcon name="cloud" :size="15" />
                     </BaseButton>
@@ -3112,7 +3234,7 @@ onMounted(async () => {
               <CollapsePanel :open="settingsOpen && !!selected" class="list-settings-wrap">
                 <div v-if="selected" class="list-args list-settings">
                   <InstanceMetaPanel :instance="selected" :versions="versions" :locked="lockActive"
-                    @update="onMetaUpdate" @refreshed="onVersionsRefreshed" />
+                    :compat-mode="compatMode" @update="onMetaUpdate" @refreshed="onVersionsRefreshed" />
                   <LaunchArgsPanel :args="argsOf(selected.uuid)" :javas="javas" :locked="lockActive"
                     @update:args="updateArgs" />
                 </div>
@@ -3159,7 +3281,10 @@ onMounted(async () => {
                 :launch-stage-text="homeLaunchText" :launch-percent="homeLaunchPct"
                 :can-launch-menu="canLaunchMenu" :launch-menu-open="launchMenuOpen"
                 :offline-blocked="offlineLaunchBlocked" @quick-launch="onLaunchAction"
-                @launch-menu="openLaunchMenu" back-label-key="home.backToDetail" @back="newsActive = false" />
+                @launch-menu="openLaunchMenu" :compat-mode="compatMode"
+                :update-version="updateInfo?.latest ?? ''" @update="openUpdate"
+                @migrate-compat="openMigrateCompat" back-label-key="home.backToDetail"
+                @back="newsActive = false" />
 
               <div v-else key="detail" class="detail-content flex flex-1 flex-col gap-4" :class="{ 'is-swap-back': swapBackward }">
                 <!-- 按实例 uuid 做 key：切换实例时整块详情走进出动画 -->
@@ -3257,7 +3382,7 @@ onMounted(async () => {
                           <GlyphIcon name="export" :size="15" />
                         </button>
                         <!-- 实例云同步：有可用云服务器时才出现 -->
-                        <button v-if="cloudReady" class="icon-btn" v-tip="t('actions.cloudSync')"
+                        <button v-if="cloudReady && !compatMode" class="icon-btn" v-tip="t('actions.cloudSync')"
                           :aria-label="t('actions.cloudSync')" @click="openCloudWindow">
                           <GlyphIcon name="cloud" :size="15" />
                         </button>
@@ -3283,8 +3408,8 @@ onMounted(async () => {
 
                     <!-- 实例设置：版本 / 加载器 / 整合包 / 语言 / 内存 / Java / 启动参数，全部直接展示 -->
                     <div class="inline-settings">
-                      <InstanceMetaPanel :instance="selected" :versions="versions" :locked="lockActive"
-                        @update="onMetaUpdate" @refreshed="onVersionsRefreshed" />
+                  <InstanceMetaPanel :instance="selected" :versions="versions" :locked="lockActive"
+                    :compat-mode="compatMode" @update="onMetaUpdate" @refreshed="onVersionsRefreshed" />
                       <LaunchArgsPanel :args="argsOf(selected.uuid)" :javas="javas" :locked="lockActive"
                         @update:args="updateArgs" />
                     </div>
@@ -3319,7 +3444,7 @@ onMounted(async () => {
                         </svg>
                       </button>
                       <CollapsePanel :open="jsonOpen">
-                        <CustomJsonPanel :uuid="selected.uuid" />
+                        <CustomJsonPanel v-if="!compatMode" :uuid="selected.uuid" />
                       </CollapsePanel>
                     </div>
 
@@ -3400,7 +3525,7 @@ onMounted(async () => {
 
 
       <!-- ===== 右键菜单（MainCtxMenu 组件） ===== -->
-      <MainCtxMenu :menu="ctxMenu" :groups="groups" :cloud-ready="cloudReady"
+      <MainCtxMenu :menu="ctxMenu" :groups="groups" :cloud-ready="cloudReady" :compat-mode="compatMode"
     :renderdoc-available="renderdocSupported" @close="closeCtxMenu" @select-all="onGroupSelectAll"
         @launch-group="launchGroupAll" @move-group="onMoveGroupClick" @delete-group="onDeleteGroup"
         @inst-action="onInstMenuAction" @multi-move="openMoveGroupPicker(null)" @multi-delete="onMultiDelete"
@@ -3547,6 +3672,42 @@ onMounted(async () => {
     <!-- ===== 修改实例图标：右键实例 → 选择图片 → 截图范围 ===== -->
     <IconPickModal v-if="iconPickInst" :uuid="iconPickInst.uuid" :name="iconPickInst.name" :path="iconPickPath"
       @close="((iconPickInst = null), (iconPickPath = ''))" />
+
+    <!-- ===== 自更新：确认后下载并按平台安装（见主页顶部「发现新版本」）===== -->
+    <BaseModal v-if="updateAsk && updateInfo" :title="t('update.title')" :width="520" :closable="!updating"
+      @close="updateAsk = false">
+      <p class="modal-text">
+        {{ t("update.current", { current: updateInfo.current, latest: updateInfo.latest }) }}
+      </p>
+      <template v-if="updateInfo.assets.length > 1">
+        <label class="field-label" for="update-asset">{{ t("update.asset") }}</label>
+        <select id="update-asset" v-model="updateAsset" class="field-select" :disabled="updating">
+          <option v-for="item in updateInfo.assets" :key="item.name" :value="item.name">{{ item.name }}</option>
+        </select>
+      </template>
+      <p v-if="updateInfo.notes" class="field-label">{{ t("update.notes") }}</p>
+      <pre v-if="updateInfo.notes" class="update-notes">{{ updateInfo.notes }}</pre>
+      <p v-if="needsUpdateTarget" class="field-hint">{{ t("update.linuxHint") }}</p>
+      <div class="modal-actions">
+        <BaseButton :disabled="updating" @click="updateAsk = false">{{ t("compatMode.later") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="updating" @click="applyUpdate">
+          {{ updating ? t("update.applying") : t("update.action") }}
+        </BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- ===== 兼容模式迁移：确认后执行，成功直接重启（见主页顶部提示条的「迁移实例」）===== -->
+    <BaseModal v-if="migrateAsk" :title="t('compatMode.title')" :width="470" :closable="!migrating"
+      @close="migrateAsk = false">
+      <p class="modal-text">{{ t("compatMode.desc") }}</p>
+      <p class="modal-text">{{ t("compatMode.ask") }}</p>
+      <div class="modal-actions">
+        <BaseButton :disabled="migrating" @click="migrateAsk = false">{{ t("compatMode.later") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="migrating" @click="confirmMigrateCompat">
+          {{ migrating ? t("compatMode.running") : t("compatMode.migrate") }}
+        </BaseButton>
+      </div>
+    </BaseModal>
 
     <!-- ===== 首启向导第一步：界面语言（见 checkFirstRun）===== -->
     <FirstRunLanguage v-if="langSetup" @close="onLangClosed" />

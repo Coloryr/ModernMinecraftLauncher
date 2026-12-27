@@ -2,10 +2,9 @@
 // 项目详情页：整合包窗口与资源窗口共用
 //
 // 展示哪个项目由父组件决定（`item`），本组件自己管详情与版本列表的加载、分页、截图预览；
-// 下载只发事件 —— 整合包是建实例、资源是放进实例（数据包还要先选存档），那是父组件的事。
+// 下载只发事件 —— 整合包是建实例、资源是放进实例，那是父组件的事。
 //
-// 常驻挂载、内部按 `current` 显示，而不是父组件用 v-if 在打开时才创建：那样每次打开都会
-// 重置 lib/downloadBadges 里那张「本次会话已下载」累计表，重新打开详情角标就没了。
+// 常驻挂载、内部按 `current` 显示：每次打开都重建会重置 lib/downloadBadges 里那张累计表，角标就没了。
 import { computed, onUnmounted, ref, toRef, watch } from "vue";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
@@ -106,9 +105,8 @@ const isModrinth = computed(() => current.value?.source.source === "modrinth");
 /**
  * 详情页头部显示的作者
  *
- * 优先用列表项带来的那份（与卡片上一致）；列表项没有时退回**详情接口**的那份。
- * 从「资源收藏」进来的条目只有名字 / 图标 / 网址，作者是空的，而详情接口一直带着作者 ——
- * 不回退的话详情页一个作者都不显示。空名字的条目直接丢掉，别画出空胶囊。
+ * 优先用列表项带来的那份；没有时退回**详情接口**的那份 —— 从「资源收藏」进来的条目作者是空的。
+ * 空名字的条目直接丢掉，别画出空胶囊。
  */
 const authorList = computed(() => {
   /** 空名字的条目直接丢掉，别画出空胶囊 */
@@ -142,8 +140,7 @@ const active = usePageActive();
  * 详情页是否正显示着（与模板里的 v-if 同一条件）
  *
  * 给 <html> 挂 `has-detail-page`，由 project-detail.css 把窗口内容整体 filter 糊掉：
- * 详情页自己只负责半透明，不再指望 backdrop-filter（透明窗口 / 软件合成下它会被丢掉，
- * 那样半透明的页面会把底下的列表原样透出来）。
+ * 详情页自己只负责半透明，不指望 backdrop-filter（透明窗口 / 软件合成下它会被丢掉）。
  */
 const detailShown = computed(() => !!active.value && !!props.item && !!current.value);
 watch(detailShown, (on) => {
@@ -277,8 +274,7 @@ const bodyHtml = computed(() => {
 /**
  * 截图放大预览的图片地址，空 = 关闭
  *
- * 缩放 / 平移 / 点空白关闭都在共用的 `ImagePreview` 里；这里只留"开哪张 / 关掉"，
- * 以及 Esc 的分层处理：先关预览、再关详情页，见 [`onKey`]。
+ * 缩放 / 平移 / 点空白关闭都在共用的 `ImagePreview` 里；Esc 先关预览、再关详情页，见 [`onKey`]。
  */
 const preview = ref("");
 
@@ -345,8 +341,7 @@ function formatSize(size: number): string {
 /**
  * 详情页里的链接一律交给系统浏览器打开，webview 自己不许导航走
  *
- * Modrinth 正文是 markdown 渲染出来的 `<a href>`，直接点会把这个窗口换成网页、
- * 整个启动器界面就回不来了。这里拦下默认跳转，再按原地址交给系统浏览器。
+ * 直接点会把窗口换成网页、整个启动器界面就回不来了：拦下默认跳转，再按原地址交给系统浏览器。
  */
 function onDetailClick(e: MouseEvent) {
   // auxclick 只处理鼠标中键；右键会触发 auxclick，不能顺手把链接打开

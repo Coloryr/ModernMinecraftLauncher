@@ -2,14 +2,11 @@
 // 资源管理窗口：左侧分类导航 + 右侧内容区（存档分类下另有「数据包」子页）
 // 数据来自 resource_* 命令；删除进回收站，操作后重拉当前分类。
 //
-// **一个实例一个窗口**：实例是窗口身份的一部分，打开时就锁定、窗口内不再选择实例，
-// 见 useResourceData 的 lockedUuid。
+// **一个实例一个窗口**：实例是窗口身份的一部分，打开时就锁定、窗口内不再选择实例。
 //
 // 这个文件只做编排：
-// - 数据与加载        → composables/useResourceData；分类 / 子页选择也在那儿，加载跟着它走
-// - 共用操作          → composables/useResourceOps；忙碌标记 / 确认弹窗 / 打开目录 / 重拉
-// - 各分类的列表      → parts/*Pane.vue（每类一个，自带的弹窗跟上）
-// - 窗口级样式        → resource.css；非 scoped，拆开的子组件共用，见该文件头部说明
+// - 数据与加载 → useResourceData（分类 / 子页选择也在那儿）；共用操作 → useResourceOps
+// - 各分类的列表 → parts/*Pane.vue；窗口级样式 → resource.css（非 scoped）
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
@@ -60,8 +57,7 @@ defineEmits<{
 /**
  * 切换分类：内容标题只渐变、不位移；列表里的块按顺序落下
  *
- * 模组页的"块"是分组：分组全收起时里面没有行，只认 `.item-row` 等于切回来没动画，
- * 所以两层都写在这里 —— useStaggerEnter 只取最外层，行跟着它所在的分组一起入场。
+ * 模组页的"块"是分组：分组全收起时里面没有行，只认 `.item-row` 等于切回来没动画，所以两层都写在这里。
  */
 const { enter: enterPane, leave: leavePane } = useStaggerEnter(".mod-group, .item-row", {
   fade: ".content-head",
@@ -70,8 +66,7 @@ const { enter: enterPane, leave: leavePane } = useStaggerEnter(".mod-group, .ite
 /**
  * 视图偏好：分类顺序 / 上次打开的类别 / 模组展示方式
  *
- * 存在**实例**的 `gui_setting.json` 里，所以要先有实例才能读 —— 数据层建好之后
- * 把"读偏好"挂成它的实例就绪回调，见 useResourceData 的 setInstanceReadyHook，
+ * 存在**实例**的 `gui_setting.json` 里，所以要先有实例才能读；挂成数据层的实例就绪回调，
  * 在它拉列表**之前**跑，第一次就按记住的顺序与类别显示。
  */
 const data = useResourceData();
@@ -84,8 +79,7 @@ const { load: loadView } = view;
 /**
  * 依赖关系：依赖图与"要和哪几个一起改"都在后端算，见 useModDeps
  *
- * 放在窗口层是因为依赖图是**整页子页面**：标题栏换成模组名、带返回键，
- * 内容区整块换成画布，与「下载整合包」窗口的子页面同一套做法
+ * 放在窗口层是因为依赖图是**整页子页面**：标题栏换成模组名、带返回键，内容区整块换成画布。
  */
 const deps = useModDeps(mods, instanceUuid);
 
@@ -129,8 +123,7 @@ watch(category, (id) => view.rememberCategory(id));
 /**
  * 资源下载任务的订阅
  *
- * 本窗口不显示进度条，只借 lib/resourceTasks 里那条"有资源下载完成"的标记：
- * 切回来时据此决定要不要重读列表，见 useResourceData 的 sync。
+ * 本窗口不显示进度条，只借 lib/resourceTasks 里那条"有资源下载完成"的标记：切回来时据此决定是否重读列表。
  */
 const { init: initResourceStatus } = useResourceStatus(false);
 
@@ -174,8 +167,7 @@ function onReorderCategory(order: string[]) {
 }
 
 /**
- * 左侧分类栏的条目：显示顺序取该实例的偏好，文案跟着语言，
- * 条目数来自数据层：已加载的分类取列表长度，其余由后台计数预取补上，还没回来时不传 count。
+ * 左侧分类栏的条目：顺序取该实例的偏好，文案跟着语言，条目数来自数据层（未加载的由后台计数预取补上）。
  */
 const railItems = computed(() => {
   const counts = categoryCounts.value;
@@ -190,8 +182,7 @@ const railItems = computed(() => {
 /**
  * 内容区切换动画的 key，见模板里的 `<Transition name="pane-swap">`
  *
- * 分类变了才换 key，动画随之触发。**存档那一类的两个子页共用一个分类 id**，
- * 所以子页也要进 key —— 否则在「存档 ↔ 数据包」之间切换时 key 没变、动画不触发。
+ * 分类变了才换 key。**存档那一类的两个子页共用一个分类 id**，所以子页也要进 key，否则切子页不触发动画。
  */
 const paneKey = computed(() =>
   category.value === "saves" ? `saves:${saveTab.value}` : category.value,
@@ -222,8 +213,7 @@ const dropKind = computed(() => dropKindOf(category.value, saveTab.value));
 /**
  * 当前面板的显示名（遮罩文案里报"落到哪一类"）
  *
- * 存档下的**数据包子页**要用子页的名字（「数据包」），不能报成「存档」——
- * 两者落点不同，分别是 `saves/` 与 `saves/<存档>/datapacks`。
+ * **数据包子页**要用子页的名字：两者落点不同，分别是 `saves/` 与 `saves/<存档>/datapacks`。
  */
 const dropLabel = computed(() => {
   if (category.value === "saves" && saveTab.value === "datapacks") {
@@ -236,8 +226,7 @@ const dropLabel = computed(() => {
 /**
  * 数据包那一页的 parent（存档目录名）
  *
- * 数据包挂在某个存档下，落点 `saves/<存档目录名>/datapacks`，必须连它一起传；
- * 其它分类传 null。数据包页的下拉框选的就是 `dpSave`（见 DatapackPane）。
+ * 数据包挂在某个存档下，落点 `saves/<存档目录名>/datapacks`，必须连它一起传；其它分类传 null。
  */
 const dropParent = computed(() => (dropKind.value === "datapacks" ? dpSave.value : null));
 
@@ -245,9 +234,8 @@ const dropParent = computed(() => (dropKind.value === "datapacks" ? dpSave.value
  * 这次拖入接不接，**只在悬停阶段问一次**，见 useFileDrop 的 accept 说明
  *
  * 不接的内容**连拖都拖不进来**：`dragover` 不放行 → 系统画"禁止"光标、松手也不会有 drop。
- * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`，所以这里只判得了两件事：
- * 认出来是目录 → 不接；没带文件（文本 / 网页卡片）→ 不接。
- * 目录与登录快捷方式在悬停时认不全，**松手后由 onFilesDropped 再过滤一次**。
+ * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`，只判得了两件事：认出来是目录 → 不接；
+ * 没带文件（文本 / 网页卡片）→ 不接。目录与登录快捷方式松手后由 onFilesDropped 再过滤一次。
  *
  * 数据包页还得先选中一个存档，否则无处可放。
  */
@@ -331,7 +319,7 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
 <template>
   <WindowFrame enter=":scope > *" :title="depTitle" :back="depItem ? t('actions.back') : ''"
     @back="depItem = null" @close="$emit('close')">
-    <!-- 标题栏：当前实例（原先挤在左侧分类栏顶部）+ 下载资源入口；子页面不显示 -->
+    <!-- 标题栏：当前实例 + 下载资源入口；子页面不显示 -->
     <template #head-right>
       <!-- 子页面：两个视图按钮放标题栏，画布就能铺满整个内容区；只留图标，文字进提示 -->
       <template v-if="depItem">
@@ -383,7 +371,7 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
         -->
         <Transition :css="false" mode="out-in" @enter="enterPane" @leave="leavePane"
           @after-enter="data.settleSwitch">
-          <!-- 没有选中实例：只给这一条引导，不再顺带铺一个空列表，原先两段会同时出现 -->
+          <!-- 没有选中实例：只给这一条引导 -->
           <div v-if="!instance" key="__no-instance" class="empty-tip">
             {{ t("resource.notSelected") }}
           </div>

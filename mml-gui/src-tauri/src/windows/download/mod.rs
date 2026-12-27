@@ -1,12 +1,8 @@
 //! 下载窗口
 //!
-//! 对接 `mml_downloader`：
-//! - 实现 [`DownloadGuiHook`] 作为下载器的 UI 回调，把任务 / 文件状态变化转发为 download-task /
-//!   download-item 事件，同时维护线程状态表，记当前文件、状态与速度采样
-//! - `download_get_status` 查询任务 + 线程 + 总体速度快照，前端按固定间隔轮询
-//! - `download_pause_all` / `download_resume_all` / `download_cancel_all` 全局控制下载
-//!
-//! 窗口本身由 `windows` 的 `create_window` 统一创建。
+//! 对接 `mml_downloader`：实现 [`DownloadGuiHook`] 把任务 / 文件状态转发成 download-task /
+//! download-item 事件并维护线程状态；`download_get_status` 供前端轮询，
+//! `download_pause_all` / `download_resume_all` / `download_cancel_all` 做全局控制。
 
 use std::{
     collections::HashMap,
@@ -35,8 +31,7 @@ const SPEED_WINDOW: f64 = 0.25;
 
 /// 队列里还有几个任务
 ///
-/// 自己数而不是问 mml_downloader::get_tasks()：这个回调是下载器**持有任务表写锁**时
-/// 发出来的，那里再去读同一把锁会直接卡死。
+/// 自己数而不是问 mml_downloader::get_tasks()：这个回调是下载器**持有任务表写锁**时发出来的，那里再去读同一把锁会直接卡死。
 static QUEUE_LEN: Mutex<usize> = Mutex::new(0);
 /// 这一轮从空队列开始算起加进队列的任务数，队列清空时随系统通知一起报出去
 static TASKS_SINCE_IDLE: AtomicUsize = AtomicUsize::new(0);
@@ -118,15 +113,13 @@ struct LastReport {
 
 /// 同一线程两次进度事件的最小间隔
 ///
-/// 下载器按 HTTP 块回调、换文件也会触发一次，几千个小文件的下载一秒能刷出几百条事件；
-/// 每条都要在 webview 主线程跑一遍 JS 回调，界面就会卡到收不了输入。
-/// 界面本来还有 100ms 轮询兜底，这里限流到 10Hz 足够看出当前文件与状态。
+/// 下载器按 HTTP 块回调、换文件也触发一次，一秒能刷出几百条事件；每条都要在 webview 主线程
+/// 跑 JS 回调，界面会卡到收不了输入。界面还有 100ms 轮询兜底，这里限流到 10Hz。
 const EMIT_MIN_GAP: Duration = Duration::from_millis(100);
 
 /// 下载线程 → 最近一次上报的文件名与状态两项
 ///
-/// 下载器按 HTTP 块粒度回调 `update`，这里去重：同一线程
-/// 文件名与状态均未变化时不重复发事件。
+/// 下载器按 HTTP 块粒度回调 `update`，这里去重：同一线程文件名与状态均未变化时不重复发事件。
 type LastItem = HashMap<u32, LastReport>;
 
 /// 下载器 UI 回调桥接，把回调转发为 Tauri 事件
