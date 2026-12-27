@@ -56,29 +56,6 @@ pub struct LegacyVersion {
     pub isolated: bool,
 }
 
-impl LegacyVersion {
-    /// 兼容模式强制版本隔离后的游戏目录。
-    ///
-    /// # 返回值
-    ///
-    /// 始终是 `.minecraft/versions/<id>`，即使该版本原来没有隔离数据
-    pub fn isolated_game_dir(&self) -> &Path {
-        &self.version_dir
-    }
-}
-
-/// 兼容模式强制版本隔离后的游戏目录。
-///
-/// - `root`: `.minecraft` 根目录
-/// - `version`: 版本 id
-///
-/// # 返回值
-///
-/// `.minecraft/versions/<id>` 的绝对路径形态；不创建目录
-pub fn isolated_game_dir(root: &Path, version: &str) -> PathBuf {
-    root.join(names::VERSION_DIR).join(version)
-}
-
 /// 把用户选择的路径规范成 `.minecraft` 根目录。
 ///
 /// 支持直接选 `.minecraft`、选包含 `.minecraft` 的 HMCL / PCL 文件夹，
@@ -116,8 +93,10 @@ pub fn resolve_root(folder: &str) -> Option<PathBuf> {
 
 /// 把一个旧版 `.minecraft` 版本转成 MML 实例配置（仅内存，不落盘）。
 ///
-/// 兼容模式强制版本隔离：实例的 `game_dir` 直接指向 `.minecraft/versions/<id>`，
-/// 游戏数据读写与 PCL / HMCL 共用这个目录；MML 自身仍用内部实例目录存 game.json 等元数据。
+/// 兼容模式按 `.minecraft` 原布局运行：实例的 `game_dir` 就是他原来的游戏目录 ——
+/// 版本隔离的版本是 `.minecraft/versions/<id>`，没有隔离数据的版本直接用 `.minecraft`
+/// 根目录，与官方启动器 / HMCL 共用 mods、saves、config；游戏数据不复制也不搬动，
+/// MML 只在内部实例目录存 game.json 这类元数据。
 /// 只接管 `OfficialObj` 能识别的版本，未收录的自定义加载器版本返回错误。
 ///
 /// - `root`: `.minecraft` 根目录
@@ -195,7 +174,10 @@ pub fn build_instance(root: &Path, version: &LegacyVersion) -> Result<InstanceSe
     instance.uuid = uuid;
     instance.name = version.id.clone();
     instance.dir = format!("legacy-{}", uuid.simple());
-    instance.game_dir = Some(isolated_game_dir(root, &version.id).to_string_lossy().into_owned());
+    // 游戏目录按 `.minecraft` 原布局给：版本目录里本来就有游戏数据（HMCL / PCL 的版本隔离）
+    // 才用 `versions/<id>`，否则直接用 `.minecraft` 根目录，与官方启动器 / 关闭隔离时共用
+    // mods、saves、config，不做强制隔离
+    instance.game_dir = Some(version.game_data_root.to_string_lossy().into_owned());
     Ok(instance)
 }
 
@@ -213,7 +195,7 @@ pub struct SyncReport {
 /// 把外部 `.minecraft/versions` 同步成 MML 实例元数据。
 ///
 /// 元数据写在 MML 的 `instances` 目录（`instances/<legacy-uuid>/game.json`），
-/// 其中 `GameDir` 指向外部 `.minecraft/versions/<id>`，强制版本隔离；
+/// 其中 `GameDir` 按 `.minecraft` 原布局指向他原来的游戏目录，见 [`build_instance`]；
 /// 不向外部版本目录写 MML 配置，也不改已存在的 MML 实例配置（保留用户设置）。
 ///
 /// - `root`: 外部 `.minecraft` 根目录
@@ -249,8 +231,43 @@ pub fn sync_instances(root: &Path, instances_dir: &Path) -> Result<SyncReport, S
     Ok(report)
 }
 
+/// 便携版目录：可执行文件所在目录与当前工作目录，重复的只留一份
+///
+/// 程序被直接放进 HMCL / PCL 的启动器文件夹时，`.minecraft` 就在它旁边；
+/// 只按用户数据目录找会漏掉这种运行方式。
+///
+/// # 返回值
+///
+/// 可执行文件所在目录在前，当前工作目录在后
+fn portable_dirs() -> Vec<PathBuf> {
+    let mut list: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        list.push(dir);
+    }
+    if let Ok(dir) = std::env::current_dir() {
+        push_unique(&mut list, dir);
+    }
+    list
+}
+
+/// 追加候选目录，已经在列表里的不再重复
+///
+/// - `list`: 候选目录表
+/// - `path`: 待追加的目录
+fn push_unique(list: &mut Vec<PathBuf>, path: PathBuf) {
+    if !list.contains(&path) {
+        list.push(path);
+    }
+}
+
 /// 按可信度排列的 `.minecraft` 候选目录。
 ///
+/// 先看程序自己所在的位置：便携版常被直接放进 HMCL / PCL 的启动器文件夹，
+/// 旁边那份 `.minecraft` 才是用户要的，见 [`portable_dirs`]。
+/// 再看平台默认位置：
 /// Windows 上官方启动器与常见第三方启动器在 `%APPDATA%\\.minecraft`，
 /// 微软商店版在 `Packages` 下的私有目录；Linux 在用户主目录，macOS 在
 /// `~/Library/Application Support/minecraft`。只列出路径，不检查是否存在。
@@ -260,6 +277,12 @@ pub fn sync_instances(root: &Path, instances_dir: &Path) -> Result<SyncReport, S
 /// 当前平台可能使用的 `.minecraft` 目录，按默认优先级排列
 pub fn candidate_roots() -> Vec<PathBuf> {
     let mut list: Vec<PathBuf> = Vec::new();
+    for dir in portable_dirs() {
+        // 启动器文件夹：.minecraft 在它下面
+        push_unique(&mut list, dir.join(names::GAME_DIR));
+        // 程序本身就放在 .minecraft 里
+        push_unique(&mut list, dir);
+    }
     #[cfg(target_os = "windows")]
     {
         if let Some(dir) = dirs::config_dir() {
@@ -488,14 +511,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 兼容模式强制版本隔离：无隔离数据的新建版本也固定落在 versions/<id>
+    /// 兼容模式的游戏目录跟着 `.minecraft` 原布局走，不强制隔离
     #[test]
-    fn isolated_game_dir_is_always_version_dir() {
-        let root = std::path::Path::new("C:/games/.minecraft");
+    fn build_instance_uses_layout_game_dir() {
+        let dir = mml_testutil::temp_path(format!("legacy-layout-{}", uuid::Uuid::new_v4()));
+        // 官方启动器布局：游戏数据在 .minecraft 根目录，版本目录里只有版本 json
+        let plain = dir.join(names::VERSION_DIR).join("1.21.4");
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::write(plain.join("1.21.4.json"), r#"{"id":"1.21.4"}"#).unwrap();
+        // HMCL 版本隔离：版本目录里有 mods
+        let isolated = dir.join(names::VERSION_DIR).join("1.20.1");
+        std::fs::create_dir_all(isolated.join(names::GAME_MODS_DIR)).unwrap();
+        std::fs::write(isolated.join("1.20.1.json"), r#"{"id":"1.20.1"}"#).unwrap();
+
+        let versions = list_versions(&dir);
+        let plain_version = versions.iter().find(|item| item.id == "1.21.4").unwrap();
+        let plain_instance = build_instance(&dir, plain_version).unwrap();
         assert_eq!(
-            isolated_game_dir(root, "1.21.4"),
-            root.join(names::VERSION_DIR).join("1.21.4")
+            plain_instance.game_dir.as_deref(),
+            Some(dir.to_string_lossy().as_ref())
         );
+
+        let iso_version = versions.iter().find(|item| item.id == "1.20.1").unwrap();
+        let iso_instance = build_instance(&dir, iso_version).unwrap();
+        assert_eq!(
+            iso_instance.game_dir.as_deref(),
+            Some(isolated.to_string_lossy().as_ref())
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 实例配置了外部游戏目录后，所有游戏数据路径都跟着落到 versions/<id>，元数据仍在实例目录
@@ -521,7 +565,7 @@ mod tests {
         );
     }
 
-    /// 无版本清单缓存时也能从版本 json 推出基础实例，并把它强制隔离到 versions/<id>
+    /// 无版本清单缓存时也能从版本 json 推出基础实例，游戏目录按原布局给
     #[test]
     fn build_instance_falls_back_without_manifest_cache() {
         let dir = mml_testutil::temp_path(format!("legacy-build-{}", uuid::Uuid::new_v4()));
@@ -537,9 +581,19 @@ mod tests {
         assert_eq!(instance.name, "1.20.1");
         assert_eq!(
             instance.game_dir.as_deref(),
-            Some(isolated_game_dir(&dir, "1.20.1").to_string_lossy().as_ref())
+            Some(dir.to_string_lossy().as_ref())
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 便携版：候选目录要含可执行文件旁边那份 `.minecraft`，程序自己所在目录也算
+    #[test]
+    fn candidate_roots_include_portable_dir() {
+        let exe = std::env::current_exe().unwrap();
+        let dir = exe.parent().unwrap().to_path_buf();
+        let roots = candidate_roots();
+        assert!(roots.contains(&dir.join(names::GAME_DIR)));
+        assert!(roots.contains(&dir));
     }
 }

@@ -201,6 +201,27 @@ pub async fn add_game(obj: &VersionsObj) -> CoreResult<Arc<GameArgObj>> {
     Ok(json.clone())
 }
 
+/// 版本 json 文件位置，两种布局都认
+///
+/// `.minecraft` 原生布局（官方启动器 / HMCL / PCL）是 `versions/<id>/<id>.json`，
+/// MML 自己存的是 `versions/<id>.json`；前者存在就优先用，兼容模式才能直接读外部版本。
+///
+/// - `version`: 游戏版本
+///
+/// # 返回值
+///
+/// 版本 json 的绝对路径，不检查是否存在（两种都缺时返回 MML 自己的那个）
+pub fn get_version_json_file(version: &str) -> PathBuf {
+    let dir = BASE_DIR.get().unwrap();
+    let native = dir
+        .join(version)
+        .join(format!("{}{}", version, names::JSON_DOT_EXT));
+    if native.is_file() {
+        return native;
+    }
+    dir.join(format!("{}{}", version, names::JSON_DOT_EXT))
+}
+
 /// 获取版本信息
 ///
 /// - `version`: 游戏版本
@@ -219,10 +240,7 @@ pub fn get_version(version: &str) -> CoreResult<Arc<GameArgObj>> {
         return Ok(data);
     }
 
-    let local = BASE_DIR
-        .get()
-        .unwrap()
-        .join(format!("{}{}", version, names::JSON_DOT_EXT));
+    let local = get_version_json_file(version);
     let json = serialize_tools::json_from_file::<GameArgObj>(&local)?;
     let mut list = GAME_ARGS.write().unwrap();
     // 双检：并发重复解析时以先入者为准

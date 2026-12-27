@@ -217,6 +217,18 @@ impl GameArgObj {
     ///
     /// 返回游戏本体下载项
     pub fn build_game_item(&self) -> FileItemObj {
+        // 版本目录里已经有 `.minecraft` 原生布局的 jar 就直接用它：兼容模式要复用
+        // HMCL / PCL 下好的客户端，别按 MML 的运行库路径再下一份，也不去校验它的哈希
+        // （那份 jar 可能被加载器改过，校验不过会被判损坏后覆盖掉别人的文件）
+        if let Some(file) = libraries_path::native_game_file(&self.id) {
+            return FileItemObj {
+                name: format!("minecraft-clinet-{}.jar", self.id),
+                file,
+                url: url_helper::get_minecraft_client(&self.downloads.client.url, &self.id),
+                hash: FileHash::None,
+                later: Default::default(),
+            };
+        }
         FileItemObj {
             name: format!("minecraft-clinet-{}.jar", self.id),
             file: libraries_path::get_game_file(&self.id),

@@ -149,7 +149,7 @@ pub struct InstanceSettingObj {
     #[serde(rename = "Encoding")]
     pub encoding: LogEncoding,
     /// 兼容模式下的外部游戏目录（绝对路径）；存在时游戏数据直接读写这里，
-    /// 不再使用实例目录下的 `.minecraft`，用于强制版本隔离接管 PCL / HMCL 的版本目录
+    /// 不再使用实例目录下的 `.minecraft`：接管 `.minecraft` 根目录或它下面的 `versions/<id>`
     #[serde(rename = "GameDir", skip_serializing_if = "Option::is_none")]
     pub game_dir: Option<String>,
 }

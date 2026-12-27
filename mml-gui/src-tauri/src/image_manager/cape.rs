@@ -18,7 +18,7 @@ use super::respond::{send_bad, send_png};
 use super::skin::{is_sha1, load_texture_bytes, resolve_skin_files};
 use super::{
     CAPE_3D_IMAGE, CAPE_BACK_IMAGE, CAPE_IMAGE, CAPERAW_IMAGE, ELYTRA_3D_IMAGE,
-    ELYTRA_FLYING_IMAGE, ELYTRA_FOLDED_IMAGE,
+    ELYTRA_FLYING_IMAGE, ELYTRA_FOLDED_IMAGE, push_texture_url,
 };
 
 /// 披风贴图的渲染档位，决定缓存与出图方式
@@ -182,9 +182,9 @@ pub(super) async fn load_elytra_3d_image(uri: &[&str], res: UriSchemeResponder) 
 /// - `kind`: 渲染档位
 /// - `res`: 响应回写句柄
 pub(super) async fn load_cape_render(uri: &[&str], kind: CapeRender, res: UriSchemeResponder) {
-    // 设置页样例 `*/preview/<占位段>`：内置样例披风按当前档位与配置渲染，不查账户
+    // 设置页样例 `*/preview/<占位段>`：样例披风按当前档位与配置渲染，不查账户
     if uri.get(1) == Some(&"preview") {
-        send_cape_preview(kind, res);
+        send_cape_preview(kind, res).await;
         return;
     }
 
@@ -225,14 +225,18 @@ pub(super) async fn load_cape_render(uri: &[&str], kind: CapeRender, res: UriSch
     send_png(res, data);
 }
 
-/// 设置页披风 / 鞘翅样例预览：内置样例披风按当前档位与配置渲染
+/// 设置页披风 / 鞘翅样例预览：样例披风按当前档位与配置渲染
 ///
-/// 不查账户、不落缓存，设置页切换模式或角度后靠前端 URL 版本号重取，渲染开销可忽略。
+/// 不查账户、不落渲染缓存，设置页切换模式或角度后靠前端 URL 版本号重取，渲染开销可忽略。
 ///
 /// - `kind`: 渲染档位
 /// - `res`: 响应回写句柄
-fn send_cape_preview(kind: CapeRender, res: UriSchemeResponder) {
-    let Some(bitmap) = Pixmap::decode_png(PREVIEW_CAPE).ok() else {
+async fn send_cape_preview(kind: CapeRender, res: UriSchemeResponder) {
+    let Some(bytes) = load_preview_cape().await else {
+        send_bad(res);
+        return;
+    };
+    let Ok(bitmap) = Pixmap::decode_png(&bytes) else {
         send_bad(res);
         return;
     };
@@ -246,10 +250,24 @@ fn send_cape_preview(kind: CapeRender, res: UriSchemeResponder) {
     }
 }
 
-/// 设置页样例披风贴图，取自 mml-skin-draw 的测试资源
+/// 设置页样例披风贴图的下载地址，取自 Mojang 纹理服务上的官方披风
 ///
-/// 这张图同时含披风盒展开与鞘翅翼块，所以披风与鞘翅两档都能拿它出样。
-const PREVIEW_CAPE: &[u8] = include_bytes!("../../../../mml-core/mml-skin-draw/tests/cape.png");
+/// 不内嵌图片文件：样例贴图与账户披风走同一条取图路径，下载结果按内容 SHA1 落进
+/// 本机皮肤缓存目录，之后切模式 / 角度只在本地读。
+const PREVIEW_CAPE_URL: &str = "https://textures.minecraft.net/texture/9e507afc56359978a3eb3e32367042b853cddd0995d17d0da995662913fb00f7";
+
+/// 上面那张披风贴图的内容 SHA1，同时是本地缓存的键
+const PREVIEW_CAPE_SHA1: &str = "34778e7e10a63aa83050f038e9004e8dac684ed5";
+
+/// 取设置页样例披风贴图，本地缓存优先，没有才从 Mojang 纹理服务下载
+///
+/// # 返回值
+///
+/// 贴图 PNG 字节；没缓存且下载失败时返回 `None`，由调用方回失败响应
+async fn load_preview_cape() -> Option<Vec<u8>> {
+    push_texture_url(PREVIEW_CAPE_SHA1, PREVIEW_CAPE_URL);
+    load_texture_bytes(PREVIEW_CAPE_SHA1).await
+}
 
 /// 解析披风贴图的内容 SHA1
 ///

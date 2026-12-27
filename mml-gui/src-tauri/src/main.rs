@@ -51,13 +51,8 @@ fn main() {
         return;
     }
 
-    // 可以写入后，查找名为 temp 的端口文件：能独占打开说明没有别的实例；
-    // 打不开说明已经有一个在跑 —— 读出端口，通过 mml-ipc 把这次启动交给它：
-    // 无参数请求对方显示主窗口，有参数把参数转过去，本进程随即退出。
-    // 有实例在跑时关窗后进程留在后台（见 tray），再启动一次 exe 就是「唤起」。
+    // 唤起已经运行的启动器
     let port_file = obj.path.join(names::IPC_PORT_FILE);
-    // 重启拉起的新进程要真正重启：旧进程已经让出端口文件（见 window_restart_app），
-    // 这里直接接着启动，不能把请求又交回那个马上要退的旧进程
     let restart = std::env::args().any(|arg| arg == names::COMMAND_RESTART);
     let mut lock = lock_port_file(&port_file, restart);
     if lock.is_none() && !restart {
@@ -75,10 +70,11 @@ fn main() {
         }
     }
     let Some(file) = lock else {
-        // 占不到又连不上：不跟它抢，直接退出
+        // 异常情况直接退出
         return;
     };
-    // 占住端口文件：本进程活着就一直持有，端口也写在它上面（见 single_instance）
+    
+    // 开始启动互斥锁
     mml_gui_lib::single_instance::keep_port_file(file);
 
     // 窗口状态 / GUI 配置与核心共用同一运行路径
@@ -98,14 +94,11 @@ fn main() {
         mml_game::launcher_path::set_legacy_game_root(Some(root));
     }
 
-    // 手柄配置放在运行目录，内核初始化后日志才可用
     let run_path = obj.path.clone();
     if let Err(e) = mml_core::init(obj) {
         err_box::fatal_error(&run_path, e);
     }
 
-    // 日志已就绪：把 panic 也写进 logs.log。默认 handler 只打 stderr，
-    // 正式包没有控制台，用户那边只能看到"窗口没了"
     install_panic_log();
 
     // 手柄：内核 crate 负责读映射、监听手柄并把输入转发给运行中的游戏实例

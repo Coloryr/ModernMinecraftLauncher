@@ -232,7 +232,27 @@ pub fn get_native_dir(version: Option<&str>) -> PathBuf {
     }
 }
 
+/// `.minecraft` 原生布局里的客户端 jar，即 `versions/<id>/<id>.jar`
+///
+/// 官方启动器、HMCL、PCL 都把客户端 jar 放在版本目录里；兼容模式直接接管这份文件，
+/// 不再要求它出现在 MML 自己的 `libraries/net/minecraft/client/` 下。
+///
+/// - `version`: 游戏版本
+///
+/// # 返回值
+///
+/// 该版本目录下确实存在 jar 时返回它的路径，否则 `None`
+pub fn native_game_file(version: &str) -> Option<PathBuf> {
+    let file = super::version_path::get_version_dir()
+        .join(version)
+        .join(format!("{version}{}", names::JAR_DOT_EXT));
+    file.is_file().then_some(file)
+}
+
 /// 获取游戏核心路径
+///
+/// 版本目录里有 `.minecraft` 原生布局的 jar 就用它，见 [`native_game_file`]；
+/// 否则回落到 MML 自己按运行库布局存放的 `client-<version>.jar`。
 ///
 /// - `version`: 游戏版本
 ///
@@ -240,6 +260,9 @@ pub fn get_native_dir(version: Option<&str>) -> PathBuf {
 ///
 /// 返回游戏核心 jar 路径
 pub fn get_game_file(version: &str) -> PathBuf {
+    if let Some(file) = native_game_file(version) {
+        return file;
+    }
     LIB_DIR
         .get()
         .unwrap()

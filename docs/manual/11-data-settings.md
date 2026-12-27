@@ -7,8 +7,11 @@
 首次启动时，启动器会自动探测本机旧数据。
 
 - **ColorMC**：可选择不迁移、复制或移动。迁移会保留实例、分组、账户和游玩统计；同名实例会自动改名保留两份。
-- **官方启动器 / HMCL / PCL 的 .minecraft**：选择版本和实例名后导入。启动器只搬运游戏数据（mods、saves、config、options.txt 等），游戏核心和运行库由启动器重新补全。
+- **官方启动器 / HMCL / PCL 的 .minecraft**：二选一。
+  - **兼容模式**：以 `.minecraft` 文件夹方式运行，共用 `libraries` / `assets` / `versions`，各版本的 mods、saves、config 留在原位置（版本目录里有隔离数据的用 `versions/<id>`，否则用 `.minecraft` 根目录），不复制也不改道。
+  - **导入模式**：选择版本和实例名后导入，只搬运游戏数据（mods、saves、config、options.txt 等），游戏核心和运行库由启动器重新补全。
 - 迁移完成后会询问一次主页面设置，包括分组 / 列表视图、背景图和透明效果。
+- 探测范围：程序所在文件夹（便携版常和 `.minecraft` 放在一起，如 HMCL / PCL 目录）、当前工作目录，以及平台默认的官方启动器目录。设置 → 实验性功能里也可以手动指定 `.minecraft` 或包含它的启动器文件夹。
 
 ![主页面设置](../pics/manual/first-run-setup.png)
 

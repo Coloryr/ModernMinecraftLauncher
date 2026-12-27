@@ -97,8 +97,8 @@ impl InstanceSettingObj {
 
         self.dir = path_helper::replace_path_name(&self.name);
 
-        // 兼容模式强制版本隔离：新实例的游戏目录直接落在 .minecraft/versions/<dir>，
-        // 与 PCL / HMCL 共用同一份游戏数据；MML 的 game.json、备份等元数据仍在实例目录
+        // 兼容模式：新实例的游戏目录落在 .minecraft/versions/<dir>，与 PCL / HMCL 共用
+        // 同一份游戏文件；MML 的 game.json、备份等元数据仍在实例目录
         if self.game_dir.is_none()
             && let Some(root) = crate::launcher_path::legacy_game_root()
         {
