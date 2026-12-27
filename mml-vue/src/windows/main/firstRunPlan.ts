@@ -11,8 +11,9 @@ export interface FirstRunOldDataPlan {
   /** .minecraft 数据目录、模式与导入版本；null 表示没有检测到或已问过 */
   minecraft: {
     info: MinecraftInfoDto;
-    mode: "import" | "compat";
-    /** import 模式选中的版本 id；compat 模式为空数组 */
+    /** skip 只落跳过标记，不导入也不启用兼容 */
+    mode: "import" | "compat" | "skip";
+    /** import 模式选中的版本 id；compat / skip 模式为空数组 */
     versions: string[];
   } | null;
 }

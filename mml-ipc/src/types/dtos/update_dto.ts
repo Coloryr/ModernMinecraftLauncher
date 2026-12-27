@@ -5,6 +5,7 @@ export type UpdateAssetDto = {
   size: number,
   url: string,
   kind: string,
+  sha1: string,
 };
 
 export type UpdateInfoDto = {
@@ -13,5 +14,12 @@ export type UpdateInfoDto = {
   available: boolean,
   notes: string,
   assets: UpdateAssetDto[],
+};
+
+export type UpdateTaskDto = {
+  downloaded: number,
+  total: number,
+  beforeSha1: string,
+  latestSha1: string,
 };
 

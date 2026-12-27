@@ -4,13 +4,17 @@
 //! macOS 下载 .app 包，换掉 .app 里的可执行文件再重启；Linux 只把选中的
 //! deb / rpm / AppImage 存到用户挑的位置，装不装由用户决定。
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
 
-use tauri::AppHandle;
+use mml_base::hash_helper::{HashType, gen_hash_from_file};
+use tauri::{AppHandle, Emitter};
 
-use crate::dtos::UpdateAssetDto;
-use crate::dtos::UpdateInfoDto;
+use crate::dtos::{UpdateAssetDto, UpdateInfoDto, UpdateTaskDto};
+use crate::listens;
+use crate::log_text::LogText;
 
 /// 发布列表接口：项目 0.1.x 的发布都是 prerelease，`releases/latest` 拿不到，
 /// 要按列表（GitHub 已按发布时间倒序）取第一条草稿以外的发布
@@ -43,6 +47,36 @@ struct ReleaseAsset {
     size: u64,
     /// 下载地址
     browser_download_url: String,
+    /// 发布 JSON 自带的可选 SHA1（虚假服务器用）
+    #[serde(default)]
+    sha1: Option<String>,
+}
+
+/// 从 GitHub 发布说明的 SHA1 校验和表里取出某个产物的 SHA1
+///
+/// 表行形如 `| `文件名` | `40 位 sha1` | `sha256` |`；找不到或格式不对返回 None
+fn sha1_from_notes(body: &str, name: &str) -> Option<String> {
+    for line in body.lines() {
+        let line = line.trim();
+        if !line.starts_with('|') {
+            continue;
+        }
+        let mut cells = line
+            .trim_matches('|')
+            .split('|')
+            .map(|cell| cell.trim().trim_matches('`'));
+        if cells.next() != Some(name) {
+            continue;
+        }
+        let Some(value) = cells.next() else {
+            continue;
+        };
+        let value = value.to_ascii_lowercase();
+        if value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Some(value);
+        }
+    }
+    None
 }
 
 /// 当前版本号，与 app_build_info 走同一份清单版本
@@ -164,9 +198,26 @@ fn rank(kind: &str) -> u8 {
 ///
 /// 见 UpdateInfoDto
 pub async fn check() -> Result<UpdateInfoDto, String> {
+    // 测试时可把接口指到本地虚假服务器；不设就用 GitHub 发布列表
+    let url = std::env::var("MML_UPDATE_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| RELEASES_URL.to_string());
+    check_releases(&url).await
+}
+
+/// 从指定发布接口查最新版本，测试用本地服务也能走同一条路径
+///
+/// - `url`: 返回 GitHub Release 数组的接口地址
+///
+/// # 返回值
+///
+/// 见 UpdateInfoDto
+async fn check_releases(url: &str) -> Result<UpdateInfoDto, String> {
     let client = mml_net::get_work_client();
     let bytes = client
-        .get_bytes(RELEASES_URL)
+        .get_bytes(url)
         .await
         .map_err(|err| err.to_string())?;
     let releases: Vec<Release> = serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
@@ -207,11 +258,17 @@ fn select_assets(release: &Release, os: &str, arch: &str) -> Vec<UpdateAssetDto>
         .filter(|item| item.name.starts_with(&prefix) || (os == "linux" && item.name.starts_with(&arch_prefix)))
         .filter_map(|item| {
             let kind = kind_of(&item.name)?;
+            let sha1 = item
+                .sha1
+                .clone()
+                .or_else(|| sha1_from_notes(&release.body, &item.name))
+                .unwrap_or_default();
             Some(UpdateAssetDto {
                 name: item.name.clone(),
                 size: item.size,
                 url: item.browser_download_url.clone(),
                 kind: kind.to_string(),
+                sha1,
             })
         })
         .collect();
@@ -223,22 +280,122 @@ fn select_assets(release: &Release, os: &str, arch: &str) -> Vec<UpdateAssetDto>
     assets
 }
 
-/// 下载一个产物到本地临时目录
+/** 自更新下载包的缓存目录 */
 ///
+/// 不能放基础目录下的 `temp`：它在普通运行目录里是保存 IPC 端口号的文件（IPC_PORT_FILE），
+/// 不是目录，`create_dir_all` 会报 File exists。
+///
+/// # 返回值
+///
+/// 基础目录 / cache / update
+fn update_download_dir() -> PathBuf {
+    mml_base::get_base_dir()
+        .join(mml_names::names::CACHE_DIR)
+        .join("update")
+}
+
+/// 一个文件的 SHA1，小写十六进制
+fn file_sha1(path: &Path) -> Result<String, String> {
+    gen_hash_from_file(HashType::Sha1, path).map_err(|err| err.to_string())
+}
+
+/// 当前启动器可执行文件的 SHA1
+fn current_exe_sha1() -> Result<String, String> {
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    file_sha1(&exe)
+}
+
+/// 最近一次成功更新的 SHA1 对照记录；更新重启后界面读一次就删
+fn verify_result_file() -> PathBuf {
+    update_download_dir().join("last-result.json")
+}
+
+/// 记下更新前 exe 与服务器最新版本下载包的 SHA1（日志 + 文件），重启后的界面还能看到
+fn record_update_verify(before: String, latest: String) {
+    let report = UpdateTaskDto::verify(before.clone(), latest.clone());
+    if let Ok(text) = serde_json::to_string(&report) {
+        let _ = std::fs::create_dir_all(update_download_dir());
+        let _ = std::fs::write(verify_result_file(), text);
+    }
+    mml_log::info(LogText::UpdateSha1 { before, latest }.text());
+}
+
+/// 取出一次最近更新的 SHA1 记录
+fn take_update_verify() -> Option<UpdateTaskDto> {
+    let path = verify_result_file();
+    let text = std::fs::read_to_string(&path).ok()?;
+    let report: UpdateTaskDto = serde_json::from_str(&text).ok()?;
+    let _ = std::fs::remove_file(&path);
+    Some(report)
+}
+
+/// 自更新下载进度事件：更新弹窗的进度条读取
+///
+/// - `app`: 应用句柄，事件的发送方
+/// - `dto`: 已下载字节数与响应总字节数
+#[gui_macros::emit]
+pub fn emit_update_progress(app: &AppHandle, dto: UpdateTaskDto) {
+    let _ = app.emit(listens::UPDATE_PROGRESS, dto);
+}
+
+/// 单次下载：响应体逐块写盘，每约 100ms 发一次进度事件
+async fn download_one(app: &AppHandle, url: &str, file: &Path) -> Result<(), String> {
+    let client = mml_net::get_work_client();
+    let mut resp = client.get(url).await.map_err(|err| err.to_string())?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+    let total = resp.content_length().unwrap_or(0);
+    let mut out = std::fs::File::create(file).map_err(|err| err.to_string())?;
+    let mut downloaded = 0u64;
+    let mut reported = 0u64;
+    let mut last_emit = Instant::now();
+    emit_update_progress(app, UpdateTaskDto::progress(downloaded, total));
+    while let Some(chunk) = resp.chunk().await.map_err(|err| err.to_string())? {
+        out.write_all(&chunk).map_err(|err| err.to_string())?;
+        downloaded += chunk.len() as u64;
+        if last_emit.elapsed() >= Duration::from_millis(100) {
+            emit_update_progress(app, UpdateTaskDto::progress(downloaded, total));
+            reported = downloaded;
+            last_emit = Instant::now();
+        }
+    }
+    out.flush().map_err(|err| err.to_string())?;
+    if reported != downloaded {
+        emit_update_progress(app, UpdateTaskDto::progress(downloaded, total));
+    }
+    Ok(())
+}
+
+/// 下载一个产物到 `cache/update` 临时目录
+///
+/// - app: 应用句柄，进度事件发给它
 /// - url: 下载地址
 /// - name: 文件名，用作落地文件名
 ///
 /// # 返回值
 ///
 /// 落地后的绝对路径；网络或写盘失败返回错误文案
-async fn download(url: &str, name: &str) -> Result<PathBuf, String> {
-    let client = mml_net::get_work_client();
-    let bytes = client.get_bytes(url).await.map_err(|err| err.to_string())?;
-    let dir = mml_base::get_base_dir().join(mml_names::names::TEMP_DIR);
+async fn download(app: &AppHandle, url: &str, name: &str) -> Result<PathBuf, String> {
+    // 直连 GitHub 发布包在国内常会超时，与大厅的 GitHub 下载一样先测速并留镜像回退；
+    // 本地虚假服务器（http 或内网地址）直接走它给的地址，不套 GitHub 镜像
+    let urls = if url.starts_with("https://github.com/") {
+        mml_net::github::ordered_urls(url).await
+    } else {
+        vec![url.to_string()]
+    };
+    let dir = update_download_dir();
     std::fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
     let file = dir.join(name);
-    std::fs::write(&file, &bytes).map_err(|err| err.to_string())?;
-    Ok(file)
+    let mut failure = String::new();
+    for candidate in urls {
+        match download_one(app, &candidate, &file).await {
+            Ok(()) => return Ok(file),
+            Err(err) => failure = err,
+        }
+    }
+    Err(failure)
 }
 
 /// 下载并应用更新
@@ -253,28 +410,56 @@ async fn download(url: &str, name: &str) -> Result<PathBuf, String> {
 ///
 /// # 返回值
 ///
-/// Linux 保存成功返回空结果；替换脚本起不来时返回错误文案
+/// 更新前 exe 与服务器最新版本下载包的 SHA1 对照；Linux 保存成功返回，Windows / macOS 也会在退出前返回
 pub async fn apply(
     app: AppHandle,
     url: String,
     name: String,
     target: Option<String>,
-) -> Result<(), String> {
-    let file = download(&url, &name).await?;
+) -> Result<UpdateTaskDto, String> {
+    let file = download(&app, &url, &name).await?;
     let kind = kind_of(&name).ok_or_else(|| String::from("err.updateKind"))?;
+    let before = current_exe_sha1()?;
+    // 刚下载的服务器产物本身就是「服务器最新版本」，按系统所选的包里算实际 SHA1
+    let latest = file_sha1(&file)?;
     match kind {
-        "exe" => replace_exe(&app, &file),
-        "msi" => run_installer(&app, "msiexec", &["/i"], &file),
-        "setup" => run_setup(&app, &file),
-        "app" => replace_app(&app, &file),
-        _ => save_linux(&file, kind, target.as_deref()),
+        "exe" => replace_exe(&app, &file, before, latest),
+        "msi" => run_installer(&app, "msiexec", &["/i"], &file, before, latest),
+        "setup" => run_setup(&app, &file, before, latest),
+        "app" => replace_app(&app, &file, before, latest),
+        _ => save_linux(&file, kind, target.as_deref(), before, latest),
     }
 }
 
 /// Windows：等本进程退出后覆盖 exe 并重新启动
-fn replace_exe(app: &AppHandle, file: &Path) -> Result<(), String> {
+fn replace_exe(
+    app: &AppHandle,
+    file: &Path,
+    before: String,
+    latest: String,
+) -> Result<UpdateTaskDto, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let script = file.with_extension("ps1");
+    spawn_exe_replace(std::process::id(), file, &exe)?;
+    record_update_verify(before.clone(), latest.clone());
+    app.exit(0);
+    Ok(UpdateTaskDto::verify(before, latest))
+}
+
+/// 启动替换脚本：等 `pid` 的进程退出后把 `source` 覆盖到 `target` 并重新启动它
+///
+/// - `pid`: 要等退出的进程，正常流程就是当前启动器进程
+/// - `source`: 新下载的 exe
+/// - `target`: 当前安装的 exe
+///
+/// # 返回值
+///
+/// 返回后台 PowerShell 进程；脚本起不来时返回错误文案
+fn spawn_exe_replace(
+    pid: u32,
+    source: &Path,
+    target: &Path,
+) -> Result<std::process::Child, String> {
+    let script = source.with_extension("ps1");
     let body = [
         "param([int]$ProcessId,[string]$Source,[string]$Target)",
         "for ($i = 0; $i -lt 240; $i++) {",
@@ -282,7 +467,7 @@ fn replace_exe(app: &AppHandle, file: &Path) -> Result<(), String> {
         "  Start-Sleep -Milliseconds 250",
         "}",
         "Copy-Item -LiteralPath $Source -Destination $Target -Force",
-        "Start-Process -FilePath $Target",
+        "Start-Process -FilePath $Target -WindowStyle Hidden",
         "",
     ]
     .join("\r\n");
@@ -298,15 +483,13 @@ fn replace_exe(app: &AppHandle, file: &Path) -> Result<(), String> {
         ])
         .arg(&script)
         .arg("-ProcessId")
-        .arg(std::process::id().to_string())
+        .arg(pid.to_string())
         .arg("-Source")
-        .arg(file)
+        .arg(source)
         .arg("-Target")
-        .arg(&exe)
+        .arg(target)
         .spawn()
-        .map_err(|err| err.to_string())?;
-    app.exit(0);
-    Ok(())
+        .map_err(|err| err.to_string())
 }
 
 /// Windows：把 msi 交给 msiexec
@@ -315,31 +498,52 @@ fn replace_exe(app: &AppHandle, file: &Path) -> Result<(), String> {
 /// - program: 要启动的程序（msiexec）
 /// - args: 程序参数（/i）
 /// - file: 安装包路径
-fn run_installer(app: &AppHandle, program: &str, args: &[&str], file: &Path) -> Result<(), String> {
+fn run_installer(
+    app: &AppHandle,
+    program: &str,
+    args: &[&str],
+    file: &Path,
+    before: String,
+    latest: String,
+) -> Result<UpdateTaskDto, String> {
     let mut command = Command::new(program);
     for item in args {
         command.arg(item);
     }
     command.arg(file).spawn().map_err(|err| err.to_string())?;
+    record_update_verify(before.clone(), latest.clone());
     app.exit(0);
-    Ok(())
+    Ok(UpdateTaskDto::verify(before, latest))
 }
 
 /// Windows：启动 setup 安装包（不加参数，安装程序会自己引导）
-fn run_setup(app: &AppHandle, file: &Path) -> Result<(), String> {
+fn run_setup(
+    app: &AppHandle,
+    file: &Path,
+    before: String,
+    latest: String,
+) -> Result<UpdateTaskDto, String> {
     Command::new(file).spawn().map_err(|err| err.to_string())?;
+    record_update_verify(before.clone(), latest.clone());
     app.exit(0);
-    Ok(())
+    Ok(UpdateTaskDto::verify(before, latest))
 }
 
-/// macOS：解开 .app 包，换掉 .app 里的可执行文件后重启
-fn replace_app(app: &AppHandle, file: &Path) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+/// macOS：解开 .app 包，换掉 .app 里的可执行文件并重签
+///
+/// - `exe`: 当前启动器的可执行文件路径（`.app/Contents/MacOS/...`）
+/// - `file`: 下载的 .app.zip / .app.tar.gz
+///
+/// # 返回值
+///
+/// 被更新的 .app 路径；解包或目录不对返回错误文案
+fn install_app_archive(exe: &Path, file: &Path) -> Result<PathBuf, String> {
     let macos_dir = exe.parent().ok_or_else(|| String::from("err.updateLayout"))?;
     let bundle = macos_dir
         .parent()
         .and_then(|dir| dir.parent())
-        .ok_or_else(|| String::from("err.updateLayout"))?;
+        .ok_or_else(|| String::from("err.updateLayout"))?
+        .to_path_buf();
     let unpack = file.with_extension("");
     std::fs::create_dir_all(&unpack).map_err(|err| err.to_string())?;
     let status = if file.to_string_lossy().ends_with(".zip") {
@@ -374,25 +578,74 @@ fn replace_app(app: &AppHandle, file: &Path) -> Result<(), String> {
     if !new_exe.is_file() {
         return Err(String::from("err.updateLayout"));
     }
-    let old = macos_dir.join("mml-gui.old");
-    std::fs::copy(&exe, &old).map_err(|err| err.to_string())?;
-    std::fs::copy(&new_exe, &exe).map_err(|err| err.to_string())?;
+    // 旧备份不能留在 .app 里：codesign 会把包内文件算进签名，每次更新 .old 内容一变，
+    // 重签后的 exe SHA1 就跟着变；备份改放 cache/update，并清掉旧版本留在 .app 里的残留
+    let mut backup_name = exe.file_name().unwrap_or_default().to_os_string();
+    backup_name.push(".old");
+    let old = update_download_dir().join(backup_name);
+    std::fs::copy(exe, &old).map_err(|err| err.to_string())?;
+    let _ = std::fs::remove_file(macos_dir.join("mml-gui.old"));
+    std::fs::copy(&new_exe, exe).map_err(|err| err.to_string())?;
     // 换了二进制，原 .app 的签名必然失效；与发版脚本一致补一道 ad-hoc 签名
     let _ = Command::new("codesign")
         .args(["--force", "--deep", "--sign", "-"])
-        .arg(bundle)
+        .arg(&bundle)
         .status();
-    Command::new("open")
-        .arg("-n")
-        .arg(bundle)
-        .spawn()
-        .map_err(|err| err.to_string())?;
+    Ok(bundle)
+}
+
+/// macOS：解开 .app 包，换掉 .app 里的可执行文件后重启
+fn replace_app(
+    app: &AppHandle,
+    file: &Path,
+    before: String,
+    latest: String,
+) -> Result<UpdateTaskDto, String> {
+    let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+    let bundle = install_app_archive(&exe, file)?;
+    record_update_verify(before.clone(), latest.clone());
+    spawn_app_relaunch(std::process::id(), &bundle, &mml_base::get_base_dir())?;
     app.exit(0);
-    Ok(())
+    Ok(UpdateTaskDto::verify(before, latest))
+}
+
+/// 等旧进程退出后再 `open` 新的 .app，并带同一运行目录
+///
+/// 先 open 的话新实例可能被单开检查当成唤回旧窗口直接退出；还要把当前运行目录
+/// 带过去，免得更新后换了一处数据（开发和已安装两版都走同一条路径）。
+///
+/// - `pid`: 旧启动器进程号，等它退出之后再启动新包
+/// - `bundle`: 更新后的 .app 路径
+/// - `run_dir`: 当前运行目录，透传 `--run-dir`
+fn spawn_app_relaunch(pid: u32, bundle: &Path, run_dir: &Path) -> Result<(), String> {
+    let script = [
+        "pid=$0; bundle=$1; run_dir=$2",
+        "while kill -0 \"$pid\" 2>/dev/null; do sleep 0.2; done",
+        "if [ -n \"${MML_UPDATE_URL:-}\" ]; then",
+        "  exec open -n \"$bundle\" --env \"MML_UPDATE_URL=$MML_UPDATE_URL\" --args --run-dir \"$run_dir\"",
+        "fi",
+        "exec open -n \"$bundle\" --args --run-dir \"$run_dir\"",
+    ]
+    .join("\n");
+    Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .arg(pid.to_string())
+        .arg(bundle)
+        .arg(run_dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| err.to_string())
 }
 
 /// Linux：把选中的产物存到用户挑的位置
-fn save_linux(file: &Path, kind: &str, target: Option<&str>) -> Result<(), String> {
+fn save_linux(
+    file: &Path,
+    kind: &str,
+    target: Option<&str>,
+    before: String,
+    latest: String,
+) -> Result<UpdateTaskDto, String> {
     let target = target
         .map(PathBuf::from)
         .ok_or_else(|| String::from("err.updateTarget"))?;
@@ -407,7 +660,8 @@ fn save_linux(file: &Path, kind: &str, target: Option<&str>) -> Result<(), Strin
             let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755));
         }
     }
-    Ok(())
+    record_update_verify(before.clone(), latest.clone());
+    Ok(UpdateTaskDto::verify(before, latest))
 }
 
 /// 查最新版本
@@ -438,8 +692,19 @@ pub async fn update_apply(
     url: String,
     name: String,
     target: Option<String>,
-) -> Result<(), String> {
+) -> Result<UpdateTaskDto, String> {
     apply(app, url, name, target).await
+}
+
+/// 取走最近一次更新记下的前后 SHA1（重启后界面调用一次）
+///
+/// # 返回值
+///
+/// 最近一次更新的校验结果；没有记录时返回 `None`
+#[gui_macros::ipc_group("update")]
+#[gui_macros::command]
+pub fn update_take_result() -> Option<UpdateTaskDto> {
+    take_update_verify()
 }
 
 #[cfg(test)]
@@ -460,6 +725,7 @@ mod tests {
             name: name.to_string(),
             size: 1,
             browser_download_url: String::new(),
+            sha1: None,
         };
         let release = Release {
             tag_name: "0.1.19-pre".to_string(),
@@ -485,5 +751,81 @@ mod tests {
                 "mml-windows-x64-0.1.19-pre-setup.exe",
             ]
         );
+    }
+
+    #[test]
+    fn select_assets_covers_macos_and_all_linux_packages() {
+        let tons = |name: &str| ReleaseAsset {
+            name: name.to_string(),
+            size: 1,
+            browser_download_url: String::new(),
+            sha1: None,
+        };
+        let release = Release {
+            tag_name: "0.1.17-pre".to_string(),
+            draft: false,
+            body: String::new(),
+            assets: [
+                "mml-linux-x64-0.1.17-pre-frontend-debug.tar.gz",
+                "mml-linux-x64-0.1.17-pre.AppImage",
+                "mml-linux-x64-0.1.17-pre.deb",
+                "mml-linux-x64-0.1.17-pre.flatpak",
+                "mml-linux-x64-0.1.17-pre.rpm",
+                "mml-arch-x64-0.1.17-pre.pkg.tar.zst",
+                "mml-macos-x64-0.1.17-pre-frontend-debug.tar.gz",
+                "mml-macos-x64-0.1.17-pre.app.zip",
+            ]
+            .into_iter()
+            .map(tons)
+            .collect(),
+        };
+        let mac: Vec<_> = select_assets(&release, "macos", "x64")
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+        assert_eq!(mac, vec!["mml-macos-x64-0.1.17-pre.app.zip"]);
+        let linux: Vec<_> = select_assets(&release, "linux", "x64")
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+        assert_eq!(
+            linux,
+            vec![
+                "mml-linux-x64-0.1.17-pre.AppImage",
+                "mml-linux-x64-0.1.17-pre.deb",
+                "mml-linux-x64-0.1.17-pre.flatpak",
+                "mml-linux-x64-0.1.17-pre.rpm",
+                "mml-arch-x64-0.1.17-pre.pkg.tar.zst",
+            ]
+        );
+    }
+
+    #[test]
+    fn update_download_dir_is_not_the_ipc_port_file() {
+        crate::test_support::ensure_boot();
+        let dir = update_download_dir();
+        let port_file = mml_base::get_base_dir().join(mml_names::names::IPC_PORT_FILE);
+        assert_ne!(dir, port_file);
+        assert!(dir.ends_with(Path::new(mml_names::names::CACHE_DIR).join("update")));
+    }
+
+    #[test]
+    fn update_verify_report_roundtrip() {
+        crate::test_support::ensure_boot();
+        record_update_verify("aaaa".to_string(), "bbbb".to_string());
+        let got = take_update_verify().expect("verify report");
+        assert_eq!(got.before_sha1, "aaaa");
+        assert_eq!(got.latest_sha1, "bbbb");
+        assert!(take_update_verify().is_none());
+    }
+
+    #[test]
+    fn sha1_from_release_notes_picks_the_asset_row() {
+        let body = "## 校验和\n\n| 文件 | SHA1 | SHA256 |\n| --- | --- | --- |\n| `mml-windows-x64-0.1.17-pre.exe` | `a0077bcd16ce95ce64b5378498da782cbe6db5d3` | `1f77c061` |\n";
+        assert_eq!(
+            sha1_from_notes(body, "mml-windows-x64-0.1.17-pre.exe"),
+            Some(String::from("a0077bcd16ce95ce64b5378498da782cbe6db5d3"))
+        );
+        assert_eq!(sha1_from_notes(body, "mml-linux-x64-0.1.17-pre.deb"), None);
     }
 }

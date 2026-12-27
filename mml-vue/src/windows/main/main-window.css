@@ -1104,3 +1104,119 @@ html.has-material .news-page {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* 更新产物自绘下拉：WebKitGTK 不支持 base-select，原生菜单不会跟主题 */
+.update-asset-select {
+  position: relative;
+}
+
+.update-asset-btn {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-asset-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 观感对齐 BaseSelect 的弹层与 RowMenu 的项 */
+/* body 挂载的浮层：fixed 坐标由 placeUpdateAssetMenu() 现算，不被弹窗滚动区裁切 */
+.update-asset-menu {
+  position: fixed;
+  z-index: 250;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  background: var(--bg-solid, var(--bg-card));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+.update-asset-option {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--ctl-radius);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.update-asset-option:hover {
+  background: var(--bg-hover);
+}
+
+.update-asset-option.is-selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.update-asset-option:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* 自更新前后 SHA1：等宽显示、点一下全选方便复制对比 */
+.update-hash-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.update-hash {
+  display: block;
+  margin: 4px 0 12px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--ctl-radius);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  word-break: break-all;
+  user-select: all;
+}
+
+/* 自更新弹窗内的下载进度：8px 胶囊条 + 一行已下载/总大小，总数未知时 .is-roll 滚动 */
+.update-download-progress {
+  margin: 10px 0 2px;
+}
+
+.update-download-progress .progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+
+.update-download-progress .progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-grad);
+  transition: width 0.15s var(--ease-out);
+}
+
+.update-download-detail {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  word-break: break-all;
+}

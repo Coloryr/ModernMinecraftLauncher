@@ -34,6 +34,7 @@ import { locale, t, tErr } from "../../lib/i18n";
 import { ISSUES_URL } from "../../lib/links";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
+import { formatSize } from "../../lib/format";
 
 import { isArchivePath } from "../../lib/archiveFile";
 import { isServerPackStage, stateText } from "../../lib/launchState";
@@ -54,7 +55,7 @@ import {
   startupPage,
   viewMode,
 } from "../../lib/settings";
-import type { AccountStoreDto, ColorMcInfoDto, CustomHomeInfoDto, GroupDto, InstanceInfoDto, JavaInfoDto, LoadState, MinecraftInfoDto, NewsItem, NsightInstallDto, StartArgDto, StateEvent, UpdateInfoDto, VersionInfoDto, ViewMode } from "../../lib/bindings";
+import type { AccountStoreDto, ColorMcInfoDto, CustomHomeInfoDto, GroupDto, InstanceInfoDto, JavaInfoDto, LoadState, MinecraftInfoDto, NewsItem, NsightInstallDto, StartArgDto, StateEvent, UpdateInfoDto, UpdateTaskDto, VersionInfoDto, ViewMode } from "../../lib/bindings";
 import InstanceIcon from "../../components/InstanceIcon.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import DropOverlay from "../../components/ui/DropOverlay.vue";
@@ -109,7 +110,7 @@ import {
   clearCurrentAccount,
 } from "../../lib/accountStore";
 import { listen } from "@tauri-apps/api/event";
-import { LoadDone } from "../../lib/listens.ts";
+import { LoadDone, UpdateProgress } from "../../lib/listens.ts";
 
 // 注意：不能用顶层 await —— 会让 <script setup> 变成 async setup，
 // App.vue 没有 <Suspense> 包裹，Vue 将不渲染该组件（窗口白屏）
@@ -1372,8 +1373,13 @@ async function multiLaunch() {
 }
 
 // 点击空白处关闭菜单；Esc 依次关闭菜单 / 退出多选；Ctrl+A 全选当前列表
-function onDocClick() {
+function onDocClick(e: MouseEvent) {
   if (ctxMenu.value) closeCtxMenu();
+  if (!updateAssetOpen.value) return;
+  // 点在下拉自身（触发器或选项）里不关；浮层已 Teleport 到 body，要按 ref 判
+  if (e.target instanceof Element && e.target.closest(".update-asset-select")) return;
+  if (e.target instanceof Node && updateAssetMenuEl.value?.contains(e.target)) return;
+  updateAssetOpen.value = false;
 }
 
 /** 这一下是不是"全选"：Ctrl+A / Cmd+A；带 Shift / Alt 的组合不算 */
@@ -1385,6 +1391,7 @@ function isSelectAllKey(e: KeyboardEvent): boolean {
 function onDocKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape") {
     if (ctxMenu.value) closeCtxMenu();
+    else if (updateAssetOpen.value) updateAssetOpen.value = false;
     else if (multiSelect.value) exitMultiSelect();
     return;
   }
@@ -2064,7 +2071,17 @@ async function onFirstRunDone() {
       /* 标记写不上不挡完成，下次启动顶多再问一次 */
     }
   }
-  const needsWork = !!plan && ((!!plan.colorMc && plan.colorMc.mode !== "skip") || !!plan.minecraft);
+  if (plan?.minecraft?.mode === "skip") {
+    try {
+      await api.skipMinecraft();
+    } catch {
+      /* 标记写不上不挡完成，下次启动顶多再问一次 */
+    }
+  }
+  const needsWork =
+    !!plan &&
+    ((!!plan.colorMc && plan.colorMc.mode !== "skip") ||
+      (!!plan.minecraft && plan.minecraft.mode !== "skip"));
   if (needsWork) firstRunApplyPlan.value = plan;
 }
 
@@ -2747,13 +2764,102 @@ const updateAsk = ref(false);
 /** 下载 + 安装进行中，按钮据此置灰 */
 const updating = ref(false);
 
+/** 自更新下载进度（update-progress 事件）；null = 还没收到 */
+const updateProgress = ref<UpdateTaskDto | null>(null);
+
+/** 自更新下载百分比，总长度未知时返回 0，进度条改走滚动动画 */
+const updateDownloadPercent = computed(() => {
+  const progress = updateProgress.value;
+  if (!progress || progress.total <= 0) return 0;
+  return Math.min(100, Math.round((progress.downloaded / progress.total) * 100));
+});
+
 /** 当前选中的下载产物名 */
 const updateAsset = ref("");
+
+/** 打开确认弹窗时现算的当前可执行文件 SHA1（更新前） */
+const updateCurrentSha1 = ref("");
+
+/** 更新成功后展示的更新前后 SHA1 校验结果 */
+const updateVerify = ref<UpdateTaskDto | null>(null);
+
+/** 下载产物自绘下拉是否展开（WebKitGTK 不认 base-select，不能用原生 select 弹层） */
+const updateAssetOpen = ref(false);
+/** 下拉触发按钮与浮层：浮层 Teleport 到 body，避免被弹窗的滚动区裁掉 */
+const updateAssetBtnEl = ref<HTMLButtonElement | null>(null);
+const updateAssetMenuEl = ref<HTMLElement | null>(null);
+const updateAssetMenuStyle = ref<Record<string, string>>({});
+
+/** 按触发按钮的位置摆放下拉浮层；下方不够时往上翻，并给浮层封顶高度 */
+function placeUpdateAssetMenu() {
+  const btn = updateAssetBtnEl.value;
+  const menu = updateAssetMenuEl.value;
+  if (!btn || !menu) return;
+  const rect = btn.getBoundingClientRect();
+  const gap = 4;
+  const edge = 8;
+  const natural = menu.scrollHeight;
+  const below = window.innerHeight - rect.bottom - gap - edge;
+  const above = rect.top - gap - edge;
+  const up = natural > below && above > below;
+  updateAssetMenuStyle.value = {
+    left: `${Math.max(edge, Math.min(rect.left, window.innerWidth - rect.width - edge))}px`,
+    width: `${rect.width}px`,
+    maxHeight: `${Math.max(120, Math.min(220, Math.max(below, up ? above : 0)))}px`,
+    ...(up ? { bottom: `${window.innerHeight - rect.top + gap}px` } : { top: `${rect.bottom + gap}px` }),
+  };
+}
+
+/** 打开 / 收起下载产物下拉 */
+async function toggleUpdateAssetMenu() {
+  if (updating.value) return;
+  if (updateAssetOpen.value) {
+    updateAssetOpen.value = false;
+    return;
+  }
+  const rect = updateAssetBtnEl.value?.getBoundingClientRect();
+  if (rect) {
+    updateAssetMenuStyle.value = {
+      left: `${rect.left}px`,
+      width: `${rect.width}px`,
+      top: `${rect.bottom + 4}px`,
+    };
+  }
+  updateAssetOpen.value = true;
+  await nextTick();
+  placeUpdateAssetMenu();
+}
+
+/** 点选一个下载产物并收起下拉 */
+function pickUpdateAsset(name: string) {
+  if (updating.value) return;
+  updateAsset.value = name;
+  updateAssetOpen.value = false;
+}
+
+// 浮层挂到 body：滚动或改窗口大小时跟着重新摆位，展开期间才监听
+watch(updateAssetOpen, (open) => {
+  if (open) {
+    window.addEventListener("resize", placeUpdateAssetMenu);
+    window.addEventListener("scroll", placeUpdateAssetMenu, true);
+  } else {
+    window.removeEventListener("resize", placeUpdateAssetMenu);
+    window.removeEventListener("scroll", placeUpdateAssetMenu, true);
+  }
+});
+
+// 弹窗关掉后别留下展开状态：再次打开时默认收起
+watch(updateAsk, (open) => {
+  if (!open) updateAssetOpen.value = false;
+});
 
 /** 直接由后端替换安装、不需要用户挑保存位置的产物类型 */
 function isDirectInstall(kind: string): boolean {
   return kind === "exe" || kind === "msi" || kind === "setup" || kind === "app";
 }
+
+/** 当前所选系统产物的服务器最新版本 SHA1；换下拉项时跟着换 */
+const updateLatestSha1 = computed(() => updateInfo.value?.assets.find((item) => item.name === updateAsset.value)?.sha1 ?? "");
 
 /** 当前选中的产物是不是需要用户挑保存位置（Linux 的 deb / rpm / AppImage） */
 const needsUpdateTarget = computed(() => {
@@ -2764,6 +2870,22 @@ const needsUpdateTarget = computed(() => {
 /** 启动后查一次最新版本；离线、限流都静默跳过，不打扰使用 */
 async function checkUpdate() {
   try {
+    // 刚更新并重启过：后端记着更新前的旧 exe 和服务器包 SHA1，启动后弹一次校验结果。
+    // 「当前 SHA1」必须是重启后的这个 exe，所以重新读一次当前可执行文件覆盖旧值。
+    const verify = await commands.update.takeResult();
+    if (verify) {
+      try {
+        const info = await commands.buildInfo.exeInfo();
+        verify.beforeSha1 = info.sha1;
+      } catch {
+        /* 读不到当前 exe 就保留原记录 */
+      }
+      updateVerify.value = verify;
+    }
+  } catch {
+    /* 没有记录或纯浏览器环境，忽略 */
+  }
+  try {
     const info = await commands.update.check();
     updateInfo.value = info.available ? info : null;
     updateAsset.value = info.assets[0]?.name ?? "";
@@ -2772,9 +2894,20 @@ async function checkUpdate() {
   }
 }
 
-/** 主页提示条上的「更新」：打开确认弹窗 */
+/** 主页提示条上的「更新」：打开确认弹窗，并现算当前 exe 的 SHA1 */
 function openUpdate() {
-  if (updateInfo.value) updateAsk.value = true;
+  if (!updateInfo.value) return;
+  updateAsk.value = true;
+  updateCurrentSha1.value = "";
+  updateProgress.value = null;
+  void commands.buildInfo
+    .exeInfo()
+    .then((info) => {
+      if (updateAsk.value) updateCurrentSha1.value = info.sha1;
+    })
+    .catch(() => {
+      /* 拿不到就不显示这一行 */
+    });
 }
 
 /**
@@ -2787,7 +2920,9 @@ async function applyUpdate() {
   const info = updateInfo.value;
   const asset = info?.assets.find((item) => item.name === updateAsset.value);
   if (!asset || updating.value) return;
+  updateAssetOpen.value = false;
   updating.value = true;
+  updateProgress.value = null;
   try {
     let target: string | null = null;
     if (!isDirectInstall(asset.kind)) {
@@ -2796,9 +2931,18 @@ async function applyUpdate() {
       if (typeof picked !== "string") return;
       target = picked;
     }
-    await commands.update.apply(asset.url, asset.name, target);
+    const applied = await commands.update.apply(asset.url, asset.name, target);
     updateAsk.value = false;
     updateInfo.value = null;
+    updateVerify.value = applied;
+    // Linux 已经拿到返回值，消费掉落盘记录，避免下次启动再弹一次
+    if (!isDirectInstall(asset.kind)) {
+      try {
+        await commands.update.takeResult();
+      } catch {
+        /* 删记录失败不影响展示 */
+      }
+    }
     if (target) showToast(t("update.saved", { path: target }));
   } catch (reason) {
     showError(tErr(reason));
@@ -2976,6 +3120,8 @@ onUnmounted(() => {
   window.clearTimeout(paneAbsoluteTimer);
   window.clearTimeout(modeSwapTimer);
   window.removeEventListener("focus", onWindowFocus);
+  window.removeEventListener("resize", placeUpdateAssetMenu);
+  window.removeEventListener("scroll", placeUpdateAssetMenu, true);
   unlistens.forEach((fn) => fn());
   document.removeEventListener("click", onDocClick);
   document.removeEventListener("keydown", onDocKeyDown);
@@ -2991,6 +3137,14 @@ trackAsync(
     } else {
       closeSplash(state.error || t("init.failed"));
     }
+  }),
+);
+
+// 自更新下载进度：后端流式下载逐块发已下载字节数，更新弹窗里的进度条据此刷新
+trackAsync(
+  listen<UpdateTaskDto>(UpdateProgress, (data) => {
+    if (!updating.value) return;
+    updateProgress.value = data.payload;
   }),
 );
 
@@ -3679,11 +3833,50 @@ onMounted(async () => {
       <p class="modal-text">
         {{ t("update.current", { current: updateInfo.current, latest: updateInfo.latest }) }}
       </p>
+      <div v-if="updateCurrentSha1" class="update-hash-row">
+        <span class="field-label">{{ t("update.currentSha1") }}</span>
+        <code class="update-hash">{{ updateCurrentSha1 }}</code>
+      </div>
+      <div class="update-hash-row">
+        <span class="field-label">{{ t("update.latestSha1") }}</span>
+        <code class="update-hash">{{ updateLatestSha1 || t("update.sha1Missing") }}</code>
+      </div>
+      <div v-if="updating" class="update-download-progress">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+          :aria-valuenow="updateProgress && updateProgress.total ? updateDownloadPercent : undefined">
+          <div class="progress-fill" :class="{ 'is-roll': !updateProgress?.total }"
+            :style="updateProgress?.total ? { width: updateDownloadPercent + '%' } : undefined" />
+        </div>
+        <p class="update-download-detail">
+          <template v-if="!updateProgress">{{ t("update.preparingDownload") }}</template>
+          <template v-else-if="updateProgress.total">{{ t("update.progress", { percent: updateDownloadPercent, done: formatSize(updateProgress.downloaded), total: formatSize(updateProgress.total) }) }}</template>
+          <template v-else>{{ t("update.progressUnknown", { done: formatSize(updateProgress.downloaded) }) }}</template>
+        </p>
+      </div>
+
       <template v-if="updateInfo.assets.length > 1">
         <label class="field-label" for="update-asset">{{ t("update.asset") }}</label>
-        <select id="update-asset" v-model="updateAsset" class="field-select" :disabled="updating">
-          <option v-for="item in updateInfo.assets" :key="item.name" :value="item.name">{{ item.name }}</option>
-        </select>
+        <!-- WebKit 走不了 base-select 的原生弹层，用自绘下拉；浮层 Teleport 到 body，免得被弹窗裁切 -->
+        <div class="update-asset-select">
+          <button id="update-asset" ref="updateAssetBtnEl" type="button" class="field-select update-asset-btn"
+            :disabled="updating" aria-haspopup="listbox" :aria-expanded="updateAssetOpen"
+            @click="toggleUpdateAssetMenu">
+            <span class="update-asset-text">{{ updateAsset }}</span>
+          </button>
+          <Teleport to="body">
+            <Transition name="drop">
+              <div v-if="updateAssetOpen" ref="updateAssetMenuEl" class="update-asset-menu"
+                :style="updateAssetMenuStyle" role="listbox" :aria-label="t('update.asset')">
+                <button v-for="item in updateInfo.assets" :key="item.name" type="button" role="option"
+                  class="update-asset-option" :class="{ 'is-selected': item.name === updateAsset }"
+                  :aria-selected="item.name === updateAsset" :disabled="updating"
+                  @click="pickUpdateAsset(item.name)">
+                  {{ item.name }}
+                </button>
+              </div>
+            </Transition>
+          </Teleport>
+        </div>
       </template>
       <p v-if="updateInfo.notes" class="field-label">{{ t("update.notes") }}</p>
       <pre v-if="updateInfo.notes" class="update-notes">{{ updateInfo.notes }}</pre>
@@ -3693,6 +3886,18 @@ onMounted(async () => {
         <BaseButton variant="primary" :disabled="updating" @click="applyUpdate">
           {{ updating ? t("update.applying") : t("update.action") }}
         </BaseButton>
+      </div>
+    </BaseModal>
+
+    <!-- ===== 自更新校验：当前 SHA1 与服务器最新版本 SHA1，方便核对新可执行文件 ===== -->
+    <BaseModal v-if="updateVerify" :title="t('update.verifyTitle')" :width="600" @close="updateVerify = null">
+      <p class="modal-text">{{ t("update.verifyDesc") }}</p>
+      <span class="field-label">{{ t("update.currentSha1") }}</span>
+      <code class="update-hash">{{ updateVerify.beforeSha1 }}</code>
+      <span class="field-label">{{ t("update.latestSha1") }}</span>
+      <code class="update-hash">{{ updateVerify.latestSha1 }}</code>
+      <div class="modal-actions">
+        <BaseButton variant="primary" @click="updateVerify = null">{{ t("actions.close") }}</BaseButton>
       </div>
     </BaseModal>
 

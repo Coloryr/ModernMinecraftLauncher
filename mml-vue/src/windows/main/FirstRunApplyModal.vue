@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 首启最后一步：在用户按下「完成」后才真正执行前面选择好的旧数据处理。
-// 按 ColorMC → .minecraft 的顺序跑，显示进度；全部结束后询问是否立即重启。
-import { onMounted, ref } from "vue";
+// 按 ColorMC → .minecraft 的顺序跑，显示进度；只有兼容模式才需要重启，其它情况直接完成。
+import { computed, onMounted, ref } from "vue";
 import { commands } from "../../lib/bindings";
 import { api, onColormcProgress, onMinecraftProgress } from "../../lib/api";
 import { t, tErr } from "../../lib/i18n";
@@ -35,6 +35,8 @@ const percent = ref(-1);
 const results = ref<string[]>([]);
 /** 是否有操作失败，用于完成文案 */
 const hasFailed = ref(false);
+/** 只有 .minecraft 兼容模式需要重启生效；导入 / ColorMC 迁移都是直接生效 */
+const needsRestart = computed(() => props.plan.minecraft?.mode === "compat");
 
 /** 进度条宽度文案；总数未知时返回 undefined 让 .is-roll 自己滚动 */
 function barStyle() {
@@ -171,10 +173,15 @@ onMounted(() => void run());
     <template v-else>
       <p class="apply-stage">{{ hasFailed ? t("firstRunApply.partial") : t("firstRunApply.done") }}</p>
       <p v-for="line in results" :key="line" class="apply-detail">{{ line }}</p>
-      <p class="apply-question">{{ t("firstRunApply.restartQuestion") }}</p>
-      <div class="modal-actions">
-        <BaseButton @click="emit('close')">{{ t("firstRunApply.later") }}</BaseButton>
-        <BaseButton @click="restart">{{ t("firstRunApply.restartNow") }}</BaseButton>
+      <template v-if="needsRestart">
+        <p class="apply-question">{{ t("firstRunApply.restartQuestion") }}</p>
+        <div class="modal-actions">
+          <BaseButton @click="emit('close')">{{ t("firstRunApply.later") }}</BaseButton>
+          <BaseButton variant="primary" @click="restart">{{ t("firstRunApply.restartNow") }}</BaseButton>
+        </div>
+      </template>
+      <div v-else class="modal-actions">
+        <BaseButton variant="primary" @click="emit('close')">{{ t("actions.close") }}</BaseButton>
       </div>
     </template>
   </BaseModal>

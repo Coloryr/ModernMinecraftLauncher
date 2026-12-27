@@ -815,6 +815,13 @@ pub enum LogText {
         /// 出事位置，形如 `src/x.rs:12:3`；取不到时是空串
         location: String,
     },
+    /// 更新前 exe 与服务器最新版本下载包的 SHA1 对照
+    UpdateSha1 {
+        /// 当前 SHA1，小写十六进制
+        before: String,
+        /// 服务器最新版本 SHA1，小写十六进制
+        latest: String,
+    },
 }
 
 impl LogText {
@@ -1262,6 +1269,9 @@ impl LogText {
                 location,
             } => {
                 format!("[panic] 线程 {thread} 崩溃：{message}（{location}）")
+            }
+            LogText::UpdateSha1 { before, latest } => {
+                format!("[update] SHA1 校验：当前 {before}，服务器最新版本 {latest}")
             }
         }
     }
@@ -1727,6 +1737,9 @@ impl LogText {
                 location,
             } => {
                 format!("[panic] thread {thread} panicked: {message} ({location})")
+            }
+            LogText::UpdateSha1 { before, latest } => {
+                format!("[update] SHA1 check: current {before}, latest on server {latest}")
             }
         }
     }

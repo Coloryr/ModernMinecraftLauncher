@@ -95,7 +95,7 @@ pub use minecraft_dto::{
     CompatMigrateDto, MinecraftImportDto, MinecraftInfoDto, MinecraftProgressDto,
     MinecraftVersionDto,
 };
-pub use update_dto::{UpdateAssetDto, UpdateInfoDto};
+pub use update_dto::{UpdateAssetDto, UpdateInfoDto, UpdateTaskDto};
 pub use openlist_dto::{
     FileSourceProgressDto, OpenListDownloadDto, OpenListListDto, OpenListNodeDto,
     OpenListRecordDto, OpenListServerDto,

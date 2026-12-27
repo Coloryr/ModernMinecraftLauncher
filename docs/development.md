@@ -87,6 +87,32 @@ cd mml-gui
 
 > 检查整个 workspace、还原 vendor、测试范围的具体规则见 [AGENTS.md](../AGENTS.md) 第 3 节；不要把「一个 crate 的检查」换成整仓检查。`build/vendor` 下的 tauri 插件和 SDL 源码在运行 `cargo` 前必须先还原好，`init` / `tauri.ps1` / `build-*` 脚本已经代劳。
 
+## 自更新本地测试
+
+不用发新的 GitHub 发布也能走完整更新链路。仓库带一个虚假更新服务器，模拟 GitHub Releases 列表和产物下载：
+
+```bash
+python3 build/fake-update-server.py --port 8765 --version 9.9.9
+# 指定真实构建产物目录，或用默认生成的 Linux / macOS 占位包：
+python3 build/fake-update-server.py --port 8765 --version 9.9.9 --assets build_out
+```
+
+不传 `--assets` 时会在 `target/temp/fake-update-assets` 生成占位产物：Linux x64/arm64 的 AppImage、deb、rpm、flatpak 和 Arch 包，macOS x64/arm64 的 `.app.zip`。macOS 占位包里的可执行文件是一个脚本，启动后会在 `~/MML-fake-update-launched.log` 写一行记录。要测真实包，把构建产物放进 `--assets` 目录即可，文件名沿用 release 的 `mml-<os>-<arch>-<版本>.<扩展名>`。
+
+启动器默认从 GitHub 拉发布；设环境变量 `MML_UPDATE_URL` 可改成本地虚假服务器（完整地址指到 `/releases`），不需要重启或改配置：
+
+```bash
+# Linux / macOS（在终端里直接跑启动器二进制）
+MML_UPDATE_URL=http://192.168.1.10:8765/releases ./ModernMinecraftLauncher
+# macOS 也可以：/Applications/ModernMinecraftLauncher.app/Contents/MacOS/ModernMinecraftLauncher
+# Windows PowerShell
+$env:MML_UPDATE_URL = "http://192.168.1.10:8765/releases"; .\mml-gui.exe
+```
+
+服务器启动时会打印本机局域网地址；跨机器测试把 `127.0.0.1` 换成本机 IP，并放行端口。版本号必须高于客户端当前版本，主页顶部就会出现绿色「发现新版本 v9.9.9」提示条。Linux 下载后让你选择保存位置；macOS 会解包 `.app.zip`、替换当前 `.app` 里的可执行文件、补 ad-hoc 签名并重启（占位程序会写上面那个日志）。去掉环境变量后回到 GitHub 正式更新源。
+
+macOS 从 Finder / `open` 启动时不会继承终端环境变量，可先在终端 `launchctl setenv MML_UPDATE_URL http://<host>:8765/releases` 再 `open -a ModernMinecraftLauncher`；测试完用 `launchctl unsetenv MML_UPDATE_URL` 清掉。macOS 的占位更新会把当前 `.app` 的可执行文件换成脚本，测试前先复制一份 `.app` 备份。
+
 ## 4. 改代码前要知道的几件事
 
 ### IPC：Rust 是唯一来源

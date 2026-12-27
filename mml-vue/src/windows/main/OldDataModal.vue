@@ -78,6 +78,15 @@ function next() {
   emit("next", plan);
 }
 
+/** 整个旧数据步骤都跳过：已探测到的来源都落跳过标记，之后不再询问 */
+function skipOldData() {
+  const plan: FirstRunOldDataPlan = {
+    colorMc: props.colormc ? { info: props.colormc, mode: "skip" } : null,
+    minecraft: props.minecraft ? { info: props.minecraft, mode: "skip", versions: [] } : null,
+  };
+  emit("next", plan);
+}
+
 /** 版本对应的加载器显示文案 */
 function loaderText(loader: string): string {
   return t(`add.loader.${loader}`);
@@ -158,8 +167,9 @@ function loaderText(loader: string): string {
         <p v-else class="warn">{{ t("minecraft.compatRestartHint") }}</p>
       </section>
 
-      <div class="modal-actions">
-        <BaseButton :disabled="!canNext" @click="next">{{ t("firstRunLang.next") }}</BaseButton>
+      <div class="modal-actions old-actions">
+        <BaseButton variant="plain" class="old-skip" @click="skipOldData">{{ t("oldData.skip") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="!canNext" @click="next">{{ t("firstRunLang.next") }}</BaseButton>
       </div>
     </div>
   </BaseModal>
@@ -362,18 +372,22 @@ function loaderText(loader: string): string {
 }
 
 .mc-version-list {
-  /* 超过 5 行在列表内部滚动，不撑高弹窗；预留槽位避免滚动条出现时版本名左右跳 */
+  /* 超过 5 行在列表内部滚动，不撑高弹窗；不用 scrollbar-gutter 预留槽位，
+     否则选中行的底色会在右侧留出白条，跟圆角列表框错位 */
   max-height: 144px;
   margin-top: 4px;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow-y: auto;
-  scrollbar-gutter: stable;
   background: var(--bg-card);
 }
 
 .old-modal > .modal-actions {
   margin-top: 10px;
+}
+
+.old-actions .old-skip {
+  margin-right: auto;
 }
 
 .mc-version-row {

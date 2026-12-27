@@ -393,6 +393,7 @@ export const scenarios = [
       { assert: "document.querySelectorAll('.mc-mode-card').length === 2", label: "导入 / 兼容模式两个选项" },
       { assert: "document.querySelector('.mc-mode-card.active')?.textContent.includes('导入模式')", label: "默认展示导入模式" },
       { assert: "document.querySelectorAll('.mc-version-row input:checked').length === 1", label: "默认勾选最新一个版本，可继续多选" },
+      { assert: "document.querySelector('.old-skip')?.textContent.includes('跳过')", label: "旧数据弹窗提供跳过" },
     ],
   },
   // 导入模式版本很多：列表必须有内部滚动条，不能把弹窗撑出屏幕
@@ -440,7 +441,7 @@ export const scenarios = [
       { eval: clickText("下一步"), after: 1500 },
     ],
   },
-  // 走到最后一步「完成」才执行选中的 .minecraft 导入，完成后询问是否立即重启
+  // 走到最后一步「完成」才执行选中的 .minecraft 导入，完成后直接完成、不询问重启
   {
     id: "main-first-run-finish",
     kind: "main",
@@ -462,7 +463,9 @@ export const scenarios = [
       { eval: clickText("下一步"), after: 900 },
       { assert: "document.body.innerText.includes('主页面设置')", label: "旧数据步骤完成后进入主页面设置" },
       { eval: clickText("完成"), after: 1200 },
-      { assert: "document.body.innerText.includes('是否立即重启启动器以应用这些更改？')", label: "完成操作后才询问是否重启" },
+      { assert: "document.body.innerText.includes('首次设置已完成')", label: "导入完成后显示完成结果" },
+      { assert: "!document.body.innerText.includes('是否立即重启启动器以应用这些更改？')", label: "导入模式不询问重启" },
+      { assert: "!document.body.innerText.includes('立即重启')", label: "导入模式不显示立即重启按钮" },
     ],
   },
   // 侧栏向右占满：实例列表占满整宽，右侧详情区收起
