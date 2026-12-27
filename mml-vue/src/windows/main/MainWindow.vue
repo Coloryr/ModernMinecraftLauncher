@@ -2858,8 +2858,12 @@ function isDirectInstall(kind: string): boolean {
   return kind === "exe" || kind === "msi" || kind === "setup" || kind === "app";
 }
 
-/** 当前所选系统产物的服务器最新版本 SHA1；换下拉项时跟着换 */
-const updateLatestSha1 = computed(() => updateInfo.value?.assets.find((item) => item.name === updateAsset.value)?.sha1 ?? "");
+/** 当前所选系统产物的服务器最新版本 SHA1：优先用服务器给的新 exe SHA1，
+ *  没有时退回产物包 SHA1（Linux 安装包等）。换系统产物下拉项时跟着换。 */
+const updateLatestSha1 = computed(() => {
+  const asset = updateInfo.value?.assets.find((item) => item.name === updateAsset.value);
+  return asset ? asset.exeSha1 || asset.sha1 : "";
+});
 
 /** 当前选中的产物是不是需要用户挑保存位置（Linux 的 deb / rpm / AppImage） */
 const needsUpdateTarget = computed(() => {
@@ -3834,11 +3838,11 @@ onMounted(async () => {
         {{ t("update.current", { current: updateInfo.current, latest: updateInfo.latest }) }}
       </p>
       <div v-if="updateCurrentSha1" class="update-hash-row">
-        <span class="field-label">{{ t("update.currentSha1") }}</span>
+        <span class="update-hash-label">{{ t("update.currentSha1") }}</span>
         <code class="update-hash">{{ updateCurrentSha1 }}</code>
       </div>
       <div class="update-hash-row">
-        <span class="field-label">{{ t("update.latestSha1") }}</span>
+        <span class="update-hash-label">{{ t("update.latestSha1") }}</span>
         <code class="update-hash">{{ updateLatestSha1 || t("update.sha1Missing") }}</code>
       </div>
       <div v-if="updating" class="update-download-progress">
@@ -3855,7 +3859,7 @@ onMounted(async () => {
       </div>
 
       <template v-if="updateInfo.assets.length > 1">
-        <label class="field-label" for="update-asset">{{ t("update.asset") }}</label>
+        <label class="update-section-label" for="update-asset">{{ t("update.asset") }}</label>
         <!-- WebKit 走不了 base-select 的原生弹层，用自绘下拉；浮层 Teleport 到 body，免得被弹窗裁切 -->
         <div class="update-asset-select">
           <button id="update-asset" ref="updateAssetBtnEl" type="button" class="field-select update-asset-btn"
@@ -3878,10 +3882,10 @@ onMounted(async () => {
           </Teleport>
         </div>
       </template>
-      <p v-if="updateInfo.notes" class="field-label">{{ t("update.notes") }}</p>
+      <p v-if="updateInfo.notes" class="update-section-label">{{ t("update.notes") }}</p>
       <pre v-if="updateInfo.notes" class="update-notes">{{ updateInfo.notes }}</pre>
       <p v-if="needsUpdateTarget" class="field-hint">{{ t("update.linuxHint") }}</p>
-      <div class="modal-actions">
+      <div class="modal-actions update-dialog-actions">
         <BaseButton :disabled="updating" @click="updateAsk = false">{{ t("compatMode.later") }}</BaseButton>
         <BaseButton variant="primary" :disabled="updating" @click="applyUpdate">
           {{ updating ? t("update.applying") : t("update.action") }}
@@ -3892,11 +3896,15 @@ onMounted(async () => {
     <!-- ===== 自更新校验：当前 SHA1 与服务器最新版本 SHA1，方便核对新可执行文件 ===== -->
     <BaseModal v-if="updateVerify" :title="t('update.verifyTitle')" :width="600" @close="updateVerify = null">
       <p class="modal-text">{{ t("update.verifyDesc") }}</p>
-      <span class="field-label">{{ t("update.currentSha1") }}</span>
-      <code class="update-hash">{{ updateVerify.beforeSha1 }}</code>
-      <span class="field-label">{{ t("update.latestSha1") }}</span>
-      <code class="update-hash">{{ updateVerify.latestSha1 }}</code>
-      <div class="modal-actions">
+      <div class="update-hash-row">
+        <span class="update-hash-label">{{ t("update.currentSha1") }}</span>
+        <code class="update-hash">{{ updateVerify.beforeSha1 }}</code>
+      </div>
+      <div class="update-hash-row">
+        <span class="update-hash-label">{{ t("update.latestSha1") }}</span>
+        <code class="update-hash">{{ updateVerify.latestSha1 }}</code>
+      </div>
+      <div class="modal-actions update-verify-actions">
         <BaseButton variant="primary" @click="updateVerify = null">{{ t("actions.close") }}</BaseButton>
       </div>
     </BaseModal>

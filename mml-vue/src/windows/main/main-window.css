@@ -1175,14 +1175,27 @@ html.has-material .news-page {
 .update-hash-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.update-hash-label {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.update-section-label {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 12.5px;
+  color: var(--text-dim);
 }
 
 .update-hash {
   display: block;
-  margin: 4px 0 12px;
-  padding: 6px 8px;
+  margin: 0;
+  padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: var(--ctl-radius);
   background: var(--bg-card);
@@ -1196,7 +1209,12 @@ html.has-material .news-page {
 
 /* 自更新弹窗内的下载进度：8px 胶囊条 + 一行已下载/总大小，总数未知时 .is-roll 滚动 */
 .update-download-progress {
-  margin: 10px 0 2px;
+  margin: 8px 0 2px;
+}
+
+.update-dialog-actions,
+.update-verify-actions {
+  margin-top: 10px;
 }
 
 .update-download-progress .progress-track {

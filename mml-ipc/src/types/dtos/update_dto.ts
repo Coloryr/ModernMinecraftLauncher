@@ -6,6 +6,7 @@ export type UpdateAssetDto = {
   url: string,
   kind: string,
   sha1: string,
+  exeSha1: string,
 };
 
 export type UpdateInfoDto = {

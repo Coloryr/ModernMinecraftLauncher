@@ -47,9 +47,12 @@ struct ReleaseAsset {
     size: u64,
     /// 下载地址
     browser_download_url: String,
-    /// 发布 JSON 自带的可选 SHA1（虚假服务器用）
+    /// 发布 JSON 自带的可选包 SHA1（虚假服务器用）
     #[serde(default)]
     sha1: Option<String>,
+    /// 发布 JSON 自带的解压后可执行文件 SHA1（虚假服务器用）
+    #[serde(default)]
+    exe_sha1: Option<String>,
 }
 
 /// 从 GitHub 发布说明的 SHA1 校验和表里取出某个产物的 SHA1
@@ -269,6 +272,7 @@ fn select_assets(release: &Release, os: &str, arch: &str) -> Vec<UpdateAssetDto>
                 url: item.browser_download_url.clone(),
                 kind: kind.to_string(),
                 sha1,
+                exe_sha1: item.exe_sha1.clone().unwrap_or_default(),
             })
         })
         .collect();
@@ -426,7 +430,7 @@ pub async fn apply(
         "exe" => replace_exe(&app, &file, before, latest),
         "msi" => run_installer(&app, "msiexec", &["/i"], &file, before, latest),
         "setup" => run_setup(&app, &file, before, latest),
-        "app" => replace_app(&app, &file, before, latest),
+        "app" => replace_app(&app, &file, before),
         _ => save_linux(&file, kind, target.as_deref(), before, latest),
     }
 }
@@ -536,8 +540,8 @@ fn run_setup(
 ///
 /// # 返回值
 ///
-/// 被更新的 .app 路径；解包或目录不对返回错误文案
-fn install_app_archive(exe: &Path, file: &Path) -> Result<PathBuf, String> {
+/// 被更新的 .app 路径与重签后实际 exe 的 SHA1；解包或目录不对返回错误文案
+fn install_app_archive(exe: &Path, file: &Path) -> Result<(PathBuf, String), String> {
     let macos_dir = exe.parent().ok_or_else(|| String::from("err.updateLayout"))?;
     let bundle = macos_dir
         .parent()
@@ -591,7 +595,9 @@ fn install_app_archive(exe: &Path, file: &Path) -> Result<PathBuf, String> {
         .args(["--force", "--deep", "--sign", "-"])
         .arg(&bundle)
         .status();
-    Ok(bundle)
+    // 重签之后 exe 的签名变了，按实际落盘结果作为「服务器最新版本 SHA1」
+    let after = file_sha1(exe)?;
+    Ok((bundle, after))
 }
 
 /// macOS：解开 .app 包，换掉 .app 里的可执行文件后重启
@@ -599,14 +605,13 @@ fn replace_app(
     app: &AppHandle,
     file: &Path,
     before: String,
-    latest: String,
 ) -> Result<UpdateTaskDto, String> {
     let exe = std::env::current_exe().map_err(|err| err.to_string())?;
-    let bundle = install_app_archive(&exe, file)?;
-    record_update_verify(before.clone(), latest.clone());
+    let (bundle, actual) = install_app_archive(&exe, file)?;
+    record_update_verify(before.clone(), actual.clone());
     spawn_app_relaunch(std::process::id(), &bundle, &mml_base::get_base_dir())?;
     app.exit(0);
-    Ok(UpdateTaskDto::verify(before, latest))
+    Ok(UpdateTaskDto::verify(before, actual))
 }
 
 /// 等旧进程退出后再 `open` 新的 .app，并带同一运行目录
@@ -726,6 +731,7 @@ mod tests {
             size: 1,
             browser_download_url: String::new(),
             sha1: None,
+            exe_sha1: None,
         };
         let release = Release {
             tag_name: "0.1.19-pre".to_string(),
@@ -760,6 +766,7 @@ mod tests {
             size: 1,
             browser_download_url: String::new(),
             sha1: None,
+            exe_sha1: None,
         };
         let release = Release {
             tag_name: "0.1.17-pre".to_string(),

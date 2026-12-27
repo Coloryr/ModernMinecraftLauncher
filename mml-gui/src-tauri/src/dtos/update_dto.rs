@@ -14,8 +14,10 @@ pub struct UpdateAssetDto {
     pub url: String,
     /// 本机怎么用它：`exe` / `msi` / `app` / `appimage` / `deb` / `rpm`
     pub kind: String,
-    /// 发布方给出的该产物 SHA1，小写十六进制；拿不到时为空串
+    /// 发布方给出的该产物包 SHA1，小写十六进制；拿不到时为空串
     pub sha1: String,
+    /// 该产物解压后可执行文件的 SHA1（服务器按系统提供），拿不到时为空串
+    pub exe_sha1: String,
 }
 
 /// 自更新检查结果
