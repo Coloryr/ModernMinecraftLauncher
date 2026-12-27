@@ -2686,8 +2686,8 @@ export default {
   "winStats.hours": "{h} hours",
   "winStats.noData": "No data",
   "winStats.running": "Running",
-  "winStats.toInstance": "Single instance view",
-  "winStats.toGlobal": "Back to global overview",
+  "winStats.byInstance": "By instance",
+  "winStats.byVersion": "By game version",
 
   // Skin window
   "winSkin.noSkin": "No skin available for this account (offline account or download failed)",

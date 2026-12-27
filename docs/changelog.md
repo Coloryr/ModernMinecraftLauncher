@@ -36,6 +36,7 @@
 - 自更新两个新增 DTO 合并为一个 `UpdateTaskDto`（进度事件与 SHA1 校验记录共用，downloaded / total / beforeSha1 / latestSha1），用 progress / verify 两个构造器分别填字段。
 - 收紧自更新确认 / 校验弹窗的控件间距：SHA1 标签改用紧凑的 update-hash-label（不再套 field-label 的上下 margin），SHA1 行间距 2px / 行底 6px，按钮区顶距 10px；更新说明与下载选择标签也改用紧凑的 update-section-label。
 - 修复 macOS 上「当前 SHA1」与「服务器最新版本 SHA1」不一致：`UpdateAssetDto` 新增 `exeSha1`（服务器按系统给出新可执行文件的 SHA1，假服务器从 `.app.zip` 内的 exe 计算，拿不到回退包 SHA1），界面优先显示它；macOS 更新并重签后也按实际落盘 exe 计算 latestSha1。
+- 游戏统计的游玩时间工具条改为「按实例统计 / 按游戏版本统计」两种统计方式分段切换（原来的标题栏图标键并入），切换后分别显示实例汇总表 / 游戏版本与加载器版本统计；顶部 5 张汇总卡在两种方式下都保留，不再因切到按实例统计而消失。
 - 全仓注释精简：删除复述代码、历史沿革与重复的说明，保留参数、返回值、口径与禁止性约束；不改任何代码逻辑。
 - 修复便携运行时（启动器与 `.minecraft` 放在同一个文件夹，例如直接放进 HMCL / PCL 目录）探测不到本机 `.minecraft`、首启向导因此不提示兼容迁移的问题。实验性功能不按构建通道裁剪，正式版同样可用。
 - 修复 `.minecraft` 兼容模式把外部版本一律隔离到 `versions/<id>` 的问题：现在按 `.minecraft` 原有布局运行，版本目录里本来没有隔离数据的版本直接用 `.minecraft` 根目录，mods、saves、config 与官方启动器 / HMCL 共用同一份，不再改道到别的游戏目录。

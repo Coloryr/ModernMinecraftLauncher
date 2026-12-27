@@ -2558,8 +2558,9 @@ export const scenarios = [
     label: "mml-stats",
     commands: base(),
     actions: [
-      // 单实例视图只能从标题栏那颗图标键切过去
-      { eval: click(".stats-view-btn"), after: 300 },
+      // 从游玩时间工具条的统计方式分段切到按实例统计，总结卡片仍要显示
+      { eval: clickText("按实例统计"), after: 300 },
+      { assert: "document.querySelector('.summary') !== null", label: "按实例统计时总结仍显示" },
       { eval: click(".instance-select"), after: 300 },
       { eval: clickText("其他", ".select-menu"), after: 500 },
     ],

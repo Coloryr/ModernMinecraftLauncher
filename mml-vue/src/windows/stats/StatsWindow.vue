@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 游戏统计窗口：全局汇总 + 按实例与时间段查看每日游玩时间图 + 每实例汇总表
+// 游戏统计窗口：按实例 / 按游戏版本两种统计方式 + 每日游玩时间图 + 汇总表
 // 数据来自 Rust 侧 stats_get_data / stats_get_playtime，即内核 game_count::CountObj 快照；
 // 运行中每 5 秒刷新，图表里的今天会跟着本次运行继续长
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -329,18 +329,19 @@ function turnDistPage(group: DistGroup, delta: number) {
 /** 图表选中的实例；空串表示全部实例 */
 const selectedUuid = ref("");
 
-/** 展示方式：全局汇总 / 单实例；标题栏那颗图标键来回切 */
-type StatsView = "global" | "instance";
-const view = ref<StatsView>("global");
+/** 统计方式：按实例 / 按游戏版本；在游玩时间工具条里用分段切换 */
+type StatsView = "version" | "instance";
+const view = ref<StatsView>("version");
 
-/** 全局汇总 ↔ 单实例：标题栏图标键点一下换一边，当前在哪一边由下面的内容体现 */
-function toggleView() {
-  view.value = view.value === "global" ? "instance" : "global";
-}
+/** 两种统计方式的切换项：顺序按实例在前、游戏版本在后 */
+const viewOptions = computed(() => [
+  { value: "instance", label: t("winStats.byInstance") },
+  { value: "version", label: t("winStats.byVersion") },
+]);
 
-// 切回全局时把实例选择清掉：图表与累计口径都回到全局合计
+// 切回按游戏版本统计时把实例选择清掉：图表与累计口径都回到全部实例的合计
 watch(view, (now) => {
-  if (now === "global") selectedUuid.value = "";
+  if (now === "version") selectedUuid.value = "";
 });
 
 /** 当前选中的实例；全部实例或实例已消失时为 null */
@@ -1584,17 +1585,8 @@ onBeforeUnmount(() => {
     :title="reportOpen ? t('winStats.report') : t('features.stats')"
     :back="reportOpen ? t('winCommon.back') : undefined" body-gutter
     @back="reportOpen = false" @close="$emit('close')">
-    <!-- 全局汇总 / 单实例只在标题栏切：一颗图标键，点一下换过去、再点一下换回来。
-         图标画的是"切过去之后"那一边：单层薄片去单实例，三层叠放去全局；
-         当前在哪一边看下面的内容（摘要卡 / 表格），停在单实例时这颗键另有点亮 -->
+    <!-- 游玩报告：只在 12 月露出来的年终入口，先出预览，确认后再导出 PNG -->
     <template v-if="!reportOpen" #head-right>
-      <BaseButton size="sm" variant="ghost" class="icon-btn-head stats-view-btn"
-        :class="{ 'is-on': view === 'instance' }"
-        v-tip="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')"
-        :aria-label="view === 'global' ? t('winStats.toInstance') : t('winStats.toGlobal')" @click="toggleView">
-        <GlyphIcon :name="view === 'global' ? 'layer' : 'layers'" :size="15" />
-      </BaseButton>
-      <!-- 游玩报告：只在 12 月露出来的年终入口，先出预览，确认后再导出 PNG -->
       <BaseButton v-if="reportEntryVisible" size="sm" variant="ghost" class="icon-btn-head"
         v-tip="t('winStats.report')" :aria-label="t('winStats.report')" @click="requestReport">
         <GlyphIcon name="report" :size="15" />
@@ -1603,7 +1595,7 @@ onBeforeUnmount(() => {
 
     <!-- 整页一列：摘要 → 图表 → 表格。这一层撑满内容区，多出来的高度由图表区吃掉 -->
     <div v-if="!reportOpen" class="stats-body flex min-h-full flex-col">
-      <div v-if="view === 'global'" class="summary mb-4 flex flex-wrap gap-3.5">
+      <div class="summary mb-4 flex flex-wrap gap-3.5">
         <div class="summary-card flex min-w-[120px] flex-1 flex-col items-center gap-1.5 rounded-panel border border-border bg-card p-4">
           <span class="summary-num text-display font-extrabold tabular-nums text-accent transition-colors duration-[0.12s]">{{ currentCount }}</span>
           <span class="summary-label text-meta text-dim">{{ t("winStats.instances") }}</span>
@@ -1634,6 +1626,7 @@ onBeforeUnmount(() => {
         <div class="play-bar flex flex-col gap-3 pb-3">
           <div class="play-top flex flex-wrap items-center gap-3">
             <h2 class="play-title m-0 flex-none text-heading font-bold text-fg">{{ t("winStats.playTitle") }}</h2>
+            <SegmentedTabs v-model="view" :options="viewOptions" class="view-switch" />
             <InstanceSelect v-if="view === 'instance'" class="inst-picker min-w-[120px] flex-[1_1_auto]" :instances="instanceOptions" :model-value="selectedUuid"
               :empty-label="t('winStats.allInstances')" :menu-min-width="240"
               @update:model-value="pickInstance" />
@@ -1774,7 +1767,7 @@ onBeforeUnmount(() => {
 
       <!-- 版本统计：游戏版本 / 加载器（含版本）两栏，口径是全部实例的累计值。
            列表一页十行；「未知」是没记录的实例，固定钉在栏底，不占那十行、也不参与翻页 -->
-      <section v-if="view === 'global'"
+      <section v-if="view === 'version'"
         class="mt-4 grid gap-x-6 gap-y-4 rounded-panel border border-border bg-card p-4 md:grid-cols-2">
         <div v-for="group in distGroups" :key="group.key" class="flex min-w-0 flex-col gap-1.5">
           <h3 class="m-0 flex items-baseline gap-2 text-title font-semibold text-fg">
@@ -1993,17 +1986,6 @@ onBeforeUnmount(() => {
 /* 有失败时把这一个数字标红 */
 .summary-num.danger {
   color: var(--red);
-}
-
-/* 标题栏的全局 / 单实例切换键：停在单实例时点亮，一眼看出当前不是全局口径。
-   底色比幽灵键的悬停底更重，所以悬停要另给一条，不然按下去像没反应 */
-.stats-view-btn.is-on {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.stats-view-btn.is-on:hover {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 /* 纵轴三格要跟柱状区对齐：底部让出横轴标签那一行（15px 高 + 6px 间距），

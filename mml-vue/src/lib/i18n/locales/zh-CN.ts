@@ -2687,8 +2687,8 @@ export default {
   "winStats.hours": "{h} 小时",
   "winStats.noData": "暂无数据",
   "winStats.running": "运行中",
-  "winStats.toInstance": "只看单实例",
-  "winStats.toGlobal": "切回全局汇总",
+  "winStats.byInstance": "按实例统计",
+  "winStats.byVersion": "按游戏版本统计",
 
   // 皮肤窗口
   "winSkin.noSkin": "无法获取该账户的皮肤（离线账户或皮肤下载失败）",
