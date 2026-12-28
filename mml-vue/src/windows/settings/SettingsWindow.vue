@@ -63,6 +63,8 @@ const emit = defineEmits<{
 
 // ================= 全局搜索 =================
 
+/** 设置标题栏搜索是否展开 / 弹窗打开，用来让右侧手柄配置条平滑让位 */
+const searchActive = ref(false);
 /** 主窗口当前选中的实例 uuid；读配置，跨窗口切换实例后打开搜索也能跟上 */
 const searchInstanceUuid = ref(selectedInstance.value);
 /** 主窗口实例列表，用来把 uuid 换成显示名 */
@@ -476,16 +478,17 @@ function onKeyDown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <WindowFrame class="settings-frame" enter=":scope > *" glass-head :title="t('features.settings')" body-fill body-flush @close="requestClose">
+  <WindowFrame :class="['settings-frame', { 'is-search-active': searchActive }]" enter=":scope > *" glass-head :title="t('features.settings')" body-fill body-flush @close="requestClose">
     <!-- 设置项搜索放在标题栏：全局可用，切哪个标签都在，且不随内容区滚动 -->
     <template #head-right>
-      <!-- 搜索放在工具槽左边：展开时向左吃掉 spacer 的空白，不把右侧手柄配置条等控件往左顶 -->
-      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="searchInstance?.name ?? ''"
-        :width="tab === 'gamepad' ? '220px' : '320px'" @open="refreshSearchContext" />
       <SaveStateText v-if="headerSave" class="head-save-state" :state="headerSave.state"
         :pending="headerSave.pending" />
       <!-- 手柄页把配置条 Teleport 到这里：标题栏右侧工具槽 -->
       <span id="settings-head-tools" class="settings-head-tools" />
+      <!-- 搜索放最右边：展开时右侧手柄配置条平滑收拢让位 -->
+      <GlobalSearchBar v-model:searching="searchActive" :commands="globalSearchCommands"
+        :instance-name="searchInstance?.name ?? ''" :width="tab === 'gamepad' ? '220px' : '320px'"
+        @open="refreshSearchContext" />
     </template>
 
     <div class="settings-layout flex flex-1 min-h-0">

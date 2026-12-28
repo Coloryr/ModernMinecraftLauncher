@@ -125,6 +125,21 @@
   padding-top: calc(14px + var(--titlebar-h));
 }
 
+/* 搜索框展开时覆盖标题栏中段，保存状态文字同步淡出避免被压住 */
+.settings-frame .head-save-state {
+  transition: opacity 0.12s var(--ease-out);
+}
+
+.settings-frame.is-search-active .head-save-state {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 展开设置搜索时右侧手柄配置条直接让位：搜索框宽度已直接到位，只做透明度淡入 */
+.settings-frame.is-search-active .gp-bar-head {
+  display: none;
+}
+
 /* 手柄配置条挂到标题栏时的挂载点：display: contents 让 Teleport 进来的条直接参与标题栏 flex 排版 */
 .settings-head-tools {
   display: contents;

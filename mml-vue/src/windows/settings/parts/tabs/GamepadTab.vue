@@ -228,13 +228,11 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
       </div>
       <BaseSwitch :model-value="config.enabled" @update:model-value="(value) => config && (config.enabled = value)" />
     </div>
-    <!-- 配置：滚到内容区上沿后移到标题栏右侧工具槽；未滚动时留在原位置 -->
+    <!-- 配置：未滚动时留在原位置；滚到内容区上沿后把紧凑版挂到标题栏右侧工具槽 -->
     <div ref="barSlotEl" class="gp-bar-slot">
-    <Teleport to="#settings-head-tools" :disabled="!pinned">
-      <div class="gp-bar flex items-center" :class="pinned ? 'gp-bar-head' : ['gap-2.5', 'pb-4', 'border-b', 'border-border']">
+      <div v-show="!pinned" class="gp-bar flex items-center gap-2.5 pb-4 border-b border-border">
       <span class="gp-bar-label shrink-0 text-body text-dim">{{ t("winGamepad.profiles") }}</span>
-      <select class="field-select gp-select grow-0 shrink basis-[220px] min-w-[120px] max-w-full" :value="editing" :aria-label="t('winGamepad.profiles')"
-        @change="onPick">
+      <select class="field-select gp-select grow-0 shrink basis-[220px] min-w-[120px] max-w-full" :value="editing" :aria-label="t('winGamepad.profiles')" @change="onPick">
         <option v-for="item in profiles" :key="item.name" :value="item.name">{{ item.name }}</option>
       </select>
       <button class="ui-btn-icon gp-activate" :class="{ 'is-active': active }" :disabled="!config || active"
@@ -243,12 +241,36 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         <GlyphIcon name="check" :size="14" />
       </button>
       <span class="gp-bar-gap flex-1 min-w-0" />
-      <!-- 行内保留常驻占位避免换行；移到标题栏后只有真的未保存时才出现，不再留一块空白 -->
-      <span v-if="!pinned || dirty" class="gp-dirty grow-0 shrink-0 text-yellow text-meta whitespace-nowrap invisible" :class="{ 'is-on': dirty }">{{ t("winGamepad.unsaved") }}</span>
-      <BaseButton v-if="!pinned" size="sm" variant="accent" :disabled="!config || saving" @click="save">
+      <span class="gp-dirty grow-0 shrink-0 text-yellow text-meta whitespace-nowrap invisible" :class="{ 'is-on': dirty }">{{ t("winGamepad.unsaved") }}</span>
+      <BaseButton size="sm" variant="accent" :disabled="!config || saving" @click="save">
         {{ t("winGamepad.save") }}
       </BaseButton>
-      <button v-else type="button" class="ui-btn-icon gp-save" :class="{ 'is-dirty': dirty }"
+      <button class="ui-btn-icon" :disabled="!config" v-tip="t('winGamepad.resetHint')"
+        :aria-label="t('winGamepad.reset')" @click="openReset">
+        <GlyphIcon name="refresh" :size="14" />
+      </button>
+      <button class="ui-btn-icon" :disabled="profiles.length <= 1" v-tip="t('winGamepad.delete')"
+        :aria-label="t('winGamepad.delete')" @click="deleteOpen = true">
+        <GlyphIcon name="trash" :size="14" />
+      </button>
+      <button class="ui-btn-icon" v-tip="t('winGamepad.new')" :aria-label="t('winGamepad.new')"
+        @click="openCreate">
+        <GlyphIcon name="plus" :size="14" />
+      </button>
+      </div>
+      <!-- defer：目标在 WindowFrame 标题栏里，组件首次挂载时它还没插入文档 -->
+      <Teleport defer to="#settings-head-tools">
+      <div v-show="pinned" class="gp-bar gp-bar-head flex items-center">
+      <select class="field-select gp-select" :value="editing" :aria-label="t('winGamepad.profiles')" @change="onPick">
+        <option v-for="item in profiles" :key="item.name" :value="item.name">{{ item.name }}</option>
+      </select>
+      <button class="ui-btn-icon gp-activate" :class="{ 'is-active': active }" :disabled="!config || active"
+        v-tip="active ? t('winGamepad.active') : t('winGamepad.activate')"
+        :aria-label="active ? t('winGamepad.active') : t('winGamepad.activate')" @click="activate">
+        <GlyphIcon name="check" :size="14" />
+      </button>
+      <span v-if="dirty" class="gp-dirty is-on grow-0 shrink-0 text-yellow text-meta whitespace-nowrap">{{ t("winGamepad.unsaved") }}</span>
+      <button type="button" class="ui-btn-icon gp-save" :class="{ 'is-dirty': dirty }"
         :disabled="!config || saving" v-tip="t('winGamepad.save')" :aria-label="t('winGamepad.save')" @click="save">
         <GlyphIcon name="save" :size="14" />
       </button>
@@ -265,7 +287,7 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         <GlyphIcon name="plus" :size="14" />
       </button>
       </div>
-    </Teleport>
+      </Teleport>
     </div>
 
     <!-- 手柄列表与状态图：没有可编辑的配置时也照样显示实时状态 -->
@@ -488,10 +510,10 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
 }
 
 .gp-bar-head .gp-select {
-  flex: 1 1 120px;
-  width: 120px;
-  min-width: 76px;
-  max-width: 140px;
+  flex: 0 1 180px;
+  width: 180px;
+  min-width: 110px;
+  max-width: 180px;
 }
 
 .gp-bar-head .gp-bar-gap {

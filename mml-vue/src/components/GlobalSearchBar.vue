@@ -59,11 +59,11 @@ const listRef = ref<HTMLElement | null>(null);
 /** 输入框是否展开（弹窗打开时标题栏输入框收起） */
 const boxOpen = computed(() => expanded.value && !modalOpen.value);
 
-/** 动画槽宽度：展开时拉到输入框宽度，弹窗打开时收为 0，其余保持图标键宽度 */
-const slotWidth = computed(() => {
-  if (boxOpen.value) return props.width;
-  return modalOpen.value ? "0px" : "var(--ctl-h)";
-});
+/** 外层占位：展开时立刻占到最终输入框宽度（不做宽度动画，避免过渡帧挤到窗口按钮），其余保持图标键宽度 */
+const rootWidth = computed(() => (modalOpen.value ? "0px" : boxOpen.value ? props.width : "var(--ctl-h)"));
+
+/** 槽位宽度与占位一致；展开 / 收起只做透明度淡入淡出 */
+const slotWidth = computed(() => rootWidth.value);
 
 /** 当前输入命中的指令，保持原有顺序 */
 const filtered = computed(() => filterGlobalCommands(props.commands, query.value));
@@ -232,7 +232,7 @@ watch(
 </script>
 
 <template>
-  <div ref="rootRef" class="gs-control" :class="{ 'is-open': boxOpen }">
+  <div ref="rootRef" class="gs-control" :class="{ 'is-open': boxOpen }" :style="{ width: rootWidth }">
     <div class="gs-slot" :style="{ width: slotWidth }">
       <Transition name="gs-trigger">
         <button v-if="!expanded && !modalOpen && props.variant === 'topbar'" key="topbar-trigger" type="button"
@@ -296,16 +296,20 @@ watch(
   display: flex;
   align-items: center;
   flex: 0 0 auto;
+  height: var(--ctl-h);
 }
 
-/* 搜索框在图标键与输入框之间做宽度过渡；图标与输入框在同一个槽内淡入淡出，不撑跳顶栏 */
+/* 槽位右对齐锚定在外层占位右边缘：宽度直接切到最终值，仅输入框做透明度淡入 */
 .gs-slot {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
   display: flex;
   flex: 0 0 auto;
+  justify-content: flex-end;
   align-items: center;
   height: var(--ctl-h);
-  transition: width 0.18s var(--ease-in-out);
 }
 
 /* 只用透明度：缩放会让 32px 按钮出现时变矮并在恢复高度时看着向上移动 */
@@ -319,6 +323,11 @@ watch(
   opacity: 0;
 }
 
+/* 展开时图标键立即让位，输入框随后淡入；收起时图标键淡入 */
+.gs-trigger-leave-active {
+  transition: none;
+}
+
 .gs-slot .gs-box {
   position: absolute;
   inset: 0;
@@ -326,21 +335,21 @@ watch(
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateX(8px);
   transition:
     opacity 0.15s var(--ease-out),
-    transform 0.15s var(--ease-out),
     visibility 0s linear 0.15s;
+}
+
+.gs-control:not(.is-open) .gs-slot .gs-box {
+  transition: none;
 }
 
 .gs-control.is-open .gs-slot .gs-box {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateX(0);
   transition:
     opacity 0.15s var(--ease-out),
-    transform 0.15s var(--ease-out),
     visibility 0s linear 0s;
 }
 
