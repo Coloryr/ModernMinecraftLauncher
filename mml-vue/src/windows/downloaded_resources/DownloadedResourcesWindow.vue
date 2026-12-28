@@ -436,7 +436,7 @@ async function copyId(text: string) {
 </script>
 
 <template>
-  <WindowFrame class="res-frame" body-fill body-flush :title="t('winTitle.downloadedResources')" @close="emit('close')">
+  <WindowFrame class="res-frame" body-fill body-flush :title="t('winTitle.downloadedResources')" @close="emit('close')" glass-head>
     <template #head-right>
       <!-- 共 XX 份 · 占用 XX：放在标题栏，正文整块留给表格；整理时让位给进度条 -->
       <span v-if="data && !tidying" class="res-head-count">{{ headText }}</span>

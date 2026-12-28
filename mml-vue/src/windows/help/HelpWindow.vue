@@ -181,7 +181,7 @@ async function copyQq() {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('features.help')" body-gutter @close="$emit('close')">
+  <WindowFrame enter=":scope > *" glass-head :title="t('features.help')" body-gutter @close="$emit('close')">
     <!-- 启动器信息：图标、名称、版本、作者与这份 exe 的 SHA1，放在 FAQ 之前 -->
     <section class="about mb-3.5 flex gap-3.5 rounded-panel border border-border bg-card px-5 py-4">
       <img class="about-icon h-14 w-14 shrink-0 rounded-panel" :src="appIcon" alt="" />

@@ -111,6 +111,25 @@
 /* 布局在 SettingsWindow.vue 的工具类上（flex / flex-1 / min-h-0）；这里只留说明 */
 
 
+/* 毛玻璃标题栏：设置页布局从窗口顶部铺满，右侧内容滚动经过顶栏下方；左栏与内容各自补出顶栏高度 */
+/* 双写 .flush 提高优先级：覆盖 WindowFrame scoped 的 .frame-body.flush 顶栏留白，否则会叠加两层顶栏高度 */
+.window-frame.is-glass-head.settings-frame .frame-body.flush.flush {
+  padding-top: 0;
+}
+
+.settings-frame .tab-content {
+  padding-top: var(--titlebar-h);
+}
+
+.settings-frame .tab-rail {
+  padding-top: calc(14px + var(--titlebar-h));
+}
+
+/* 手柄配置条挂到标题栏时的挂载点：display: contents 让 Teleport 进来的条直接参与标题栏 flex 排版 */
+.settings-head-tools {
+  display: contents;
+}
+
 /* 右侧内容：自己滚，留白取全 app 内容区那一档 22/26；右内边距减掉滚动条那 9px，内容右缘仍落在 26px 上。
 左右留白提成变量：吸顶条这类要铺满整条内容宽度的元素按它反向撑开 */
 .settings-layout {

@@ -1584,7 +1584,7 @@ onBeforeUnmount(() => {
   <WindowFrame ref="frame" class="stats-frame"
     :title="reportOpen ? t('winStats.report') : t('features.stats')"
     :back="reportOpen ? t('winCommon.back') : undefined" body-gutter
-    @back="reportOpen = false" @close="$emit('close')">
+    @back="reportOpen = false" @close="$emit('close')" glass-head>
     <!-- 游玩报告：只在 12 月露出来的年终入口，先出预览，确认后再导出 PNG -->
     <template v-if="!reportOpen" #head-right>
       <BaseButton v-if="reportEntryVisible" size="sm" variant="ghost" class="icon-btn-head"

@@ -3343,6 +3343,7 @@ onMounted(async () => {
     <template v-else>
       <!-- 服务器 MOTD 卡片：整个启动器只有这一处，摆在主页面最上方。
            地址与开关在客户端设置里配置，外观与内容在 components/MotdCard.vue -->
+      <div v-if="motdCardVisible || multiSelect || offlineLaunchBlocked" class="main-top-bars">
       <div v-if="motdCardVisible" class="motd-top">
         <MotdCard refreshable :motd="motdInfo" :loading="motdLoading" :name="motdInfo?.ip || t('server.name')"
           @refresh="refreshMotd" />
@@ -3371,6 +3372,7 @@ onMounted(async () => {
           {{ t("empty.addAccount") }}
         </BaseButton>
       </section>
+      </div>
 
       <!-- 整合包安装与资源下载的进度都在标题栏指示器里（ModpackTitleIndicator /
            ResourceTitleIndicator），对应弹窗由 App.vue 渲染：内容区不再留卡片占位 -->

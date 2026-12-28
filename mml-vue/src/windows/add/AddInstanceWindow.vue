@@ -1151,7 +1151,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('add.title')"
+  <WindowFrame enter=":scope > *" glass-head :title="t('add.title')"
     :body-fill="addMode === 'archive' || addMode === 'folder' || addMode === 'cloud'" body-gutter
     @close="$emit('close')">
     <!-- 内容区：撑满窗口，底部按钮靠 margin-top:auto 钉在右下角 -->

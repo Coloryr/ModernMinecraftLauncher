@@ -831,7 +831,7 @@ onBeforeUnmount(deactivate);
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('winTitle.lobby')" body-fill body-flush @close="$emit('close')">
+  <WindowFrame enter=":scope > *" glass-head :title="t('winTitle.lobby')" body-fill body-flush @close="$emit('close')">
     <template #head-right>
       <span v-if="view?.account" class="lobby-account" v-tip="t('lobby.accountLocked')">{{ view.account }}</span>
     </template>

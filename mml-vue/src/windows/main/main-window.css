@@ -1,4 +1,5 @@
 .main-window {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -9,6 +10,38 @@
   --content-pad-scroll: calc(var(--content-pad-x) - 9px);
   /* 内容区底部留白：MOTD 卡已挪到主页面最上方，这里只留常规的收尾间距，四处共用一处 */
   --content-pad-bottom: 24px;
+}
+
+/* 悬浮毛玻璃顶栏：主界面顶栏脱离文档流压在整屏内容上方，滚动内容从顶栏下面经过并模糊；
+   主内容区各滚动容器用 --main-top-offset 补出顶栏高度，初始位置与原来一致。
+   有 MOTD / 多选条 / 离线提示时由 .main-top-bars 占位，此时主内容不再重复补顶栏高度 */
+.main-window > .topbar.topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg-side)) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.06);
+  backdrop-filter: blur(18px) saturate(1.06);
+}
+
+.main-top-bars {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding-top: var(--titlebar-h);
+}
+
+.main-top-bars + .main {
+  --main-top-offset: 0px;
+}
+
+.main-window > .main > .custom-home-page {
+  padding-top: var(--main-top-offset, var(--titlebar-h));
+}
+
+.main-window .main .sidebar-head {
+  padding-top: calc(12px + var(--main-top-offset, var(--titlebar-h)));
 }
 
 /* 删除实例进度条（删除弹窗内） */
@@ -258,6 +291,7 @@ html:not(.has-bg.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
+  padding-top: var(--main-top-offset, var(--titlebar-h));
 }
 
 .main.side-right .sidebar-expand {
@@ -301,7 +335,7 @@ html:not(.has-bg.bg-frosted) .main.mode-swap :is(.detail, .list-mode) {
   flex-direction: column;
   /* 上内边距比别处紧一档：这一屏顶部就是工具栏 / 实例信息，不用再留 22px */
   --detail-pad-top: 16px;
-  padding: var(--detail-pad-top) var(--content-pad-x) var(--content-pad-bottom);
+  padding: calc(var(--detail-pad-top) + var(--main-top-offset, var(--titlebar-h))) var(--content-pad-x) var(--content-pad-bottom);
   /* 与 scrollbar-gutter 成对，见 styles/scrollbar.css */
   padding-right: var(--content-pad-scroll);
   gap: 16px;
@@ -385,7 +419,7 @@ html.has-material .news-page {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 18px var(--content-pad-x) var(--content-pad-bottom);
+  padding: calc(18px + var(--main-top-offset, var(--titlebar-h))) var(--content-pad-x) var(--content-pad-bottom);
   /* 与 scrollbar-gutter 成对，见 styles/scrollbar.css */
   padding-right: var(--content-pad-scroll);
   /* 常驻滚动槽，见 styles/scrollbar.css 的 WebKit 例外 */
@@ -674,7 +708,7 @@ html.has-material .news-page {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 40px var(--content-pad-x) var(--content-pad-bottom);
+  padding: calc(40px + var(--main-top-offset, var(--titlebar-h))) var(--content-pad-x) var(--content-pad-bottom);
   min-width: 0;
 }
 
@@ -711,7 +745,7 @@ html.has-material .news-page {
   justify-content: safe center;
   gap: 16px;
   /* 底部留白走全窗口那一份（--content-pad-bottom）；MOTD 卡已经在主页面最上方，这里不再为它让位 */
-  padding: 20px var(--content-pad-x) 30px;
+  padding: calc(20px + var(--main-top-offset, var(--titlebar-h))) var(--content-pad-x) 30px;
   /* 与 scrollbar-gutter 成对，见 styles/scrollbar.css */
   padding-right: var(--content-pad-scroll);
   /* 常驻滚动槽，见 styles/scrollbar.css 的 WebKit 例外 */

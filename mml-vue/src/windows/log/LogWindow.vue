@@ -898,7 +898,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="title" body-fill body-flush hide-download-indicator class="log-frame"
+  <WindowFrame enter=":scope > *" glass-head :title="title" body-fill body-flush hide-download-indicator class="log-frame"
     @close="$emit('close')">
     <!-- 日志来源与操作都放标题栏：不占内容区高度；除「测试启动」外只留图标，文字进提示 -->
     <template #head-right>

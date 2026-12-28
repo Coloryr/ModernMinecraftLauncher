@@ -202,6 +202,10 @@ onMounted(() => {
   padding-top: calc(var(--titlebar-h) + 22px);
 }
 
+.window-frame.is-glass-head .frame-body.flush {
+  padding-top: var(--titlebar-h);
+}
+
 /* 插件接管后原生红黄绿在内容上方（window 用 Overlay 标题栏）：按插件发布的清空量
    让出左侧，此时自己的 WindowControls 已被 v-if 掉，不会重复占位。
    全屏时清空量为 0，max 退回常规内边距；过渡与窗口进出全屏的尺寸动画同步 */

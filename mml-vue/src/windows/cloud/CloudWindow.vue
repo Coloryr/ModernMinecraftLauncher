@@ -134,7 +134,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <WindowFrame class="cloud-frame" :title="t('winTitle.cloud')" body-fill body-flush @close="$emit('close')">
+  <WindowFrame class="cloud-frame" :title="t('winTitle.cloud')" body-fill body-flush @close="$emit('close')" glass-head>
     <template #head-right>
       <select v-if="servers.length" v-model="serverId" class="field-select head-select" :disabled="busy"
         :aria-label="t('cloud.serverSelect')">

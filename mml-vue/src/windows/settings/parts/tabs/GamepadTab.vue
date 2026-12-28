@@ -67,37 +67,32 @@ const {
   addAxis,
 } = props.settings;
 
-/** 顶部配置条：贴到内容区上沿时换成吸顶那套观感 */
-const barEl = ref<HTMLElement | null>(null);
-/** 配置条是否正粘在内容区上沿 */
-const stuck = ref(false);
+/** 配置条原位置的占位容器：条被移到标题栏后仍保留高度，避免内容跳动 */
+const barSlotEl = ref<HTMLElement | null>(null);
+/** 配置条是否已经滚到内容区上沿并移到标题栏 */
+const pinned = ref(false);
 /** 包住本页的滚动容器，即设置窗口的 .tab-content */
 let scroller: HTMLElement | null = null;
 
-/**
- * 重新量配置条有没有粘在内容区上沿
- *
- * 纯 CSS 判断不了"粘住了"（没有 :stuck 伪类），只能量位置：条顶边碰到滚动区上沿就算吸住。
- * 未吸顶时它只是页面里普通的一行，见样式里的 .gp-bar 与 .gp-bar.is-stuck。
- */
-function syncStuck() {
-  const bar = barEl.value;
-  if (!bar || !scroller) return;
-  const next = bar.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 0.5;
-  if (next !== stuck.value) stuck.value = next;
+/** 重新量配置条原位置是否已到达滚动区上沿，决定是否移动到标题栏 */
+function syncPinned() {
+  const slot = barSlotEl.value;
+  if (!slot || !scroller) return;
+  const next = slot.getBoundingClientRect().top <= scroller.getBoundingClientRect().top + 0.5;
+  if (next !== pinned.value) pinned.value = next;
 }
 
 onMounted(() => {
   init();
-  scroller = barEl.value?.closest<HTMLElement>(".tab-content") ?? null;
-  scroller?.addEventListener("scroll", syncStuck, { passive: true });
-  window.addEventListener("resize", syncStuck);
-  void nextTick(syncStuck);
+  scroller = barSlotEl.value?.closest<HTMLElement>(".tab-content") ?? null;
+  scroller?.addEventListener("scroll", syncPinned, { passive: true });
+  window.addEventListener("resize", syncPinned);
+  void nextTick(syncPinned);
 });
 
 onBeforeUnmount(() => {
-  scroller?.removeEventListener("scroll", syncStuck);
-  window.removeEventListener("resize", syncStuck);
+  scroller?.removeEventListener("scroll", syncPinned);
+  window.removeEventListener("resize", syncPinned);
   scroller = null;
 });
 
@@ -233,8 +228,10 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
       </div>
       <BaseSwitch :model-value="config.enabled" @update:model-value="(value) => config && (config.enabled = value)" />
     </div>
-    <!-- 配置：下拉选一份；除保存外都是图标键，文字进提示 -->
-    <div ref="barEl" class="gp-bar flex items-center gap-2.5 pb-4 border-b border-border" :class="{ 'is-stuck': stuck }">
+    <!-- 配置：滚到内容区上沿后移到标题栏右侧工具槽；未滚动时留在原位置 -->
+    <div ref="barSlotEl" class="gp-bar-slot">
+    <Teleport to="#settings-head-tools" :disabled="!pinned">
+      <div class="gp-bar flex items-center" :class="pinned ? 'gp-bar-head' : ['gap-2.5', 'pb-4', 'border-b', 'border-border']">
       <span class="gp-bar-label shrink-0 text-body text-dim">{{ t("winGamepad.profiles") }}</span>
       <select class="field-select gp-select grow-0 shrink basis-[220px] min-w-[120px] max-w-full" :value="editing" :aria-label="t('winGamepad.profiles')"
         @change="onPick">
@@ -246,11 +243,15 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         <GlyphIcon name="check" :size="14" />
       </button>
       <span class="gp-bar-gap flex-1 min-w-0" />
-      <!-- 未保存提示常驻占位：一出现就把整排按钮挤到下一行 -->
-      <span class="gp-dirty grow-0 shrink-0 text-yellow text-meta whitespace-nowrap invisible" :class="{ 'is-on': dirty }">{{ t("winGamepad.unsaved") }}</span>
-      <BaseButton size="sm" variant="accent" :disabled="!config || saving" @click="save">
+      <!-- 行内保留常驻占位避免换行；移到标题栏后只有真的未保存时才出现，不再留一块空白 -->
+      <span v-if="!pinned || dirty" class="gp-dirty grow-0 shrink-0 text-yellow text-meta whitespace-nowrap invisible" :class="{ 'is-on': dirty }">{{ t("winGamepad.unsaved") }}</span>
+      <BaseButton v-if="!pinned" size="sm" variant="accent" :disabled="!config || saving" @click="save">
         {{ t("winGamepad.save") }}
       </BaseButton>
+      <button v-else type="button" class="ui-btn-icon gp-save" :class="{ 'is-dirty': dirty }"
+        :disabled="!config || saving" v-tip="t('winGamepad.save')" :aria-label="t('winGamepad.save')" @click="save">
+        <GlyphIcon name="save" :size="14" />
+      </button>
       <button class="ui-btn-icon" :disabled="!config" v-tip="t('winGamepad.resetHint')"
         :aria-label="t('winGamepad.reset')" @click="openReset">
         <GlyphIcon name="refresh" :size="14" />
@@ -263,6 +264,8 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
         @click="openCreate">
         <GlyphIcon name="plus" :size="14" />
       </button>
+      </div>
+    </Teleport>
     </div>
 
     <!-- 手柄列表与状态图：没有可编辑的配置时也照样显示实时状态 -->
@@ -455,27 +458,56 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
 </template>
 
 <style scoped>
-/* 顶部配置行吸在内容区顶部（定位与层叠留在这里，其余排版在模板的工具类上）。
-   两种状态：未吸顶时就是页面里普通的一行，粘到上沿才垫底 + 毛玻璃 */
+/* 原位置占位：配置条被移到标题栏后保留原来的高度，避免下面内容跳动 */
+.gp-bar-slot {
+  min-height: 59px;
+}
+
+/* 未移到标题栏时留在内容区原位置，不再吸顶压住下面内容；铺满整条内容宽度 */
 .gp-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  /* 铺满整条内容宽度：负外边距吃掉内容区左右留白、条里再补回来，滚过去时左右不留白边 */
   margin-left: calc(-1 * var(--set-pad-l));
   margin-right: calc(-1 * var(--set-pad-r));
   padding-left: var(--set-pad-l);
   padding-right: var(--set-pad-r);
-  /* 吸顶时上方留一点空，控件不贴着标题栏 */
   padding-top: 10px;
 }
 
-/* 粘在上沿（.is-stuck 由本组件量位置后挂上）：内容从这一条底下滚过去，要垫一层与页面同色的
-   半透明底 + 背景模糊，才不会和这一行的控件糊在一起。底色不能取卡片色，否则静止时看成一条色带 */
-.gp-bar.is-stuck {
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.06);
-  backdrop-filter: blur(16px) saturate(1.06);
+/* 移到标题栏的 #settings-head-tools 里：紧凑排列，窗口变窄时先压下拉宽度 */
+.gp-bar-head {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 6px;
+}
+
+/* 标题栏空间紧：隐藏重复的文字标签（下拉自己带 aria-label），下拉可收缩 */
+.gp-bar-head .gp-bar-label {
+  display: none;
+}
+
+.gp-bar-head .gp-select {
+  flex: 1 1 120px;
+  width: 120px;
+  min-width: 76px;
+  max-width: 140px;
+}
+
+.gp-bar-head .gp-bar-gap {
+  display: none;
+}
+
+.gp-bar-head .gp-dirty {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 标题栏里的保存键：平时跟其它图标键一样是次要色，有未保存改动时点亮强调色 */
+.gp-save.is-dirty:not(:disabled) {
+  color: var(--accent);
 }
 
 /* 生效中的配置：按钮此时禁用，默认的 0.5 透明度会把状态一起压掉，

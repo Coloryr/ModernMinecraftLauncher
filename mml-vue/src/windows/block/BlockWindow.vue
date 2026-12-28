@@ -95,7 +95,7 @@ async function confirmCloseRender() {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" body-fill :title="t('home.blocks')" @close="emit('close')">
+  <WindowFrame enter=":scope > *" glass-head body-fill :title="t('home.blocks')" @close="emit('close')">
     <!-- 多选条：直接放进标题栏，动作与勾选数仍由面板持有 -->
     <template #head-right>
       <template v-if="multiSelect && panel">

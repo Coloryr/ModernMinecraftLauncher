@@ -457,7 +457,7 @@ const { fileDragOver } = useFileDrop(onCustomFilesDropped, {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('winJavaDownload.title')" @close="$emit('close')">
+  <WindowFrame enter=":scope > *" glass-head :title="t('winJavaDownload.title')" @close="$emit('close')">
     <template #head-right>
       <BaseButton v-if="!optionsLoading && !listLoading" size="sm" variant="ghost" class="icon-btn-head"
         v-tip="t('winJavaDownload.refresh')" :aria-label="t('winJavaDownload.refresh')" @click="refresh">

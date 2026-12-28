@@ -471,7 +471,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <WindowFrame :title="t('winTitle.openlist')" body-fill body-flush @close="$emit('close')">
+  <WindowFrame :title="t('winTitle.openlist')" body-fill body-flush @close="$emit('close')" glass-head>
     <template #head-right>
       <select v-if="sources.length" v-model="serverId" class="field-select head-select" :disabled="locked || loading"
         :aria-label="t('openlist.source')">

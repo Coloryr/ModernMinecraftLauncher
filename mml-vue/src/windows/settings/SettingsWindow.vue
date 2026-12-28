@@ -476,13 +476,16 @@ function onKeyDown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="t('features.settings')" body-fill body-flush @close="requestClose">
+  <WindowFrame class="settings-frame" enter=":scope > *" glass-head :title="t('features.settings')" body-fill body-flush @close="requestClose">
     <!-- 设置项搜索放在标题栏：全局可用，切哪个标签都在，且不随内容区滚动 -->
     <template #head-right>
+      <!-- 搜索放在工具槽左边：展开时向左吃掉 spacer 的空白，不把右侧手柄配置条等控件往左顶 -->
+      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="searchInstance?.name ?? ''"
+        :width="tab === 'gamepad' ? '220px' : '320px'" @open="refreshSearchContext" />
       <SaveStateText v-if="headerSave" class="head-save-state" :state="headerSave.state"
         :pending="headerSave.pending" />
-      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="searchInstance?.name ?? ''"
-        @open="refreshSearchContext" />
+      <!-- 手柄页把配置条 Teleport 到这里：标题栏右侧工具槽 -->
+      <span id="settings-head-tools" class="settings-head-tools" />
     </template>
 
     <div class="settings-layout flex flex-1 min-h-0">

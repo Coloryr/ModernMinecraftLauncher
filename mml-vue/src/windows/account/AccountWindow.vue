@@ -775,7 +775,7 @@ function tokenLabel(acc: AccountStoreDto): string {
 </script>
 
 <template>
-  <WindowFrame enter=":scope > *" :title="showSkin ? t('account.viewSkin') : t('account.manage')"
+  <WindowFrame enter=":scope > *" glass-head :title="showSkin ? t('account.viewSkin') : t('account.manage')"
     :body-fill="view === 'detail' || showSkin || filtered.length === 0"
     :body-flush="showSkin || (view === 'detail' && filtered.length > 0)" body-gutter
     :back="showSkin ? t('winCommon.back') : undefined" @back="showSkin = false" @close="$emit('close')">
