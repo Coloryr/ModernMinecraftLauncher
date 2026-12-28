@@ -5,6 +5,7 @@
 // 这里只做编排：状态与保存逻辑全在 composables/（每个标签一份），排版在 parts/tabs/，窗口级样式在 settings.css。
 // 本文件负责：标签切换（记忆上次所在页）、Esc 关窗、分组级「恢复默认」的派发与高亮。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { listen } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
@@ -25,16 +26,22 @@ import { loadBuildInfo } from "../../lib/buildInfo";
 import { t } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
 import { loadGuiConfig } from "../../lib/guiConfig";
+import { scrollToElementSmooth } from "../../lib/scrollTop";
 import { selectedInstance } from "../../lib/settings";
 import { commands, type InstanceInfoDto } from "../../lib/bindings";
 import { buildGlobalSearchCommands } from "../main/globalSearchCommands";
 import {
+  applySettingsTarget,
   clearTargetSettingsGroup,
   clearTargetSettingsTab,
+  isTauri,
+  SETTINGS_TARGET_EVENT,
   targetSettingsGroup,
   targetSettingsTab,
   windowParams,
+  type SettingsTargetPayload,
 } from "../windowManager";
+import { useUnlisteners } from "../../composables/useUnlisteners";
 import { KEYS, readString, writeString } from "../../lib/storage";
 import { useSettingsUi } from "./composables/useSettingsUi";
 import { useSettingsSkin } from "./composables/useSettingsSkin";
@@ -351,15 +358,28 @@ async function onSearchSelect(hit: SettingsHit) {
   }
   tab.value = hit.tab;
   // 右侧有 out-in 过渡：新面板要等旧面板退场后才挂上，轮询等它出现再找锚点
+  let target: HTMLElement | null = null;
   for (let i = 0; i < 12; i += 1) {
     await nextTick();
     const el = document.getElementById(`set-${hit.group}`);
     if (el) {
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
+      target = el;
       break;
     }
     await new Promise((resolve) => setTimeout(resolve, 30));
   }
+  if (!target) return;
+  // 新页的入场动画带 translateY 位移：等目标分组的位移动画结束再量位置，滚动距离才准；
+  // 界面动画关闭时没有动画，直接滚。
+  const running = target.getAnimations?.() ?? [];
+  if (running.length) {
+    await Promise.race([
+      Promise.allSettled(running.map((animation) => animation.finished)),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 900)),
+    ]);
+  }
+  // 对齐到内容区顶部并留出与页面一致的 22px 上边距；已在目标位置时差值为 0，不再滚动
+  scrollToElementSmooth(target, 22);
   flash(hit.group);
 }
 
@@ -374,8 +394,18 @@ function unbindKeys() {
   document.removeEventListener("keydown", onKeyDown);
 }
 
+const { track: trackUnlisteners } = useUnlisteners();
+
 onMounted(async () => {
   bindKeys();
+  if (isTauri()) {
+    // 其它窗口的全局搜索选中设置项：就地切页 / 滚动，不重载本窗口
+    trackUnlisteners(
+      listen<SettingsTargetPayload>(SETTINGS_TARGET_EVENT, (event) => {
+        applySettingsTarget(event.payload?.tab, event.payload?.settingsGroup);
+      }),
+    );
+  }
   applyTargetTab();
   // 各区域的加载互不依赖，一起发（失败的各自留空）；用 allSettled 兜底，
   // 任一处抛错也不能把 loadingConfig 永久卡住，否则锁定状态再也不会被同步

@@ -28,6 +28,8 @@ const props = defineProps<{
   /** 内容区**整页滚动**、且内容长短会变时开启：给内容区预留纵向滚动条的位置，免得滚动条一冒出来整页内容就左移 9px，见 styles/scrollbar.css 的 scrollbar-gutter。
   *  只有"滚动容器就是 `.frame-body` 本身"的窗口才需要开 —— 资源 / 添加资源 / 下载 Java 这几个滚动交给内部容器，开了只会白窄 9px */
   bodyGutter?: boolean;
+  /** 标题栏悬浮在整页滚动内容之上并模糊下方内容：内容滚上来会从标题栏下面经过，不被裁掉；只配合默认的整页滚动 `.frame-body` 使用 */
+  glassHead?: boolean;
   /** 窗口内子页面的返回键文案，如"返回"；不传则用单窗口模式那枚「返回上一页」。
    *  按钮本身只画箭头，这段文案作为悬停提示 v-tip 与无障碍名称存在；
    *  两种用法共用同一个 `.back-btn`，外观完全一致 */
@@ -108,7 +110,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="window-frame" ref="rootEl">
+  <div class="window-frame" :class="{ 'is-glass-head': props.glassHead }" ref="rootEl">
     <header class="frame-head" :class="[titleBarStyle, {
       'is-macos': isMac,
       'is-plugin-decorated': decorated,
@@ -178,6 +180,26 @@ onMounted(() => {
      （设置窗口的搜索建议、最大化菜单）必须整层压住内容区，见 MainTopbar 的同名说明 */
   position: relative;
   z-index: 10;
+}
+
+/* 悬浮毛玻璃标题栏：标题栏脱离文档流压在整屏滚动内容上方，内容区用上内边距让出标题栏高度，
+   滚上去后从标题栏下面经过并由 backdrop-filter 模糊，不再在标题栏下缘被裁掉 */
+.window-frame.is-glass-head {
+  position: relative;
+}
+
+.window-frame.is-glass-head .frame-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--bg-base-color, var(--bg-side)) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.06);
+  backdrop-filter: blur(18px) saturate(1.06);
+}
+
+.window-frame.is-glass-head .frame-body {
+  padding-top: calc(var(--titlebar-h) + 22px);
 }
 
 /* 插件接管后原生红黄绿在内容上方（window 用 Overlay 标题栏）：按插件发布的清空量

@@ -8,7 +8,7 @@
 // 单窗口模式：应用内页面切换（history 同步，可返回）
 
 import { ref } from "vue";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { commands } from "../lib/bindings";
@@ -145,6 +145,8 @@ export interface WindowOpenParams {
   logBottom?: boolean;
   /** 要直接打开的类别 id，资源管理窗口用；"右键实例 → 查看模组"靠它落到模组页 */
   category?: string;
+  /** 添加资源窗口要预选的资源类型：mod / resourcepack / shaderpack / save / dataPacks */
+  addType?: string;
   /** 打开后要做的一次性动作，账户窗口用：add 打开添加表单，relogin 重新登录当前账户 */
   action?: "add" | "relogin";
   /** Java 下载窗口要预选的主版本，如 17；启动缺 Java 时从提示弹窗带过去 */
@@ -178,6 +180,8 @@ export interface WindowParamsState {
   logBottom: boolean;
   /** 要直接打开的资源类别 id */
   category: string | null;
+  /** 添加资源窗口要预选的资源类型 */
+  addType: string | null;
   /** 打开后要做的一次性动作，见 {@link WindowOpenParams.action} */
   action: string | null;
   /** Java 下载窗口要预选的主版本，见 {@link WindowOpenParams.javaMajor} */
@@ -200,6 +204,7 @@ function emptyWindowParams(): WindowParamsState {
     logFile: null,
     logBottom: false,
     category: null,
+    addType: null,
     action: null,
     javaMajor: null,
     tab: null,
@@ -229,6 +234,7 @@ function normalizeWindowParams(params?: WindowOpenParams): WindowParamsState {
     logFile: params?.logFile ?? null,
     logBottom: params?.logBottom ?? false,
     category: params?.category ?? null,
+    addType: params?.addType ?? null,
     action: params?.action ?? null,
     javaMajor: params?.javaMajor ?? null,
     tab: params?.tab ?? null,
@@ -422,6 +428,28 @@ export function clearTargetCategory() {
 }
 
 /**
+ * 取添加资源窗口要预选的资源类型
+ *
+ * # 返回值
+ *
+ * 单窗口取 openWindow 带入的参数，多窗口取本窗口 URL 上的参数；没指定时为 null
+ */
+export function targetAddType(): string | null {
+  return multiWindow.value
+    ? new URLSearchParams(window.location.search).get(ADD_TYPE_PARAM)
+    : windowParams.value.addType;
+}
+
+/** 用掉本次的添加资源类型参数；窗口落到目标类型后就清掉 */
+export function clearTargetAddType() {
+  windowParams.value = { ...windowParams.value, addType: null };
+  if (!multiWindow.value) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete(ADD_TYPE_PARAM);
+  window.history.replaceState({}, "", url);
+}
+
+/**
  * 取本次要落到哪个设置标签
  *
  * 单窗口取 openWindow 带入的参数，多窗口取本窗口 URL 上的参数。
@@ -535,6 +563,7 @@ function paramsFromUrl(): WindowParamsState {
     logFile: q.get(LOG_PARAMS.file),
     logBottom: q.get(LOG_PARAMS.bottom) === "1",
     category: q.get(CATEGORY_PARAM),
+    addType: q.get(ADD_TYPE_PARAM),
     action: actionFromUrl(),
     javaMajor: javaMajorFromUrl(),
     tab: q.get(SETTINGS_TAB_PARAM),
@@ -644,6 +673,9 @@ const SETTINGS_GROUP_PARAM = "sgroup";
 /** 文件源窗口预选来源的 URL 键；多窗口模式下只能靠 URL 送 */
 const SOURCE_PARAM = "fsrc";
 
+/** 添加资源窗口预选资源类型的 URL 键；多窗口模式下只能靠 URL 送 */
+const ADD_TYPE_PARAM = "atype";
+
 /** 按 kind 与带入参数拼出目标窗口的 URL；多窗口模式下新窗口靠它取参数 */
 function urlFor(
   kind: WindowKind,
@@ -679,6 +711,11 @@ function urlFor(
     url.searchParams.set(CATEGORY_PARAM, params.category);
   } else {
     url.searchParams.delete(CATEGORY_PARAM);
+  }
+  if (params?.addType) {
+    url.searchParams.set(ADD_TYPE_PARAM, params.addType);
+  } else {
+    url.searchParams.delete(ADD_TYPE_PARAM);
   }
   if (params?.action) {
     url.searchParams.set(ACTION_PARAM, params.action);
@@ -914,6 +951,35 @@ export function releaseLobby() {
   lobbyClosing = commands.lobby.close().catch(error => console.error("[lobby] 释放会话失败", error));
 }
 
+/** 设置窗口之间（标题栏全局搜索、主窗口设置项直达）就地跳转的事件名 */
+export const SETTINGS_TARGET_EVENT = "settings-target";
+
+/** 设置窗口就近跳转事件携带的目标标签与分组 */
+export interface SettingsTargetPayload {
+  /** 目标标签页 id */
+  tab: string | null;
+  /** 要滚到并高亮的分组 id；与 tab 一起传 */
+  settingsGroup: string | null;
+}
+
+/**
+ * 设置窗口收到就地跳转事件：写 URL 与响应式参数，由 SettingsWindow 的 watcher 切页 / 滚动。
+ *
+ * - `tab`: 目标标签页 id
+ * - `settingsGroup`: 要滚到并高亮的分组 id
+ */
+export function applySettingsTarget(tab: string | null | undefined, settingsGroup: string | null | undefined) {
+  const nextTab = tab || null;
+  const nextGroup = settingsGroup || null;
+  const url = new URL(window.location.href);
+  if (nextTab) url.searchParams.set(SETTINGS_TAB_PARAM, nextTab);
+  else url.searchParams.delete(SETTINGS_TAB_PARAM);
+  if (nextGroup) url.searchParams.set(SETTINGS_GROUP_PARAM, nextGroup);
+  else url.searchParams.delete(SETTINGS_GROUP_PARAM);
+  window.history.replaceState({}, "", url);
+  windowParams.value = { ...windowParams.value, tab: nextTab, settingsGroup: nextGroup };
+}
+
 /**
  * 打开一个窗口，功能入口与各处的跳转都走它
  *
@@ -971,6 +1037,32 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
     return;
   }
 
+  if (isTauri() && kind === "settings" && currentKind.value === "settings") {
+    // 设置窗口内再次打开设置项（标题栏搜索 / 分组跳转）：不走 reopenWindow 导航整页，
+    // 只把新参数写进响应式状态与 URL，SettingsWindow 的 watch 会就地切页并滚动。
+    windowParams.value = normalizeWindowParams(params);
+    window.history.replaceState({}, "", urlFor(kind, params));
+    return;
+  }
+
+  if (isTauri() && kind === "settings" && (params?.tab || params?.settingsGroup)) {
+    // 设置窗口已经开着：用事件把目标标签 / 分组推给它并聚焦，避免 reopenWindow 导航整页闪白
+    const open = await commands.windows.isOpen("mml-settings").catch(() => false);
+    if (open) {
+      try {
+        const payload: SettingsTargetPayload = {
+          tab: params.tab ?? null,
+          settingsGroup: params.settingsGroup ?? null,
+        };
+        await emitTo("mml-settings", SETTINGS_TARGET_EVENT, payload);
+        await commands.windows.openWindow("settings", null, null);
+        return;
+      } catch (e) {
+        console.error("[windowManager] 向设置窗口发送跳转失败，回退重新导航", e);
+      }
+    }
+  }
+
   if (isTauri()) {
     // 新窗口的目标参数只能靠 URL 送达：实例 uuid + "要打开哪个项目" + 拖入的路径 +
     // 要聚焦的存档。而 Rust 那条命令只认窗口族与 export 的 uuid。所以这里把组装好的
@@ -991,6 +1083,7 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
       params?.category ||
       params?.action ||
       params?.javaMajor ||
+      params?.addType ||
       params?.tab ||
       params?.settingsGroup ||
       params?.source ||

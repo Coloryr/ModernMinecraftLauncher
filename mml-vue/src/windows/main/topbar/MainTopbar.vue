@@ -172,8 +172,9 @@ const emit = defineEmits<{
       <GlobalSearchBar v-model:searching="searchActive" :commands="searchCommands"
         :instance-name="searchInstanceName ?? ''" variant="topbar" width="clamp(160px, 24vw, 240px)" />
 
-      <!-- 搜索展开时隐藏右侧 5 个图标按钮，账户选择器保留；收起后恢复 -->
-      <template v-if="!searchActive">
+      <!-- 搜索展开时右侧 5 个图标按钮组收拢，账户选择器保留；收起后展开 -->
+      <div class="topbar-tools" :class="{ 'is-hidden': searchActive }" :inert="searchActive ? true : undefined">
+        <div class="topbar-tools-inner flex items-center gap-1.5">
       <!-- 启动器主页（切换按钮） -->
       <button v-if="visible.home" class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
         v-tip="homeLocked ? t('home.locked') : t('home.entry')"
@@ -214,7 +215,8 @@ const emit = defineEmits<{
           <path d="M16 11.5h.01M17.5 13.5h.01" />
         </svg>
       </button>
-      </template>
+        </div>
+      </div>
 
       <AccountSelector v-if="visible.account" :account="currentAccount" :accounts="accounts"
         @update:account="emit('update:account', $event)" />
@@ -237,6 +239,30 @@ const emit = defineEmits<{
    否则单窗口模式切换页面时标题栏会跳高；高度锁死在 min/max 上，内容再高也不撑开。
    顶栏还叠了 z-index: 10：开了透明高斯模糊后 backdrop-filter 让它成为层叠上下文，
    顶栏里的下拉靠这一层压住内容区，见 AGENTS.md §16.6 */
+
+/* 搜索展开时右侧工具按钮组收拢：grid 的 1fr → 0fr 让实际内容宽度平滑收起，再淡出并压掉两侧 gap */
+.topbar-tools {
+  display: grid;
+  grid-template-columns: 1fr;
+  overflow: hidden;
+  transition:
+    grid-template-columns 0.18s var(--ease-in-out),
+    opacity 0.12s var(--ease-out),
+    margin 0.18s var(--ease-in-out);
+}
+
+.topbar-tools.is-hidden {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  /* 只吃掉左侧那一个 gap，保留搜索框与账户选择器之间的 6px 右边距 */
+  margin-left: -6px;
+  pointer-events: none;
+}
+
+.topbar-tools-inner {
+  min-width: 0;
+  overflow: hidden;
+}
 
 /* 插件接管后原生红黄绿摆在内容上方：按插件发布的清空量让出左侧，
    此时自己的 WindowControls 已被 v-if 掉，不会重复占位。

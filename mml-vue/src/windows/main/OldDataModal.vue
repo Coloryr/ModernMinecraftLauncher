@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // 首次启动 · 旧数据处理向导：先问 ColorMC（不迁移/复制/移动），下一步再问 .minecraft
-// （兼容模式或导入模式，导入模式可多选版本）。这里只收集选择，不执行操作；
-// 等主页面设置的「完成」按下后才统一执行，再询问是否立即重启。
+// （兼容模式 / 导入模式 / 不导入三个页签，导入模式可多选版本）。这里只收集选择，不执行操作；
+// 首启时等主页面设置的「完成」按下后才执行；已有配置的老用户点下一步后直接执行。
 import { computed, ref } from "vue";
 import type { ColorMcInfoDto, MinecraftInfoDto } from "../../lib/bindings";
 import { t } from "../../lib/i18n";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
-import GlyphIcon from "../../components/ui/GlyphIcon.vue";
+import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
 import type { FirstRunColorMcMode, FirstRunOldDataPlan } from "./firstRunPlan";
 
 const props = defineProps<{
@@ -17,7 +17,7 @@ const props = defineProps<{
   minecraft: MinecraftInfoDto | null;
 }>();
 
-/** `next` 把当前旧数据处理方案交给主窗口，在首启最后一步才执行 */
+/** `next` 把当前旧数据处理方案交给主窗口，由主窗口决定何时执行 */
 const emit = defineEmits<{ (e: "next", plan: FirstRunOldDataPlan): void }>();
 
 /** 当前向导步骤：只有检测到的来源才进入步骤列表 */
@@ -37,7 +37,17 @@ const colorOptions = computed(() => [
 ]);
 
 /** .minecraft 处理方式：默认沿用导入模式 */
-const mcMode = ref<"import" | "compat">("import");
+const mcMode = ref<"import" | "compat" | "skip">("import");
+/** 三个页签：兼容模式 / 导入模式 / 不导入 */
+const mcTabs = computed(() => [
+  { value: "compat", label: t("minecraft.modeCompat"), icon: "folder" },
+  { value: "import", label: t("minecraft.modeImport"), icon: "copy" },
+  { value: "skip", label: t("minecraft.skip") },
+]);
+/** SegmentedTabs 的 v-model 只发 string，这里收窄回联合类型 */
+function pickMcMode(value: string) {
+  if (value === "compat" || value === "import" || value === "skip") mcMode.value = value;
+}
 /** .minecraft 版本列表 */
 const versions = computed(() => props.minecraft?.versions ?? []);
 /** 导入模式选中的版本，默认选最后一个（与旧单选默认一致），可继续多选 */
@@ -55,7 +65,10 @@ function toggleAll() {
 
 /** 下一步是否可点：导入模式至少要选一个版本 */
 const canNext = computed(
-  () => step.value === "colormc" || mcMode.value === "compat" || selectedVersions.value.length > 0,
+  () =>
+    step.value === "colormc" ||
+    mcMode.value !== "import" ||
+    selectedVersions.value.length > 0,
 );
 
 /** 下一步：ColorMC 之后进 .minecraft，最后一个步骤之后把方案交主窗口 */
@@ -74,15 +87,6 @@ function next() {
           versions: mcMode.value === "import" ? [...selectedVersions.value] : [],
         }
       : null,
-  };
-  emit("next", plan);
-}
-
-/** 整个旧数据步骤都跳过：已探测到的来源都落跳过标记，之后不再询问 */
-function skipOldData() {
-  const plan: FirstRunOldDataPlan = {
-    colorMc: props.colormc ? { info: props.colormc, mode: "skip" } : null,
-    minecraft: props.minecraft ? { info: props.minecraft, mode: "skip", versions: [] } : null,
   };
   emit("next", plan);
 }
@@ -121,7 +125,7 @@ function loaderText(loader: string): string {
         </div>
       </section>
 
-      <!-- 第二步：.minecraft 数据处理方式 -->
+      <!-- 第二步：.minecraft 数据处理方式，三页签 -->
       <section v-else-if="step === 'minecraft' && props.minecraft" class="old-section">
         <div class="old-head">
           <span class="old-name">{{ t("minecraft.section") }}</span>
@@ -129,26 +133,15 @@ function loaderText(loader: string): string {
         </div>
         <div class="src">{{ props.minecraft.path }}</div>
         <p class="old-question">{{ t("minecraft.modeTitle") }}</p>
-        <div class="mc-mode-grid" role="radiogroup" :aria-label="t('minecraft.modeTitle')">
-          <button type="button" class="mc-mode-card" :class="{ active: mcMode === 'compat' }" role="radio"
-            :aria-checked="mcMode === 'compat'" @click="mcMode = 'compat'">
-            <GlyphIcon class="mc-mode-icon" name="folder" :size="16" />
-            <span class="mc-mode-text">
-              <span class="mc-mode-name">{{ t("minecraft.modeCompat") }}</span>
-              <span class="mc-mode-desc">{{ t("minecraft.compatDesc") }}</span>
-            </span>
-          </button>
-          <button type="button" class="mc-mode-card" :class="{ active: mcMode === 'import' }" role="radio"
-            :aria-checked="mcMode === 'import'" @click="mcMode = 'import'">
-            <GlyphIcon class="mc-mode-icon" name="copy" :size="16" />
-            <span class="mc-mode-text">
-              <span class="mc-mode-name">{{ t("minecraft.modeImport") }}</span>
-              <span class="mc-mode-desc">{{ t("minecraft.importDesc") }}</span>
-            </span>
-          </button>
-        </div>
+        <SegmentedTabs class="mc-tabs" :model-value="mcMode" :options="mcTabs" @update:model-value="pickMcMode" />
 
-        <template v-if="mcMode === 'import'">
+        <template v-if="mcMode === 'compat'">
+          <p class="warn">
+            <strong>{{ t("minecraft.compatExperimental") }}</strong>{{ t("minecraft.compatDesc") }}
+          </p>
+          <p class="warn is-danger">{{ t("minecraft.compatWarning") }}</p>
+        </template>
+        <template v-else-if="mcMode === 'import'">
           <div class="mc-ver-head">
             <span class="field-label">{{ t("minecraft.versionPick") }}</span>
             <button type="button" class="mc-link" @click="toggleAll">
@@ -162,13 +155,10 @@ function loaderText(loader: string): string {
               <span class="old-loader">{{ loaderText(item.loader) }}</span>
             </label>
           </div>
-          <p class="warn">{{ t("minecraft.hint") }}</p>
         </template>
-        <p v-else class="warn">{{ t("minecraft.compatRestartHint") }}</p>
       </section>
 
       <div class="modal-actions old-actions">
-        <BaseButton variant="plain" class="old-skip" @click="skipOldData">{{ t("oldData.skip") }}</BaseButton>
         <BaseButton variant="primary" :disabled="!canNext" @click="next">{{ t("firstRunLang.next") }}</BaseButton>
       </div>
     </div>
@@ -227,6 +217,10 @@ function loaderText(loader: string): string {
   color: var(--text-dim);
   font-size: 12.5px;
   line-height: 1.6;
+}
+
+.warn.is-danger {
+  color: var(--red);
 }
 
 .old-question {
@@ -294,64 +288,9 @@ function loaderText(loader: string): string {
   color: var(--text-dim);
 }
 
-.mc-mode-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.mc-tabs {
+  align-self: flex-start;
   margin-top: 8px;
-}
-
-.mc-mode-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-card);
-  color: var(--text-dim);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.mc-mode-card:hover {
-  border-color: var(--accent-border);
-  background: var(--bg-hover);
-}
-
-.mc-mode-card.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.mc-mode-icon {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.mc-mode-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mc-mode-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.mc-mode-card.active .mc-mode-name {
-  color: var(--accent);
-}
-
-.mc-mode-desc {
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--text-dim);
 }
 
 .mc-ver-head {
@@ -384,10 +323,6 @@ function loaderText(loader: string): string {
 
 .old-modal > .modal-actions {
   margin-top: 10px;
-}
-
-.old-actions .old-skip {
-  margin-right: auto;
 }
 
 .mc-version-row {

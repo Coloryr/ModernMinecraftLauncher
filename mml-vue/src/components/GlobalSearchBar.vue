@@ -56,6 +56,15 @@ const inputRef = ref<InstanceType<typeof SearchBox> | null>(null);
 /** 下拉结果容器，键盘移动时把高亮行滚进视口 */
 const listRef = ref<HTMLElement | null>(null);
 
+/** 输入框是否展开（弹窗打开时标题栏输入框收起） */
+const boxOpen = computed(() => expanded.value && !modalOpen.value);
+
+/** 动画槽宽度：展开时拉到输入框宽度，弹窗打开时收为 0，其余保持图标键宽度 */
+const slotWidth = computed(() => {
+  if (boxOpen.value) return props.width;
+  return modalOpen.value ? "0px" : "var(--ctl-h)";
+});
+
 /** 当前输入命中的指令，保持原有顺序 */
 const filtered = computed(() => filterGlobalCommands(props.commands, query.value));
 
@@ -223,54 +232,58 @@ watch(
 </script>
 
 <template>
-  <div ref="rootRef" class="gs-control">
-    <template v-if="!expanded && !modalOpen">
-      <button v-if="props.variant === 'topbar'" type="button" class="topbar-icon-btn"
-        v-tip="t('globalSearch.open')" :aria-label="t('globalSearch.open')" @click="openInline">
-        <GlyphIcon name="search" :size="17" />
-      </button>
-      <BaseButton v-else size="sm" variant="ghost" class="icon-btn-head" v-tip="t('globalSearch.open')"
-        :aria-label="t('globalSearch.open')" @click="openInline">
-        <GlyphIcon name="search" :size="15" :weight="1.8" />
-      </BaseButton>
-    </template>
-
-    <SearchBox v-else-if="expanded && !modalOpen" ref="inputRef" :model-value="query"
-      :placeholder="t('globalSearch.placeholderInline')" :width="props.width" :clear-label="t('common.clearSearch')"
-      @update:model-value="onInput" @keydown="onKey">
-      <template #action>
-        <button type="button" class="input-clear gs-action" v-tip="t('globalSearch.openModal')"
-          :aria-label="t('globalSearch.openModal')" @mousedown.prevent @click="openModal">
-          <GlyphIcon name="maximize" :size="12" />
+  <div ref="rootRef" class="gs-control" :class="{ 'is-open': boxOpen }">
+    <div class="gs-slot" :style="{ width: slotWidth }">
+      <Transition name="gs-trigger">
+        <button v-if="!expanded && !modalOpen && props.variant === 'topbar'" key="topbar-trigger" type="button"
+          class="topbar-icon-btn" v-tip="t('globalSearch.open')" :aria-label="t('globalSearch.open')"
+          @click="openInline">
+          <GlyphIcon name="search" :size="17" />
         </button>
-      </template>
-      <template #drop>
-        <div v-if="showDrop" ref="listRef" class="gs-drop" role="listbox" :aria-label="t('globalSearch.open')">
-          <button v-for="(row, index) in rows" :key="row.command.id" type="button" role="option" :data-index="index"
-            class="gs-item" :class="{ 'is-active': index === active, 'is-disabled': !row.command.enabled }"
-            :disabled="!row.command.enabled" :aria-selected="index === active" @mouseenter="hover(index, row.command)"
-            @mousedown.prevent @click="execute(row.command)">
-            <span class="gs-item-icon">
-              <GlyphIcon :name="row.command.icon" :size="15" />
-            </span>
-            <span class="gs-item-body">
-              <span class="gs-item-title">
-                <HighlightText :text="row.command.title" :query="query" />
-              </span>
-              <span v-if="row.command.subtitle" class="gs-item-sub">
-                <HighlightText :text="row.command.subtitle" :query="query" />
-              </span>
-              <span v-if="row.keyword" class="gs-item-hit">
-                <span>{{ t("globalSearch.matchedKeyword") }}</span>
-                <HighlightText :text="row.keyword" :query="query" />
-              </span>
-            </span>
-            <span class="gs-item-group">{{ row.command.group }}</span>
+        <BaseButton v-else-if="!expanded && !modalOpen" key="titlebar-trigger" size="sm" variant="ghost"
+          class="icon-btn-head" v-tip="t('globalSearch.open')" :aria-label="t('globalSearch.open')"
+          @click="openInline">
+          <GlyphIcon name="search" :size="15" :weight="1.8" />
+        </BaseButton>
+      </Transition>
+
+      <SearchBox class="gs-box" :inert="boxOpen ? undefined : true" :model-value="query"
+        :placeholder="t('globalSearch.placeholderInline')" width="100%" :clear-label="t('common.clearSearch')"
+        @update:model-value="onInput" @keydown="onKey">
+        <template #action>
+          <button type="button" class="input-clear gs-action" v-tip="t('globalSearch.openModal')"
+            :aria-label="t('globalSearch.openModal')" @mousedown.prevent @click="openModal">
+            <GlyphIcon name="maximize" :size="12" />
           </button>
-          <div v-if="!rows.length" class="empty-tip gs-empty">{{ t("globalSearch.empty", { query: query.trim() }) }}</div>
-        </div>
-      </template>
-    </SearchBox>
+        </template>
+        <template #drop>
+          <div v-if="showDrop" ref="listRef" class="gs-drop" role="listbox" :aria-label="t('globalSearch.open')">
+            <button v-for="(row, index) in rows" :key="row.command.id" type="button" role="option" :data-index="index"
+              class="gs-item" :class="{ 'is-active': index === active, 'is-disabled': !row.command.enabled }"
+              :disabled="!row.command.enabled" :aria-selected="index === active" @mouseenter="hover(index, row.command)"
+              @mousedown.prevent @click="execute(row.command)">
+              <span class="gs-item-icon">
+                <GlyphIcon :name="row.command.icon" :size="15" />
+              </span>
+              <span class="gs-item-body">
+                <span class="gs-item-title">
+                  <HighlightText :text="row.command.title" :query="query" />
+                </span>
+                <span v-if="row.command.subtitle" class="gs-item-sub">
+                  <HighlightText :text="row.command.subtitle" :query="query" />
+                </span>
+                <span v-if="row.keyword" class="gs-item-hit">
+                  <span>{{ t("globalSearch.matchedKeyword") }}</span>
+                  <HighlightText :text="row.keyword" :query="query" />
+                </span>
+              </span>
+              <span class="gs-item-group">{{ row.command.group }}</span>
+            </button>
+            <div v-if="!rows.length" class="empty-tip gs-empty">{{ t("globalSearch.empty", { query: query.trim() }) }}</div>
+          </div>
+        </template>
+      </SearchBox>
+    </div>
 
     <GlobalSearchModal v-if="modalOpen" :commands="props.commands" :instance-name="props.instanceName"
       :initial-query="modalQuery" @close="closeModal" />
@@ -285,12 +298,62 @@ watch(
   flex: 0 0 auto;
 }
 
-/* 输入框内的弹窗搜索键：与清空键同一枚 20px 图标键，摆在清空键左边 */
+/* 搜索框在图标键与输入框之间做宽度过渡；图标与输入框在同一个槽内淡入淡出，不撑跳顶栏 */
+.gs-slot {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: var(--ctl-h);
+  transition: width 0.18s var(--ease-in-out);
+}
+
+/* 只用透明度：缩放会让 32px 按钮出现时变矮并在恢复高度时看着向上移动 */
+.gs-trigger-enter-active,
+.gs-trigger-leave-active {
+  transition: opacity 0.12s var(--ease-out);
+}
+
+.gs-trigger-enter-from,
+.gs-trigger-leave-to {
+  opacity: 0;
+}
+
+.gs-slot .gs-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(8px);
+  transition:
+    opacity 0.15s var(--ease-out),
+    transform 0.15s var(--ease-out),
+    visibility 0s linear 0.15s;
+}
+
+.gs-control.is-open .gs-slot .gs-box {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition:
+    opacity 0.15s var(--ease-out),
+    transform 0.15s var(--ease-out),
+    visibility 0s linear 0s;
+}
+
+/* 输入框内的弹窗搜索键：与清空键同一枚 20px 图标键，摆在最右侧；清空键挪到它左边 */
 .gs-action {
   position: absolute;
   top: 50%;
-  right: 30px;
+  right: 6px;
   transform: translateY(-50%);
+}
+
+:deep(.search-box.has-action .sb-clear) {
+  right: 30px;
 }
 
 /* 标题栏下拉：与设置项搜索同一套底色 / 描边 / 阴影，宽度跟随输入框 */

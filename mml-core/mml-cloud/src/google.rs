@@ -287,15 +287,26 @@ async fn wait_for_code(listener: TcpListener, expected_state: &str) -> Result<St
             .await
             .map_err(|_| Error::new("err.googleExpired"))?
             .map_err(|error| fail("err.googleNetwork", error.to_string()))?;
-        let mut buffer = vec![0u8; 16 * 1024];
-        let read = tokio::time::timeout(Duration::from_secs(10), stream.read(&mut buffer)).await;
-        let Ok(Ok(read)) = read else {
-            continue;
-        };
-        if read == 0 {
+        // 浏览器的一次请求可能分多个 TCP 包到达；累到请求头结束或 16 KiB 再解析。
+        let mut raw = Vec::new();
+        let mut buffer = [0u8; 4096];
+        loop {
+            let read = tokio::time::timeout(Duration::from_secs(10), stream.read(&mut buffer)).await;
+            let Ok(Ok(read)) = read else {
+                break;
+            };
+            if read == 0 {
+                break;
+            }
+            raw.extend_from_slice(&buffer[..read]);
+            if raw.windows(4).any(|window| window == b"\r\n\r\n") || raw.len() >= 16 * 1024 {
+                break;
+            }
+        }
+        if raw.is_empty() {
             continue;
         }
-        let request = String::from_utf8_lossy(&buffer[..read]);
+        let request = String::from_utf8_lossy(&raw);
         let target = request.split_whitespace().nth(1).unwrap_or("/").to_string();
         let Ok(url) = Url::parse(&format!("http://127.0.0.1{target}")) else {
             respond(&mut stream, "400 Bad Request", PAGE_FAIL).await;
@@ -323,8 +334,9 @@ async fn wait_for_code(listener: TcpListener, expected_state: &str) -> Result<St
             return Err(fail("err.googleAuth", description.unwrap_or(error)));
         }
         if state.as_deref() != Some(expected_state) {
+            // state 不是本轮流量的请求（探活 / 旧标签页）直接拒掉，继续等真正的回调。
             respond(&mut stream, "400 Bad Request", PAGE_FAIL).await;
-            return Err(auth_error());
+            continue;
         }
         let Some(code) = code else {
             continue;
@@ -345,7 +357,47 @@ async fn respond(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush().await;
 }
 
-/// 用授权码换令牌，再向 Drive 取账户显示名与邮箱。
+/// 从 Google API 的错误 JSON 里取可读原因；取不到返回空串。
+fn google_error_detail(value: &Value) -> String {
+    if let Some(message) = value["error"]["message"].as_str() {
+        return message.to_string();
+    }
+    if let Some(description) = value["error_description"].as_str() {
+        return description.to_string();
+    }
+    if let Some(error) = value["error"].as_str() {
+        return error.to_string();
+    }
+    String::new()
+}
+
+/// 把 Google API 的非成功响应体映射为错误键与细节；Drive API 未启用单独给提示键。
+fn api_error(status: StatusCode, text: &str) -> Error {
+    let mut error = status_error(status);
+    if let Ok(value) = serde_json::from_str::<Value>(text) {
+        let reason = value["error"]["errors"][0]["reason"].as_str().unwrap_or_default();
+        let message = google_error_detail(&value);
+        if reason == "accessNotConfigured"
+            || message.contains("has not been used in project")
+            || message.contains("it is disabled")
+        {
+            error.key = "err.googleApiDisabled";
+        }
+        error.detail = message;
+    } else if !text.is_empty() {
+        error.detail = text.chars().take(240).collect();
+    }
+    error
+}
+
+/// 把非成功的 Google API 响应转成带原始原因的错误。
+async fn response_error(response: reqwest::Response) -> Error {
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    api_error(status, &text)
+}
+
+/// 用授权码换令牌，再取账户显示名与邮箱。
 async fn exchange_code(
     client_id: &str,
     client_secret: &str,
@@ -376,12 +428,7 @@ async fn exchange_code(
         .as_str()
         .filter(|token| !token.is_empty())
     else {
-        let detail = value["error_description"]
-            .as_str()
-            .or_else(|| value["error"].as_str())
-            .unwrap_or_default()
-            .to_string();
-        return Err(fail("err.googleAuth", detail));
+        return Err(fail("err.googleAuth", google_error_detail(&value)));
     };
     let access = access.to_string();
     let refresh = value["refresh_token"]
@@ -389,28 +436,36 @@ async fn exchange_code(
         .unwrap_or_default()
         .to_string();
     let expires_at = now() + value["expires_in"].as_i64().unwrap_or(3600);
+    // 读账户资料走 OIDC userinfo（授权时已请求 openid email profile），不依赖 Drive API 是否就绪；
+    // 失败时把 HTTP 状态与 Google 的错误原因带出来，避免一律说成登录失效。
     let profile = http
-        .get(format!(
-            "{DRIVE_ENDPOINT}/about?fields=user%28displayName%2CemailAddress%29"
-        ))
+        .get("https://openidconnect.googleapis.com/v1/userinfo")
         .bearer_auth(&access)
         .send()
         .await
         .map_err(network)?;
-    if !profile.status().is_success() {
-        return Err(auth_error());
+    let status = profile.status();
+    let text = profile.text().await.map_err(network)?;
+    if !status.is_success() {
+        let detail = serde_json::from_str::<Value>(&text)
+            .map(|value| google_error_detail(&value))
+            .unwrap_or_default();
+        let mut error = if status == StatusCode::UNAUTHORIZED {
+            auth_error()
+        } else {
+            status_error(status)
+        };
+        error.detail = detail;
+        return Err(error);
     }
-    let profile: Value = profile.json().await.map_err(network)?;
-    let user = &profile["user"];
-    let name = user["displayName"]
+    let profile: Value = serde_json::from_str(&text).map_err(|_| protocol())?;
+    let name = profile["name"]
         .as_str()
         .filter(|text| !text.is_empty())
+        .or_else(|| profile["email"].as_str())
         .unwrap_or("Google Drive")
         .to_string();
-    let email = user["emailAddress"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
+    let email = profile["email"].as_str().unwrap_or_default().to_string();
     let account = Account {
         id: Uuid::new_v4(),
         name,
@@ -472,6 +527,17 @@ impl Client {
     ///
     /// 可发起 Drive v3 请求的客户端；HTTP 客户端构建失败时返回网络错误
     pub fn new(account: Account) -> Result<Self> {
+        // 已保存的访问令牌还没过期就先放进缓存，免得每次重启都强制刷新；
+        // 重新登录同一账户后 saved token 更新，也要覆盖旧缓存。
+        if !account.access_token.is_empty() && account.expires_at > now() + 60 {
+            let mut tokens = TOKENS.lock().unwrap();
+            let newer = tokens
+                .get(&account.id)
+                .map_or(true, |(_, expires_at)| account.expires_at > *expires_at);
+            if newer {
+                tokens.insert(account.id, (account.access_token.clone(), account.expires_at));
+            }
+        }
         let mut dirs = HashMap::new();
         dirs.insert("/".to_string(), "root".to_string());
         Ok(Self {
@@ -497,11 +563,11 @@ impl Client {
     }
 
     async fn refresh_token(&self) -> Result<String> {
-        if self.account.refresh_token.is_empty()
-            || self.account.client_id.is_empty()
-            || self.account.client_secret.is_empty()
-        {
-            return Err(auth_error());
+        if self.account.refresh_token.is_empty() {
+            return Err(fail("err.googleAuth", "missing refresh_token"));
+        }
+        if self.account.client_id.is_empty() || self.account.client_secret.is_empty() {
+            return Err(fail("err.googleAuth", "missing OAuth client credentials"));
         }
         let response = self
             .http
@@ -515,12 +581,21 @@ impl Client {
             .send()
             .await
             .map_err(network)?;
-        let value: Value = response.json().await.map_err(network)?;
+        let status = response.status();
+        let text = response.text().await.map_err(network)?;
+        let value: Value = serde_json::from_str(&text).map_err(|_| protocol())?;
         let Some(token) = value["access_token"]
             .as_str()
             .filter(|token| !token.is_empty())
         else {
-            return Err(auth_error());
+            let mut error = auth_error();
+            let detail = google_error_detail(&value);
+            error.detail = if detail.is_empty() {
+                format!("HTTP {}", status.as_u16())
+            } else {
+                detail
+            };
+            return Err(error);
         };
         let token = token.to_string();
         let expires_at = now() + value["expires_in"].as_i64().unwrap_or(3600);
@@ -560,7 +635,7 @@ impl Client {
             })
             .await?;
         if !response.status().is_success() {
-            return Err(status_error(response.status()));
+            return Err(response_error(response).await);
         }
         response.json().await.map_err(network)
     }
@@ -611,7 +686,7 @@ impl Client {
                 return Err(Error::new("err.googleMissing"));
             }
             if !status.is_success() {
-                return Err(status_error(status));
+                return Err(response_error(response).await);
             }
             let value: Value = response.json().await.map_err(network)?;
             for item in value["files"].as_array().cloned().unwrap_or_default() {
@@ -812,7 +887,7 @@ impl Client {
             return Ok(None);
         }
         if !response.status().is_success() {
-            return Err(status_error(response.status()));
+            return Err(response_error(response).await);
         }
         if response
             .content_length()
@@ -862,7 +937,7 @@ impl Client {
             .retry_unauthorized(|token| self.http.get(Self::media_url(&file.id)).bearer_auth(token))
             .await?;
         if !response.status().is_success() {
-            return Err(status_error(response.status()));
+            return Err(response_error(response).await);
         }
         let dir = root.join(Uuid::new_v4().to_string());
         tokio::fs::create_dir_all(&dir)
@@ -949,7 +1024,7 @@ impl Client {
                 })
                 .await?;
             if !response.status().is_success() {
-                return Err(status_error(response.status()));
+                return Err(response_error(response).await);
             }
             return Ok(());
         }
@@ -971,7 +1046,7 @@ impl Client {
             })
             .await?;
         if !response.status().is_success() {
-            return Err(status_error(response.status()));
+            return Err(response_error(response).await);
         }
         let location = response
             .headers()
@@ -1002,7 +1077,7 @@ impl Client {
             if status.is_success() && end == total {
                 return Ok(());
             }
-            return Err(status_error(status));
+            return Err(response_error(response).await);
         }
         Ok(())
     }
@@ -1145,7 +1220,7 @@ impl Client {
             self.clear_dirs();
             return Ok(());
         }
-        Err(status_error(status))
+        Err(response_error(response).await)
     }
 
     /// 上传一段字节到指定路径，父目录必须已存在。
@@ -1317,5 +1392,54 @@ mod tests {
         let _ = stream.read_to_string(&mut reply).await;
         assert_eq!(task.await.unwrap().unwrap(), "the-code");
         assert!(reply.contains("Google Drive"));
+    }
+    #[tokio::test]
+    async fn loopback_callback_ignores_wrong_state_and_waits_for_full_request() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let task = tokio::spawn(wait_for_code(listener, "state-ok"));
+
+        // state 不对的探针只回 400，不让整个登录失败
+        let mut wrong = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        wrong
+            .write_all(b"GET /?state=wrong&code=nope HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            .await
+            .unwrap();
+        let mut wrong_reply = String::new();
+        let _ = wrong.read_to_string(&mut wrong_reply).await;
+        assert!(wrong_reply.contains("400 Bad Request"));
+
+        // 正确回调的请求头分两个 TCP 包到达，仍能读出授权码
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        stream
+            .write_all(b"GET /?state=state-ok&code=split-code HTTP/1.1\r\nHost: 127.0.0.1\r\n")
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        stream.write_all(b"\r\n").await.unwrap();
+        let mut reply = String::new();
+        let _ = stream.read_to_string(&mut reply).await;
+        assert_eq!(task.await.unwrap().unwrap(), "split-code");
+        assert!(reply.contains("200 OK"));
+    }
+
+    #[test]
+    fn access_not_configured_maps_to_api_disabled_error() {
+        let body = r#"{"error":{"code":403,"message":"Google Drive API has not been used in project 1 before or it is disabled.","errors":[{"reason":"accessNotConfigured","message":"Enable it."}]}}"#;
+        let error = api_error(StatusCode::FORBIDDEN, body);
+        assert_eq!(error.key, "err.googleApiDisabled");
+        assert!(error.detail.contains("Google Drive API"));
+        let error = api_error(StatusCode::INTERNAL_SERVER_ERROR, "oops");
+        assert_eq!(error.key, "err.googleProtocol");
+        assert_eq!(error.detail, "oops");
+    }
+
+    #[test]
+    fn google_error_detail_reads_both_error_shapes() {
+        let drive = json!({"error": {"code": 403, "message": "The user does not have sufficient permissions"}});
+        assert_eq!(google_error_detail(&drive), "The user does not have sufficient permissions");
+        let token = json!({"error": "invalid_grant", "error_description": "Token has been expired or revoked."});
+        assert_eq!(google_error_detail(&token), "Token has been expired or revoked.");
+        assert_eq!(google_error_detail(&json!({})), "");
     }
 }

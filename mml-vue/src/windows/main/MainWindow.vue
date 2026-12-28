@@ -2172,6 +2172,40 @@ function onLangClosed() {
   advanceFirstRun();
 }
 
+/** 跳过 / 不导入类选择只落"问过了"标记，下次启动不再询问 */
+async function markOldDataSkipped(plan: FirstRunOldDataPlan | null) {
+  if (plan?.colorMc?.mode === "skip") {
+    try {
+      await api.skipColorMc();
+    } catch {
+      /* 标记写不上不挡完成，下次启动顶多再问一次 */
+    }
+  }
+  if (plan?.minecraft?.mode === "skip") {
+    try {
+      await api.skipMinecraft();
+    } catch {
+      /* 标记写不上不挡完成，下次启动顶多再问一次 */
+    }
+  }
+}
+
+/** 方案里是否有需要搬运 / 导入的内容；只有跳过选择时不需要进度弹窗 */
+function oldDataNeedsWork(plan: FirstRunOldDataPlan | null) {
+  return (
+    !!plan &&
+    ((!!plan.colorMc && plan.colorMc.mode !== "skip") ||
+      (!!plan.minecraft && plan.minecraft.mode !== "skip"))
+  );
+}
+
+/** 执行旧数据方案：跳过只落标记，复制 / 移动 / 导入 / 兼容进执行弹窗 */
+async function runOldDataPlan(plan: FirstRunOldDataPlan | null) {
+  if (!plan) return;
+  await markOldDataSkipped(plan);
+  if (oldDataNeedsWork(plan)) firstRunApplyPlan.value = plan;
+}
+
 /**
  * 首启向导走完
  *
@@ -2191,25 +2225,7 @@ async function onFirstRunDone() {
     windowMode: multiWindow.value ? "Multi" : "Single",
   });
   // 「前一步只收集选择，最后完成才执行」：不迁移只落标记，其余进执行弹窗做进度与重启询问
-  if (plan?.colorMc?.mode === "skip") {
-    try {
-      await api.skipColorMc();
-    } catch {
-      /* 标记写不上不挡完成，下次启动顶多再问一次 */
-    }
-  }
-  if (plan?.minecraft?.mode === "skip") {
-    try {
-      await api.skipMinecraft();
-    } catch {
-      /* 标记写不上不挡完成，下次启动顶多再问一次 */
-    }
-  }
-  const needsWork =
-    !!plan &&
-    ((!!plan.colorMc && plan.colorMc.mode !== "skip") ||
-      (!!plan.minecraft && plan.minecraft.mode !== "skip"));
-  if (needsWork) firstRunApplyPlan.value = plan;
+  await runOldDataPlan(plan);
 }
 
 /**
@@ -2235,10 +2251,13 @@ async function checkOldData() {
   }
 }
 
-/** 旧数据向导点了下一步：记下选择、放行到主页面设置；真正执行推迟到首启「完成」 */
-function onOldDataNext(plan: FirstRunOldDataPlan) {
-  firstRunPlan.value = plan;
+/** 旧数据向导点了下一步：首启时推迟到「完成」执行；老用户配置已落盘，直接执行方案 */
+async function onOldDataNext(plan: FirstRunOldDataPlan) {
+  firstRunPlan.value = firstRun.value ? plan : null;
   oldData.value = null;
+  // 无论首启还是已有配置的老用户，跳过 / 不导入都立刻落标记，避免下次启动又弹
+  await markOldDataSkipped(plan);
+  if (!firstRun.value && oldDataNeedsWork(plan)) firstRunApplyPlan.value = plan;
   oldDataSettled?.();
   oldDataSettled = null;
 }

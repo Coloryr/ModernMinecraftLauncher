@@ -36,7 +36,6 @@ defineProps<{
 <style scoped>
 /* 高亮只画轮廓，不改盒模型：改 padding / margin 会让 scrollIntoView 后页面跳一下 */
 .setting-group.flash {
-  border-radius: 10px;
   outline: 2px solid var(--accent-border);
   outline-offset: 4px;
   animation: setting-flash 0.8s var(--ease-out);

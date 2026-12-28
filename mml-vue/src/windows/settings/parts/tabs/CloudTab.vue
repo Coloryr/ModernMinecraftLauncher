@@ -130,6 +130,12 @@ function capacityOf(server: CloudServerDto): string {
   return `${formatSize(status.used)} / ${formatSize(status.quota)}`;
 }
 
+/** 服务器检测失败时的本地化原因，悬停提示用 */
+function errorTip(id: string): string {
+  const error = statusOf(id)?.error;
+  return error ? tErr(error) : "";
+}
+
 /** 可用状态：连不上、空间已满、正常 */
 function availableOf(server: CloudServerDto): { text: string; tone: string } {
   const status = statusOf(server.id);
@@ -474,7 +480,7 @@ onUnmounted(() => {
             </div>
             <div>
               <dt>{{ t("winSettings.cloudLinkLabel") }}</dt>
-              <dd :class="linkOf(server).tone" :title="statusOf(server.id)?.error || ''">
+              <dd :class="linkOf(server).tone" :title="errorTip(server.id)">
                 {{ linkOf(server).text }}
               </dd>
             </div>
@@ -540,10 +546,8 @@ onUnmounted(() => {
       </template>
 
       <template v-else-if="kind === 'google'">
-        <p class="modal-text">
-          {{ t(googleBuiltin ? "winSettings.cloudGoogleBuiltinHint" : "winSettings.cloudGoogleHint") }}
-        </p>
         <template v-if="!googleBuiltin">
+          <p class="modal-text">{{ t("winSettings.cloudGoogleHint") }}</p>
           <label class="field-label" for="cloud-gg-id">{{ t("winSettings.cloudGoogleClientId") }}</label>
           <input id="cloud-gg-id" v-model="ggClientId" class="field-input" :disabled="busy" spellcheck="false"
             autocomplete="off" :placeholder="t('winSettings.cloudGoogleClientIdHint')" />

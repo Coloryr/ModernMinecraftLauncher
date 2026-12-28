@@ -257,7 +257,7 @@ fn temp_snap_diag_start(window: &WebviewWindow) {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::MapWindowPoints;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowExW, GetClientRect, GetWindowRect, IsWindowVisible,
+        FindWindowExW, GetClassNameW, GetClientRect, GetWindowRect, IsWindowVisible, WindowFromPoint,
     };
 
     let win = window.clone();
@@ -288,8 +288,30 @@ fn temp_snap_diag_start(window: &WebviewWindow) {
             let visible = unsafe { IsWindowVisible(overlay) }.as_bool();
             let mut client = RECT::default();
             let _ = unsafe { GetClientRect(parent, &mut client) };
+            // TEMP 诊断：热区上/中/下三个采样点实际命中的窗口类名，判定上半是否被别的窗口盖住
+            let hit = |y: i32| -> String {
+                let x = rect.left + (rect.right - rect.left) / 2;
+                let found = unsafe { WindowFromPoint(POINT { x, y }) };
+                let mut name = [0u16; 64];
+                let len = unsafe { GetClassNameW(found, &mut name) };
+                let class = if len > 0 {
+                    String::from_utf16_lossy(&name[..len as usize])
+                } else {
+                    "?".to_string()
+                };
+                format!("{class}@({x},{y})")
+            };
+            // 实验期热区窗口上半段是加高出来的，采样落在下半段（真实按钮）内
+            let button_top = rect.top + (rect.bottom - rect.top) / 2;
+            let button_h = rect.bottom - button_top;
+            let hits = format!(
+                "top={} mid={} low={}",
+                hit(button_top + button_h / 4),
+                hit(button_top + button_h / 2),
+                hit(button_top + button_h * 3 / 4),
+            );
             let text = format!(
-                "[TEMP] snap overlay client=({}, {}) {}x{} visible={visible} client={}x{}",
+                "[TEMP] snap overlay client=({}, {}) {}x{} visible={visible} client={}x{} {hits}",
                 points[0].x,
                 points[0].y,
                 points[1].x - points[0].x,

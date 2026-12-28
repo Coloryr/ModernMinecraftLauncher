@@ -27,7 +27,16 @@ import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
 
 import { useResourceStatus } from "../../lib/resourceTasks";
-import { familyInstanceFromLabel, multiWindow, projectParamToItem, targetProject, targetUuid, type WindowProjectParam } from "../windowManager";
+import {
+  clearTargetAddType,
+  familyInstanceFromLabel,
+  multiWindow,
+  projectParamToItem,
+  targetAddType,
+  targetProject,
+  targetUuid,
+  type WindowProjectParam,
+} from "../windowManager";
 import { useInstanceChange } from "../../composables/useInstanceChange";
 import { useRefreshKey } from "../../composables/useRefreshKey";
 import { usePageKeys } from "../../composables/usePageKeys";
@@ -928,6 +937,7 @@ onMounted(async () => {
 
   await refreshInstance();
   await loadSources();
+  consumeTargetAddType();
   consumeTargetProject();
 });
 
@@ -986,6 +996,16 @@ async function refreshInstance() {
  * 搜索词跳转；清完还要等一轮 —— 改 type / source 会触发各自的 watch 刷新，紧接着开详情可能被盖掉。
  */
 const pendingProject = ref<WindowProjectParam | null>(null);
+
+/** 全局搜索「添加模组 / 添加材质包」等带进来的预选类型，读到就消费掉 */
+function consumeTargetAddType() {
+  const wanted = targetAddType();
+  if (!wanted) return;
+  clearTargetAddType();
+  if (!TYPES.value.some((item) => item.value === wanted)) return;
+  type.value = wanted;
+  if (wanted === "mod") loader.value = instanceLoaderChoice();
+}
 
 async function consumeTargetProject() {
   const p = targetProject();

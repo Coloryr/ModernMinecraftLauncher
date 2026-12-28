@@ -638,6 +638,84 @@ const INSTANCE_SETTING_DEFS: InstanceSettingDef[] = [
   },
 ];
 
+/** 添加资源窗口可直达的资源类型：mod / resourcepack / shaderpack / save / dataPacks */
+const ADD_RESOURCE_TYPE_DEFS: Array<{
+  /** 传给 add_resource 窗口的类型线串 */
+  type: string;
+  /** 类型名文案键 */
+  labelKey: string;
+  /** 左侧图标 */
+  icon: GlyphName;
+  /** 搜索别名：中英文关键词，标题里的「添加」由构建时自动补 */
+  keywords: string[];
+}> = [
+  {
+    type: "mod",
+    labelKey: "addResource.mods",
+    icon: "package",
+    keywords: ["mod", "mods", "mods download", "download mods", "安装模组", "下载模组", "模组下载"],
+  },
+  {
+    type: "resourcepack",
+    labelKey: "addResource.resourcepacks",
+    icon: "palette",
+    keywords: ["resource pack", "resource packs", "resourcepacks", "texture pack", "texture packs", "材质包", "资源包", "添加资源包", "下载材质包"],
+  },
+  {
+    type: "shaderpack",
+    labelKey: "addResource.shaders",
+    icon: "sun",
+    keywords: ["shader", "shaders", "shader pack", "shader packs", "shaderpacks", "光影", "光影包", "添加光影", "下载光影包"],
+  },
+  {
+    type: "save",
+    labelKey: "addResource.saves",
+    icon: "archive",
+    keywords: ["save", "saves", "world", "worlds", "map", "maps", "存档", "地图", "下载存档"],
+  },
+  {
+    type: "dataPacks",
+    labelKey: "addResource.datapacks",
+    icon: "package",
+    keywords: ["data pack", "data packs", "datapack", "datapacks", "数据包", "下载数据包"],
+  },
+];
+
+/** 添加资源窗口的分类直达指令：选中「添加模组 / 添加材质包 / ...」后打开窗口并预选对应类型 */
+function addResourceCommands(instance: GlobalSearchInstance | null): GlobalSearchCommand[] {
+  const group = t("globalSearch.groupInstance");
+  return ADD_RESOURCE_TYPE_DEFS.map((def) => {
+    const name = t(def.labelKey);
+    return {
+      id: `add-resource:${def.type}`,
+      title: t("globalSearch.addResourceType", { name }),
+      subtitle: instance?.name ?? "",
+      matchSubtitle: false,
+      group,
+      icon: def.icon,
+      keywords: [
+        t("globalSearch.aliasAction"),
+        t("globalSearch.addResource"),
+        `添加${name}`,
+        `下载${name}`,
+        `安装${name}`,
+        `add ${name}`,
+        `download ${name}`,
+        ...def.keywords,
+      ],
+      enabled: !!instance,
+      run: async () => {
+        if (!instance) return;
+        try {
+          await openWindow("add_resource", { uuid: instance.uuid, addType: def.type });
+        } catch (e) {
+          showError(tErr(e));
+        }
+      },
+    };
+  });
+}
+
 /** 其它窗口也能直接打开的实例功能窗口 */
 function windowLinkCommands(
   instance: GlobalSearchInstance | null,
@@ -970,6 +1048,7 @@ export function buildGlobalSearchCommands(context: GlobalSearchContext): GlobalS
   const instance = context.instance ?? null;
   return [
     ...folderCommands(instance),
+    ...addResourceCommands(instance),
     ...(context.main
       ? [
           ...instanceSearchCommands(context.main),
