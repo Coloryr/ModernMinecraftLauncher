@@ -45,6 +45,9 @@ fn main() {
     let ts_dir = manifest.join("../../mml-ipc/src");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
 
+    write_google_oauth_client(&out_dir, &manifest);
+    write_extra_keys(&out_dir, &manifest);
+
     let generated = gui_ipc_gen::generate(&gui_ipc_gen::GenConfig {
         src_dir: manifest.join("src"),
         // GUI 配置枚举现在在 config/ 下，类型来源要跟着指过去
@@ -76,6 +79,117 @@ fn main() {
 
     // DTO 源文件删掉后，旧的 types/*.ts 要跟着清掉，否则包里留着没人引用的死文件
     prune_types(&ts_dir.join("types"), &generated.type_files);
+}
+
+/// Google OAuth 桌面客户端 JSON 的默认位置（仓库根，不入库）
+const GOOGLE_OAUTH_FILE: &str = ".google-oauth-client.json";
+
+/// 把构建时提供的 Google OAuth 桌面客户端写进 OUT_DIR 给 google 模块 include。
+///
+/// - `out_dir`: Cargo 的 OUT_DIR
+/// - `manifest`: mml-gui/src-tauri 的目录
+///
+/// 优先读环境变量 `MML_GOOGLE_OAUTH_JSON`；没设时读仓库根目录的
+/// `.google-oauth-client.json`。两处都没有就不注入，界面仍可手动填客户端 ID 与密钥。
+fn write_google_oauth_client(out_dir: &Path, manifest: &Path) {
+    println!("cargo:rerun-if-env-changed=MML_GOOGLE_OAUTH_JSON");
+    let explicit = std::env::var_os("MML_GOOGLE_OAUTH_JSON").filter(|value| !value.is_empty());
+    let path = explicit
+        .as_ref()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| manifest.join("..").join("..").join(GOOGLE_OAUTH_FILE));
+    println!("cargo:rerun-if-changed={}", path.display());
+
+    let mut client_id = String::new();
+    let mut client_secret = String::new();
+    if path.is_file() {
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("读取 Google OAuth 客户端 JSON 失败：{error}"));
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("解析 Google OAuth 客户端 JSON 失败：{error}"));
+        let installed = value
+            .get("installed")
+            .unwrap_or_else(|| panic!("Google OAuth 客户端 JSON 缺少 installed 段，需要桌面应用类型"));
+        client_id = installed["client_id"].as_str().unwrap_or_default().to_string();
+        client_secret = installed["client_secret"].as_str().unwrap_or_default().to_string();
+        if client_id.is_empty() || client_secret.is_empty() {
+            panic!("Google OAuth 客户端 JSON 缺少 client_id 或 client_secret");
+        }
+    } else if explicit.is_some() {
+        panic!("MML_GOOGLE_OAUTH_JSON 指定的文件不存在：{}", path.display());
+    }
+
+    let content = format!(
+        "// 由 mml-gui 的 build.rs 从 Google OAuth 客户端 JSON 生成，不在 Git 里。\n\
+         pub const GOOGLE_OAUTH_CLIENT_ID: &str = {};\n\
+         pub const GOOGLE_OAUTH_CLIENT_SECRET: &str = {};\n",
+        rust_string(&client_id),
+        rust_string(&client_secret),
+    );
+    std::fs::write(out_dir.join("google_oauth_gen.rs"), content)
+        .expect("写入 google_oauth_gen.rs 失败");
+}
+
+/// 构建期平台密钥的本地文件（仓库根，不入库）。
+const EXTRA_KEYS_FILE: &str = ".mml-keys.json";
+
+/// 把 CurseForge API Key 与微软 OAuth 客户端 ID 写进 OUT_DIR，供 main.rs include。
+///
+/// - `out_dir`: Cargo 的 OUT_DIR
+/// - `manifest`: mml-gui/src-tauri 的目录
+///
+/// 优先读环境变量 `MML_CURSEFORGE_KEY` / `MML_OAUTH_KEY`（GitHub Actions Secret）；
+/// 没设时读仓库根 `.mml-keys.json` 的同名字段。都没有就生成空串，构建仍可通过。
+fn write_extra_keys(out_dir: &Path, manifest: &Path) {
+    println!("cargo:rerun-if-env-changed=MML_CURSEFORGE_KEY");
+    println!("cargo:rerun-if-env-changed=MML_OAUTH_KEY");
+    let path = manifest.join("..").join("..").join(EXTRA_KEYS_FILE);
+    println!("cargo:rerun-if-changed={}", path.display());
+
+    let file_value = if path.is_file() {
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("读取 .mml-keys.json 失败：{error}"));
+        serde_json::from_str::<serde_json::Value>(&text)
+            .unwrap_or_else(|error| panic!("解析 .mml-keys.json 失败：{error}"))
+    } else {
+        serde_json::Value::Null
+    };
+    let pick = |env: &str, field: &str| -> String {
+        std::env::var(env)
+            .ok()
+            .filter(|value| !value.is_empty())
+            .or_else(|| file_value[field].as_str().map(str::to_string))
+            .unwrap_or_default()
+    };
+    let curseforge = pick("MML_CURSEFORGE_KEY", "curseforge_key");
+    let oauth = pick("MML_OAUTH_KEY", "oauth_key");
+
+    let content = format!(
+        "// 由 mml-gui 的 build.rs 从环境变量 / 本地密钥文件生成，不在 Git 里。\n\
+         pub const MML_CURSEFORGE_KEY: &str = {};\n\
+         pub const MML_OAUTH_KEY: &str = {};\n",
+        rust_string(&curseforge),
+        rust_string(&oauth),
+    );
+    std::fs::write(out_dir.join("extra_keys_gen.rs"), content)
+        .expect("写入 extra_keys_gen.rs 失败");
+}
+
+/// 把字符串转成可放进 Rust 源码的双引号字面量。
+fn rust_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// 删掉 types/ 下不在本次生成结果里的 .ts

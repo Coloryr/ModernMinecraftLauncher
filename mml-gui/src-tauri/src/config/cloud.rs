@@ -1,7 +1,7 @@
 //! 云服务器列表，存放在账户目录的 cloud.json（与 auth.json 同级）。
 //!
-//! 三类共用一份列表：MML 云同步、OpenList、OneDrive。MML 条目用于实例云同步，
-//! OpenList / OneDrive 条目同时供文件源窗口使用。
+//! 四类共用一份列表：MML 云同步、OpenList、OneDrive、Google Drive。MML 条目用于实例云同步，
+//! 网盘条目同时供文件源窗口与存储型云同步使用。
 
 use mml_base::{inner_path, serialize_tools};
 use mml_config::config_save;
@@ -24,6 +24,8 @@ pub enum Kind {
     Openlist,
     /// OneDrive 文件源
     Onedrive,
+    /// Google Drive 文件源
+    Google,
 }
 
 /// 一条云服务器记录；三类字段放在同一张表里，按类型取用
@@ -54,8 +56,12 @@ pub struct Server {
     pub refresh_token: String,
     /// OneDrive 访问令牌
     pub access_token: String,
-    /// OneDrive 访问令牌过期时间，Unix 秒
+    /// OneDrive / Google Drive 访问令牌过期时间，Unix 秒
     pub expires_at: i64,
+    /// Google OAuth 桌面客户端 ID
+    pub google_client_id: String,
+    /// Google OAuth 桌面客户端密钥
+    pub google_client_secret: String,
 }
 
 impl Default for Server {
@@ -74,6 +80,8 @@ impl Default for Server {
             refresh_token: String::new(),
             access_token: String::new(),
             expires_at: 0,
+            google_client_id: String::new(),
+            google_client_secret: String::new(),
         }
     }
 }
@@ -149,6 +157,27 @@ impl Server {
             expires_at: self.expires_at,
         })
     }
+
+    /// 按类型取 Google Drive 账户
+    ///
+    /// # 返回值
+    ///
+    /// 不是 Google Drive 条目时返回 None
+    pub fn google(&self) -> Option<mml_cloud::google::Account> {
+        if self.kind != Kind::Google {
+            return None;
+        }
+        Some(mml_cloud::google::Account {
+            id: self.id,
+            name: self.name.clone(),
+            email: self.email.clone(),
+            refresh_token: self.refresh_token.clone(),
+            access_token: self.access_token.clone(),
+            expires_at: self.expires_at,
+            client_id: self.google_client_id.clone(),
+            client_secret: self.google_client_secret.clone(),
+        })
+    }
 }
 
 impl Server {
@@ -207,6 +236,28 @@ impl Server {
             refresh_token: item.refresh_token,
             access_token: item.access_token,
             expires_at: item.expires_at,
+            ..Default::default()
+        }
+    }
+
+    /// 从 Google Drive 账户建条目
+    ///
+    /// - `item`: 浏览器授权成功的账户
+    ///
+    /// # 返回值
+    ///
+    /// 新的 Google Drive 条目，未用到的字段取默认值
+    pub fn from_google(item: mml_cloud::google::Account) -> Self {
+        Self {
+            id: item.id,
+            kind: Kind::Google,
+            name: item.name,
+            email: item.email,
+            refresh_token: item.refresh_token,
+            access_token: item.access_token,
+            expires_at: item.expires_at,
+            google_client_id: item.client_id,
+            google_client_secret: item.client_secret,
             ..Default::default()
         }
     }
@@ -316,13 +367,24 @@ mod tests {
             access_token: "access".into(),
             expires_at: 123,
         }));
+        config.servers.push(Server::from_google(mml_cloud::google::Account {
+            id: Uuid::new_v4(),
+            name: "谷歌".into(),
+            email: "g@example.com".into(),
+            refresh_token: "refresh-g".into(),
+            access_token: "access-g".into(),
+            expires_at: 456,
+            client_id: "client-id".into(),
+            client_secret: "client-secret".into(),
+        }));
 
         let text = serde_json::to_string(&config).unwrap();
         assert!(text.contains("\"Kind\":\"mml\""));
         assert!(text.contains("\"Kind\":\"openlist\""));
         assert!(text.contains("\"Kind\":\"onedrive\""));
+        assert!(text.contains("\"Kind\":\"google\""));
         let back: Config = serde_json::from_str(&text).unwrap();
-        assert_eq!(back.servers.len(), 3);
+        assert_eq!(back.servers.len(), 4);
         assert_eq!(back.mml_servers().count(), 1);
         assert_eq!(
             back.servers[1].openlist().unwrap().server,
@@ -332,5 +394,9 @@ mod tests {
             back.servers[2].onedrive().unwrap().email,
             "a@example.com"
         );
+        let google = back.servers[3].google().unwrap();
+        assert_eq!(google.email, "g@example.com");
+        assert_eq!(google.client_id, "client-id");
+        assert_eq!(google.client_secret, "client-secret");
     }
 }

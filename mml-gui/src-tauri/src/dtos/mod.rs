@@ -19,6 +19,7 @@ pub mod custom_ui_dto;
 pub mod download_dto;
 pub mod export_dto;
 pub mod gamepad_dto;
+pub mod google_dto;
 pub mod gui_config_dto;
 pub mod instance_dto;
 pub mod integration_dto;

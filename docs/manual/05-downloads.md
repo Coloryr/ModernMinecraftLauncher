@@ -54,20 +54,20 @@
 - 全部任务完成且无失败时会自动关闭窗口。
 - 目前只能全局暂停、继续或停止，不能单独暂停某个任务；「添加资源」发起的任务也不能单独取消。
 
-## 5.6 OpenList 与 OneDrive
+## 5.6 OpenList、OneDrive 与 Google Drive 文件源
 
-在「设置 → 云同步」添加服务器，类型可选 OpenList 或 OneDrive。
+在「设置 → 云同步」添加服务器，类型可选 OpenList、OneDrive 或 Google Drive。
 
 - OpenList 支持站点地址加访问 Token，或用户名 / 密码；访客可直接浏览公开目录。启动器会尝试在根目录创建 /mml，创建失败时回落到根目录。
-- OneDrive 使用微软设备码登录，登录后同样在根目录使用 /mml。
+- OneDrive 使用微软设备码登录，登录后同样在根目录使用 /mml；Google Drive 需要填自己 Google Cloud 项目的 OAuth 桌面客户端 ID 与密钥，点「登录 Google Drive」走浏览器授权，同样使用根目录的 /mml。
 - 两者都可在文件源窗口浏览目录、刷新路径、下载文件；zip 等压缩包下载完会自动进入添加实例窗口，其它文件保存到系统临时目录。
 - 支持在根目录的 /mml/instances.json 中维护实例名称列表，目前不负责上传实例文件。
 
 ![OpenList 文件源](../pics/manual/openlist.png)
 
-*OpenList / OneDrive 文件源：浏览远程目录、下载文件或进入添加实例。*
+*文件源窗口：浏览远程目录、下载文件或进入添加实例。*
 
-目前只实现浏览、单文件下载和实例记录，2FA、路径密码和上传实例文件尚未接入。详细用法见 [OpenList 下载源](../openlist.md) 和 [OneDrive 云盘](../onedrive.md)。
+目前只实现浏览、单文件下载和实例记录，2FA、路径密码和上传实例文件尚未接入。详细用法见 [OpenList 下载源](../openlist.md)、[OneDrive 云盘](../onedrive.md) 和 [Google Drive 云盘](../google-drive.md)。
 
 ## 5.7 实例云同步
 

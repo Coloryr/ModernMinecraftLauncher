@@ -120,6 +120,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: 写入 Google OAuth 客户端（可选）
+        env:
+          GOOGLE_OAUTH_CLIENT_JSON: ${{ secrets.GOOGLE_OAUTH_CLIENT_JSON }}
+        run: node build/google-oauth-client.mjs
+      - name: 写入 CurseForge / 微软 OAuth 平台密钥（可选）
+        env:
+          MML_CURSEFORGE_KEY: ${{ secrets.MML_CURSEFORGE_KEY }}
+          MML_OAUTH_KEY: ${{ secrets.MML_OAUTH_KEY }}
+        run: node build/mml-keys.mjs
       - name: 设置 Node.js
         uses: actions/setup-node@v5
         with:
@@ -186,6 +195,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: 写入 Google OAuth 客户端（可选）
+        env:
+          GOOGLE_OAUTH_CLIENT_JSON: ${{ secrets.GOOGLE_OAUTH_CLIENT_JSON }}
+        run: node build/google-oauth-client.mjs
+      - name: 写入 CurseForge / 微软 OAuth 平台密钥（可选）
+        env:
+          MML_CURSEFORGE_KEY: ${{ secrets.MML_CURSEFORGE_KEY }}
+          MML_OAUTH_KEY: ${{ secrets.MML_OAUTH_KEY }}
+        run: node build/mml-keys.mjs
       - name: 设置 Node.js
         uses: actions/setup-node@v5
         with:
@@ -323,6 +341,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+      - name: 写入 Google OAuth 客户端（可选）
+        env:
+          GOOGLE_OAUTH_CLIENT_JSON: ${{ secrets.GOOGLE_OAUTH_CLIENT_JSON }}
+        run: node build/google-oauth-client.mjs
+      - name: 写入 CurseForge / 微软 OAuth 平台密钥（可选）
+        env:
+          MML_CURSEFORGE_KEY: ${{ secrets.MML_CURSEFORGE_KEY }}
+          MML_OAUTH_KEY: ${{ secrets.MML_OAUTH_KEY }}
+        run: node build/mml-keys.mjs
       - name: 设置 Node.js
         uses: actions/setup-node@v5
         with:

@@ -1,4 +1,4 @@
-//! 存储型云同步：把实例配置与存档按文件放到网盘目录（OpenList / OneDrive）。
+//! 存储型云同步：把实例配置与存档按文件放到网盘目录（OpenList / OneDrive / Google Drive）。
 //!
 //! 目录约定（以实例的云端 UUID 为根）：
 //! - `/mml/sync/<uuid>/config/index.json`：配置索引，相对路径 → SHA1 与体积
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
-    Error, Quota, Result, archive, onedrive,
+    Error, Quota, Result, archive, google, onedrive,
     openlist::Client,
 };
 
@@ -199,6 +199,8 @@ pub enum Backend {
     Openlist(Client),
     /// OneDrive
     Onedrive(onedrive::Client),
+    /// Google Drive
+    Google(google::Client),
 }
 
 impl Backend {
@@ -207,6 +209,7 @@ impl Backend {
         match self {
             Backend::Openlist(_) => "err.openlistMissing",
             Backend::Onedrive(_) => "err.onedriveMissing",
+            Backend::Google(_) => "err.googleMissing",
         }
     }
 
@@ -243,6 +246,18 @@ impl Backend {
                     modified: node.modified,
                 })
                 .collect()),
+            Backend::Google(client) => Ok(client
+                .list(path)
+                .await?
+                .nodes
+                .into_iter()
+                .map(|node| Entry {
+                    name: node.name,
+                    dir: node.is_dir,
+                    size: node.size,
+                    modified: node.modified,
+                })
+                .collect()),
         }
     }
 
@@ -250,6 +265,7 @@ impl Backend {
         match self {
             Backend::Openlist(client) => client.read(path).await,
             Backend::Onedrive(client) => client.read(path).await,
+            Backend::Google(client) => client.read(path).await,
         }
     }
 
@@ -269,6 +285,7 @@ impl Backend {
                 Ok(bytes)
             }
             Backend::Onedrive(client) => client.read_with_limit(path, limit).await,
+            Backend::Google(client) => client.read_with_limit(path, limit).await,
         }
     }
 
@@ -276,6 +293,7 @@ impl Backend {
         match self {
             Backend::Openlist(client) => client.put(path, data).await,
             Backend::Onedrive(client) => client.put(path, data).await,
+            Backend::Google(client) => client.put(path, data).await,
         }
     }
 
@@ -283,6 +301,7 @@ impl Backend {
         match self {
             Backend::Openlist(client) => client.remove(path).await,
             Backend::Onedrive(client) => client.remove(path).await,
+            Backend::Google(client) => client.remove(path).await,
         }
     }
 
@@ -290,6 +309,7 @@ impl Backend {
         match self {
             Backend::Openlist(client) => client.ensure_dir(path).await,
             Backend::Onedrive(client) => client.ensure_dir(path).await,
+            Backend::Google(client) => client.ensure_dir(path).await,
         }
     }
 
@@ -297,6 +317,7 @@ impl Backend {
         match self {
             Backend::Openlist(client) => client.quota().await,
             Backend::Onedrive(client) => client.quota().await,
+            Backend::Google(client) => client.quota().await,
         }
     }
 }
@@ -334,6 +355,18 @@ impl SyncStore {
     /// 绑定到该 OneDrive 实例目录的同步存储
     pub fn onedrive(client: onedrive::Client, remote: &str) -> Self {
         Self::new(Backend::Onedrive(client), remote)
+    }
+
+    /// 绑定一份 Google Drive 上的实例目录
+    ///
+    /// - `client`: 已登录的 Google Drive 客户端
+    /// - `remote`: 云端实例 UUID，作为网盘目录名
+    ///
+    /// # 返回值
+    ///
+    /// 绑定到该 Google Drive 实例目录的同步存储
+    pub fn google(client: google::Client, remote: &str) -> Self {
+        Self::new(Backend::Google(client), remote)
     }
 
     fn new(backend: Backend, remote: &str) -> Self {

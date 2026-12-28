@@ -1,15 +1,21 @@
 <script setup lang="ts">
-// 设置窗口 · 云同步：管理已添加的云服务器（MML / OpenList / OneDrive）
+// 设置窗口 · 云同步：管理已添加的云服务器（MML / OpenList / OneDrive / Google Drive）
 //
-// 三类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
-// OneDrive 直接在弹窗里走微软设备码登录，登录成功由后端写入列表。
+// 各类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
+// OneDrive 走微软设备码登录，Google Drive 走浏览器 OAuth 授权，登录成功由后端写入列表。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useModalKeys } from "../../../../composables/useModalKeys";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
 import type { GlyphName } from "../../../../components/ui/glyphs";
-import { commands, type CloudServerDto, type CloudServerStatusDto, type OneDriveLoginDto } from "../../../../lib/bindings";
+import {
+  commands,
+  type CloudServerDto,
+  type CloudServerStatusDto,
+  type GoogleLoginDto,
+  type OneDriveLoginDto,
+} from "../../../../lib/bindings";
 import { formatSize } from "../../../../lib/format";
 import { api } from "../../../../lib/api";
 import { copyText } from "../../../../lib/clipboard";
@@ -24,7 +30,7 @@ defineProps<{
   flashGroup?: string;
 }>();
 
-type Kind = "mml" | "openlist" | "onedrive";
+type Kind = "mml" | "openlist" | "onedrive" | "google";
 
 const servers = ref<CloudServerDto[]>([]);
 const statuses = ref(new Map<string, CloudServerStatusDto>());
@@ -51,16 +57,28 @@ const olPass = ref("");
 const login = ref<OneDriveLoginDto | null>(null);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
+// Google Drive：OAuth 桌面客户端凭据 + 浏览器授权
+const ggClientId = ref("");
+const ggClientSecret = ref("");
+/** 编译时是否注入了默认 OAuth 客户端，注入后不必手填凭据 */
+const googleBuiltin = ref(false);
+const googleLogin = ref<GoogleLoginDto | null>(null);
+let googlePollTimer: ReturnType<typeof setTimeout> | undefined;
+
 const kinds = computed(() => [
   { value: "mml" as const, label: t("winSettings.cloudKindMml") },
   { value: "openlist" as const, label: t("winSettings.cloudKindOpenlist") },
   { value: "onedrive" as const, label: t("winSettings.cloudKindOnedrive") },
+  { value: "google" as const, label: t("winSettings.cloudKindGoogle") },
 ]);
 
 /** 必填项没填时把添加键置灰：submit 里直接 return 会让点击毫无反馈 */
 const canSubmit = computed(() => {
   if (kind.value === "mml") return !!mmlKey.value.trim();
   if (kind.value === "openlist") return !!olServer.value.trim();
+  if (kind.value === "google") {
+    return googleBuiltin.value || (!!ggClientId.value.trim() && !!ggClientSecret.value.trim());
+  }
   return true;
 });
 
@@ -153,6 +171,8 @@ useModalKeys((e) => {
     renaming.value = null;
   } else if (login.value) {
     stopLogin();
+  } else if (googleLogin.value) {
+    stopGoogleLogin();
   }
 });
 
@@ -166,6 +186,8 @@ function openAdd() {
   olToken.value = "";
   olUser.value = "";
   olPass.value = "";
+  ggClientId.value = "";
+  ggClientSecret.value = "";
   addOpen.value = true;
 }
 
@@ -173,6 +195,7 @@ function openAdd() {
 function closeAdd() {
   addOpen.value = false;
   stopLogin();
+  stopGoogleLogin();
 }
 
 function stopLogin() {
@@ -181,6 +204,14 @@ function stopLogin() {
     pollTimer = undefined;
   }
   login.value = null;
+}
+
+function stopGoogleLogin() {
+  if (googlePollTimer) {
+    clearTimeout(googlePollTimer);
+    googlePollTimer = undefined;
+  }
+  googleLogin.value = null;
 }
 
 /** 按当前类型提交；OneDrive 走登录 */
@@ -200,6 +231,10 @@ async function submit() {
         olPass.value,
         olToken.value.trim(),
       );
+    } else if (kind.value === "google") {
+      if (!googleBuiltin.value && (!ggClientId.value.trim() || !ggClientSecret.value.trim())) return;
+      await beginGoogleLogin();
+      return;
     } else {
       await beginLogin();
       return;
@@ -229,6 +264,55 @@ async function beginLogin() {
   login.value = await commands.onedrive.beginLogin();
   addOpen.value = false;
   schedulePoll(login.value.interval);
+}
+
+/** 重新打开 Google 授权页（用户可能关掉了标签页，或浏览器没有自动弹出） */
+async function openGooglePage() {
+  const current = googleLogin.value;
+  if (current) await api.openUrl(current.url);
+}
+
+/** 发起 Google 浏览器授权，然后每秒轮询是否完成 */
+async function beginGoogleLogin() {
+  googleLogin.value = await commands.google.beginLogin(
+    googleBuiltin.value ? "" : ggClientId.value.trim(),
+    googleBuiltin.value ? "" : ggClientSecret.value.trim(),
+  );
+  addOpen.value = false;
+  try {
+    await api.openUrl(googleLogin.value.url);
+  } catch {
+    // 浏览器没打开时弹窗里还有「打开授权页」按钮
+  }
+  scheduleGooglePoll();
+}
+
+function scheduleGooglePoll() {
+  if (googlePollTimer) clearTimeout(googlePollTimer);
+  googlePollTimer = setTimeout(() => void pollGoogleLogin(), 1000);
+}
+
+async function pollGoogleLogin() {
+  const current = googleLogin.value;
+  if (!current) return;
+  try {
+    const result = await commands.google.pollLogin(current.flow);
+    if (googleLogin.value?.flow !== current.flow) return;
+    if (result.status === "done") {
+      stopGoogleLogin();
+      await load();
+      showToast(t("winSettings.cloudAdded"));
+    } else if (result.status === "expired") {
+      stopGoogleLogin();
+      showError(t("winSettings.googleExpired"));
+    } else {
+      scheduleGooglePoll();
+    }
+  } catch (reason) {
+    if (googleLogin.value?.flow !== current.flow) return;
+    stopGoogleLogin();
+    showError(tErr(reason));
+  }
 }
 
 function schedulePoll(seconds: number) {
@@ -302,7 +386,7 @@ async function rename() {
 
 /** 类型图标：MML 云同步 / OpenList / OneDrive */
 function kindIcon(value: string): GlyphName {
-  return value === "openlist" ? "folder" : value === "onedrive" ? "cloud" : "server";
+  return value === "openlist" ? "folder" : value === "onedrive" || value === "google" ? "cloud" : "server";
 }
 
 /** 类型标签 */
@@ -311,7 +395,9 @@ function kindLabel(value: string): string {
     ? t("winSettings.cloudKindOpenlist")
     : value === "onedrive"
       ? t("winSettings.cloudKindOnedrive")
-      : t("winSettings.cloudKindMml");
+      : value === "google"
+        ? t("winSettings.cloudKindGoogle")
+        : t("winSettings.cloudKindMml");
 }
 
 /**
@@ -322,18 +408,33 @@ function kindLabel(value: string): string {
  * - `server`: 列表里的那一项
  */
 function openFileSource(server: CloudServerDto) {
-  const prefix = server.kind === "onedrive" ? "od" : "ol";
+  const prefix = server.kind === "onedrive" ? "od" : server.kind === "google" ? "gg" : "ol";
   void openWindow("openlist", { source: prefix + ":" + server.id });
 }
 
-/** 列表第二行：MML / OpenList 显示地址，OneDrive 显示邮箱 */
+/** 列表第二行：MML / OpenList 显示地址，OneDrive / Google Drive 显示邮箱 */
 function detailOf(server: CloudServerDto): string {
-  if (server.kind === "onedrive") return server.email;
+  if (server.kind === "onedrive" || server.kind === "google") return server.email;
   return server.server;
 }
 
-onMounted(load);
-onUnmounted(stopLogin);
+/** 读取当前构建是否带了默认 OAuth 客户端；没带就继续让用户手填 */
+async function loadGoogleBuiltin() {
+  try {
+    googleBuiltin.value = await commands.google.hasBuiltinClient();
+  } catch {
+    googleBuiltin.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadGoogleBuiltin();
+  void load();
+});
+onUnmounted(() => {
+  stopLogin();
+  stopGoogleLogin();
+});
 </script>
 
 <template>
@@ -438,6 +539,21 @@ onUnmounted(stopLogin);
         </div>
       </template>
 
+      <template v-else-if="kind === 'google'">
+        <p class="modal-text">
+          {{ t(googleBuiltin ? "winSettings.cloudGoogleBuiltinHint" : "winSettings.cloudGoogleHint") }}
+        </p>
+        <template v-if="!googleBuiltin">
+          <label class="field-label" for="cloud-gg-id">{{ t("winSettings.cloudGoogleClientId") }}</label>
+          <input id="cloud-gg-id" v-model="ggClientId" class="field-input" :disabled="busy" spellcheck="false"
+            autocomplete="off" :placeholder="t('winSettings.cloudGoogleClientIdHint')" />
+          <label class="field-label" for="cloud-gg-secret">{{ t("winSettings.cloudGoogleClientSecret") }}</label>
+          <input id="cloud-gg-secret" v-model="ggClientSecret" class="field-input" :disabled="busy" type="password"
+            autocomplete="off" :placeholder="t('winSettings.cloudGoogleClientSecretHint')" />
+          <p class="field-hint">{{ t("winSettings.cloudGoogleCredentialHint") }}</p>
+        </template>
+      </template>
+
       <template v-else>
         <p class="modal-text">{{ t("winSettings.cloudOnedriveHint") }}</p>
       </template>
@@ -446,9 +562,21 @@ onUnmounted(stopLogin);
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="closeAdd">{{ t("actions.cancel") }}</BaseButton>
       <BaseButton variant="primary" :disabled="busy || !canSubmit" @click="submit">
-        {{ kind === "onedrive" ? t("winSettings.cloudOnedriveLogin") : t("winSettings.cloudAdd") }}
+        {{ kind === "onedrive" ? t("winSettings.cloudOnedriveLogin") : kind === "google" ? t("winSettings.cloudGoogleLogin") : t("winSettings.cloudAdd") }}
       </BaseButton>
     </div>
+  </BaseModal>
+
+  <BaseModal v-if="googleLogin" :title="t('winSettings.googleLoginTitle')" :close-disabled="busy"
+    @close="stopGoogleLogin">
+    <p class="modal-text">{{ t("winSettings.googleLoginText") }}</p>
+    <div class="modal-actions">
+      <BaseButton variant="primary" :disabled="busy" @click="openGooglePage">
+        {{ t("winSettings.googleOpen") }}
+      </BaseButton>
+      <BaseButton :disabled="busy" @click="stopGoogleLogin">{{ t("actions.cancel") }}</BaseButton>
+    </div>
+    <p class="field-hint mt-3">{{ t("winSettings.googleWaiting") }}</p>
   </BaseModal>
 
   <BaseModal v-if="login" :title="t('winSettings.onedriveLoginTitle')" :close-disabled="busy"

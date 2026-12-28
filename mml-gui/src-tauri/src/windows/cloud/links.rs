@@ -466,9 +466,12 @@ pub fn resource_cloud_make_link(uuid: String, config: CloudConfigDto) -> Result<
     ))
 }
 
-/// 走存储协议的网盘：OpenList 与 OneDrive
+/// 走存储协议的网盘：OpenList、OneDrive 与 Google Drive
 pub(super) fn is_storage(entry: &cloud::Server) -> bool {
-    matches!(entry.kind, cloud::Kind::Openlist | cloud::Kind::Onedrive)
+    matches!(
+        entry.kind,
+        cloud::Kind::Openlist | cloud::Kind::Onedrive | cloud::Kind::Google
+    )
 }
 
 pub(crate) fn server_dto(server: &cloud::Server) -> CloudServerDto {
@@ -478,6 +481,7 @@ pub(crate) fn server_dto(server: &cloud::Server) -> CloudServerDto {
             cloud::Kind::Mml => "mml",
             cloud::Kind::Openlist => "openlist",
             cloud::Kind::Onedrive => "onedrive",
+            cloud::Kind::Google => "google",
         }
         .to_string(),
         name: server.name.clone(),

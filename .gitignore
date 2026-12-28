@@ -1,12 +1,14 @@
 /mml-core/mml-tex-draw/tests/out
-# 文本 diff 用例生成的样本：跑测试时现生成，不入库
 /mml-vue/tests/sample-*
 /mml-core/mml-sys/tests/text_diff_big*
 .DS_Store
 /target
-# 发布产物：build-release 按 build/version 重命名后集中到这里
 /build_out
-# 设计稿与官网源码不再入库
 /design/promo/
 /design/website/
 /design/video
+/.google-oauth-client.json
+/.dsh-drop
+
+# 构建时注入的 CurseForge / 微软 OAuth 平台密钥（不入库）
+/.mml-keys.json

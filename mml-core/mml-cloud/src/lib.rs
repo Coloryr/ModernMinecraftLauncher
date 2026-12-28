@@ -9,6 +9,7 @@ pub mod archive;
 pub mod backup;
 pub mod client;
 pub mod files;
+pub mod google;
 pub mod link;
 pub mod onedrive;
 pub mod openlist;

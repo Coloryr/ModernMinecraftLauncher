@@ -15,16 +15,17 @@
 | --- | --- | --- |
 | MML 服务器 key | 服务端生成的 `mmlcloud://` 连接链接 | 实例云同步 |
 | OpenList | 服务器地址 + Token 或用户名 / 密码 | 文件源窗口浏览与下载 |
-| OneDrive | 点「登录 OneDrive」走微软设备码登录 | 文件源窗口浏览与下载 |
+| OneDrive | 点「登录 OneDrive」走微软设备码登录 | 文件源窗口与存储型云同步 |
+| Google Drive | 填 OAuth 桌面客户端 ID / 密钥后点「登录 Google Drive」走浏览器授权 | 文件源窗口与存储型云同步 |
 
-三类共用一份列表，存在账户目录下的 `cloud.json`（与 `auth.json` 同级）：
+各类共用一份列表，存在账户目录下的 `cloud.json`（与 `auth.json` 同级）：
 
 - Windows：`%LOCALAPPDATA%\mml\cloud.json`
 - Linux / macOS：`~/.local/share/mml/cloud.json`
 
 每条显示名称、容量占用、可用状态与链接状态，右侧是移除按钮：MML 条目会查配额与连通性，
-OpenList / OneDrive 只查连通性，容量显示为「—」。列表里的 MML 条目才能在云同步窗口标题栏选中；
-OpenList / OneDrive 条目的「浏览文件」打开文件源窗口。
+网盘条目会查连通性，并在服务端提供时显示容量（OpenList 需要服务端允许展示存储详情）。
+列表里的条目可在云同步窗口标题栏选中；网盘条目的「浏览文件」打开文件源窗口。
 旧版 `integrations.json` 里的服务器列表不再读取，需要重新添加。
 
 ## 一、启动器使用

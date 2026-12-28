@@ -26,7 +26,7 @@ fn key(error: mml_cloud::Error) -> String {
 
 /// 按服务器条目构建一份网盘实例目录
 ///
-/// 支持两种网盘：OpenList 与 OneDrive。两者都按"整包放目录"的存储协议同步。
+/// 支持三种网盘：OpenList、OneDrive 与 Google Drive。都按"整包放目录"的存储协议同步。
 fn store(entry: &cloud::Server, remote: &str) -> Result<SyncStore, String> {
     match entry.kind {
         cloud::Kind::Openlist => {
@@ -38,6 +38,11 @@ fn store(entry: &cloud::Server, remote: &str) -> Result<SyncStore, String> {
             let account = entry.onedrive().ok_or_else(|| "err.cloudNoServer".to_string())?;
             let client = mml_cloud::onedrive::Client::new(account).map_err(key)?;
             Ok(SyncStore::onedrive(client, remote))
+        }
+        cloud::Kind::Google => {
+            let account = entry.google().ok_or_else(|| "err.cloudNoServer".to_string())?;
+            let client = mml_cloud::google::Client::new(account).map_err(key)?;
+            Ok(SyncStore::google(client, remote))
         }
         cloud::Kind::Mml => Err("err.cloudNoServer".to_string()),
     }

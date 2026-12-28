@@ -40,7 +40,7 @@ const STATUS_TTL: Duration = Duration::from_secs(300);
 static STATUS_CACHE: LazyLock<Mutex<HashMap<Uuid, (Instant, CloudServerStatusDto)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// 启动时探测可参与实例同步的云服务器（MML、OpenList 与 OneDrive），供主窗口提示离线。
+/// 启动时探测可参与实例同步的云服务器（MML、OpenList、OneDrive 与 Google Drive），供主窗口提示离线。
 ///
 /// # 返回值
 ///
@@ -87,6 +87,18 @@ pub async fn settings_cloud_test_servers() -> Vec<CloudServerTestDto> {
                     continue;
                 };
                 match mml_cloud::onedrive::Client::new(account) {
+                    Ok(api) => match api.list("/").await {
+                        Ok(_) => (true, String::new()),
+                        Err(reason) => (false, reason.key.to_string()),
+                    },
+                    Err(reason) => (false, reason.key.to_string()),
+                }
+            }
+            cloud::Kind::Google => {
+                let Some(account) = item.google() else {
+                    continue;
+                };
+                match mml_cloud::google::Client::new(account) {
                     Ok(api) => match api.list("/").await {
                         Ok(_) => (true, String::new()),
                         Err(reason) => (false, reason.key.to_string()),
@@ -181,6 +193,24 @@ async fn check_status(entry: cloud::Server) -> CloudServerStatusDto {
                 }
             }
         }
+        cloud::Kind::Google => {
+            if let Some(account) = entry.google() {
+                match mml_cloud::google::Client::new(account) {
+                    Ok(api) => match api.list("/").await {
+                        Ok(_) => {
+                            status.online = true;
+                            if let Ok(Some(quota)) = api.quota().await {
+                                status.used = quota.used;
+                                status.quota = quota.total;
+                                status.has_capacity = true;
+                            }
+                        }
+                        Err(error) => status.error = error.key.to_string(),
+                    },
+                    Err(error) => status.error = error.key.to_string(),
+                }
+            }
+        }
     }
     status
 }
@@ -191,7 +221,7 @@ async fn check_status(entry: cloud::Server) -> CloudServerStatusDto {
 ///
 /// # 返回值
 ///
-/// 每台服务器的状态；三类都可能带 used / quota，OpenList 需要服务端允许展示存储详情。
+/// 每台服务器的状态；各类都可能带 used / quota，OpenList 需要服务端允许展示存储详情。
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub async fn settings_cloud_server_statuses(force: bool) -> Vec<CloudServerStatusDto> {
@@ -237,7 +267,7 @@ pub async fn settings_cloud_server_statuses(force: bool) -> Vec<CloudServerStatu
     results.into_iter().map(|(_, status)| status).collect()
 }
 
-/// 列出设置里添加的云服务器（三类共用一份列表）。
+/// 列出设置里添加的云服务器（各类共用一份列表）。
 ///
 /// # 返回值
 ///

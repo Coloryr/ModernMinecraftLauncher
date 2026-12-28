@@ -32,7 +32,7 @@ M²L 是 [ColorMC](https://github.com/Coloryr/ColorMC) 的迭代产品，界面�
 - 其他启动器导入：支持其他启动器实例的导入，支持ColorMC，MMC，HMCL等启动器实例导入
 - 联机玩法：支持陶瓦联机，内置FRP启动器，自动下载FRPC并启动获取外部地址
 - 手柄游玩：支持游戏内手柄游玩，通过ColoryrASM输入手柄信号
-- 实例云同步：支持自定义mml云同步服务器、openlist和Onedrive云盘同步
+- 实例云同步：支持自定义mml云同步服务器、OpenList、OneDrive 和 Google Drive 云盘同步
 - 游戏实例游玩统计：可以统计所有实例游玩记录，并查看游玩统计信息
 
 ## 界面预览

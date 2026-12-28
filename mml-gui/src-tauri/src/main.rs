@@ -10,6 +10,9 @@ use mml_gui_lib::{block_groups, collect_utils, err_box, gui_config, image_manage
 use mml_names::names;
 use mml_sys::path_helper;
 
+// 构建时由 build.rs 从 .mml-keys.json 或环境变量生成，不在 Git 里。
+include!(concat!(env!("OUT_DIR"), "/extra_keys_gen.rs"));
+
 /// 程序入口：确定运行路径，处理提权与单开，初始化各单例后进入 Tauri 事件循环
 fn main() {
     // Linux 的 Wayland app_id 取自 GLib 程序名，缺省是二进制名 mml-gui；
@@ -18,10 +21,14 @@ fn main() {
     #[cfg(target_os = "linux")]
     gtk::glib::set_prgname(Some("com.coloryr.mml"));
 
+    let oauth_key = MML_OAUTH_KEY.to_string();
+    if !oauth_key.is_empty() {
+        mml_cloud::onedrive::set_client_id(&oauth_key);
+    }
     let mut obj = CoreInitObj {
         path: Default::default(),
-        curseforge_key: "$2a$10$6L8AkVsaGMcZR36i8XvCr.O4INa2zvDwMhooYdLZU0bb/E78AsT0m".to_string(),
-        oauth_key: "aa0dd576-d717-4950-b257-a478d2c20968".to_string(),
+        curseforge_key: MML_CURSEFORGE_KEY.to_string(),
+        oauth_key,
     };
 
     let path =

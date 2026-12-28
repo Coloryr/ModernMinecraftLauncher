@@ -13,16 +13,32 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{LazyLock, Mutex},
+    sync::{LazyLock, Mutex, OnceLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use uuid::Uuid;
 
-/// 启动器现有的微软应用 ID；需要 Files.ReadWrite 与 offline_access 权限。
-pub const CLIENT_ID: &str = "aa0dd576-d717-4950-b257-a478d2c20968";
+/// 微软 OAuth 应用（客户端）ID，启动时由调用方通过 [`set_client_id`] 设置。
+static CLIENT_ID: OnceLock<String> = OnceLock::new();
 const AUTH: &str = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH: &str = "https://graph.microsoft.com/v1.0";
 const SCOPE: &str = "Files.ReadWrite User.Read offline_access";
+
+/// 设置微软 OAuth 客户端 ID，只在首次调用时生效。
+///
+/// - `key`: Azure 应用注册的客户端 ID
+pub fn set_client_id(key: &str) {
+    let _ = CLIENT_ID.set(key.to_string());
+}
+
+/// 取启动时设置的微软 OAuth 客户端 ID。
+fn client_id() -> Result<&'static str> {
+    CLIENT_ID
+        .get()
+        .map(String::as_str)
+        .filter(|key| !key.is_empty())
+        .ok_or_else(auth_error)
+}
 
 /// 一份 OneDrive 账户。
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -129,9 +145,10 @@ pub async fn begin_login() -> Result<LoginStart> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(network)?;
+    let id = client_id()?;
     let response = http
         .post(format!("{AUTH}/devicecode"))
-        .form(&[("client_id", CLIENT_ID), ("scope", SCOPE)])
+        .form(&[("client_id", id), ("scope", SCOPE)])
         .send()
         .await
         .map_err(network)?;
@@ -180,10 +197,11 @@ pub async fn poll_login(flow: Uuid) -> Result<LoginPoll> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(network)?;
+    let id = client_id()?;
     let response = http
         .post(format!("{AUTH}/token"))
         .form(&[
-            ("client_id", CLIENT_ID),
+            ("client_id", id),
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("device_code", code.as_str()),
         ])
@@ -313,11 +331,12 @@ impl Client {
 
     /// 强制用 refresh token 换一次令牌，缓存里的令牌可能未到期就被服务端作废。
     async fn refresh_token(&self) -> Result<String> {
+        let id = client_id()?;
         let response = self
             .http
             .post(format!("{AUTH}/token"))
             .form(&[
-                ("client_id", CLIENT_ID),
+                ("client_id", id),
                 ("grant_type", "refresh_token"),
                 ("refresh_token", self.account.refresh_token.as_str()),
                 ("scope", SCOPE),

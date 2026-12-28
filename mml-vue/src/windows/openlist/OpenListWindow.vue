@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 文件源窗口：选 OpenList 服务器或 OneDrive 账户 → 浏览目录 → 下载 / 新建文件夹 / 上传 /
-// 重命名 / 删除；压缩包下载后交给「添加实例」导入。写操作按当前目录的 write 标记锁。
+// 文件源窗口：选 OpenList 服务器、OneDrive 或 Google Drive 账户 → 浏览目录 → 下载 / 新建文件夹 /
+// 上传 / 重命名 / 删除；压缩包下载后交给「添加实例」导入。写操作按当前目录的 write 标记锁。
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -10,6 +10,7 @@ import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import {
   commands,
   type FileSourceProgressDto,
+  type GoogleAccountDto,
   type OneDriveAccountDto,
   type OpenListNodeDto,
   type OpenListServerDto,
@@ -29,9 +30,10 @@ defineEmits<{ (e: "close"): void }>();
 
 const servers = ref<OpenListServerDto[]>([]);
 const accounts = ref<OneDriveAccountDto[]>([]);
+const googleAccounts = ref<GoogleAccountDto[]>([]);
 const serverId = ref("");
 
-/** 服务器与 OneDrive 账户并列成一个来源列表，id 带前缀区分协议。 */
+/** 服务器与各网盘账户并列成一个来源列表，id 带前缀区分协议。 */
 const sources = computed(() => [
   ...servers.value.map((item) => ({
     id: `ol:${item.id}`,
@@ -41,6 +43,11 @@ const sources = computed(() => [
   ...accounts.value.map((item) => ({
     id: `od:${item.id}`,
     kind: "onedrive" as const,
+    name: item.name || item.email,
+  })),
+  ...googleAccounts.value.map((item) => ({
+    id: `gg:${item.id}`,
+    kind: "google" as const,
     name: item.name || item.email,
   })),
 ]);
@@ -75,9 +82,10 @@ let sourceApplied = false;
 
 async function loadServers() {
   try {
-    [servers.value, accounts.value] = await Promise.all([
+    [servers.value, accounts.value, googleAccounts.value] = await Promise.all([
       commands.settings.openlistServers(),
       commands.settings.onedriveAccounts(),
+      commands.settings.googleAccounts(),
     ]);
   } catch (reason) {
     showError(tErr(reason));
@@ -97,7 +105,7 @@ async function loadServers() {
   }
 }
 
-/** 当前来源的原始 id，去掉 ol:/od: 前缀。 */
+/** 当前来源的原始 id，去掉 ol:/od:/gg: 前缀。 */
 function rawId() {
   return serverId.value.slice(3);
 }
@@ -115,9 +123,12 @@ const rootPaths = new Map<string, string>();
 async function ensureRoot(): Promise<string> {
   if (!serverId.value) return "/";
   try {
-    const ok = source.value?.kind === "onedrive"
+    const kind = source.value?.kind;
+    const ok = kind === "onedrive"
       ? await commands.onedrive.ensureRoot(rawId())
-      : await commands.openlist.ensureRoot(rawId());
+      : kind === "google"
+        ? await commands.google.ensureRoot(rawId())
+        : await commands.openlist.ensureRoot(rawId());
     return ok ? "/mml" : "/";
   } catch {
     return "/";
@@ -133,9 +144,12 @@ async function loadPath() {
   }
   loading.value = true;
   try {
-    const result = source.value?.kind === "onedrive"
+    const kind = source.value?.kind;
+    const result = kind === "onedrive"
       ? await commands.onedrive.list(rawId(), path.value)
-      : await commands.openlist.list(rawId(), path.value, "");
+      : kind === "google"
+        ? await commands.google.list(rawId(), path.value)
+        : await commands.openlist.list(rawId(), path.value, "");
     if (mine !== loadSeq) return;
     nodes.value = result.nodes;
     writable.value = result.write;
@@ -233,15 +247,21 @@ async function submitName() {
   try {
     if (nameAsk.value === "mkdir") {
       const target = childPath(name);
-      await (source.value?.kind === "onedrive"
+      const kind = source.value?.kind;
+      await (kind === "onedrive"
         ? commands.onedrive.mkdir(rawId(), target)
-        : commands.openlist.mkdir(rawId(), target));
+        : kind === "google"
+          ? commands.google.mkdir(rawId(), target)
+          : commands.openlist.mkdir(rawId(), target));
       showToast(t("openlist.mkdirDone", { name }));
     } else if (renameNode.value) {
       const node = renameNode.value;
-      await (source.value?.kind === "onedrive"
+      const kind = source.value?.kind;
+      await (kind === "onedrive"
         ? commands.onedrive.rename(rawId(), node.path, name)
-        : commands.openlist.rename(rawId(), node.path, name));
+        : kind === "google"
+          ? commands.google.rename(rawId(), node.path, name)
+          : commands.openlist.rename(rawId(), node.path, name));
       showToast(t("openlist.renameDone"));
     }
     nameAsk.value = null;
@@ -274,9 +294,12 @@ async function uploadFiles() {
       const name = local.replace(/\\/g, "/").split("/").pop() ?? "";
       if (!name) continue;
       const target = childPath(name);
-      await (source.value?.kind === "onedrive"
+      const kind = source.value?.kind;
+      await (kind === "onedrive"
         ? commands.onedrive.upload(rawId(), target, local)
-        : commands.openlist.upload(rawId(), target, local));
+        : kind === "google"
+          ? commands.google.upload(rawId(), target, local)
+          : commands.openlist.upload(rawId(), target, local));
       done += 1;
     }
     if (done) showToast(t("openlist.uploadDone", { n: done }));
@@ -301,9 +324,12 @@ async function confirmRemove() {
   if (!node || acting.value) return;
   acting.value = true;
   try {
-    await (source.value?.kind === "onedrive"
+    const kind = source.value?.kind;
+    await (kind === "onedrive"
       ? commands.onedrive.remove(rawId(), node.path)
-      : commands.openlist.remove(rawId(), node.path));
+      : kind === "google"
+        ? commands.google.remove(rawId(), node.path)
+        : commands.openlist.remove(rawId(), node.path));
     showToast(t("openlist.removeDone", { name: node.name }));
     removeNode.value = null;
     await loadPath();
@@ -386,9 +412,12 @@ async function download(node: OpenListNodeDto) {
     unlisten = await listen<FileSourceProgressDto>(FileSourceProgress, (event) => {
       progress.value = event.payload;
     });
-    const file = source.value?.kind === "onedrive"
+    const kind = source.value?.kind;
+    const file = kind === "onedrive"
       ? await commands.onedrive.download(rawId(), node.path)
-      : await commands.openlist.download(rawId(), node.path, "");
+      : kind === "google"
+        ? await commands.google.download(rawId(), node.path)
+        : await commands.openlist.download(rawId(), node.path, "");
     if (file.archive) {
       openWindow("add", { drop: { path: file.path, kind: "archive" } });
     } else {
@@ -447,7 +476,7 @@ onMounted(async () => {
       <select v-if="sources.length" v-model="serverId" class="field-select head-select" :disabled="locked || loading"
         :aria-label="t('openlist.source')">
         <option v-for="item in sources" :key="item.id" :value="item.id">
-          {{ item.name }}{{ item.kind === "onedrive" ? " · OneDrive" : "" }}
+          {{ item.name }}{{ item.kind === "onedrive" ? " · OneDrive" : item.kind === "google" ? " · Google Drive" : "" }}
         </option>
       </select>
     </template>

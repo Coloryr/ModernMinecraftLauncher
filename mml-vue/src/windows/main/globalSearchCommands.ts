@@ -474,7 +474,7 @@ const NAV_COMMAND_DEFS: NavCommandDef[] = [
     kind: "openlist",
     titleKey: "winTitle.openlist",
     icon: "server",
-    keywords: ["openlist", "onedrive", "file source", "file sources", "文件源", "网盘"],
+    keywords: ["openlist", "onedrive", "google drive", "googledrive", "file source", "file sources", "文件源", "网盘", "谷歌云盘", "谷歌网盘"],
   },
 ];
 

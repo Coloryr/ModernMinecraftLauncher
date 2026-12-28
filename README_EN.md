@@ -32,7 +32,7 @@ M²L is a successor to [ColorMC](https://github.com/Coloryr/ColorMC). The interf
 - Import from other launchers: instances from ColorMC, MMC, HMCL and other launchers
 - Multiplayer: Terracotta multiplayer support and a built-in FRP launcher that downloads and starts FRPC to obtain an external address
 - Gamepad play: in-game controller support with controller input handled through ColoryrASM
-- Instance cloud sync: custom MML cloud sync servers, OpenList and OneDrive
+- Instance cloud sync: custom MML cloud sync servers, OpenList, OneDrive and Google Drive
 - Play statistics: record play sessions for all instances and view play statistics
 
 ## Screenshots
