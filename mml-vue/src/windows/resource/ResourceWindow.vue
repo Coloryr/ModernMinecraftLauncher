@@ -495,7 +495,6 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
     @back="depItem = null" @close="$emit('close')">
     <!-- 标题栏：当前实例 + 下载资源入口；子页面不显示 -->
     <template #head-right>
-      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="instance?.name ?? ''" />
       <!-- 子页面：两个视图按钮放标题栏，画布就能铺满整个内容区；只留图标，文字进提示 -->
       <template v-if="depItem">
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('resource.depGraphReset')"
@@ -508,6 +507,8 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
         </BaseButton>
       </template>
       <InstanceChip v-else :instance="instance" />
+      <!-- 搜索与其他窗口统一放标题栏最右侧，窗口控制按钮之前 -->
+      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="instance?.name ?? ''" />
     </template>
 
     <div class="resource-layout flex h-full gap-4">

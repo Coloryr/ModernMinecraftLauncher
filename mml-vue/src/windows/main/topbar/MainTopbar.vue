@@ -168,11 +168,7 @@ const emit = defineEmits<{
         <span class="lobby-dot" aria-hidden="true" />
       </button>
 
-      <!-- 全局搜索：点放大镜在顶栏原地展开输入框与下拉结果，输入框内按钮可切到弹窗搜索 -->
-      <GlobalSearchBar v-model:searching="searchActive" :commands="searchCommands"
-        :instance-name="searchInstanceName ?? ''" variant="topbar" width="clamp(160px, 24vw, 240px)" />
-
-      <!-- 搜索展开时右侧 5 个图标按钮组收拢，账户选择器保留；收起后展开 -->
+      <!-- 搜索展开时隐藏功能图标按钮组，账户选择器保留；收起后恢复 -->
       <div class="topbar-tools" :class="{ 'is-hidden': searchActive }" :inert="searchActive ? true : undefined">
         <div class="topbar-tools-inner flex items-center gap-1.5">
       <!-- 启动器主页（切换按钮） -->
@@ -218,8 +214,13 @@ const emit = defineEmits<{
         </div>
       </div>
 
+      <!-- 全局搜索在功能图标按钮组右侧、账户选择器左侧：展开即占最终宽度并淡入 -->
+      <GlobalSearchBar v-model:searching="searchActive" :commands="searchCommands"
+        :instance-name="searchInstanceName ?? ''" variant="topbar" width="clamp(160px, 24vw, 240px)" />
+
       <AccountSelector v-if="visible.account" :account="currentAccount" :accounts="accounts"
         @update:account="emit('update:account', $event)" />
+
     </div>
 
     <!-- 窗口按钮：插件摆原生按钮时不画（macOS 正常形态）；原生被藏掉时
@@ -240,28 +241,15 @@ const emit = defineEmits<{
    顶栏还叠了 z-index: 10：开了透明高斯模糊后 backdrop-filter 让它成为层叠上下文，
    顶栏里的下拉靠这一层压住内容区，见 AGENTS.md §16.6 */
 
-/* 搜索展开时右侧工具按钮组收拢：grid 的 1fr → 0fr 让实际内容宽度平滑收起，再淡出并压掉两侧 gap */
+/* 搜索改为立即占位 + 淡入后，图标按钮组也在展开瞬间直接让位，不再做宽度收缩动画 */
 .topbar-tools {
-  display: grid;
-  grid-template-columns: 1fr;
-  overflow: hidden;
-  transition:
-    grid-template-columns 0.18s var(--ease-in-out),
-    opacity 0.12s var(--ease-out),
-    margin 0.18s var(--ease-in-out);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .topbar-tools.is-hidden {
-  grid-template-columns: 0fr;
-  opacity: 0;
-  /* 只吃掉左侧那一个 gap，保留搜索框与账户选择器之间的 6px 右边距 */
-  margin-left: -6px;
-  pointer-events: none;
-}
-
-.topbar-tools-inner {
-  min-width: 0;
-  overflow: hidden;
+  display: none;
 }
 
 /* 插件接管后原生红黄绿摆在内容上方：按插件发布的清空量让出左侧，
