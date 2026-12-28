@@ -9,6 +9,7 @@ mod depend;
 mod jar;
 mod meta;
 mod mixin;
+mod package;
 mod toggle;
 mod types;
 
@@ -17,7 +18,11 @@ pub use self::depend::{
     ProvidedVersion, loader_modids, mods_dep_test, mods_duplicate_test, provided_version,
 };
 pub use self::asm::{ASM_SOURCE_COREMODS, ASM_SOURCE_PLUGIN, ASM_SOURCE_SERVICE};
-pub use self::jar::{gen_mod_uuid, read_mod_info};
+pub use self::jar::{gen_mod_uuid, read_mod_info, read_mod_info_simple};
+pub use self::package::{
+    ModPackageCandidate, ModPackageSource, is_mod_jar_name, read_mod_package_bytes,
+    scan_mod_packages,
+};
 pub use self::toggle::{add_disable_suffix, remove_disable_suffix};
 pub use self::types::{
     AsmTarget, DependantInfo, DependantType, LoadSideType, MixinTarget, ModItemObj, ModObj,
@@ -959,5 +964,103 @@ mod tests {
         assert_eq!(mcmod_logo_file_in(r#"[{"modid": "demo"}]"#), None);
         assert_eq!(mcmod_logo_file_in("{}"), None);
         assert_eq!(mcmod_logo_file_in("not a json"), None);
+    }
+
+    // ==================== 简单扫描与拖入内容扫描 ====================
+
+    /// 简单扫描只读基础元数据：不扫 class（side 保持 Unknown）、不读图标、不展开内置 jar
+    #[test]
+    fn simple_scan_reads_only_basic_metadata() {
+        // 用一个真的带内置 jar 的测试包验证不展开、不读图标
+        // 老 Forge 包只有 mcmod.info（不带 side），完整扫描能从 class 注解里定出加载侧
+        let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/mods/[forge-1.12.2]AllMusic_Client-3.7.4.jar");
+        let simple = read_mod_info_simple(&fixture).expect("简单扫描应能读基础元数据");
+        assert!(!simple.info.is_empty(), "基础元数据应被读出");
+        assert!(simple.jar_in_jar.is_empty(), "简单扫描不展开内置 jar");
+        assert!(simple.mixins.is_empty() && simple.asm.is_empty(), "简单扫描不扫 mixin / ASM");
+        assert!(
+            simple.info.iter().all(|item| item.icon.is_none()),
+            "简单扫描不读图标"
+        );
+        assert!(
+            simple.info.iter().all(|item| item.side == LoadSideType::Unknown),
+            "简单扫描不扫 class，加载侧保持 Unknown"
+        );
+        let full = read_mod_info(&fixture).expect("完整扫描应能读");
+        assert!(
+            full.info.iter().any(|item| item.side != LoadSideType::Unknown),
+            "完整扫描会从注解扫出加载侧，简单扫描与之不同"
+        );
+    }
+
+    /// 文件夹递归扫描只看模组 jar，跳过系统垃圾与普通压缩包；候选键按来源与相对路径稳定
+    #[test]
+    fn scan_folder_finds_mod_jars_recursively() {
+        boot_log();
+        let root = mml_testutil::temp_dir().join(format!("mml-mod-scan-{}", Uuid::new_v4().simple()));
+        let sub = root.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(root.join("a.jar"), b"not zip").unwrap();
+        std::fs::write(sub.join("b.jar.disabled"), b"not zip").unwrap();
+        std::fs::write(sub.join("notes.txt"), b"x").unwrap();
+        std::fs::write(root.join("._a.jar"), b"junk").unwrap();
+
+        let list = scan_mod_packages(&[root.clone()]);
+        let names: Vec<&str> = list.iter().map(|item| item.file.as_str()).collect();
+        assert_eq!(names, ["a.jar", "b.jar.disabled"]);
+        assert!(list[0].broken && list[1].broken, "坏 jar 仍保留并标 broken");
+        assert!(list[1].disabled, "禁用后缀要标出来");
+        assert_eq!(list[0].origin, "a.jar");
+        assert_eq!(list[1].origin, "sub/b.jar.disabled");
+        assert_ne!(list[0].key, list[1].key);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 压缩包里的模组 jar 逐条扫描，只收 .jar / 禁用后缀条目，候选键与包内路径区分
+    #[test]
+    fn scan_archive_entries_with_mod_jars() {
+        boot_log();
+        let root = mml_testutil::temp_dir()
+            .join(format!("mml-mod-scan-archive-{}", Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&root).unwrap();
+        let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/mods/[forge-1.12.2]AllMusic_Client-3.7.4.jar");
+        let archive_path = root.join("pack.zip");
+        let jar_bytes = std::fs::read(&fixture).unwrap();
+        let file = std::fs::File::create(&archive_path).unwrap();
+        let mut writer = ZipWriter::new(file);
+        let options = SimpleFileOptions::default();
+        writer.start_file("mods/a.jar", options).unwrap();
+        writer.write_all(&jar_bytes).unwrap();
+        writer.start_file("mods/readme.txt", options).unwrap();
+        writer.write_all(b"text").unwrap();
+        writer.start_file("nested/b.jar.disable", options).unwrap();
+        writer.write_all(b"bad").unwrap();
+        writer.finish().unwrap();
+
+        let list = scan_mod_packages(&[archive_path.clone()]);
+        let names: Vec<&str> = list.iter().map(|item| item.file.as_str()).collect();
+        assert_eq!(names, ["a.jar", "b.jar.disable"]);
+        let good = &list[0];
+        assert!(!good.broken, "合法模组 jar 应解析成功");
+        assert!(!good.mod_info.as_ref().unwrap().info.is_empty());
+        assert!(!good.disabled);
+        assert_eq!(good.origin, "pack.zip/mods/a.jar");
+        assert!(list[1].broken && list[1].disabled);
+        let bytes = read_mod_package_bytes(&good.source).expect("应从压缩包条目读回字节");
+        assert_eq!(bytes.len(), jar_bytes.len());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// 模组文件名判定：认 jar 及两种禁用后缀，不认其他压缩包
+    #[test]
+    fn mod_jar_name_rules() {
+        for good in ["a.jar", "A.JAR", "b.jar.disabled", "c.jar.disable"] {
+            assert!(is_mod_jar_name(good), "{good} 应认作模组 jar");
+        }
+        for bad in ["a.zip", "a.jar.txt", "a.jarx", "a.txt"] {
+            assert!(!is_mod_jar_name(bad), "{bad} 不该认作模组 jar");
+        }
     }
 }

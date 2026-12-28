@@ -118,6 +118,10 @@ pub const JAVA_ITEM_NOT_FOUND: &str = "err.javaItemNotFound";
 pub const JAVA_NOT_REGISTERED: &str = "err.javaNotRegistered";
 /// 旧的 Java 解压目录清理失败
 pub const JAVA_DIR_CLEAN: &str = "err.javaDirClean";
+/// 获取 Java 下载选项失败
+pub const JAVA_OPTIONS_FAILED: &str = "err.javaOptionsFailed";
+/// 获取 Java 下载列表失败
+pub const JAVA_LIST_FAILED: &str = "err.javaListFailed";
 /// 分组名为空
 pub const GROUP_EMPTY: &str = "err.groupEmpty";
 /// 分组已存在
@@ -314,6 +318,8 @@ pub const COLORMC_TASK: &str = "err.colormcTask";
 
 /// 拖入的东西里没有文件
 pub const DROP_NO_FILE: &str = "err.dropNoFile";
+/// 拖入的模组包已扫描的结果失效，需要重新拖入扫描
+pub const MOD_SCAN_EXPIRED: &str = "err.modScanExpired";
 /// 不是 PNG
 pub const NOT_PNG: &str = "err.notPng";
 /// 图片数据不合法

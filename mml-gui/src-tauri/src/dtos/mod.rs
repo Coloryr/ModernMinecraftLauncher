@@ -80,7 +80,8 @@ pub use gui_config_dto::{
 };
 pub use instance_dto::{GroupDto, InstanceInfoDto};
 pub use java_download_dto::{
-    JavaDownloadItemDto, JavaDownloadOptionsDto, JavaInstallStageDto, JavaInstallTaskDto, JavaTypes,
+    JavaArchiveExtractDto, JavaDownloadItemDto, JavaDownloadOptionsDto, JavaInstallStageDto,
+    JavaInstallTaskDto, JavaTypes,
 };
 pub use java_dto::{JavaImportProgressDto, JavaInfoDto};
 pub use log_dto::{LogFocusDto, LogSettingDto};
@@ -105,7 +106,7 @@ pub use resource_dto::{
     DataPackItemDto, DepProblemDto, DepProblemKindDto, ModAsmTargetDto, ModAutoMarkDto,
     ModAutoMarkProgressDto, ModDepEdgeDto, ModDepNodeDto, ModDepTreeDto, ModDuplicateDto,
     ModDuplicateFileDto, ModGroupDto, ModItemDto, ModMixinTargetDto, ModPackUpdateDto,
-    ModRenameDto, ModScanProgressDto, ModUpdateApplyDto, ModUpdateCheckDto, ModUpdateDoneDto,
+    ModImportCandidateDto, ModRenameDto, ModScanProgressDto, ModUpdateApplyDto, ModUpdateCheckDto, ModUpdateDoneDto,
     ModUpdateDto, ModUpdateProgressDto, ModUpdateProjectDto, ModUpdateRecordDto, PackItemDto,
     ResourceDropDto, ResourceViewDto, SaveBackupDto, SaveEditDto, SaveItemDto, SchematicBlockDto,
     SchematicDetailDto, SchematicItemDto, ScreenshotItemDto, ServerItemDto, ServerPackModDto,

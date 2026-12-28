@@ -31,6 +31,7 @@ import {
   onCloseBlocked,
   onAddNameConflict,
   onAddPackProgress,
+  onCloudServerChange,
   answerNameConflict,
 } from "../../lib/api";
 import { showToast } from "../../lib/toast";
@@ -66,27 +67,32 @@ const cloudInstanceId = ref("");
 const cloudLoading = ref(false);
 const cloudError = ref("");
 
-/**
- * 页签清单：四种模式 + 云同步 + 末尾的整合包下载入口
- *
- * 云同步页签常驻，不按"有没有配服务器"隐藏：没配时页内提示先去设置里添加，隐藏了用户就不知道能这样建实例。
- */
-const ADD_TABS: Array<{ id: AddTabId; labelKey: string; icon: string }> = [
-  ...ADD_MODES,
-  { id: "cloud", labelKey: "add.modeCloud", icon: "server" },
+/** 页签清单：四种模式 + 有云同步服务器时的云实例 + 末尾的整合包下载入口 */
+const ADD_TABS = computed<Array<{ id: AddTabId; labelKey: string; icon: string }>>(() => {
+  const tabs: Array<{ id: AddTabId; labelKey: string; icon: string }> = [...ADD_MODES];
+  if (cloudServers.value.length) {
+    tabs.push({ id: "cloud", labelKey: "add.modeCloud", icon: "server" });
+  }
   // 点它只开「下载整合包」窗口，所以永远不进入选中态
-  { id: "modpack", labelKey: "add.downloadModpack", icon: "download" },
-];
+  tabs.push({ id: "modpack", labelKey: "add.downloadModpack", icon: "download" });
+  return tabs;
+});
 
-/** 拉云同步服务器；添加过服务器才露出云实例页签 */
+/** 拉云同步服务器；没有服务器时藏起云实例页签，正停在该页就退回新建 */
 async function loadCloudServers() {
   try {
     cloudServers.value = await commands.settings.cloudServers();
   } catch {
     cloudServers.value = [];
   }
-  if (!cloudServerId.value && cloudServers.value.length) {
-    cloudServerId.value = cloudServers.value[0].id;
+  if (!cloudServers.value.some((server) => server.id === cloudServerId.value)) {
+    cloudServerId.value = cloudServers.value[0]?.id ?? "";
+  }
+  if (addMode.value === "cloud" && !cloudServers.value.length) {
+    cloudInstances.value = [];
+    cloudInstanceId.value = "";
+    cloudError.value = "";
+    addMode.value = "new";
   }
 }
 
@@ -1087,6 +1093,8 @@ onMounted(async () => {
   bindKeys();
   // 云同步服务器决定是否露出云实例页签；失败不影响其它模式
   await loadCloudServers();
+  // 设置里增删云同步服务器：重拉列表，页签跟着出现 / 收起
+  track(onCloudServerChange(() => void loadCloudServers()));
   // 先把本页的模型准备好：创建 / 取消 / 关闭保护 / 重名确认都依赖它。
   // 多窗口模式下真实窗口由后端建窗时已经建好，这里是幂等的
   await api.ensureWindowModel("add").catch(() => { });
@@ -1277,5 +1285,4 @@ onUnmounted(() => {
   margin-top: 0;
 }
 </style>
-
 

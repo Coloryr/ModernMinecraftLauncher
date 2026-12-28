@@ -13,6 +13,10 @@ pub enum JavaTypes {
     OpenJ9,
     /// Foojay Disco，聚合各发行版
     Foojay,
+    /// BellSoft Liberica
+    Liberica,
+    /// 自定义导入：指定 exe 或拖入压缩包后选择 exe
+    Custom,
 }
 
 impl JavaTypes {
@@ -20,9 +24,16 @@ impl JavaTypes {
     ///
     /// # 返回值
     ///
-    /// 返回四个搜索源，顺序即下拉框展示顺序
+    /// 返回全部搜索源，顺序即下拉框展示顺序
     pub fn all() -> Vec<Self> {
-        vec![Self::Adoptium, Self::Zulu, Self::OpenJ9, Self::Foojay]
+        vec![
+            Self::Adoptium,
+            Self::Zulu,
+            Self::OpenJ9,
+            Self::Foojay,
+            Self::Liberica,
+            Self::Custom,
+        ]
     }
 }
 
@@ -54,6 +65,18 @@ pub struct JavaDownloadOptionsDto {
     pub systems: Vec<String>,
     /// 架构：x86 / x64 / arm64
     pub archs: Vec<String>,
+    /// 发行版：仅 Foojay 聚合源有候选，其他源为空
+    pub distributions: Vec<String>,
+}
+
+/// 自定义 Java 压缩包解压结果
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JavaArchiveExtractDto {
+    /// 解压目录
+    pub dir: String,
+    /// 找到的 Java 可执行文件路径
+    pub exes: Vec<String>,
 }
 
 /// Java 安装的阶段

@@ -15,6 +15,7 @@ pub mod foojay_api;
 pub mod github;
 mod html_scan;
 pub mod input_file;
+pub mod liberica_api;
 pub mod liteloader_api;
 pub mod maven_utils;
 pub mod mclo_api;

@@ -425,6 +425,38 @@ pub struct ResourceDropDto {
     pub skipped: Vec<String>,
 }
 
+/// 拖入的模组包里扫描出的一个候选 jar
+///
+/// 只带简单扫描的基础元数据，不读图标、不扫 class / mixin / ASM；用户勾选后才真正导入。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModImportCandidateDto {
+    /// 候选唯一键，扫描结果内唯一；导入时据此定位这次拖入的 jar
+    pub key: String,
+    /// jar 文件名，即导入后的落点名
+    pub file: String,
+    /// 在拖动源内的相对路径：文件夹为相对路径，压缩包为包内条目名，单个 jar 为文件名
+    pub origin: String,
+    /// 未压缩大小，单位字节；压缩包内条目取条目声明值
+    pub size: u64,
+    /// 简单扫描出的显示名，读不到时为空串
+    pub name: String,
+    /// 简单扫描出的 modid，读不到时为空串
+    pub mod_id: String,
+    /// 简单扫描出的版本，读不到时为空串
+    pub version: String,
+    /// 简单扫描出的作者，逗号拼接
+    pub author: String,
+    /// 支持的加载器简称，按元数据声明顺序去重
+    pub loaders: Vec<String>,
+    /// 文件名带禁用后缀
+    pub disabled: bool,
+    /// 是否无法解析：坏 jar 或读不出任何模组元数据
+    pub broken: bool,
+    /// 目标目录里已有同名文件；预检时填
+    pub conflict: bool,
+}
+
 /// 模组依赖检测发现的问题种类
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]

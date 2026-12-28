@@ -151,6 +151,8 @@ export interface WindowOpenParams {
   javaMajor?: number;
   /** 打开后落到哪个标签页，设置窗口用；标题栏手柄弹窗的「手柄设置」靠它直接进手柄页 */
   tab?: string;
+  /** 打开设置窗口时要滚到并短暂高亮的分组 id；与 tab 一起传，取自设置搜索索引 */
+  settingsGroup?: string;
   /** 文件源窗口要预选的来源，形如 `ol:<id>` / `od:<id>`；云同步里点某一项的浏览按钮时带过去 */
   source?: string;
 }
@@ -182,6 +184,8 @@ export interface WindowParamsState {
   javaMajor: number | null;
   /** 要落到哪个设置标签，见 {@link WindowOpenParams.tab} */
   tab: string | null;
+  /** 要滚到并高亮的设置分组，见 {@link WindowOpenParams.settingsGroup} */
+  settingsGroup: string | null;
   /** 文件源窗口要预选的来源，见 {@link WindowOpenParams.source} */
   source: string | null;
 }
@@ -199,6 +203,7 @@ function emptyWindowParams(): WindowParamsState {
     action: null,
     javaMajor: null,
     tab: null,
+    settingsGroup: null,
     source: null,
   };
 }
@@ -227,6 +232,7 @@ function normalizeWindowParams(params?: WindowOpenParams): WindowParamsState {
     action: params?.action ?? null,
     javaMajor: params?.javaMajor ?? null,
     tab: params?.tab ?? null,
+    settingsGroup: params?.settingsGroup ?? null,
     source: params?.source ?? null,
   };
 }
@@ -461,6 +467,30 @@ export function clearTargetSettingsTab() {
 }
 
 /**
+ * 取本次要滚到并高亮的设置分组
+ *
+ * 与 {@link targetSettingsTab} 同一口径：单窗口读带入参数，多窗口读本窗口 URL。
+ *
+ * # 返回值
+ *
+ * 分组 id；没有指定时为 null
+ */
+export function targetSettingsGroup(): string | null {
+  return multiWindow.value
+    ? new URLSearchParams(window.location.search).get(SETTINGS_GROUP_PARAM)
+    : windowParams.value.settingsGroup;
+}
+
+/** 用掉本次的设置分组参数；设置窗口滚动到分组后就清掉 */
+export function clearTargetSettingsGroup() {
+  windowParams.value = { ...windowParams.value, settingsGroup: null };
+  if (!multiWindow.value) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete(SETTINGS_GROUP_PARAM);
+  window.history.replaceState({}, "", url);
+}
+
+/**
  * 取本次要直接打开的日志文件
  *
  * 单窗口取 openWindow 带入的参数，多窗口取本窗口 URL 上的参数。
@@ -508,6 +538,7 @@ function paramsFromUrl(): WindowParamsState {
     action: actionFromUrl(),
     javaMajor: javaMajorFromUrl(),
     tab: q.get(SETTINGS_TAB_PARAM),
+    settingsGroup: q.get(SETTINGS_GROUP_PARAM),
     source: q.get(SOURCE_PARAM),
   };
 }
@@ -607,6 +638,9 @@ const JAVA_MAJOR_PARAM = "jmajor";
 /** 设置窗口要落到哪个标签的 URL 键；多窗口模式下只能靠 URL 送 */
 const SETTINGS_TAB_PARAM = "stab";
 
+/** 设置窗口要滚动并高亮哪个分组的 URL 键；与标签一起传 */
+const SETTINGS_GROUP_PARAM = "sgroup";
+
 /** 文件源窗口预选来源的 URL 键；多窗口模式下只能靠 URL 送 */
 const SOURCE_PARAM = "fsrc";
 
@@ -660,6 +694,11 @@ function urlFor(
     url.searchParams.set(SETTINGS_TAB_PARAM, params.tab);
   } else {
     url.searchParams.delete(SETTINGS_TAB_PARAM);
+  }
+  if (params?.settingsGroup) {
+    url.searchParams.set(SETTINGS_GROUP_PARAM, params.settingsGroup);
+  } else {
+    url.searchParams.delete(SETTINGS_GROUP_PARAM);
   }
   if (params?.source) {
     url.searchParams.set(SOURCE_PARAM, params.source);
@@ -953,6 +992,7 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
       params?.action ||
       params?.javaMajor ||
       params?.tab ||
+      params?.settingsGroup ||
       params?.source ||
       params?.project ||
       (kind === "server_pack" && !!params?.uuid)

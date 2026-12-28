@@ -78,3 +78,44 @@
   border-radius: var(--ctl-radius);
   flex-shrink: 0;
 }
+
+/* 主窗口顶栏方形图标键的外观：顶栏按钮与全局搜索入口共用这一份 */
+.topbar .topbar-icon-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.topbar .topbar-icon-btn:hover {
+  background: var(--bg-card);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.topbar .topbar-icon-btn.pressed {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+/* 空实例时主页键不可用：保留"按下"态（主页正显示着），去掉悬停反馈，免得看着还能点 */
+.topbar .topbar-icon-btn:disabled {
+  cursor: default;
+}
+
+.topbar .topbar-icon-btn:disabled:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+
+.topbar .topbar-icon-btn:disabled.pressed:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}

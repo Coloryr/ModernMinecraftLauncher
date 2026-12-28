@@ -32,6 +32,9 @@ pub const ADOPTIUM_URL: &str = "https://api.adoptium.net/";
 /// Foojay Disco API 地址，v3.0
 pub const FOOJAY: &str = "https://api.foojay.io/disco/v3.0/";
 
+/// BellSoft Liberica Product Discovery API 地址
+pub const LIBERICA: &str = "https://api.bell-sw.com/v1/liberica/";
+
 // ── 镜像源 ──
 
 /// BMCLAPI 国内镜像源，bangbang93 维护

@@ -10,12 +10,15 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
+import BaseModal from "../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
+import GlobalSearchBar from "../../components/GlobalSearchBar.vue";
 import { t, tErr } from "../../lib/i18n";
+import type { GlobalSearchCommand } from "../../lib/globalSearch";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
 
-import { commands, type ModItemDto } from "../../lib/bindings";
+import { commands, type ModImportCandidateDto, type ModItemDto } from "../../lib/bindings";
 import { useFileDrop } from "../../composables/useFileDrop";
 import type { FileDropPayload } from "../../composables/useFileDrop";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
@@ -33,6 +36,8 @@ import RenameModal from "./parts/RenameModal.vue";
 import SaveTabs from "./parts/SaveTabs.vue";
 import DatapackPane from "./parts/DatapackPane.vue";
 import DropConflictModal from "./parts/DropConflictModal.vue";
+import ModImportModal from "./parts/mod/ModImportModal.vue";
+import { buildGlobalSearchCommands } from "../main/globalSearchCommands";
 import DropOverlay from "../../components/ui/DropOverlay.vue";
 import InstanceChip from "../../components/ui/InstanceChip.vue";
 import ModPane from "./parts/ModPane.vue";
@@ -143,6 +148,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   gone = true;
+  modScanSeq += 1;
   unlistenStatus?.();
   unlistenStatus = null;
 });
@@ -207,6 +213,17 @@ const dropPending = ref<{
 /** 有导入在跑：弹窗按钮置灰 */
 const dropBusy = ref(false);
 
+/** 拖入模组后扫描出的候选，等用户在弹窗里勾选 */
+const modImport = ref<{ candidates: ModImportCandidateDto[] } | null>(null);
+/** 正在简单扫描拖入的模组：显示扫描中弹窗 */
+const modScanning = ref(false);
+/** 勾选导入查到同名冲突，等用户在冲突弹窗里选处理方式 */
+const modConflict = ref<{ keys: string[]; conflicts: string[] } | null>(null);
+/** 模组扫描 / 导入在跑：相关弹窗按钮置灰 */
+const modImportBusy = ref(false);
+/** 扫描序号：关掉弹窗或再次拖入时让旧扫描结果作废 */
+let modScanSeq = 0;
+
 /** 当前面板对应的后端 kind */
 const dropKind = computed(() => dropKindOf(category.value, saveTab.value));
 
@@ -230,29 +247,129 @@ const dropLabel = computed(() => {
  */
 const dropParent = computed(() => (dropKind.value === "datapacks" ? dpSave.value : null));
 
+/** 全局搜索指令：文件夹与导航之外，再补本窗口的刷新与打开当前分类文件夹 */
+const globalSearchCommands = computed<GlobalSearchCommand[]>(() => {
+  const owner = instanceUuid.value
+    ? {
+        uuid: instanceUuid.value,
+        name: instance.value?.name ?? instanceUuid.value,
+        modpackType: instance.value?.modpackType,
+      }
+    : null;
+  const list = buildGlobalSearchCommands({
+    instance: owner,
+    openResource: (id) => selectCategory(id),
+  });
+  if (!owner) return list;
+
+  const kind = dropKindOf(category.value, saveTab.value);
+  const parent = dropParent.value;
+  const group = t("globalSearch.groupResource");
+  const extra: GlobalSearchCommand[] = [
+    {
+      id: "resource:refreshCurrent",
+      title: t("globalSearch.refreshCurrent"),
+      subtitle: owner.name,
+      group,
+      icon: "refresh",
+      keywords: [t("globalSearch.aliasAction"), "refresh", "reload", "刷新", "重新加载"],
+      enabled: true,
+      run: async () => {
+        try {
+          await data.reloadCurrent();
+        } catch (e) {
+          showError(tErr(e));
+        }
+      },
+    },
+    {
+      id: "resource:openCurrentFolder",
+      title: t("globalSearch.openCurrentFolder", { name: dropLabel.value }),
+      subtitle: owner.name,
+      group,
+      icon: "folder",
+      keywords: [
+        t("globalSearch.aliasOpenFolder"),
+        t("resource.openFolder"),
+        "folder",
+        "open folder",
+        "打开文件夹",
+        dropLabel.value,
+        kind,
+      ],
+      enabled: !(kind === "datapacks" && !parent),
+      run: async () => {
+        try {
+          await commands.resource.openFolder(owner.uuid, kind, null, parent);
+        } catch (e) {
+          showError(tErr(e));
+        }
+      },
+    },
+  ];
+  return [...list, ...extra];
+});
+
+/** 拖入遮罩的标题：模组页先扫描再选择导入，其它分类直接导入 */
+const dropTitle = computed(() =>
+  dropKind.value === "mods"
+    ? t("resource.modImportDropTitle")
+    : t("resource.dropTitleTo", { name: dropLabel.value }),
+);
+
 /**
  * 这次拖入接不接，**只在悬停阶段问一次**，见 useFileDrop 的 accept 说明
  *
  * 不接的内容**连拖都拖不进来**：`dragover` 不放行 → 系统画"禁止"光标、松手也不会有 drop。
- * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`，只判得了两件事：认出来是目录 → 不接；
- * 没带文件（文本 / 网页卡片）→ 不接。目录与登录快捷方式松手后由 onFilesDropped 再过滤一次。
+ * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`：模组页要收文件夹（松手后扫描里面的 jar），
+ * 其它分类不收目录；没带文件（文本 / 网页卡片）一律不接。登录快捷方式松手后由 onFilesDropped 再过滤。
  *
  * 数据包页还得先选中一个存档，否则无处可放。
  */
 async function canAcceptDrop(payload: FileDropPayload) {
   if (!dropKind.value || !instanceUuid.value) return false;
   if (dropKind.value === "datapacks" && !dpSave.value) return false;
-  if (payload.isDirectory === true) return false;
+  if (dropKind.value === "mods") {
+    if (modScanning.value || modImport.value || modConflict.value || modImportBusy.value) {
+      return false;
+    }
+  }
+  if (payload.isDirectory === true && dropKind.value !== "mods") return false;
   return payload.types.includes("Files");
 }
 
-/** 松手：先滤掉目录 / 快捷方式，再预检同名冲突；有冲突就弹窗问，没有就直接导入 */
+/** 松手：模组页先简单扫描再弹选择框；其它分类滤掉目录 / 快捷方式，预检同名冲突后直接导入 */
 async function onFilesDropped(payload: FileDropPayload) {
   const kind = dropKind.value;
   const uuid = instanceUuid.value;
   const parent = dropParent.value;
   if (!kind || !uuid) return;
   if (kind === "datapacks" && !parent) return;
+
+  if (kind === "mods") {
+    if (!payload.paths.length) {
+      showError(t("resource.dropUnsupported"));
+      return;
+    }
+    const seq = ++modScanSeq;
+    modImport.value = null;
+    modConflict.value = null;
+    modScanning.value = true;
+    try {
+      const candidates = await commands.resource.scanMods(uuid, payload.paths);
+      if (seq !== modScanSeq) return;
+      if (!candidates.length) {
+        showError(t("resource.modImportEmpty"));
+        return;
+      }
+      modImport.value = { candidates };
+    } catch (e) {
+      if (seq === modScanSeq) showError(tErr(e));
+    } finally {
+      if (seq === modScanSeq) modScanning.value = false;
+    }
+    return;
+  }
 
   // 这一页只落"资源文件"：目录与登录快捷方式，如 .url / .webloc，跳过
   const paths: string[] = [];
@@ -313,6 +430,63 @@ async function answerDrop(mode: string) {
   await runImport(pending.kind, pending.parent, pending.paths, mode);
 }
 
+/** 真正导入勾选的模组并重拉当前列表，调用方负责把忙状态置位 */
+async function finishModImport(keys: string[], mode: string) {
+  try {
+    const result = await commands.resource.importMods(instanceUuid.value, keys, mode);
+    if (result.imported.length) {
+      showToast(t("resource.modImportImported", { count: result.imported.length }));
+    } else if (result.skipped.length) {
+      showToast(t("resource.modImportSkipped", { count: result.skipped.length }));
+    }
+    modImport.value = null;
+    modConflict.value = null;
+    // 落盘后重拉模组列表；此时才做完整解析
+    await data.reloadCurrent();
+  } catch (e) {
+    showError(tErr(e));
+  }
+}
+
+/** 选择弹窗里确认：先预检同名冲突，有冲突先问；没有冲突直接导入 */
+async function confirmModImport(keys: string[]) {
+  if (modImportBusy.value || !keys.length) return;
+  modImportBusy.value = true;
+  try {
+    const check = await commands.resource.importMods(instanceUuid.value, keys, "check");
+    if (check.conflicts.length) {
+      // 冲突弹窗接替选择弹窗，选完处理方式再真正落盘
+      modImport.value = null;
+      modConflict.value = { keys, conflicts: check.conflicts };
+      return;
+    }
+    await finishModImport(keys, "overwrite");
+  } catch (e) {
+    showError(tErr(e));
+  } finally {
+    modImportBusy.value = false;
+  }
+}
+
+/** 冲突弹窗里选完：覆盖 / 跳过 / 重命名 后落盘 */
+async function answerModConflict(mode: string) {
+  const pending = modConflict.value;
+  modConflict.value = null;
+  if (!pending || modImportBusy.value) return;
+  modImportBusy.value = true;
+  try {
+    await finishModImport(pending.keys, mode);
+  } finally {
+    modImportBusy.value = false;
+  }
+}
+
+/** 关掉模组选择弹窗并丢弃这次扫描结果 */
+function closeModImport() {
+  modScanSeq += 1;
+  modImport.value = null;
+}
+
 const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
 </script>
 
@@ -321,6 +495,7 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
     @back="depItem = null" @close="$emit('close')">
     <!-- 标题栏：当前实例 + 下载资源入口；子页面不显示 -->
     <template #head-right>
+      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="instance?.name ?? ''" />
       <!-- 子页面：两个视图按钮放标题栏，画布就能铺满整个内容区；只留图标，文字进提示 -->
       <template v-if="depItem">
         <BaseButton size="sm" variant="ghost" class="icon-btn-head" v-tip="t('resource.depGraphReset')"
@@ -397,6 +572,15 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
       <!-- 拖拽导入：同名冲突问一次（覆盖 / 跳过 / 重命名），选完才落盘 -->
       <DropConflictModal v-if="dropPending" :conflicts="dropPending.conflicts" :busy="dropBusy"
         @close="dropPending = null" @pick="answerDrop" />
+
+      <!-- 模组拖入：先简单扫描列出候选，勾选后预检同名冲突，再按选择的方式落盘 -->
+      <ModImportModal v-if="modImport" :candidates="modImport.candidates" :busy="modImportBusy"
+        @close="closeModImport" @import="confirmModImport" />
+      <DropConflictModal v-if="modConflict" :conflicts="modConflict.conflicts" :busy="modImportBusy"
+        @close="modConflict = null" @pick="answerModConflict" />
+      <BaseModal v-if="modScanning" :title="t('resource.modImportScanning')" :width="380" :closable="false">
+        <p class="modal-text mb-0">{{ t("resource.modImportScanningHint") }}</p>
+      </BaseModal>
     </div>
 
     <!--
@@ -411,7 +595,7 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
       </transition>
     </Teleport>
 
-    <!-- 拖入文件时的遮罩：标题报出落到哪一类；目录 / 卡片不接，见 canAcceptDrop -->
-    <DropOverlay v-if="fileDragOver" :title="t('resource.dropTitleTo', { name: dropLabel })" />
+    <!-- 拖入文件时的遮罩：模组页提示先扫描；其它分类报出落到哪一类。目录 / 卡片不接，见 canAcceptDrop -->
+    <DropOverlay v-if="fileDragOver" :title="dropTitle" />
   </WindowFrame>
 </template>

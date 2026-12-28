@@ -378,6 +378,7 @@ pub(crate) mod import {
 
     mod common;
     pub(crate) mod files;
+    pub(crate) mod mods;
     mod saves;
 
     #[cfg(test)]

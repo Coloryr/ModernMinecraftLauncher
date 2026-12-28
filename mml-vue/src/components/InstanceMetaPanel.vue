@@ -615,14 +615,14 @@ function onPlatformChange(value: string) {
     <template v-else-if="!locked && !isModpack">
       <!-- 版本类型 + 版本 -->
       <span class="meta-label">{{ t("meta.versionType") }}</span>
-      <select class="field-select" :value="typeFilter" :disabled="verLoading || loadersLoading || lvLoading"
+      <select id="inst-setting-version-type" class="field-select" :value="typeFilter" :disabled="verLoading || loadersLoading || lvLoading"
         @change="onVersionTypeChange(($event.target as HTMLSelectElement).value)">
         <option v-for="vt in versionTypes" :key="vt" :value="vt">{{ typeName(vt) }}</option>
       </select>
       <span class="meta-label small">{{ t("meta.version") }}</span>
       <div class="select-row">
         <!-- 版本改了加载器就回到原版，见 onVersionChange；三种刷新期间都不给改 -->
-        <select class="field-select" :value="instance.version" :disabled="verLoading || loadersLoading || lvLoading"
+        <select id="inst-setting-version" class="field-select" :value="instance.version" :disabled="verLoading || loadersLoading || lvLoading"
           @change="onVersionChange(($event.target as HTMLSelectElement).value)">
           <optgroup :label="typeName(typeFilter)">
             <option v-for="v in filteredVersions" :key="v.id" :value="v.id">{{ v.id }}</option>
@@ -640,7 +640,7 @@ function onPlatformChange(value: string) {
       <span class="meta-label">{{ t("meta.loader") }}</span>
       <div class="select-row">
         <!-- 默认只有原版 / 当前 / 自定义，刷新后合并该版本支持的加载器；查询期间锁住 -->
-        <select class="field-select" :value="instance.loader" :disabled="loadersLoading || lvLoading"
+        <select id="inst-setting-loader" class="field-select" :value="instance.loader" :disabled="loadersLoading || lvLoading"
           @change="onLoaderChange(($event.target as HTMLSelectElement).value)">
           <option v-for="l in loaderOptions" :key="l" :value="l">{{ loaderLabel(l) }}</option>
         </select>
@@ -653,14 +653,14 @@ function onPlatformChange(value: string) {
       }}</span>
       <!-- 自定义加载器：路径选择，文件名存入加载器版本字段；其余为版本下拉 -->
       <div v-if="instance.loader === 'custom'" class="select-row">
-        <input class="field-input" :value="instance.loaderVersion ?? ''" :placeholder="t('add.loaderPathPlaceholder')"
+        <input id="inst-setting-loader-version" class="field-input" :value="instance.loaderVersion ?? ''" :placeholder="t('add.loaderPathPlaceholder')"
           spellcheck="false" @input="change({ loaderVersion: ($event.target as HTMLInputElement).value || null })" />
         <BaseButton size="sm" variant="accent" @click="loaderPathInput?.click()">…</BaseButton>
         <input ref="loaderPathInput" type="file" accept=".jar" class="hidden-input" @change="onLoaderPathPick" />
       </div>
       <div v-else class="select-row">
         <!-- 默认锁死；点刷新或切换加载器后自动拉取真实版本列表并解锁 -->
-        <select class="field-select" :value="instance.loaderVersion ?? ''"
+        <select id="inst-setting-loader-version" class="field-select" :value="instance.loaderVersion ?? ''"
           :disabled="lvLocked || lvLoading || loadersLoading"
           @change="change({ loaderVersion: ($event.target as HTMLSelectElement).value || null })">
           <option v-for="lv in lvOptions" :key="lv" :value="lv">{{ lv }}</option>
@@ -685,7 +685,7 @@ function onPlatformChange(value: string) {
     <!-- 游戏内语言 + 渲染器：渲染器只有 26.2 起的版本才有，没有时这一行只剩语言 -->
     <span class="meta-label">{{ t("meta.lang") }}</span>
     <!-- 加载中要选中那条占位项，否则下拉框会是一片空白 -->
-    <select class="field-select" :value="langsLoading ? '' : langValue" :disabled="langsLoading"
+    <select id="inst-setting-lang" class="field-select" :value="langsLoading ? '' : langValue" :disabled="langsLoading"
       @change="change({ lang: ($event.target as HTMLSelectElement).value })">
       <option v-if="langsLoading" value="">{{ t("meta.langLoading") }}</option>
       <template v-else>
@@ -694,7 +694,7 @@ function onPlatformChange(value: string) {
     </select>
     <template v-if="instance.renderer">
       <span class="meta-label small">{{ t("meta.renderer") }}</span>
-      <select class="field-select" :value="instance.renderer"
+      <select id="inst-setting-renderer" class="field-select" :value="instance.renderer"
         @change="change({ renderer: ($event.target as HTMLSelectElement).value })">
         <option value="default">{{ t("meta.rendererAuto") }}</option>
         <option value="opengl">{{ t("meta.rendererOpenGL") }}</option>
@@ -704,14 +704,14 @@ function onPlatformChange(value: string) {
 
     <!-- 日志编码：实例级的查看行为 -->
     <span class="meta-label meta-row-start">{{ t("meta.logEncoding") }}</span>
-    <select class="field-select" :value="instance.logEncoding ?? 'utf8'"
+    <select id="inst-setting-log-encoding" class="field-select" :value="instance.logEncoding ?? 'utf8'"
       @change="change({ logEncoding: ($event.target as HTMLSelectElement).value })">
       <option value="utf8">{{ t("meta.utf8") }}</option>
       <option value="gbk">{{ t("meta.gbk") }}</option>
     </select>
 
     <!-- 自动打开日志窗口：跟日志编码并排，占住同一行的第 3、4 列 -->
-    <label class="meta-switch">
+    <label id="inst-setting-log-auto-open" class="meta-switch">
       <BaseSwitch :model-value="logAutoShow" :disabled="!logAutoShowLoaded || logAutoShowBusy"
         @update:model-value="onLogAutoShow" />
       <span>{{ t("meta.logWindowAutoOpen") }}</span>
@@ -722,7 +722,7 @@ function onPlatformChange(value: string) {
       <!-- 整合包类型：最底部，不占整行；ID 平台填项目 / 文件 ID，在线平台填网址 -->
       <span class="meta-label">{{ t("meta.modpack") }}</span>
       <!-- 查更新期间整块锁住：类型、网址都不能改，按钮转圈表示正在检测 -->
-      <select class="field-select" :value="instance.modpackType === 'none' ? '' : instance.modpackType ?? ''"
+      <select id="inst-setting-modpack" class="field-select" :value="instance.modpackType === 'none' ? '' : instance.modpackType ?? ''"
         :disabled="packBusy" @change="onPlatformChange(($event.target as HTMLSelectElement).value)">
         <option v-for="p in platforms" :key="p.value" :value="p.value">{{ p.label }}</option>
       </select>

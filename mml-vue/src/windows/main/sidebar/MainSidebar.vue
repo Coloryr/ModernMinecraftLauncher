@@ -680,6 +680,17 @@ function scrollToInstance(uuid: string, align: "nearest" | "center" = "center") 
 }
 
 /**
+ * 把某个分组标题滚进视野
+ *
+ * - `groupId`: 分组 uuid；行表里没有时什么都不做
+ * - `align`: `nearest` 只在看不见时滚，`center` 居中
+ */
+function scrollToGroup(groupId: string, align: "nearest" | "center" = "center") {
+  const index = rows.value.findIndex((row) => row.kind === "group" && row.group.id === groupId);
+  if (index >= 0) listRef.value?.scrollToIndex(index, align);
+}
+
+/**
  * 多列行里的实例按下：与普通实例行一样交给拖拽，多选开关由 useInstanceDrag 自己判断
  *
  * - `e`: 指针按下事件
@@ -689,7 +700,7 @@ function onGridPointerDown(e: PointerEvent, inst: InstanceInfoDto) {
   props.onDragPointerDown(e, { kind: "instance", instance: inst });
 }
 
-defineExpose({ scrollToInstance });
+defineExpose({ scrollToInstance, scrollToGroup });
 </script>
 
 <template>

@@ -11,7 +11,7 @@ use std::sync::Once;
 
 use mml_gui_lib::dtos::JavaTypes;
 use mml_gui_lib::windows::java_download::{
-    JavaInstallResult, install_cached, java_download_get_list,
+    JavaInstallResult, install_cached, java_download_extract_archive, java_download_get_list,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -66,6 +66,7 @@ async fn foojay_download_and_register() {
         21,
         system.to_string(),
         arch.to_string(),
+        String::new(),
     )
     .await
     .expect("foojay 拉取列表失败");
@@ -123,3 +124,139 @@ async fn foojay_download_and_register() {
         );
     }
 }
+
+/// Liberica：只拉列表，不下载；确认返回标准 jdk 的二进制包
+#[tokio::test]
+async fn liberica_list() {
+    setup();
+
+    let list = java_download_get_list(
+        JavaTypes::Liberica,
+        "jdk".to_string(),
+        21,
+        "windows".to_string(),
+        "x64".to_string(),
+        String::new(),
+    )
+    .await
+    .expect("liberica 拉取列表失败");
+    assert!(!list.is_empty(), "liberica 21/jdk/windows/x64 应有候选包");
+    for item in &list {
+        let lower = item.filename.to_ascii_lowercase();
+        assert!(
+            item.name.starts_with("Liberica "),
+            "显示名应以 Liberica 开头: {}",
+            item.name
+        );
+        assert!(
+            lower.ends_with(".zip") || lower.ends_with(".tar.gz"),
+            "只应收能解包的二进制包: {}",
+            item.filename
+        );
+        assert!(!lower.contains("-src."), "源码包不该进列表: {}", item.filename);
+        assert!(item.size > 0, "Liberica 列表应带包大小: {}", item.filename);
+    }
+    println!(
+        "候选包 {} 个: {:?}",
+        list.len(),
+        list.iter().map(|i| i.filename.as_str()).collect::<Vec<_>>()
+    );
+}
+
+/// Liberica：选项接口给主版本、系统和换算后的架构候选
+#[tokio::test]
+async fn liberica_options() {
+    setup();
+
+    let options = mml_gui_lib::windows::java_download::java_download_get_options(JavaTypes::Liberica)
+        .await
+        .expect("liberica 拉取选项失败");
+    assert!(options.majors.contains(&21), "主版本应含 21");
+    assert!(
+        options.majors.windows(2).all(|w| w[0] >= w[1]),
+        "主版本应按数值降序"
+    );
+    assert!(options.systems.iter().any(|s| s == "windows"));
+    assert_eq!(
+        options.types.iter().map(String::as_str).collect::<Vec<_>>(),
+        vec!["jdk", "jre"]
+    );
+    assert!(options.archs.iter().any(|s| s == "x64"));
+    assert!(options.archs.iter().any(|s| s == "aarch64"));
+}
+
+
+/// Foojay：发行版筛选只返回指定发行版，选项里带发行版候选
+#[tokio::test]
+async fn foojay_distribution_filter() {
+    setup();
+
+    let options = mml_gui_lib::windows::java_download::java_download_get_options(JavaTypes::Foojay)
+        .await
+        .expect("foojay 拉取选项失败");
+    assert!(
+        options.distributions.iter().any(|d| d == "dragonwell"),
+        "发行版候选应含 dragonwell"
+    );
+    assert!(
+        options.distributions.iter().any(|d| d == "graalvm_community"),
+        "发行版候选应含 graalvm_community"
+    );
+
+    let list = java_download_get_list(
+        JavaTypes::Foojay,
+        "jdk".to_string(),
+        21,
+        "windows".to_string(),
+        "x64".to_string(),
+        "dragonwell".to_string(),
+    )
+    .await
+    .expect("foojay 拉取 dragonwell 列表失败");
+    assert!(
+        !list.is_empty(),
+        "foojay 21/jdk/windows/x64/dragonwell 应有候选包"
+    );
+    for item in &list {
+        assert!(
+            item.name.starts_with("Dragonwell "),
+            "应只返回 Dragonwell: {}",
+            item.name
+        );
+    }
+}
+
+
+/// 自定义导入：解压压缩包并列出其中的 Java 可执行文件
+#[tokio::test]
+async fn custom_extract_archive_lists_exe() {
+    setup();
+
+    let zip_path = run_dir().join("custom-java-test.zip");
+    let file = std::fs::File::create(&zip_path).unwrap();
+    let mut writer = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default();
+    for name in ["bin/javaw.exe", "bin/java"] {
+        writer.start_file(name, options).unwrap();
+        std::io::Write::write_all(&mut writer, b"fake java").unwrap();
+    }
+    writer.finish().unwrap();
+
+    let res = java_download_extract_archive(zip_path.to_string_lossy().to_string())
+        .await
+        .expect("解压自定义 Java 压缩包失败");
+    assert!(
+        res.dir.ends_with("custom-java-test"),
+        "解压目录不对: {}",
+        res.dir
+    );
+    assert!(!res.exes.is_empty(), "应列出压缩包里的 Java 可执行文件");
+    assert!(
+        res.exes
+            .iter()
+            .any(|p| p.ends_with("javaw.exe") || p.ends_with("java")),
+        "候选 exe 不对: {:?}",
+        res.exes
+    );
+}
+

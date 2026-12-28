@@ -181,6 +181,21 @@ export type ResourceDropDto = {
   skipped: string[],
 };
 
+export type ModImportCandidateDto = {
+  key: string,
+  file: string,
+  origin: string,
+  size: number,
+  name: string,
+  modId: string,
+  version: string,
+  author: string,
+  loaders: string[],
+  disabled: boolean,
+  broken: boolean,
+  conflict: boolean,
+};
+
 export type DepProblemKindDto = "missing" | "mismatch" | "disabled";
 
 export type DepProblemDto = {

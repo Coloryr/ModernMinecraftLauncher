@@ -6,7 +6,7 @@
 // - commands: 覆盖 data.mjs 的公共命令
 // - actions: 字符串按 JS 执行；{ wait } 等待；{ eval } 执行后等一会
 import {
-  addVersions, blockItems, collectItems, collectWithData, commonCommands, downloadStatus, groups, instances, javaDownloadList, lobbyView,
+  addVersions, blockItems, collectItems, collectWithData, commonCommands, downloadStatus, groups, instances, javaDownloadSources, lobbyView,
   lobbyLocalGames, lobbyFrpKeys, lobbyFrpTunnels, lobbyFrpNodes, lobbyFrpAccount, lobbyCustomEntries,
   statsSingleDay, customHomeStatus, customUiStatus, modpackDetail, modpackFiles, modpackItems, modpackStatus, modpackStatusDone, modpackStatusFailed,
   resourceDeps, resourceDepProblemsLong, resourceDetail, resourceFiles, resourceItems, resourceStatusRunning,
@@ -19,6 +19,9 @@ import {
   configFiles, snbtSample,
   jsSample,
 } from "./data.mjs";
+
+/** Adoptium 默认列表的第一项：下载中状态要按它的 uuid 匹配 */
+const javaAdoptiumFirst = javaDownloadSources.adoptium?.list?.[0] ?? { uuid: "", name: "" };
 
 function base(extra = {}, view = {}) {
   const cfg = commonCommands().window_get_gui_config;
@@ -179,6 +182,69 @@ const mcmodModpacks = [
 export const scenarios = [
   /* ---------------- 主窗口 ---------------- */
   { id: "main-group", kind: "main", label: "mml-main", commands: base({}, { viewMode: "group", startupPage: "List" }) },
+  {
+    id: "main-global-search",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '打开文件夹'), after: 450 },
+    ],
+  },
+  // 标题栏输入框内的按钮：把当前输入带进弹窗搜索
+  {
+    id: "main-global-search-modal",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '打开文件夹'), after: 350 },
+      { eval: click('.topbar .gs-action'), after: 500 },
+    ],
+  },
+  {
+    id: "main-global-search-settings",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '设置'), after: 450 },
+    ],
+  },
+  // 主窗口全局搜索：实例、分组与实例设置（窗口大小）也能搜到
+  {
+    id: "main-global-search-instance",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '1.21.4'), after: 450 },
+    ],
+  },
+  {
+    id: "main-global-search-group",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '生存'), after: 450 },
+    ],
+  },
+  {
+    id: "main-global-search-window-size",
+    kind: "main",
+    label: "mml-main",
+    commands: base({}, { viewMode: "group", startupPage: "List" }),
+    actions: [
+      { eval: click('.topbar-icon-btn[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.topbar .search-box input', '窗口大小'), after: 450 },
+    ],
+  },
   { id: "main-detail", kind: "main", label: "mml-main", commands: base({}, { viewMode: "list", startupPage: "List" }) },
   {
     id: "main-detail-scroll",
@@ -495,6 +561,17 @@ export const scenarios = [
 
   /* ---------------- 设置 ---------------- */
   { id: "settings-ui", kind: "settings", label: "mml-settings", commands: base(), actions: [{ eval: clickTab("界面"), after: 400 }] },
+  // 设置里的全局搜索：同一套指令面板，设置项可直接跳到对应标签分组
+  {
+    id: "settings-global-search",
+    kind: "settings",
+    label: "mml-settings",
+    commands: base(),
+    actions: [
+      { eval: click('.frame-head button[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.frame-head .search-box input', '语言'), after: 450 },
+    ],
+  },
   // 设了背景图：三条滑杆直接浮在图上（不再套卡片底色），并给出「复制到启动器目录」开关
   {
     id: "settings-bg",
@@ -591,7 +668,10 @@ export const scenarios = [
     kind: "settings",
     label: "mml-settings",
     commands: base(),
-    actions: [{ eval: setInput(".frame-head input", "手柄"), after: 700 }],
+    actions: [
+      { eval: click('.frame-head button[aria-label="搜索指令"]'), after: 350 },
+      { eval: setInput(".frame-head .search-box input", "手柄"), after: 700 },
+    ],
   },
   {
     id: "settings-java-scanning",
@@ -641,6 +721,18 @@ export const scenarios = [
 
   /* ---------------- 资源管理 ---------------- */
   { id: "resource-mods", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods") },
+  // 资源管理里的全局搜索：与主窗口、设置共用同一套指令面板与命中高亮
+  {
+    id: "resource-global-search",
+    kind: "resource",
+    label: "mml-resource-inst-1",
+    query: "uuid=inst-1",
+    commands: withView("mods"),
+    actions: [
+      { eval: click('.frame-head button[aria-label="搜索指令"]'), after: 450 },
+      { eval: setInput('.frame-head .search-box input', '打开文件夹'), after: 450 },
+    ],
+  },
   { id: "resource-mods-table", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("mods", {}, "table") },
   { id: "resource-packs", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("resourcepacks") },
   { id: "resource-saves", kind: "resource", label: "mml-resource-inst-1", query: "uuid=inst-1", commands: withView("saves", { resource_list_saves: saves }) },
@@ -983,8 +1075,17 @@ export const scenarios = [
   { id: "add-archive", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("导入压缩包"), after: 450 }] },
   { id: "add-folder", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("添加文件夹"), after: 450 }] },
   { id: "add-online", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("在线实例"), after: 450 }] },
-  // 云同步页签：没有配服务器时页内提示先去设置里添加
-  { id: "add-cloud", kind: "add", label: "mml-add", commands: base(), actions: [{ eval: clickText("云同步实例"), after: 450 }] },
+  // 云同步页签：没有配服务器时页签不出现，停在新模式
+  {
+    id: "add-cloud",
+    kind: "add",
+    label: "mml-add",
+    commands: base(),
+    actions: [
+      { assert: "![...document.querySelectorAll('.tabs .tab-btn')].some((b) => b.textContent.includes('云同步实例'))", label: "未配置服务器：不显示云同步实例页签" },
+      { wait: 200 },
+    ],
+  },
   // 云同步页签：配好服务器后的四种状态（列表 / 空 / 读取中 / 失败）
   {
     id: "add-cloud-instances",
@@ -1673,23 +1774,90 @@ export const scenarios = [
     commands: base({ download_get_status: downloadStatus }),
     actions: [{ eval: clickText("停止"), after: 450 }],
   },
-  { id: "java-download", kind: "java_download", label: "mml-java_download", commands: base({ java_download_get_list: javaDownloadList }) },
+  { id: "java-download", kind: "java_download", label: "mml-java_download", commands: base() },
+  // 每种搜索源各一张：选项与列表都来自 sync-real.mjs 抓取的真实接口
+  {
+    id: "java-download-zulu",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base(),
+    actions: [{ eval: selectValue("#java-source", "zulu"), after: 900 }],
+  },
+  {
+    id: "java-download-openj9",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base(),
+    actions: [{ eval: selectValue("#java-source", "openj9"), after: 900 }],
+  },
+  {
+    id: "java-download-foojay",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base(),
+    actions: [{ eval: selectValue("#java-source", "foojay"), after: 900 }],
+  },
+  {
+    id: "java-download-liberica",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base(),
+    actions: [{ eval: selectValue("#java-source", "liberica"), after: 900 }],
+  },
+  {
+    id: "java-download-custom",
+    kind: "java_download",
+    label: "mml-java_download",
+    openPath: javaDownloadSources.custom.archive,
+    commands: base({
+      java_download_extract_archive: { dir: javaDownloadSources.custom.dir, exes: javaDownloadSources.custom.exes },
+    }),
+    actions: [
+      { eval: selectValue("#java-source", "custom"), after: 500 },
+      { eval: clickText("选择压缩包"), after: 900 },
+      // 解压后的 exe 下拉与添加按钮在 420 高度下要滚动才看得到，截图滚到底展示选 exe 这一步
+      { eval: "(() => { const el = document.querySelector('.custom-import'); if (el) { el.scrollTop = el.scrollHeight; return true; } return false; })()", after: 300 },
+      { assert: "!!document.querySelector('#java-custom-exe') && document.querySelector('#java-custom-exe').value.includes('javaw.exe')", label: "自定义 Java 已解压并列出 exe" },
+    ],
+  },
   // 从「缺少 Java 17」提示打开：主版本应预选 17
   {
     id: "java-download-required",
     kind: "java_download",
     label: "mml-java_download",
     query: "jmajor=17",
-    // 真实列表会按主版本筛选；这里只留 17，截图里能直接看出预选对了
-    commands: base({ java_download_get_list: [javaDownloadList[1]] }),
+    // 真实列表按主版本筛选；这里直接给 17 的真实列表，截图里能看出预选对了
+    commands: base({ java_download_get_list: javaDownloadSources.adoptium.byMajor[17] ?? [] }),
   },
   {
     id: "java-loading",
     kind: "java_download",
     label: "mml-java_download",
     commands: base({
-      java_download_get_options: { __delay: 2200, value: { types: ["jdk", "jre"], majors: ["21", "17", "8"], systems: ["windows", "linux", "macos"], archs: ["x64", "arm64"] } },
+      java_download_get_options: { __delay: 2200, value: javaDownloadSources.adoptium.options },
     }),
+  },
+  // 获取列表失败：错误弹窗显示本地化提示（后端只回短键，完整原因写日志）
+  {
+    id: "java-download-error",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base({ java_download_get_list: { __error: "err.javaListFailed" } }),
+    actions: [
+      { assert: "!!document.querySelector('.modal .error-dialog-text')", label: "错误弹窗已显示" },
+      { assert: "document.querySelector('.modal .error-dialog-text').textContent.includes('获取 Java 下载列表失败')", label: "弹窗显示本地化提示" },
+    ],
+  },
+  // 获取选项失败：同样走错误弹窗，下拉没有候选
+  {
+    id: "java-download-options-error",
+    kind: "java_download",
+    label: "mml-java_download",
+    commands: base({ java_download_get_options: { __error: "err.javaOptionsFailed" } }),
+    actions: [
+      { assert: "!!document.querySelector('.modal .error-dialog-text')", label: "错误弹窗已显示" },
+      { assert: "document.querySelector('.modal .error-dialog-text').textContent.includes('获取 Java 下载选项失败')", label: "弹窗显示本地化提示" },
+    ],
   },
 
   /* ---------------- 其它窗口 ---------------- */
@@ -2781,12 +2949,12 @@ export const scenarios = [
     id: "java-download-start",
     kind: "java_download",
     label: "mml-java_download",
-    commands: base({ java_download_get_list: javaDownloadList, java_download_start: null }),
+    commands: base({ java_download_start: null }),
     actions: [
       { eval: click(".item-card .ui-btn"), after: 800 },
       // 按钮只在 javaTasks 里有这条任务时才变「下载中」：点完补一条安装进度事件，
       // 否则这张图与 java-download 一模一样
-      { eval: emit("java-install-status", [{ id: "jdk-21", name: "Temurin 21 (LTS)", stage: "download", progress: 0.42, error: null }]), after: 500 },
+      { eval: emit("java-install-status", [{ id: javaAdoptiumFirst.uuid, name: javaAdoptiumFirst.name, stage: "download", progress: 0.42, error: null }]), after: 500 },
       { assert: "window.__SHOT__.callsOf('java_download_start').length > 0", label: "Java 下载命令已发出" },
     ],
   },
@@ -2808,7 +2976,7 @@ export const scenarios = [
     id: "java-download-empty",
     kind: "java_download",
     label: "mml-java_download",
-    commands: base(),
+    commands: base({ java_download_get_list: [] }),
   },
   {
     id: "download-failed",
@@ -3444,14 +3612,31 @@ export const scenarios = [
     label: "mml-resource-inst-1",
     query: "uuid=inst-1",
     commands: withView("mods", {
-      window_probe_drop: { kind: "file", url: "" },
-      resource_import_files: { conflicts: ["sodium-0.6.5.jar", "jei-1.21.4.jar"], imported: [], skipped: [] },
+      resource_scan_mods: [
+        {
+          key: "0:sodium-0.6.5.jar",
+          file: "sodium-0.6.5.jar",
+          origin: "sodium-0.6.5.jar",
+          size: 1234567,
+          name: "Sodium",
+          modId: "sodium",
+          version: "0.6.5",
+          author: "CaffeineMC",
+          loaders: ["fabric"],
+          disabled: false,
+          broken: false,
+          conflict: true,
+        },
+      ],
+      resource_import_mods: { conflicts: ["sodium-0.6.5.jar"], imported: [], skipped: [] },
     }),
     actions: [
       {
         eval: "(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'sodium-0.6.5.jar', { type: 'application/java-archive' })); const target = document.querySelector('.mod-rows') || document.body; for (const type of ['dragenter', 'dragover']) { target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); } target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); window.__SHOT__.emit('file-drop', { paths: ['E:\\M2L\\cache\\mods\\sodium-0.6.5.jar'] }); return true; })()",
         after: 900,
       },
+      // 选择弹窗里确认导入，预检命中同名后进入冲突弹窗
+      { eval: clickText("导入 1 个", ".modal-actions"), after: 700 },
     ],
   },
 

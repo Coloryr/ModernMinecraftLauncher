@@ -6,7 +6,7 @@
 // 之前账户窗口与设置窗口各抄了一份标题栏搜索，底色一个 --bg-card 一个 --bg-solid、
 // 字号一个 13 一个 12.5，就是这么走样的。
 // 结果下拉由调用方通过 `drop` 具名插槽给（设置窗口用，账户窗口不用），自己只提供定位参照。
-import { computed, ref } from "vue";
+import { computed, ref, useSlots } from "vue";
 import GlyphIcon from "./GlyphIcon.vue";
 
 const props = withDefaults(
@@ -39,6 +39,9 @@ const emit = defineEmits<{
 }>();
 
 const hasText = computed(() => props.modelValue.length > 0);
+/** 调用方是否在输入框内放了额外动作按钮（如全局搜索的弹窗入口） */
+const slots = useSlots();
+const hasAction = computed(() => !!slots.action);
 
 /** 输入框本体；给下拉这类"打开后直接打字"的调用方留一个聚焦入口 */
 const inputEl = ref<HTMLInputElement | null>(null);
@@ -57,7 +60,7 @@ defineExpose({ focus });
 </script>
 
 <template>
-  <div class="search-box" :style="{ width }">
+  <div class="search-box" :class="{ 'has-action': hasAction }" :style="{ width }">
     <GlyphIcon class="sb-icon" name="search" :size="13" />
     <input ref="inputEl" :value="modelValue" class="field-input sb-input" :placeholder="placeholder" spellcheck="false"
       autocomplete="off" @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
@@ -68,6 +71,7 @@ defineExpose({ focus });
       @click="clear">
       <GlyphIcon name="close" :size="12" />
     </button>
+    <slot name="action" />
     <slot name="drop" />
   </div>
 </template>
@@ -96,10 +100,15 @@ defineExpose({ focus });
   padding-right: 28px;
 }
 
+.search-box.has-action .sb-input {
+  padding-right: 56px;
+}
+
 .sb-clear {
   position: absolute;
   top: 50%;
   right: 6px;
   transform: translateY(-50%);
 }
+
 </style>

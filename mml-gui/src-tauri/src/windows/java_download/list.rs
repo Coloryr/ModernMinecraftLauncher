@@ -1,6 +1,6 @@
-//! Java 运行时下载列表：按源查可用包，源有 Adoptium / Zulu / OpenJ9 / Foojay
+//! Java 运行时下载列表：按源查可用包，源有 Adoptium / Zulu / OpenJ9 / Foojay / Liberica
 //!
-//! 四个源各一套查询参数与解析，分支互相独立。命令带分组标记，值填原始组名
+//! 各源各一套查询参数与解析，分支互相独立。命令带分组标记，值填原始组名
 //! `java_download`，把组键钉回 `javaDownload`。
 //!
 //! 列表项 uuid 由下载地址派生（UUIDv5）：同一份包重新拉列表还是同一个 id，正在安装的判断、
@@ -16,9 +16,9 @@ use mml_net::adoptium_api;
 use uuid::Uuid;
 
 use crate::dtos::{JavaDownloadItemDto, JavaTypes};
+use crate::err_keys;
 
-use super::JAVA_ITEMS;
-use super::zulu_arch;
+use super::{JAVA_ITEMS, query_failed, zulu_arch};
 
 /// 列表请求代次：网络慢的旧请求晚到时不能覆盖新请求写下的缓存
 static LIST_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -30,6 +30,7 @@ static LIST_SEQ: AtomicU64 = AtomicU64::new(0);
 /// - `major`: 主版本号，如 `21`
 /// - `system`: 目标系统，如 `windows` / `linux`
 /// - `arch`: 目标架构，如 `x64` / `aarch64`
+/// - `distribution`: Foojay 聚合源的发行版筛选，空串表示全部；其他源忽略
 ///
 /// # 返回值
 ///
@@ -43,6 +44,7 @@ pub async fn java_download_get_list(
     major: u32,
     system: String,
     arch: String,
+    distribution: String,
 ) -> Result<Vec<JavaDownloadItemDto>, String> {
     let seq = LIST_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let mut cache = HashMap::new();
@@ -52,7 +54,7 @@ pub async fn java_download_get_list(
         JavaTypes::Adoptium => {
             let list = adoptium_api::get_java_list(major, &system)
                 .await
-                .map_err(|err| err.to_string())?;
+                .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?;
 
             for item in list {
                 // image_type 还有 debugimage / sbom / staticlibs，只留 jdk / jre
@@ -104,7 +106,7 @@ pub async fn java_download_get_list(
         JavaTypes::Zulu => {
             let list = mml_net::zulu_api::get_java_list()
                 .await
-                .map_err(|err| err.to_string())?;
+                .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?;
 
             // latest 是"该平台 / 类型下的最新版"，旧补丁与 EA 版不进列表；
             // 列表按 zulu 版本倒序，新版本在前
@@ -173,8 +175,8 @@ pub async fn java_download_get_list(
                 tauri::async_runtime::block_on(mml_net::openj9_api::get_java_list())
             })
             .await
-            .map_err(|err| err.to_string())?
-            .map_err(|err| err.to_string())?;
+            .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?
+            .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?;
 
             for item in obj.download {
                 if item.version != major as i32 || item.os != system || item.arch != arch {
@@ -225,9 +227,15 @@ pub async fn java_download_get_list(
             }
         }
         JavaTypes::Foojay => {
-            let mut list = mml_net::foojay_api::get_java_list(major, &system, &arch, &java_type)
-                .await
-                .map_err(|err| err.to_string())?;
+            let mut list = mml_net::foojay_api::get_java_list(
+                major,
+                &system,
+                &arch,
+                &java_type,
+                &distribution,
+            )
+            .await
+            .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?;
 
             // API 返回顺序是乱的，按 OpenJDK 版本号倒序，新版本在前
             list.sort_by_key(|a| std::cmp::Reverse(version_key(&a.java_version)));
@@ -270,6 +278,67 @@ pub async fn java_download_get_list(
                 });
             }
         }
+        JavaTypes::Liberica => {
+            // 架构与位宽是分开传的，下拉框给的统一名要换回 API 的原始组合
+            if let Some((raw_arch, bitness)) = mml_net::liberica_api::arch_query(&arch) {
+                let list = mml_net::liberica_api::get_java_list(
+                    major,
+                    &system,
+                    raw_arch,
+                    bitness,
+                    &java_type,
+                )
+                .await
+                .map_err(|err| query_failed(err, err_keys::JAVA_LIST_FAILED))?;
+
+                // 只收标准 jdk / jre 的二进制包：full / lite / crac 变体、安装器与源码包不进列表
+                let mut list: Vec<_> = list
+                    .into_iter()
+                    .filter(|item| {
+                        item.ga
+                            && item.bundle_type == java_type
+                            && (item.package_type == "zip" || item.package_type == "tar.gz")
+                            && usable_filename(&item.filename)
+                    })
+                    .collect();
+                list.sort_by_key(|item| std::cmp::Reverse(version_key(&item.version)));
+
+                for item in list {
+                    let filename = item.filename;
+                    let ext = extension_of(&filename);
+                    let name = display_name(
+                        "Liberica",
+                        &item.version,
+                        &item.bundle_type,
+                        &item.os,
+                        &arch,
+                        &ext,
+                        item.fx,
+                    );
+                    let uuid = uuid_of(&item.download_url);
+                    cache.insert(
+                        uuid,
+                        FileItemObj {
+                            name: name.clone(),
+                            file: mml_downloader::get_download_path().join(&filename),
+                            url: item.download_url,
+                            hash: FileHash::Sha1(item.sha1),
+                            later: LaterRun::None,
+                        },
+                    );
+
+                    out.push(JavaDownloadItemDto {
+                        uuid: uuid.to_string(),
+                        name,
+                        java_version: item.version,
+                        filename,
+                        size: item.size.max(0) as u64,
+                    });
+                }
+            }
+        }
+        // 自定义导入不走下载列表，前端在自定义面板里直接选 exe / 解压压缩包
+        JavaTypes::Custom => {}
     }
 
     // 只有最新一发能写缓存：旧请求晚到就丢掉，免得它把新列表的 uuid 换回去

@@ -15,7 +15,7 @@ use crate::urls;
 /// 可选项缓存，首次查询后复用
 static OPTIONS: OnceLock<FoojayOptionsObj> = OnceLock::new();
 
-/// 四个下拉框的候选列表
+/// 下拉框的候选列表
 #[derive(Debug, Clone)]
 pub struct FoojayOptionsObj {
     /// 发行类型，取值 jdk / jre
@@ -26,6 +26,8 @@ pub struct FoojayOptionsObj {
     pub systems: Vec<String>,
     /// 架构，如 x64 / x86 / aarch64
     pub archs: Vec<String>,
+    /// 发行版，如 temurin / dragonwell / graalvm_community
+    pub distributions: Vec<String>,
 }
 
 /// `/parameters` 响应包装
@@ -58,6 +60,8 @@ pub struct FoojayPackagesParamsObj {
     pub operating_system: String,
     /// 包类型，对应查询参数 `package_type`，取值 jdk / jre
     pub package_type: String,
+    /// 发行版，对应查询参数 `distribution`，逗号分隔
+    pub distribution: String,
 }
 
 /// `/major_versions` 响应包装
@@ -148,9 +152,9 @@ fn split_values(data: &str) -> Vec<String> {
         .collect()
 }
 
-/// 获取四个下拉框的候选列表：发行类型 / 主版本 / 系统 / 架构
+/// 获取下拉框的候选列表：发行类型 / 主版本 / 系统 / 架构 / 发行版
 ///
-/// 类型 / 系统 / 架构来自 `/parameters`；主版本来自 `/major_versions`，
+/// 类型 / 系统 / 架构 / 发行版来自 `/parameters`；主版本来自 `/major_versions`，
 /// 因为 `/parameters` 会把仅有早期访问版的主版本也列出来，如 29+，那些版本
 /// 在 `/packages` 里固定 `release_status=ga`，拿不到任何包，得过滤掉。
 /// 首次查询后缓存。
@@ -181,6 +185,10 @@ pub async fn get_options() -> CoreResult<FoojayOptionsObj> {
     archs.sort();
     archs.dedup();
 
+    let mut distributions = split_values(&packages.distribution);
+    distributions.sort();
+    distributions.dedup();
+
     // 主版本只取有 GA 正式版的，按数值降序
     let major_url = format!("{}major_versions", urls::FOOJAY);
     let major_res = crate::get_work_client()
@@ -199,6 +207,7 @@ pub async fn get_options() -> CoreResult<FoojayOptionsObj> {
         majors: majors.iter().map(|item| item.to_string()).collect(),
         systems,
         archs,
+        distributions,
     };
 
     let _ = OPTIONS.set(obj.clone());
@@ -209,10 +218,13 @@ pub async fn get_options() -> CoreResult<FoojayOptionsObj> {
 /// 获取 Java 包列表
 ///
 /// 固定带 `release_status=ga` 与 `directly_downloadable=true`，只返回可直接下载的正式版。
+/// 用 `jdk_version` 按主版本筛，`latest=per_distro` 每个发行版只留最新版；
+/// 不用 `version={major}`，它匹配的是版本号本身，Dragonwell / GraalVM Community 等会查不到。
 /// - `major`: Java 主版本号
 /// - `os`: 操作系统，取 API 的 operating_system 取值，如 windows / macos；空串表示不限
 /// - `arch`: 架构，如 x64 / aarch64；空串表示不限
 /// - `package_type`: 包类型，取值 jdk / jre；空串表示不限
+/// - `distribution`: 发行版，取 `/parameters` 的 distribution 取值，如 dragonwell；空串表示全部
 /// # 返回值
 /// 返回符合条件的 Java 包列表
 pub async fn get_java_list(
@@ -220,8 +232,12 @@ pub async fn get_java_list(
     os: &str,
     arch: &str,
     package_type: &str,
+    distribution: &str,
 ) -> CoreResult<Vec<FoojayObj>> {
-    let mut url = format!("{}packages?version={major}", urls::FOOJAY);
+    let mut url = format!(
+        "{}packages?jdk_version={major}&latest=per_distro",
+        urls::FOOJAY
+    );
 
     if !os.is_empty() {
         url += &format!("&operating_system={os}");
@@ -231,6 +247,9 @@ pub async fn get_java_list(
     }
     if !package_type.is_empty() {
         url += &format!("&package_type={package_type}");
+    }
+    if !distribution.is_empty() {
+        url += &format!("&distribution={distribution}");
     }
 
     url += "&release_status=ga&directly_downloadable=true";

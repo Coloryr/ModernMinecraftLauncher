@@ -13,6 +13,7 @@ npm run shots -- main-group
 
 ```bash
 npm run shots:sync -- --allow-network           # 明确允许联网后抓公开列表与图片到 target/temp 缓存
+npm run shots:sync -- --allow-network --java-only  # 只刷新 Java 下载源的真实列表，合并进已有快照
 npm run shots                                   # 全部场景
 npm run shots -- main-group                     # 只跑一个场景
 npm run shots -- --scene=main-group,settings-ui # 多个场景
@@ -40,7 +41,7 @@ npm run shots -- --help
 | 整合包、详情、版本 | Modrinth /search（下载量排序）和 /project/<slug>、/version；包含图标、团队、正文、分类、下载量、日期、版本文件和三张画廊图 |
 | 模组、资源、依赖 | Modrinth NeoForge 1.21.4 搜索命中；作者、版本、文件名、SHA1、图标和依赖都取接口字段 |
 | 资源收藏 | Modrinth 项目 Sodium、Complementary Shaders - Reimagined、Create 的图标和链接 |
-| Java 下载列表 | Adoptium /v3/assets/latest/<major>/hotspot 的 Windows x64 JDK 文件名、版本与大小 |
+| Java 下载列表 | Adoptium /v3/assets/latest、Zulu community bundles、IBM Semeru 下载页、Foojay Disco /packages、BellSoft Liberica /releases 的 Windows x64 JDK 列表；自定义源用本机 JDK 目录与 exe |
 | 方块图标 | MML 运行目录 block/ 的 256×256 渲染缓存，名称取 langs/zh_cn.json |
 | 账户头像 | Minecraft 公开档案 jeb_、Dinnerbone 的头像；离线账户使用默认头像 |
 

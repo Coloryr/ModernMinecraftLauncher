@@ -169,24 +169,21 @@ pub(super) fn read_jar_in_jar(
     Ok(())
 }
 
-/// 从任意可读的 ZIP 归档中解析模组信息，核心解析逻辑
+/// 读模组的基础元数据与 core mod 标记
 ///
-/// - `archive`: 压缩包
-/// - `base`: 这个包在**父包里的路径链**，顶层传文件路径，内置 jar 传"父条目名/子条目名"；
-///   只用来给内置 jar 生成唯一身份，见 [`read_jar_in_jar`]
+/// - `archive`: 打开的模组压缩包
+/// - `mod_info`: 解析结果写到这里
 ///
 /// # 返回值
 ///
-/// 返回解析出的模组信息；读取或解析失败返回对应错误
-pub(super) fn parse_mod_archive(
+/// 读取失败返回对应错误；单个元数据文件坏了只记日志并跳过
+fn read_metadata(
     archive: &mut ZipArchive<impl Read + Seek>,
-    base: &Path,
-) -> CoreResult<ModObj> {
-    let mut mod_info = ModObj::default();
-
+    mod_info: &mut ModObj,
+) -> CoreResult<()> {
     // 坏文件只跳过它自己，不牵连整包：老包的 mcmod.info 手改坏、编码不对并不少见
     if let Ok(item) = archive.by_name(names::MC_MOD_INFO_FILE)
-        && let Err(err) = read_forge_json(item, &mut mod_info)
+        && let Err(err) = read_forge_json(item, mod_info)
     {
         mml_log::error_type(err);
     }
@@ -195,7 +192,7 @@ pub(super) fn parse_mod_archive(
     macro_rules! try_read_file {
         ($archive:expr, $name:expr, $func:expr, $loader:expr) => {
             if let Ok(item) = $archive.by_name($name) {
-                if let Err(err) = $func(item, $loader, &mut mod_info) {
+                if let Err(err) = $func(item, $loader, &mut *mod_info) {
                     mml_log::error_type(err);
                 }
             }
@@ -223,18 +220,37 @@ pub(super) fn parse_mod_archive(
 
     // 读取 fabric.mod.json / quilt.mod.json，同样是"坏了只跳过它自己"
     if let Ok(item) = archive.by_name(names::FABRIC_MOD_FILE)
-        && let Err(err) = read_fabric_json(item, &mut mod_info)
+        && let Err(err) = read_fabric_json(item, mod_info)
     {
         mml_log::error_type(err);
     }
 
     if let Ok(item) = archive.by_name(names::QUILT_MOD_FILE)
-        && let Err(err) = read_quilt_json(item, &mut mod_info)
+        && let Err(err) = read_quilt_json(item, mod_info)
     {
         mml_log::error_type(err);
     }
 
-    read_core_mod(archive, &mut mod_info)?;
+    read_core_mod(archive, mod_info)?;
+
+    Ok(())
+}
+
+/// 从任意可读的 ZIP 归档中解析模组信息，核心解析逻辑
+///
+/// - `archive`: 压缩包
+/// - `base`: 这个包在**父包里的路径链**，顶层传文件路径，内置 jar 传"父条目名/子条目名"；
+///   只用来给内置 jar 生成唯一身份，见 [`read_jar_in_jar`]
+///
+/// # 返回值
+///
+/// 返回解析出的模组信息；读取或解析失败返回对应错误
+pub(super) fn parse_mod_archive(
+    archive: &mut ZipArchive<impl Read + Seek>,
+    base: &Path,
+) -> CoreResult<ModObj> {
+    let mut mod_info = ModObj::default();
+    read_metadata(archive, &mut mod_info)?;
 
     // 记下 mixin 注入与 ASM 变压器的目标，供冲突排查用
     super::mixin::read_mixins(archive, &mut mod_info);
@@ -246,6 +262,43 @@ pub(super) fn parse_mod_archive(
     read_mod_icon(archive, &mut mod_info);
 
     Ok(mod_info)
+}
+
+/// 简单扫描：只读基础元数据，不扫 class、mixin、ASM、图标与内置 jar
+///
+/// - `reader`: 可寻址的 ZIP 数据流
+/// - `base`: 包路径，写进返回条目的 `file`，也是打开失败的上下文
+///
+/// # 返回值
+///
+/// 解析出的模组信息；不是合法 ZIP 时返回对应错误
+pub(crate) fn read_mod_info_simple_from<R: Read + Seek>(
+    reader: R,
+    base: &Path,
+) -> CoreResult<ModObj> {
+    let mut zip = ZipArchive::new(reader).map_err(|err| {
+        ErrorType::ArchiveOpenError(FileSystemErrorData {
+            path: base.to_path_buf(),
+            error: err.to_string(),
+        })
+    })?;
+    let mut mod_info = ModObj::default();
+    read_metadata(&mut zip, &mut mod_info)?;
+    mod_info.file = base.to_path_buf();
+    Ok(mod_info)
+}
+
+/// 简单扫描一个模组文件：只读基础元数据，不扫 class、mixin、ASM、图标与内置 jar
+///
+/// - `path`: 模组 jar 路径
+///
+/// # 返回值
+///
+/// 解析出的模组信息，`file` 是传入路径；不是合法 ZIP 时返回对应错误
+pub fn read_mod_info_simple<P: AsRef<Path>>(path: P) -> CoreResult<ModObj> {
+    let path = path.as_ref();
+    let file = path_helper::open_read(path)?;
+    read_mod_info_simple_from(file, path)
 }
 
 /// 图标体积上限，单位字节；图标只是装饰，有人塞过整张高清图，不值得读进内存

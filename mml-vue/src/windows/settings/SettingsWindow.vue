@@ -9,7 +9,7 @@ import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseModal from "../../components/ui/BaseModal.vue";
 import TabRail from "../../components/ui/TabRail.vue";
-import SettingsSearch from "./parts/SettingsSearch.vue";
+import GlobalSearchBar from "../../components/GlobalSearchBar.vue";
 import SaveStateText from "./parts/SaveStateText.vue";
 import UiTab from "./parts/tabs/UiTab.vue";
 import JavaTab from "./parts/tabs/JavaTab.vue";
@@ -24,7 +24,17 @@ import ExperimentalTab from "./parts/tabs/ExperimentalTab.vue";
 import { loadBuildInfo } from "../../lib/buildInfo";
 import { t } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
-import { clearTargetSettingsTab, targetSettingsTab, windowParams } from "../windowManager";
+import { loadGuiConfig } from "../../lib/guiConfig";
+import { selectedInstance } from "../../lib/settings";
+import { commands, type InstanceInfoDto } from "../../lib/bindings";
+import { buildGlobalSearchCommands } from "../main/globalSearchCommands";
+import {
+  clearTargetSettingsGroup,
+  clearTargetSettingsTab,
+  targetSettingsGroup,
+  targetSettingsTab,
+  windowParams,
+} from "../windowManager";
 import { KEYS, readString, writeString } from "../../lib/storage";
 import { useSettingsUi } from "./composables/useSettingsUi";
 import { useSettingsSkin } from "./composables/useSettingsSkin";
@@ -36,13 +46,47 @@ import { useSettingsLocalFiles } from "./composables/useSettingsLocalFiles";
 import { useSettingsGamepad } from "./composables/useSettingsGamepad";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
 import { isSettingsTab, SETTINGS_TABS, type SettingsTab } from "./types";
-import { groupsOfTab, RESETTABLE_GROUPS, type SettingsHit } from "./search";
+import { groupsOfTab, RESETTABLE_GROUPS, settingsHitOf, type SettingsHit } from "./search";
 import "./settings.css";
 
 const emit = defineEmits<{
   /** 请求关闭本窗口，由标题栏关闭按钮与 Esc 触发 */
   (e: "close"): void;
 }>();
+
+// ================= 全局搜索 =================
+
+/** 主窗口当前选中的实例 uuid；读配置，跨窗口切换实例后打开搜索也能跟上 */
+const searchInstanceUuid = ref(selectedInstance.value);
+/** 主窗口实例列表，用来把 uuid 换成显示名 */
+const searchInstances = ref<InstanceInfoDto[]>([]);
+/** 全局搜索当前上下文里的实例 */
+const searchInstance = computed(
+  () => searchInstances.value.find((item) => item.uuid === searchInstanceUuid.value) ?? null,
+);
+/** 全局搜索指令：文件夹、窗口导航与设置项，不含主窗口专属的启动 / 重命名等动作 */
+const globalSearchCommands = computed(() =>
+  buildGlobalSearchCommands({
+    instance: searchInstance.value
+      ? {
+          uuid: searchInstance.value.uuid,
+          name: searchInstance.value.name,
+          modpackType: searchInstance.value.modpackType,
+        }
+      : null,
+  }),
+);
+
+/** 展开搜索或打开弹窗前刷新选中的实例与实例列表，拿不到实例时仍可搜索全局窗口与设置项 */
+async function refreshSearchContext() {
+  try {
+    const cfg = await loadGuiConfig();
+    searchInstanceUuid.value = cfg?.mainWindow.selectedInstance ?? selectedInstance.value;
+    searchInstances.value = await commands.main.getInstances();
+  } catch (e) {
+    console.error("[SettingsWindow] 读取全局搜索实例上下文失败", e);
+  }
+}
 
 // ================= 标签（记住上次所在页） =================
 
@@ -66,15 +110,32 @@ const tab = ref<SettingsTab>(storedTab());
  * 入口是主窗口标题栏的手柄弹窗（「手柄设置」），单窗口模式下可能已经停在本窗口，
  * 所以除了挂载时读一次，还要跟着参数变化再读。参数读完即清，之后切页不受它影响。
  */
+const pendingSettingsGroup = ref<string | null>(null);
+/** 配置是否加载完；加载前不处理分组跳转，免得锁定的分组被当成未锁定 */
+let settingsReady = false;
+
 function applyTargetTab() {
   const wanted = targetSettingsTab();
-  if (!wanted) return;
+  const wantedGroup = targetSettingsGroup();
+  if (!wanted && !wantedGroup) return;
   clearTargetSettingsTab();
+  clearTargetSettingsGroup();
   if (isSettingsTab(wanted)) tab.value = wanted;
   ensureVisibleTab();
+  pendingSettingsGroup.value = wantedGroup;
+  if (settingsReady) void applyPendingSettingsGroup();
 }
 
-watch(() => windowParams.value.tab, applyTargetTab);
+/** 滚到全局搜索指定的设置分组；锁定时先走解锁 */
+async function applyPendingSettingsGroup() {
+  const group = pendingSettingsGroup.value;
+  if (!group) return;
+  pendingSettingsGroup.value = null;
+  const hit = settingsHitOf(tab.value, group);
+  if (hit) await onSearchSelect(hit);
+}
+
+watch(() => [windowParams.value.tab, windowParams.value.settingsGroup], applyTargetTab);
 
 /** 右侧换页：标题只渐变、不位移；各分组按顺序落下 */
 const { enter: enterPage, leave: leavePage } = useStaggerEnter(".setting-group", {
@@ -329,6 +390,8 @@ onMounted(async () => {
   ]);
   loadingConfig = false;
   ensureVisibleTab();
+  settingsReady = true;
+  await applyPendingSettingsGroup();
 });
 
 onUnmounted(() => {
@@ -388,7 +451,8 @@ function onKeyDown(e: KeyboardEvent) {
     <template #head-right>
       <SaveStateText v-if="headerSave" class="head-save-state" :state="headerSave.state"
         :pending="headerSave.pending" />
-      <SettingsSearch @select="onSearchSelect" />
+      <GlobalSearchBar :commands="globalSearchCommands" :instance-name="searchInstance?.name ?? ''"
+        @open="refreshSearchContext" />
     </template>
 
     <div class="settings-layout flex flex-1 min-h-0">

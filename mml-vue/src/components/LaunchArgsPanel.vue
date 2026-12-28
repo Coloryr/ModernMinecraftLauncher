@@ -301,7 +301,7 @@ const gcOptions = computed(() => [
     <div class="args-block">
       <!-- 窗口大小：与内存行同一套两列（标签固定第一列）—— 下拉一行、宽 / 高一行，
            标签在这两行控件之间垂直居中；改成下拉里没有的值会自动落到「自定义」 -->
-      <div class="args-row size-row">
+      <div id="inst-setting-window-size" class="args-row size-row">
         <span class="args-label">{{ t("args.windowSize") }}</span>
         <div class="size-controls">
           <select class="field-select pick-select res-pick" :value="resPick" @change="onResPick">
@@ -324,7 +324,7 @@ const gcOptions = computed(() => [
       </div>
 
       <!-- 内存：最小与最大并在一行，各自预设下拉 + 数值框；窄面板里自动换行 -->
-      <div class="args-row mem-row">
+      <div id="inst-setting-memory" class="args-row mem-row">
         <span class="args-label">{{ t("args.memory") }}</span>
         <div class="mem-groups">
           <div class="mem-group">
@@ -354,7 +354,7 @@ const gcOptions = computed(() => [
       <!-- 本机内存参考值：给设最大内存一个依据（已用 / 共 · 剩余 + 左占用右剩余的条，拿不到会写明原因） -->
       <MemoryHint class="mem-line" />
 
-      <div class="args-row">
+      <div id="inst-setting-java" class="args-row">
         <span class="args-label">{{ t("args.java") }}</span>
         <!-- 自动 = jvm_name 留空，启动时按版本要求的 Java 主版本挑（见 core 的取 Java 逻辑） -->
         <select class="field-select field-grow" :value="args.javaName"
@@ -380,7 +380,7 @@ const gcOptions = computed(() => [
 
     <!-- 扩展参数：实例锁定时整块隐藏（含标题行与分隔线），只留上面的三项 -->
     <div v-if="!locked" class="args-block advanced">
-      <button class="advanced-toggle" @click="advancedOpen = !advancedOpen">
+      <button id="inst-setting-advanced" class="advanced-toggle" @click="advancedOpen = !advancedOpen">
         <span>{{ t("args.advanced") }}</span>
         <svg class="args-chevron" :class="{ flip: advancedOpen }" viewBox="0 0 24 24" width="13" height="13" fill="none"
           stroke="currentColor" stroke-width="1.5">
@@ -406,7 +406,7 @@ const gcOptions = computed(() => [
             </div>
           </div>
 
-          <div class="args-row">
+          <div id="inst-setting-gc" class="args-row">
             <span class="args-label">{{ t("args.gc") }}</span>
             <select class="field-select field-grow" :value="args.gc"
               @change="update({ gc: ($event.target as HTMLSelectElement).value })">
@@ -421,14 +421,14 @@ const gcOptions = computed(() => [
               spellcheck="false" @input="update({ gcCustom: ($event.target as HTMLInputElement).value })" />
           </div>
 
-          <div class="args-row">
+          <div id="inst-setting-main-class" class="args-row">
             <span class="args-label">{{ t("args.mainClass") }}</span>
             <input class="field-input field-grow" :value="args.mainClass" placeholder="net.minecraft.client.main.Main"
               spellcheck="false" @input="update({ mainClass: ($event.target as HTMLInputElement).value })" />
           </div>
 
           <!-- 附加 JVM 参数 -->
-          <label class="args-label">{{ t("args.jvmExtra") }}</label>
+          <label id="inst-setting-jvm-extra" class="args-label">{{ t("args.jvmExtra") }}</label>
           <div v-for="(line, i) in args.jvmArgs" :key="jvmKeys.keys[i]" class="line-row"
             :ref="(el) => setRowRef('jvmArgs', i, el)">
             <input class="field-input field-grow" :value="line" placeholder="-XX:+UseG1GC" spellcheck="false"

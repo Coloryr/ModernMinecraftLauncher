@@ -94,6 +94,8 @@
           // 目录型假数据：按 dir 参数取子项，避免文件树递归回根目录
           if (entry.__dirs) return entry.__dirs[args?.dir ?? ""] ?? [];
           if (entry.__byIndex) return entry.__byIndex[String(args?.index ?? "null")] ?? entry.__byIndex.default ?? [];
+          // 按 source 参数取对应源的返回值：Java 下载窗口的选项与列表按搜索源区分
+          if (entry.__bySource) return clone(entry.__bySource[args?.source] ?? entry.default ?? null);
           if ("value" in entry) return clone(entry.value);
         }
         return clone(entry);

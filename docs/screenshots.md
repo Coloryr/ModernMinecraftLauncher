@@ -39,7 +39,7 @@ npm run shots -- --clean
 
 ## 场景表
 
-共 389 个场景，按窗口分组。
+共 404 个场景，按窗口分组。
 「窗口」列是页面的 `kind`，窗口族场景会自动带上实例参数，不需要在命令里另写；
 控件场景的 `control` 是截图工具里的预览页，不是启动器窗口。
 
@@ -48,6 +48,12 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `main-group` | 主窗口 · 分组视图 | `main` | 920×600 |
+| `main-global-search` | 主窗口 · 全局搜索（标题栏下拉，右侧 5 个按钮隐藏） | `main` | 920×600 |
+| `main-global-search-modal` | 主窗口 · 全局搜索（弹窗） | `main` | 920×600 |
+| `main-global-search-settings` | 主窗口 · 全局搜索（设置项下拉） | `main` | 920×600 |
+| `main-global-search-instance` | 主窗口 · 全局搜索（实例） | `main` | 920×600 |
+| `main-global-search-group` | 主窗口 · 全局搜索（分组） | `main` | 920×600 |
+| `main-global-search-window-size` | 主窗口 · 全局搜索（实例设置 · 窗口大小） | `main` | 920×600 |
 | `main-detail` | 主窗口 · 实例详情 | `main` | 920×600 |
 | `main-detail-scroll` | 主窗口 · 实例详情 · 滚动 | `main` | 920×600 |
 | `main-advanced` | 主窗口 · 实例设置 · 扩展参数 | `main` | 920×600 |
@@ -107,6 +113,7 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `settings-ui` | 设置 · 界面 | `settings` | 850×600 |
+| `settings-global-search` | 设置 · 全局搜索（标题栏下拉） | `settings` | 850×600 |
 | `settings-bg` | 设置 · 背景图 | `settings` | 850×600 |
 | `settings-bg-copy-ask` | 设置 · 复制背景图确认 | `settings` | 850×600 |
 | `settings-bg-copied` | 设置 · 背景图已复制（相对路径） | `settings` | 850×600 |
@@ -140,6 +147,7 @@ npm run shots -- --clean
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
 | `resource-mods` | 资源管理 · 模组 | `resource` | 800×510 |
+| `resource-global-search` | 资源管理 · 全局搜索（标题栏下拉） | `resource` | 800×510 |
 | `resource-mods-table` | 资源管理 · 模组 · 表格 | `resource` | 800×510 |
 | `resource-packs` | 资源管理 · 资源包 | `resource` | 800×510 |
 | `resource-saves` | 资源管理 · 存档 | `resource` | 800×510 |
@@ -219,7 +227,7 @@ npm run shots -- --clean
 | `add-archive` | 添加实例 · 压缩包 | `add` | 780×585 |
 | `add-folder` | 添加实例 · 文件夹 | `add` | 780×585 |
 | `add-online` | 添加实例 · 在线地址 | `add` | 780×585 |
-| `add-cloud` | 添加实例 · 云同步 · 未配置服务器 | `add` | 780×585 |
+| `add-cloud` | 添加实例 · 新建 · 未配置云同步服务器 | `add` | 780×585 |
 | `add-cloud-instances` | 添加实例 · 云同步 · 云端实例列表 | `add` | 780×585 |
 | `add-cloud-empty` | 添加实例 · 云同步 · 服务器上没有实例 | `add` | 780×585 |
 | `add-cloud-loading` | 添加实例 · 云同步 · 读取中 | `add` | 780×585 |
@@ -338,12 +346,19 @@ npm run shots -- --clean
 
 | 图片 | 画面 | 窗口 | 视口 |
 | --- | --- | --- | --- |
-| `java-download` | Java 下载 · 列表 | `java_download` | 700×420 |
+| `java-download` | Java 下载 · Adoptium 列表 | `java_download` | 700×420 |
+| `java-download-zulu` | Java 下载 · Zulu 列表 | `java_download` | 700×420 |
+| `java-download-openj9` | Java 下载 · OpenJ9 列表 | `java_download` | 700×420 |
+| `java-download-foojay` | Java 下载 · Foojay 列表 | `java_download` | 700×420 |
+| `java-download-liberica` | Java 下载 · Liberica 列表 | `java_download` | 700×420 |
+| `java-download-custom` | Java 下载 · 自定义导入（解压后选 exe） | `java_download` | 700×420 |
 | `java-download-required` | Java 下载 · 缺 Java 时预选版本 | `java_download` | 700×420 |
 | `java-loading` | Java 下载 · 加载中 | `java_download` | 700×420 |
+| `java-download-error` | Java 下载 · 获取列表失败 | `java_download` | 700×420 |
+| `java-download-options-error` | Java 下载 · 获取选项失败 | `java_download` | 700×420 |
 | `java-download-start` | Java 下载 · 点击下载（断言命令） | `java_download` | 700×420 |
 | `java-download-empty` | Java 下载 · 无匹配 | `java_download` | 700×420 |
-| `java-download-bg` | Java 下载 · 下载 · 背景图 | `java_download` | 700×420 |
+| `java-download-bg` | Java 下载 · Adoptium 列表 · 背景图 | `java_download` | 700×420 |
 
 ### 方块与物品
 

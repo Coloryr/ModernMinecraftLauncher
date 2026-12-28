@@ -1,16 +1,21 @@
 <script setup lang="ts">
-// Java 下载窗口：搜索源 Adoptium / Zulu / OpenJ9 / Foojay +
-// 发行类型 / 主版本 / 系统 / 架构 四个下拉筛选拟下载的 Java
+// Java 下载窗口：搜索源 Adoptium / Zulu / OpenJ9 / Foojay / Liberica +
+// 发行类型 / 主版本 / 系统 / 架构 下拉筛选拟下载的 Java；Foojay 额外有发行版筛选
 //
-// 链路：java_download_get_options(source) 取四个下拉的候选 →
+// 链路：java_download_get_options(source) 取下拉候选 →
 //       java_download_get_list(...) 按筛选条件拉匹配的包列表 →
 //       java_download_start(uuid) 下载压缩包，后端解包识别并注册进 Java 列表
 import { onMounted, ref } from "vue";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
 import BaseButton from "../../components/ui/BaseButton.vue";
+import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import { useWindowRefresh } from "../../composables/useWindowRefresh";
+import { useFileDrop } from "../../composables/useFileDrop";
+import type { FileDropPayload } from "../../composables/useFileDrop";
+import DropOverlay from "../../components/ui/DropOverlay.vue";
 import { t, tErr } from "../../lib/i18n";
 import { showError } from "../../lib/errorDialog";
+import { showToast } from "../../lib/toast";
 
 import {
   commands,
@@ -36,6 +41,15 @@ const javaType = ref("");
 const major = ref<number | null>(null);
 const system = ref("");
 const arch = ref("");
+/** Foojay 的发行版筛选；空串表示全部发行版 */
+const distribution = ref("");
+
+/** 自定义导入：解压后的目录、候选 exe 与当前选择 */
+const customBusy = ref(false);
+const customArchiveDir = ref("");
+const customExes = ref<string[]>([]);
+const customPickedExe = ref("");
+const customMessage = ref("");
 
 /** 按当前筛选条件匹配出的包列表（窗口下方 grid 显示） */
 const items = ref<JavaDownloadItemDto[]>([]);
@@ -95,6 +109,8 @@ const SOURCE_KEYS: Record<JavaTypes, string> = {
   zulu: "winJavaDownload.sourceZulu",
   openj9: "winJavaDownload.sourceOpenJ9",
   foojay: "winJavaDownload.sourceFoojay",
+  liberica: "winJavaDownload.sourceLiberica",
+  custom: "winJavaDownload.sourceCustom",
 };
 
 /** 各源系统写法的显示名，认不出的原样显示 */
@@ -102,6 +118,7 @@ const SYSTEM_KEYS: Record<string, string> = {
   windows: "winJavaDownload.systemWindows",
   linux: "winJavaDownload.systemLinux",
   linux_musl: "winJavaDownload.systemLinuxMusl",
+  "linux-musl": "winJavaDownload.systemLinuxMusl",
   mac: "winJavaDownload.systemMac",
   macos: "winJavaDownload.systemMac",
   "alpine-linux": "winJavaDownload.systemAlpine",
@@ -171,8 +188,8 @@ async function loadSources() {
     if (mine !== sourcesSeq) return;
     showError(tErr(e));
   } finally {
-    // 没拿到任何源（或拉失败）时不会有 loadOptions 来收尾，这里保住"加载中"不会一直挂着
-    if (mine === sourcesSeq && !source.value) optionsLoading.value = false;
+    // 刷新时拉源失败不会走到 loadOptions，统一在这里收尾，否则「加载中」与刷新按钮会一直锁着
+    if (mine === sourcesSeq) optionsLoading.value = false;
   }
 }
 
@@ -181,9 +198,15 @@ onMounted(loadSources);
 // 兼容旧的切回刷新入口（现为空实现）；每次进入页面由 onMounted 加载
 useWindowRefresh(loadSources);
 
+/** 手动刷新源、候选与列表；加载期间忽略重复点击，已选筛选条件由 loadOptions 保留 */
+function refresh() {
+  if (optionsLoading.value || listLoading.value) return;
+  void loadSources();
+}
+
 /** 候选请求代次：F5 / 连续切源只让最新一发写回下拉并继续拉列表 */
 let optionsSeq = 0;
-/** 四个筛选是否已经铺过默认值；刷新时保留用户选择 */
+/** 筛选是否已经铺过默认值；刷新时保留用户选择 */
 let optionsReady = false;
 
 /** 本次打开要预选的 Java 主版本
@@ -200,10 +223,16 @@ function wantedJavaMajor(): number | null {
   return wanted;
 }
 
-/** 拉当前源的四个下拉候选，默认选本机对应的系统与架构，再按默认筛选拉一次列表 */
+/** 拉当前源的下拉候选，默认选本机对应的系统与架构，再按默认筛选拉一次列表 */
 async function loadOptions(reset = false) {
   const mine = ++optionsSeq;
   if (!source.value) {
+    optionsLoading.value = false;
+    return;
+  }
+  if (source.value === "custom") {
+    options.value = null;
+    items.value = [];
     optionsLoading.value = false;
     return;
   }
@@ -239,6 +268,12 @@ async function loadOptions(reset = false) {
         pickMatch(data.archs, ["x64", "x86_64", "amd64"]) ??
         data.archs[0] ??
         "";
+    // 发行版：只有 Foojay 有候选；空串表示全部，刷新时保留仍存在的选择
+    const dists = data.distributions ?? [];
+    distribution.value =
+      keep && (distribution.value === "" || dists.includes(distribution.value))
+        ? distribution.value
+        : "";
     optionsReady = true;
   } catch (e) {
     if (mine !== optionsSeq) return;
@@ -288,6 +323,11 @@ let listSeq = 0;
 /** 按当前筛选条件拉取匹配的包列表 */
 async function loadList() {
   const mine = ++listSeq;
+  if (source.value === "custom") {
+    items.value = [];
+    listLoading.value = false;
+    return;
+  }
   if (!source.value || !javaType.value || major.value === null || !system.value || !arch.value) {
     // 筛选不全时清空，别留着上一个源的列表；在途的旧请求也一并作废
     items.value = [];
@@ -302,6 +342,7 @@ async function loadList() {
       major.value,
       system.value,
       arch.value,
+      distribution.value,
     );
     if (mine !== listSeq) return;
     items.value = list;
@@ -314,10 +355,115 @@ async function loadList() {
     if (mine === listSeq) listLoading.value = false;
   }
 }
+
+/** 自定义 Java 压缩包后缀：与后端 ArchiveType 支持的一致 */
+const JAVA_ARCHIVE_EXTS = [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz"];
+
+/** 这个路径是不是 Java 压缩包 */
+function isJavaArchive(path: string): boolean {
+  const lower = path.trim().toLowerCase();
+  return JAVA_ARCHIVE_EXTS.some((ext) => lower.endsWith(ext));
+}
+
+/** 注册一个自定义 Java 可执行文件 */
+async function addCustomExe(path: string) {
+  if (!path || customBusy.value) return;
+  customBusy.value = true;
+  customMessage.value = "";
+  try {
+    const info = await commands.settings.addJava(null, path);
+    customMessage.value = t("winJavaDownload.customAdded", { name: info.name });
+    showToast(t("winSettings.javaAdded", { name: info.name }));
+  } catch (e) {
+    showError(tErr(e));
+  } finally {
+    customBusy.value = false;
+  }
+}
+
+/** 选择 Java 可执行文件并注册 */
+async function pickCustomExe() {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    title: t("winJavaDownload.customPickExe"),
+    multiple: false,
+    filters: detectOs() === "windows" ? [{ name: "Java", extensions: ["exe"] }] : undefined,
+  });
+  if (typeof picked !== "string") return;
+  await addCustomExe(picked);
+}
+
+/** 解压 Java 压缩包并列出其中的 Java 可执行文件 */
+async function extractCustomArchive(path: string) {
+  if (!path || customBusy.value) return;
+  customBusy.value = true;
+  customArchiveDir.value = "";
+  customExes.value = [];
+  customPickedExe.value = "";
+  customMessage.value = "";
+  try {
+    const res = await commands.javaDownload.extractArchive(path);
+    customArchiveDir.value = res.dir;
+    customExes.value = res.exes;
+    customPickedExe.value = res.exes[0] ?? "";
+  } catch (e) {
+    showError(tErr(e));
+  } finally {
+    customBusy.value = false;
+  }
+}
+
+/** 选择 Java 压缩包并解压 */
+async function pickCustomArchive() {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    title: t("winJavaDownload.customPickArchive"),
+    multiple: false,
+    filters: [{ name: "Archive", extensions: ["zip", "7z", "tar", "gz", "tgz", "xz"] }],
+  });
+  if (typeof picked !== "string") return;
+  await extractCustomArchive(picked);
+}
+
+/** 在解压目录里浏览其他 exe 并注册 */
+async function browseExtractedExe() {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    title: t("winJavaDownload.customPickExe"),
+    multiple: false,
+    defaultPath: customArchiveDir.value || undefined,
+    filters: detectOs() === "windows" ? [{ name: "Java", extensions: ["exe"] }] : undefined,
+  });
+  if (typeof picked !== "string") return;
+  customPickedExe.value = picked;
+  await addCustomExe(picked);
+}
+
+/** 拖入文件：自定义源下只接压缩包，解压后让用户选 exe */
+function onCustomFilesDropped(payload: FileDropPayload) {
+  if (source.value !== "custom") return;
+  const archive = payload.paths.find(isJavaArchive);
+  if (!archive) {
+    if (payload.paths.length) showError(t("winJavaDownload.customArchiveUnsupported"));
+    return;
+  }
+  void extractCustomArchive(archive);
+}
+
+const { fileDragOver } = useFileDrop(onCustomFilesDropped, {
+  accept: (payload) =>
+    source.value === "custom" && payload.types.includes("Files") && payload.isDirectory !== true,
+});
 </script>
 
 <template>
   <WindowFrame enter=":scope > *" :title="t('winJavaDownload.title')" @close="$emit('close')">
+    <template #head-right>
+      <BaseButton v-if="!optionsLoading && !listLoading" size="sm" variant="ghost" class="icon-btn-head"
+        v-tip="t('winJavaDownload.refresh')" :aria-label="t('winJavaDownload.refresh')" @click="refresh">
+        <GlyphIcon name="refresh" :size="15" :weight="1.8" />
+      </BaseButton>
+    </template>
     <div class="java-download-body flex h-full min-h-0 flex-col">
       <div class="field-row flex flex-wrap gap-2.5">
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
@@ -327,6 +473,7 @@ async function loadList() {
           </select>
         </div>
 
+        <template v-if="source !== 'custom'">
         <div class="field flex min-w-0 flex-[1_1_110px] flex-col">
           <label class="field-label whitespace-nowrap" for="java-type">{{ t("winJavaDownload.type") }}</label>
           <select id="java-type" v-model="javaType" class="field-select" :disabled="optionsLoading" @change="loadList">
@@ -354,14 +501,76 @@ async function loadList() {
             <option v-for="a in options?.archs ?? []" :key="a" :value="a">{{ a }}</option>
           </select>
         </div>
+
+        <div v-if="(options?.distributions?.length ?? 0) > 0" class="field flex min-w-0 flex-[1_1_110px] flex-col">
+          <label class="field-label whitespace-nowrap" for="java-distribution">{{ t("winJavaDownload.distribution") }}</label>
+          <select id="java-distribution" v-model="distribution" class="field-select" :disabled="optionsLoading" @change="loadList">
+            <option value="">{{ t("winJavaDownload.distributionAll") }}</option>
+            <option v-for="d in options?.distributions ?? []" :key="d" :value="d">{{ d }}</option>
+          </select>
+        </div>
+        </template>
       </div>
 
-      <!-- 匹配的包列表：grid 文本卡片 -->
-      <div v-if="!items.length && !listLoading && !optionsLoading" class="list-empty mt-3.5 text-body text-red">
+      <template v-if="source === 'custom'">
+        <div class="custom-import flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <div class="custom-drop flex flex-col items-center gap-2 rounded-panel border border-dashed border-accent-border bg-card px-4 py-4 text-center">
+            <GlyphIcon name="download" :size="28" />
+            <p class="text-body">{{ t("winJavaDownload.customDropHint") }}</p>
+            <p class="text-meta text-dim">{{ t("winJavaDownload.customDropSub") }}</p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <BaseButton size="sm" :disabled="customBusy" @click="pickCustomArchive">
+                {{ t("winJavaDownload.customPickArchive") }}
+              </BaseButton>
+              <BaseButton size="sm" :disabled="customBusy" @click="pickCustomExe">
+                {{ t("winJavaDownload.customPickExe") }}
+              </BaseButton>
+            </div>
+          </div>
+
+          <div v-if="customBusy" class="flex items-center justify-center gap-2 text-body text-dim">
+            <span class="loading-spin sm" />
+            {{ t("winJavaDownload.customExtract") }}
+          </div>
+
+          <div v-if="customArchiveDir" class="flex flex-col gap-2 rounded-panel border border-border bg-card px-3.5 py-3">
+            <div class="text-meta text-dim">{{ t("winJavaDownload.customArchiveDir") }}</div>
+            <div class="truncate text-body" :title="customArchiveDir">{{ customArchiveDir }}</div>
+            <template v-if="customExes.length">
+              <label class="field-label" for="java-custom-exe">{{ t("winJavaDownload.customExeLabel") }}</label>
+              <select id="java-custom-exe" v-model="customPickedExe" class="field-select" :disabled="customBusy">
+                <option v-for="exe in customExes" :key="exe" :value="exe">{{ exe }}</option>
+              </select>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseButton size="sm" variant="primary" :disabled="customBusy || !customPickedExe"
+                  @click="addCustomExe(customPickedExe)">
+                  {{ t("winJavaDownload.customAddExe") }}
+                </BaseButton>
+                <BaseButton size="sm" :disabled="customBusy" @click="browseExtractedExe">
+                  {{ t("winJavaDownload.customBrowseExe") }}
+                </BaseButton>
+              </div>
+            </template>
+            <template v-else>
+              <p class="text-body text-red">{{ t("winJavaDownload.customNoExe") }}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseButton size="sm" variant="primary" :disabled="customBusy" @click="browseExtractedExe">
+                  {{ t("winJavaDownload.customBrowseExe") }}
+                </BaseButton>
+              </div>
+            </template>
+          </div>
+
+          <p v-if="customMessage" class="text-body text-green">{{ customMessage }}</p>
+        </div>
+      </template>
+      <template v-else>
+      <!-- 匹配的包列表：grid 文本卡片；空状态水平居中，顶部留白与其他窗口空状态一致 -->
+      <div v-if="!items.length && !listLoading && !optionsLoading" class="list-empty mt-5 text-center text-body text-red">
         {{ t("winJavaDownload.listEmpty") }}
       </div>
       <!-- 加载态：首次（还没有内容）摆占位卡，换筛选时旧卡片压暗；口径见 styles/skeleton.css -->
-      <div class="item-grid mt-3.5 grid flex-1 content-start gap-3 overflow-y-scroll [scrollbar-gutter:stable] grid-cols-[repeat(auto-fill,minmax(230px,1fr))]"
+      <div v-else class="item-grid mt-3 grid flex-1 content-start gap-3 overflow-y-scroll [scrollbar-gutter:stable] grid-cols-[repeat(auto-fill,minmax(230px,1fr))]"
         :class="{ 'is-loading-dim': (optionsLoading || listLoading) && items.length > 0 }">
         <template v-if="(optionsLoading || listLoading) && items.length === 0">
           <div v-for="n in 6" :key="'sk-' + n"
@@ -388,7 +597,9 @@ async function loadList() {
           </div>
         </template>
       </div>
+      </template>
     </div>
+    <DropOverlay v-if="fileDragOver" :title="t('winJavaDownload.customDropTitle')" />
   </WindowFrame>
 </template>
 

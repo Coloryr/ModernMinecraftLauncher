@@ -52,6 +52,7 @@ import {
   sidebarCollapsed,
   sidebarSide,
   setSidebarCollapsed,
+  setViewMode,
   startupPage,
   viewMode,
 } from "../../lib/settings";
@@ -77,6 +78,7 @@ import MainCtxMenu from "./ctxmenu/MainCtxMenu.vue";
 import LaunchProgress from "../../components/LaunchProgress.vue";
 import IconPickModal from "./IconPickModal.vue";
 import DebuggerLaunchModal from "./DebuggerLaunchModal.vue";
+import { buildGlobalSearchCommands, type GlobalSearchActionId } from "./globalSearchCommands";
 import OldDataModal from "./OldDataModal.vue";
 import FirstRunSetup from "./FirstRunSetup.vue";
 import FirstRunLanguage from "./FirstRunLanguage.vue";
@@ -1511,6 +1513,131 @@ async function openInstanceDirOf(instance: InstanceInfoDto | null) {
     showError(tErr(e));
   }
 }
+
+/** 全局搜索触发的实例动作：能复用既有入口的复用，其余在这里分派 */
+function runGlobalSearchAction(id: GlobalSearchActionId) {
+  const inst = selected.value;
+  if (!inst) return;
+  switch (id) {
+    case "launch":
+      if (!inst.running) onLaunchAction();
+      break;
+    case "stop":
+      if (inst.running) onLaunchAction();
+      break;
+    case "cancelLaunch":
+    case "cancelPrepare":
+      onLaunchAction();
+      break;
+    case "launchDebugger":
+      launchDebugger();
+      break;
+    case "manageResource":
+      openWindow("resource", { uuid: inst.uuid });
+      break;
+    case "addResource":
+      openWindow("add_resource", { uuid: inst.uuid });
+      break;
+    case "viewMods":
+      openWindow("resource", { uuid: inst.uuid, category: "mods" });
+      break;
+    case "viewLog":
+      openWindow("log", { uuid: inst.uuid });
+      break;
+    case "editConfig":
+      openWindow("config", { uuid: inst.uuid });
+      break;
+    case "export":
+      openWindow("export", { uuid: inst.uuid });
+      break;
+    case "cloudSync":
+      openWindow("cloud", { uuid: inst.uuid });
+      break;
+    case "serverInstance":
+      if (inst.modpackType === "serverpack") showError(t("err.serverInstanceFromServer"));
+      else openWindow("server_instance", { uuid: inst.uuid });
+      break;
+    case "openServerPack":
+      openWindow("server_pack", { uuid: inst.uuid });
+      break;
+    case "shortcut":
+      void createShortcutOf(inst);
+      break;
+    case "copy":
+      openCopy(inst);
+      break;
+    case "rename":
+      onAction("rename");
+      break;
+    case "delete":
+      onAction("delete");
+      break;
+    case "changeIcon":
+      void pickIconFile(inst);
+      break;
+    case "clearBlockIcon":
+      void clearBlockIcon(inst);
+      break;
+    case "clearCustomIcon":
+      void clearCustomIcon(inst);
+      break;
+  }
+}
+
+/** 展开并定位到某个分组：切到分组视图、展开侧栏与分组，再滚到分组标题 */
+function revealGroup(groupId: string) {
+  if (mode.value !== "group") setViewMode("group");
+  newsActive.value = false;
+  if (sidebarCollapsed.value) collapseSidebar(false);
+  collapsedGroups.value = { ...collapsedGroups.value, [groupId]: false };
+  window.setTimeout(() => sidebarRef.value?.scrollToGroup(groupId), 220);
+}
+
+/** 展开实例设置并滚到某个设置项；列表模式先展开设置面板 */
+async function revealInstanceSetting(anchor: string) {
+  if (!selected.value) return;
+  newsActive.value = false;
+  if (mode.value === "list") settingsOpen.value = true;
+  await nextTick();
+  const scroll = () => document.getElementById(anchor)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  if (mode.value === "list") window.setTimeout(scroll, 220);
+  else scroll();
+}
+
+/** 全局搜索指令：跟着当前选中实例重建，标题与关键词已本地化 */
+const globalSearchCommands = computed(() =>
+  buildGlobalSearchCommands({
+    instance: selected.value
+      ? {
+          uuid: selected.value.uuid,
+          name: selected.value.name,
+          modpackType: selected.value.modpackType,
+        }
+      : null,
+    main: {
+      instance: selected.value,
+      run: runGlobalSearchAction,
+      availability: {
+        launch: !isLaunching.value && !isPreparing.value && !offlineLaunchBlocked.value,
+        debugger: renderdocSupported && canLaunchMenu.value,
+        launching: isLaunching.value,
+        preparing: isPreparing.value,
+      },
+      instances: lockActive.value
+        ? instances.value.filter((item) => item.uuid === lockUuid.value)
+        : instances.value,
+      groups: groups.value.map((item) => ({ uuid: item.id, name: item.name })),
+      groupIdOf: (inst) => groupIdOf(inst),
+      groupNameOf: (inst) => groupNameOf(groupIdOf(inst)),
+      selectInstance: (uuid) => {
+        const inst = instances.value.find((item) => item.uuid === uuid);
+        if (inst) select(inst);
+      },
+      revealGroup,
+      revealSetting: revealInstanceSetting,
+    },
+  }),
+);
 
 async function doRename() {
   if (!selected.value || renameConflict.value) return;
@@ -3185,7 +3312,8 @@ onMounted(async () => {
 
     <!-- 主界面顶栏：加载完成后才出现；加载期间上面那条只给关闭按钮 -->
     <MainTopbar v-else :features="topbarFeatures" :visible="topbarVisible" :news-active="newsActive" :current-account="currentAccount"
-      :accounts="visibleAccounts" :home-locked="homeLocked" @toggle-news="toggleNews" @feature="openWindow"
+      :accounts="visibleAccounts" :home-locked="homeLocked" :search-commands="globalSearchCommands"
+      :search-instance-name="selected?.name ?? ''" @toggle-news="toggleNews" @feature="openWindow"
       @update:account="onAccountChange" />
 
     <!-- ===== 启动画面 / 初始化失败错误页（SplashScreen 组件） ===== -->

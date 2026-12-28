@@ -1,11 +1,14 @@
 /* eslint-disable no-console */
 // 把公开列表里的真实内容抓成截图夹具：Modrinth 项目 / 版本 / 依赖、Minecraft 官网新闻、
-// Adoptium Java 列表。产物只写到已忽略的 target/temp/screenshot-real（不进仓库），截图本身不联网。
+// 各 Java 下载源列表（Adoptium / Zulu / OpenJ9 / Foojay / Liberica）。产物只写到已忽略的 target/temp/screenshot-real（不进仓库），截图本身不联网。
 //
 // 用法（在 mml-vue 下，需要明确允许联网）：
 //   npm run shots:sync -- --allow-network
+//   npm run shots:sync -- --allow-network --java-only   # 只刷新 Java 下载源，合并进已有快照
 // 或设置环境变量 MML_SHOTS_ALLOW_NETWORK=1。没有允许时脚本不会发任何请求。
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import process from "node:process";
@@ -72,9 +75,18 @@ function curl(url) {
   }
 }
 
-/** 发请求取 JSON；任何非 2xx 都直接失败，避免把错误对象写进夹具。 */
-async function getJson(url) {
-  return JSON.parse(curl(url).toString("utf8"));
+/** 发请求取 JSON；任何非 2xx 都直接失败，避免把错误对象写进夹具。公开接口偶发连接重置，失败时重试几次。 */
+async function getJson(url, attempts = 3) {
+  let last;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return JSON.parse(curl(url).toString("utf8"));
+    } catch (error) {
+      last = error;
+      if (i + 1 < attempts) console.warn("重试 " + (i + 1) + "/" + attempts + " " + url + ": " + error.message);
+    }
+  }
+  throw last;
 }
 
 const downloaded = new Map();
@@ -184,6 +196,178 @@ async function versionsOf(slug, loaders, gameVersions) {
 function pickFile(version) {
   const files = version.files || [];
   return files.find((f) => f.primary) || files[0] || null;
+}
+
+/** 版本号拆成数值段，供逐段比较排序 */
+function versionKey(version) {
+  return String(version || "")
+    .split(/[.+_]/)
+    .map((item) => Number.parseInt(item, 10))
+    .filter((item) => !Number.isNaN(item));
+}
+
+/** 数值段逐段倒序比较：新版本在前 */
+function compareVersionDesc(a, b) {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return y - x;
+  }
+  return 0;
+}
+
+/** 取包格式，保留 tar.gz / tar.xz 这样的一段 */
+function extensionOf(name) {
+  const lower = String(name || "").toLowerCase();
+  const tar = lower.lastIndexOf(".tar.");
+  if (tar >= 0) return "tar." + lower.slice(tar + 5);
+  const dot = lower.lastIndexOf(".");
+  return dot >= 0 ? lower.slice(dot + 1) : "";
+}
+
+/** 只保留能被 mml_jvms 解包的压缩包 */
+function unpackable(name) {
+  const lower = String(name || "").toLowerCase();
+  return !(
+    lower.endsWith(".msi") ||
+    lower.endsWith(".exe") ||
+    lower.endsWith(".pkg") ||
+    lower.endsWith(".dmg") ||
+    lower.endsWith(".deb") ||
+    lower.endsWith(".rpm") ||
+    lower.endsWith(".apk") ||
+    lower.endsWith(".zst") ||
+    lower.endsWith(".sh")
+  );
+}
+
+/** 文件名非空且扩展名可解包 */
+function usableFilename(name) {
+  return Boolean(name) && unpackable(name);
+}
+
+/** 拼列表显示名：发行版 + 版本 + 类型 / 平台 / 格式 */
+function displayName(dist, version, javaType, os, arch, ext, fx) {
+  return dist + " " + version + " (" + javaType + ", " + os + " " + arch + ", " + ext + (fx ? ", FX" : "") + ")";
+}
+
+/** 发行版标识首字母大写 */
+function cap(value) {
+  const text = String(value || "");
+  return text ? text[0].toUpperCase() + text.slice(1) : "";
+}
+
+/** 从下载地址取文件名，即最后一段路径 */
+function fileNameOf(url) {
+  const text = String(url || "");
+  const slash = text.lastIndexOf("/");
+  return slash >= 0 ? text.slice(slash + 1) : text;
+}
+
+/** 从下载地址生成稳定的包 id，与后端 Uuid::new_v5(NAMESPACE_URL, url) 一致 */
+function uuidOf(url) {
+  const namespace = Buffer.from("6ba7b8119dad11d180b400c04fd430c8", "hex");
+  const hash = createHash("sha1").update(namespace).update(String(url || "")).digest();
+  hash[6] = (hash[6] & 0x0f) | 0x50;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.subarray(0, 16).toString("hex");
+  return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-" + hex.slice(12, 16) + "-" + hex.slice(16, 20) + "-" + hex.slice(20);
+}
+
+/** Zulu 的 arch + hw_bitness 组合转统一架构名 */
+function zuluArch(arch, bitness) {
+  if (arch === "x86" && bitness === "64") return "x86_64";
+  if (arch === "arm" && bitness === "64") return "aarch64";
+  if (arch === "ppc" && bitness === "64") return "ppc64";
+  return arch;
+}
+
+/** 拆分逗号分隔的取值串，去空项 */
+function splitValues(data) {
+  return String(data || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+/** 取 HTML 里指定 id 的 select 下全部 option 的属性串 */
+function selectOptions(html, id) {
+  const start = html.indexOf('id="' + id + '"');
+  if (start < 0) return [];
+  const selectStart = html.lastIndexOf("<select", start);
+  const end = html.indexOf("</select>", start);
+  if (selectStart < 0 || end < 0) return [];
+  const body = html.slice(selectStart, end);
+  const out = [];
+  const re = /<option([^>]*)>/g;
+  let match;
+  while ((match = re.exec(body))) out.push(match[1]);
+  return out;
+}
+
+/** 取标签属性值 */
+function attr(attrs, name) {
+  const match = String(attrs).match(new RegExp(name + '="([^"]*)"'));
+  return match ? match[1] : "";
+}
+
+/** 把页面里的 JS 对象字面量转成 JSON 文本：单引号字符串、无引号键、尾随逗号 */
+function jsObjectToJson(script) {
+  const bytes = Buffer.from(script, "utf8");
+  let out = "";
+  let i = 0;
+  const isIdent = (b) =>
+    (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b === 95 || b === 36;
+  while (i < bytes.length) {
+    const b = bytes[i];
+    if (b === 39) {
+      const start = i + 1;
+      let end = start;
+      while (end < bytes.length && bytes[end] !== 39) end += 1;
+      out += '"';
+      for (const ch of bytes.subarray(start, end).toString("utf8")) {
+        if (ch === '"' || ch === "\\") out += "\\";
+        out += ch;
+      }
+      out += '"';
+      i = end + 1;
+    } else if (b === 44) {
+      let next = i + 1;
+      while (next < bytes.length && (bytes[next] === 32 || bytes[next] === 10 || bytes[next] === 13 || bytes[next] === 9)) next += 1;
+      if (next < bytes.length && (bytes[next] === 125 || bytes[next] === 93)) {
+        i += 1;
+        continue;
+      }
+      out += ",";
+      i += 1;
+    } else if ((b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b === 95 || b === 36) {
+      const start = i;
+      let end = i;
+      while (end < bytes.length && isIdent(bytes[end])) end += 1;
+      const prev = out.trimEnd().slice(-1);
+      let next = end;
+      while (next < bytes.length && (bytes[next] === 32 || bytes[next] === 10 || bytes[next] === 13 || bytes[next] === 9)) next += 1;
+      const isKey = (prev === "{" || prev === ",") && next < bytes.length && bytes[next] === 58;
+      const ident = bytes.subarray(start, end).toString("utf8");
+      if (isKey) out += '"' + ident + '"';
+      else out += ident;
+      i = end;
+    } else {
+      let len = 1;
+      if (b >= 0x80) len = b < 0xe0 ? 2 : b < 0xf0 ? 3 : 4;
+      out += bytes.subarray(i, i + len).toString("utf8");
+      i += len;
+    }
+  }
+  const start = out.indexOf("{");
+  const end = out.lastIndexOf("}");
+  return out.slice(start, end + 1);
+}
+
+/** 取 JSON，失败时重试几次：公开接口偶发连接重置 */
+async function getJsonRetry(url, attempts = 3) {
+  return getJson(url, attempts);
 }
 
 async function main() {
@@ -415,31 +599,7 @@ async function main() {
     });
   }
 
-  // ---- Adoptium 的真实 Java 发布列表（只取最新的 LTS 主版本）----
-  console.log("real fixture: 拉取 Adoptium Java 列表");
-  const javaDownloadList = [];
-  for (const major of [25, 21, 17, 11, 8]) {
-    try {
-      const releases = await getJson(
-        "https://api.adoptium.net/v3/assets/latest/" +
-          major +
-          "/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse",
-      );
-      for (const item of releases) {
-        const pkg = item.binary?.package;
-        if (!pkg) continue;
-        javaDownloadList.push({
-          uuid: item.release_name,
-          name: "Temurin " + major + " (" + (item.version?.optional || "LTS") + ")",
-          javaVersion: item.version?.openjdk_version || String(major),
-          filename: pkg.name,
-          size: pkg.size,
-        });
-      }
-    } catch (error) {
-      console.warn("skip Adoptium " + major + ": " + error.message);
-    }
-  }
+  const javaSources = await fetchJavaSources();
 
   const data = {
     generatedAt,
@@ -448,7 +608,7 @@ async function main() {
       modpacks: API + "/search (downloads, modpack)",
       mods: API + "/search + /version (NeoForge 1.21.4)",
       collect: "Modrinth project/search",
-      java: "https://api.adoptium.net/v3/assets/latest",
+      java: "Adoptium / Zulu / OpenJ9 / Foojay / Liberica 的公开列表 + 本机 JDK（自定义源）",
     },
     news,
     modpacks: { items: modpackItems, detail: modpackDetail, files: modpackFiles, primary: primaryPack.slug },
@@ -458,7 +618,8 @@ async function main() {
     resourceFiles,
     resourceDeps,
     collectItems,
-    javaDownloadList,
+    javaSources,
+    javaDownloadList: javaSources.adoptium?.list ?? [],
   };
   writeFileSync(DATA_FILE, JSON.stringify(data, null, 2) + "\n", "utf8");
   console.log("real fixture: 已写入忽略目录 " + CACHE_ROOT + "（未写入版本库）");
@@ -472,9 +633,270 @@ async function main() {
       " mods, " +
       collectItems.length +
       " collects, " +
-      javaDownloadList.length +
-      " Java downloads",
+      Object.keys(javaSources).length +
+      " Java sources",
   );
 }
 
-await main();
+/** 只抓 Java 下载源的真实数据；--java-only 时合并进已有快照，不重抓其它窗口的数据 */
+async function fetchJavaSources() {
+  // ---- Java 下载源的真实列表：每个源取默认筛选（jdk / 最新主版本 / windows / 本机架构）----
+  console.log("real fixture: 拉取 Java 下载源");
+  const javaSources = {};
+
+  // Adoptium：可用主版本 + 每个主版本的 Windows x64 JDK 列表
+  try {
+    const releases = await getJsonRetry("https://api.adoptium.net/v3/info/available_releases");
+    const majors = (releases.available_releases || []).slice().sort((a, b) => b - a);
+    const byMajor = {};
+    for (const major of majors) {
+      try {
+        const assets = await getJsonRetry(
+          "https://api.adoptium.net/v3/assets/latest/" + major + "/hotspot?os=windows",
+        );
+        const list = [];
+        for (const item of assets) {
+          const binary = item.binary || {};
+          if (binary.architecture !== "x64" || binary.image_type !== "jdk") continue;
+          const pkg = binary.package || {};
+          const filename = pkg.name || binary.name || fileNameOf(pkg.link || "");
+          if (!usableFilename(filename)) continue;
+          const ext = extensionOf(filename);
+          const url = pkg.link || "";
+          list.push({
+            uuid: uuidOf(url),
+            name: displayName("Temurin", item.version?.semver || "", binary.image_type, binary.os, binary.architecture, ext, false),
+            javaVersion: item.version?.semver || "",
+            filename,
+            size: Math.max(0, pkg.size || 0),
+          });
+        }
+        byMajor[major] = list;
+      } catch (error) {
+        console.warn("skip Adoptium " + major + ": " + error.message);
+      }
+    }
+    const defaultMajor = majors[0];
+    javaSources.adoptium = {
+      options: {
+        types: ["jdk", "jre"],
+        majors,
+        systems: ["windows", "linux", "alpine-linux", "mac", "aix", "solaris"],
+        archs: ["x64", "x32", "aarch64", "arm", "ppc64le", "ppc64", "s390x", "riscv64"],
+        distributions: [],
+      },
+      list: byMajor[defaultMajor] || [],
+      byMajor,
+    };
+  } catch (error) {
+    console.warn("skip Adoptium: " + error.message);
+  }
+
+  // Zulu：GA 版本里取最新主版本、Windows x86_64 JDK
+  try {
+    const raw = await getJsonRetry(
+      "https://www.azul.com/wp-admin/admin-ajax.php?action=bundles&endpoint=community&use_stage=false&include_fields=java_version%2Copenjdk_build_number%2Crelease_status%2Csupport_term%2Cos%2Carch%2Chw_bitness%2Cabi%2Cbundle_type%2Cjavafx%2Clatest%2Cext%2Cname%2Csha256_hash%2Curl%2Ccpu_gen%2Cfeatures",
+    );
+    const ga = raw.filter((item) => item.release_status === "ga");
+    const types = [...new Set(ga.map((item) => item.bundle_type).filter(Boolean))].sort();
+    const majors = [...new Set(ga.map((item) => item.java_version?.[0]).filter((v) => typeof v === "number"))].sort((a, b) => b - a);
+    const systems = [...new Set(ga.map((item) => item.os).filter(Boolean))].sort();
+    const archs = [...new Set(ga.map((item) => zuluArch(item.arch, item.hw_bitness)))].sort();
+    const defaultMajor = majors[0];
+    const list = ga
+      .filter(
+        (item) =>
+          item.latest &&
+          item.bundle_type === "jdk" &&
+          item.java_version?.[0] === defaultMajor &&
+          item.os === "windows" &&
+          zuluArch(item.arch, item.hw_bitness) === "x86_64" &&
+          unpackable(item.url),
+      )
+      .sort((a, b) => compareVersionDesc(a.zulu_version || [], b.zulu_version || []));
+    const items = [];
+    for (const item of list) {
+      const filename = fileNameOf(item.url);
+      if (!usableFilename(filename)) continue;
+      const ext = extensionOf(filename);
+      const javaVersion = (item.java_version || []).join(".");
+      items.push({
+        uuid: uuidOf(item.url),
+        name: displayName("Zulu", javaVersion, item.bundle_type, item.os, "x86_64", ext, item.javafx),
+        javaVersion,
+        filename,
+        size: 0,
+      });
+    }
+    javaSources.zulu = {
+      options: { types, majors, systems, archs, distributions: [] },
+      list: items,
+    };
+  } catch (error) {
+    console.warn("skip Zulu: " + error.message);
+  }
+
+  // OpenJ9：页面内嵌的 sourceDataJson 与下拉候选
+  try {
+    const raw = await getJsonRetry("https://developer.ibm.com/middleware/v1/contents/static/semeru-runtime-downloads");
+    const page = raw.results?.[0];
+    if (!page) throw new Error("OpenJ9 页面没有 results");
+    const html = page.content || "";
+    const js = page.pagepost_custom_js_value || "";
+    const script = js.includes("function") ? js.slice(0, js.indexOf("function")) : js;
+    const downloads = JSON.parse(jsObjectToJson(script)).downloads || [];
+    const majors = selectOptions(html, "runtimeVersion")
+      .filter((attrs) => attr(attrs, "class").includes("bx--select-option"))
+      .map((attrs) => Number(attr(attrs, "value")))
+      .filter((v) => Number.isFinite(v))
+      .sort((a, b) => b - a);
+    const systems = selectOptions(html, "operatingSystem")
+      .map((attrs) => attr(attrs, "value"))
+      .filter((v) => v && v.toLowerCase() !== "any");
+    const archs = selectOptions(html, "arch")
+      .map((attrs) => attr(attrs, "value"))
+      .filter((v) => v && v.toLowerCase() !== "any");
+    const defaultMajor = majors[0];
+    const items = [];
+    for (const item of downloads) {
+      if (item.version !== defaultMajor || item.os !== "Windows" || item.arch !== "x64") continue;
+      const side = item.jdk || {};
+      const url = side.opt1?.downloadLink || "";
+      if (!url || !unpackable(url)) continue;
+      const filename = fileNameOf(url);
+      if (!usableFilename(filename)) continue;
+      const ext = extensionOf(filename);
+      const names = String(item.name || "").split("<br>");
+      const version = names.length === 3 ? names[1] + "+" + names[2] : String(item.name || "");
+      items.push({
+        uuid: uuidOf(url),
+        name: displayName("Semeru", version, "jdk", item.os, item.arch, ext, false),
+        javaVersion: version,
+        filename,
+        size: 0,
+      });
+    }
+    javaSources.openj9 = {
+      options: { types: ["jdk", "jre"], majors, systems, archs, distributions: [] },
+      list: items,
+    };
+  } catch (error) {
+    console.warn("skip OpenJ9: " + error.message);
+  }
+
+  // Foojay：/parameters + /major_versions 给候选，/packages 取默认筛选的列表
+  try {
+    const params = await getJsonRetry("https://api.foojay.io/disco/v3.0/parameters");
+    const majorRes = await getJsonRetry("https://api.foojay.io/disco/v3.0/major_versions");
+    const p = params.result?.[0]?.packages;
+    if (!p) throw new Error("Foojay parameters 为空");
+    const types = splitValues(p.package_type);
+    const systems = splitValues(p.operating_system);
+    const archs = [...new Set(splitValues(p.architecture))].sort();
+    const distributions = [...new Set(splitValues(p.distribution))].sort();
+    const majors = (majorRes.result || [])
+      .filter((item) => !item.early_access_only)
+      .map((item) => item.major_version)
+      .sort((a, b) => b - a);
+    const defaultMajor = majors[0];
+    const url =
+      "https://api.foojay.io/disco/v3.0/packages?jdk_version=" +
+      defaultMajor +
+      "&latest=per_distro&operating_system=windows&architecture=x86_64&package_type=jdk&release_status=ga&directly_downloadable=true";
+    const res = await getJsonRetry(url);
+    const list = (res.result || []).slice().sort((a, b) => compareVersionDesc(versionKey(a.java_version), versionKey(b.java_version)));
+    const items = [];
+    for (const item of list) {
+      if (!usableFilename(item.filename)) continue;
+      const ext = extensionOf(item.filename);
+      items.push({
+        uuid: uuidOf(item.links?.pkg_download_redirect || ""),
+        name: displayName(cap(item.distribution), item.distribution_version, item.package_type, item.operating_system, item.architecture, ext, item.javafx_bundled),
+        javaVersion: item.java_version,
+        filename: item.filename,
+        size: Math.max(0, item.size || 0),
+      });
+    }
+    javaSources.foojay = {
+      options: { types, majors, systems, archs, distributions },
+      list: items,
+    };
+  } catch (error) {
+    console.warn("skip Foojay: " + error.message);
+  }
+
+  // Liberica：Product Discovery API 的主版本 / 系统 / 包列表
+  try {
+    const versions = await getJsonRetry("https://api.bell-sw.com/v1/liberica/versions");
+    const systems = await getJsonRetry("https://api.bell-sw.com/v1/liberica/operating-systems");
+    const majors = [...new Set(versions.filter((item) => item.GA).map((item) => item.featureVersion))].sort((a, b) => b - a);
+    const defaultMajor = majors[0];
+    const url =
+      "https://api.bell-sw.com/v1/liberica/releases?version-feature=" +
+      defaultMajor +
+      "&os=windows&arch=x86&bitness=64&bundle-type=jdk&version-modifier=latest";
+    const raw = await getJsonRetry(url);
+    const list = raw
+      .filter((item) => item.GA && item.bundleType === "jdk" && (item.packageType === "zip" || item.packageType === "tar.gz") && usableFilename(item.filename))
+      .sort((a, b) => compareVersionDesc(versionKey(a.version), versionKey(b.version)));
+    const items = list.map((item) => {
+      const ext = extensionOf(item.filename);
+      return {
+        uuid: uuidOf(item.downloadUrl),
+        name: displayName("Liberica", item.version, item.bundleType, item.os, "x64", ext, item.FX),
+        javaVersion: item.version,
+        filename: item.filename,
+        size: Math.max(0, item.size || 0),
+      };
+    });
+    javaSources.liberica = {
+      options: {
+        types: ["jdk", "jre"],
+        majors,
+        systems,
+        archs: ["x64", "x32", "aarch64", "arm", "ppc64", "riscv64", "sparcv9"],
+        distributions: [],
+      },
+      list: items,
+    };
+  } catch (error) {
+    console.warn("skip Liberica: " + error.message);
+  }
+
+  // 自定义源没有公开列表：用本机真实 JDK 目录与 exe 作为解压后的示例
+  const customDir = [
+    process.env.JAVA_HOME,
+    "C:\\Program Files\\Java\\jdk-21",
+    "C:\\Program Files\\Java\\jdk-17",
+    "C:\\Program Files\\Java\\jdk-25",
+  ]
+    .filter(Boolean)
+    .find((dir) => existsSync(path.join(dir, "bin", "javaw.exe")));
+  const customJavaDir = customDir || "C:\\Program Files\\Java\\jdk-21";
+  javaSources.custom = {
+    dir: customJavaDir,
+    exes: [path.join(customJavaDir, "bin", "javaw.exe")],
+    archive: "E:\\M2L\\download\\OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+  };
+  return javaSources;
+}
+
+const JAVA_ONLY = process.argv.includes("--java-only");
+if (JAVA_ONLY) {
+  if (!existsSync(DATA_FILE)) {
+    console.error("缺少已有快照：" + DATA_FILE + "；先跑一次完整同步");
+    process.exit(2);
+  }
+  const existing = JSON.parse(readFileSync(DATA_FILE, "utf8"));
+  const javaSources = await fetchJavaSources();
+  existing.javaSources = javaSources;
+  existing.javaDownloadList = javaSources.adoptium?.list ?? [];
+  existing.sources = {
+    ...(existing.sources || {}),
+    java: "Adoptium / Zulu / OpenJ9 / Foojay / Liberica 的公开列表 + 本机 JDK（自定义源）",
+  };
+  writeFileSync(DATA_FILE, JSON.stringify(existing, null, 2) + "\n", "utf8");
+  console.log("real fixture: 已更新 Java 下载源 " + Object.keys(javaSources).length + " 个（" + CACHE_ROOT + "）");
+} else {
+  await main();
+}

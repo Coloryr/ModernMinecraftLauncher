@@ -1,8 +1,9 @@
 //! Java 下载窗口：Java 运行时下载的规格 + IPC 命令
 //!
-//! 选定搜索源 Adoptium / Zulu / OpenJ9 / Foojay 后，经 java_download_get_options 取该源的
-//! 发行类型 / 主版本 / 系统 / 架构四个候选，再经 java_download_start 下载；完成后经 java-change
+//! 选定搜索源 Adoptium / Zulu / OpenJ9 / Foojay / Liberica 后，经 java_download_get_options 取该源的
+//! 发行类型 / 主版本 / 系统 / 架构候选，再经 java_download_start 下载；完成后经 java-change
 //! 事件通知各窗口刷新 Java 列表，与手动添加同一条刷新链路。
+//! 自定义源不走下载：直接指定 exe，或解压拖入的压缩包后选择其中的 exe 注册。
 //!
 //! 列表项 id 由下载地址派生（见 list::uuid_of），换列表也不变：正在安装的判断、重复点击的
 //! 拦截与解压目录都用它。
@@ -11,6 +12,7 @@
 
 use std::{
     collections::HashMap,
+    path::Path,
     sync::{
         Arc, LazyLock, RwLock,
         atomic::{AtomicUsize, Ordering},
@@ -26,7 +28,10 @@ use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::dtos::{JavaDownloadOptionsDto, JavaInstallStageDto, JavaInstallTaskDto, JavaTypes};
+use crate::dtos::{
+    JavaArchiveExtractDto, JavaDownloadOptionsDto, JavaInstallStageDto, JavaInstallTaskDto,
+    JavaTypes,
+};
 use crate::err_keys;
 use crate::log_text::NotifyText;
 use crate::notify;
@@ -61,7 +66,7 @@ pub enum JavaInstallEvent {
     Progress(f32),
 }
 
-/// 获取全部搜索源：Adoptium / Zulu / OpenJ9 / Foojay
+/// 获取全部搜索源：Adoptium / Zulu / OpenJ9 / Foojay / Liberica / Custom
 ///
 /// # 返回值
 ///
@@ -71,19 +76,27 @@ pub fn java_download_get_types() -> Vec<JavaTypes> {
     JavaTypes::all()
 }
 
-/// 获取指定搜索源的 Java 下载可选项，即四个下拉框的候选列表
+/// 查询失败只回短键，完整原因写日志。
+fn query_failed(error: impl std::fmt::Display, key: &'static str) -> String {
+    mml_log::error(error.to_string());
+    key.to_string()
+}
+
+/// 获取指定搜索源的 Java 下载可选项，即下拉框的候选列表
 ///
 /// 各源候选来源不同：
-/// - `Foojay`：/parameters 接口，四组候选齐全
+/// - `Foojay`：/parameters 接口，类型 / 主版本 / 系统 / 架构 / 发行版候选齐全
 /// - `Adoptium`：主版本动态拉取，类型 / 系统 / 架构为其支持的固定集合
+/// - `Liberica`：主版本与系统来自 Product Discovery API，架构按原始架构 + 位宽换算
 /// - `Zulu`：从包列表提取，只取 GA 版本，bundle_type 区分 jdk / jre，主版本取 java_version 首段
 /// - `OpenJ9`：页面抓取结果自带 arch / os / 主版本候选
+/// - `Custom`：自定义导入，没有可选项
 ///
 /// - `source`: 搜索源
 ///
 /// # 返回值
 ///
-/// 该源的四个下拉框候选，即发行类型 / 主版本 / 系统 / 架构；网络失败时返回 Err
+/// 该源的下拉框候选，即发行类型 / 主版本 / 系统 / 架构 / 发行版；网络失败时返回 Err
 #[gui_macros::command]
 pub async fn java_download_get_options(
     source: JavaTypes,
@@ -92,7 +105,7 @@ pub async fn java_download_get_options(
         JavaTypes::Foojay => {
             let obj = mml_net::foojay_api::get_options()
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
             Ok(JavaDownloadOptionsDto {
                 types: obj.types,
                 majors: obj
@@ -102,12 +115,13 @@ pub async fn java_download_get_options(
                     .collect(),
                 systems: obj.systems,
                 archs: obj.archs,
+                distributions: obj.distributions,
             })
         }
         JavaTypes::Adoptium => {
             let versions = mml_net::adoptium_api::get_java_version()
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
             let mut majors: Vec<u32> = versions
                 .iter()
                 .filter_map(|item| item.parse().ok())
@@ -128,12 +142,13 @@ pub async fn java_download_get_options(
                 .iter()
                 .map(|s| s.to_string())
                 .collect(),
+                distributions: Vec::new(),
             })
         }
         JavaTypes::Zulu => {
             let list = mml_net::zulu_api::get_java_list()
                 .await
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
             // 只从 GA 版本取候选：未发布的主版本（如 28 EA）不该成为默认值
             let ga: Vec<_> = list
                 .iter()
@@ -176,8 +191,34 @@ pub async fn java_download_get_options(
                 majors,
                 systems,
                 archs,
+                distributions: Vec::new(),
             })
         }
+        JavaTypes::Liberica => {
+            let majors = mml_net::liberica_api::get_java_versions()
+                .await
+                .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
+            let systems = mml_net::liberica_api::get_operating_systems()
+                .await
+                .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
+            Ok(JavaDownloadOptionsDto {
+                types: ["jdk", "jre"].iter().map(|s| s.to_string()).collect(),
+                majors,
+                systems,
+                archs: mml_net::liberica_api::ARCH_NAMES
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+                distributions: Vec::new(),
+            })
+        }
+        JavaTypes::Custom => Ok(JavaDownloadOptionsDto {
+            types: Vec::new(),
+            majors: Vec::new(),
+            systems: Vec::new(),
+            archs: Vec::new(),
+            distributions: Vec::new(),
+        }),
         JavaTypes::OpenJ9 => {
             // openj9_api 内部持有 rquickjs 运行时，future 非 Send，
             // 不能直接跨 Tauri 的异步命令 await；丢到阻塞线程上用
@@ -186,8 +227,8 @@ pub async fn java_download_get_options(
                 tauri::async_runtime::block_on(mml_net::openj9_api::get_java_list())
             })
             .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?
+            .map_err(|e| query_failed(e, err_keys::JAVA_OPTIONS_FAILED))?;
             let mut majors: Vec<u32> = obj
                 .main_version
                 .iter()
@@ -200,9 +241,36 @@ pub async fn java_download_get_options(
                 majors,
                 systems: obj.os,
                 archs: obj.arch,
+                distributions: Vec::new(),
             })
         }
     }
+}
+
+
+/// 解压自定义 Java 压缩包并列出其中的 Java 可执行文件
+///
+/// - `archive_path`: 本地压缩包路径
+///
+/// # 返回值
+///
+/// 解压目录与找到的 Java 可执行文件路径；格式不支持或解压失败返回错误信息
+#[gui_macros::ipc_group("java_download")]
+#[gui_macros::command]
+pub async fn java_download_extract_archive(
+    archive_path: String,
+) -> Result<JavaArchiveExtractDto, String> {
+    let dir = mml_jvms::extract_java(None, Path::new(&archive_path), None)
+        .await
+        .map_err(|err| err.to_string())?;
+    let exes = mml_jvms::find_all_java_from_path(&dir)
+        .into_iter()
+        .map(|path| path.to_string_lossy().to_string())
+        .collect();
+    Ok(JavaArchiveExtractDto {
+        dir: dir.to_string_lossy().to_string(),
+        exes,
+    })
 }
 
 /// Zulu 的 arch + hw_bitness 组合转架构名，与 ArchEnum 命名一致

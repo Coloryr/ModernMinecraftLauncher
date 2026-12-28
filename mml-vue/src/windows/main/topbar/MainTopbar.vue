@@ -15,6 +15,8 @@ import { useModpackStatus } from "../../../lib/modpackTasks";
 import { pluginDecorated } from "../../../lib/decoration";
 import GamepadPopup from "../../../components/GamepadPopup.vue";
 import { useGamepadPresent } from "../../../lib/gamepadPresent";
+import GlobalSearchBar from "../../../components/GlobalSearchBar.vue";
+import type { GlobalSearchCommand } from "../../../lib/globalSearch";
 import MainBrand from "./MainBrand.vue";
 import { commands, type AccountStoreDto, type LobbyBackgroundDto } from "../../../lib/bindings";
 import { isTauri } from "../../../lib/util";
@@ -36,6 +38,10 @@ defineProps<{
   homeLocked?: boolean;
   /** 各入口的显示状态；隐藏的入口整块不渲染 */
   visible: TopbarVisibility;
+  /** 全局搜索指令，由主窗口按当前选中实例构建 */
+  searchCommands: GlobalSearchCommand[];
+  /** 当前选中实例名，用于搜索面板上下文 */
+  searchInstanceName?: string;
 }>();
 
 // 下载 / 整合包两个进度指示器默认挂在下载整合包窗口，那个窗口关着时才回到这里。
@@ -63,6 +69,8 @@ const modpackWindowOpen = computed(() => !!modpackStatus.value?.windowOpen);
 const gamepadOpen = ref(false);
 /** 有没有连着手柄：入口只在插着手柄时出现 */
 const { present: hasGamepad } = useGamepadPresent();
+/** 搜索展开或弹窗打开时隐藏顶栏右侧的 5 个图标按钮（主页 + 4 个功能入口），账户选择器保留 */
+const searchActive = ref(false);
 
 // 手柄拔掉后入口就没了，留着弹窗会再也关不上
 watch(hasGamepad, (present) => {
@@ -160,6 +168,12 @@ const emit = defineEmits<{
         <span class="lobby-dot" aria-hidden="true" />
       </button>
 
+      <!-- 全局搜索：点放大镜在顶栏原地展开输入框与下拉结果，输入框内按钮可切到弹窗搜索 -->
+      <GlobalSearchBar v-model:searching="searchActive" :commands="searchCommands"
+        :instance-name="searchInstanceName ?? ''" variant="topbar" width="clamp(160px, 24vw, 240px)" />
+
+      <!-- 搜索展开时隐藏右侧 5 个图标按钮，账户选择器保留；收起后恢复 -->
+      <template v-if="!searchActive">
       <!-- 启动器主页（切换按钮） -->
       <button v-if="visible.home" class="topbar-icon-btn" :class="{ pressed: newsActive || homeLocked }" :disabled="homeLocked"
         v-tip="homeLocked ? t('home.locked') : t('home.entry')"
@@ -200,6 +214,7 @@ const emit = defineEmits<{
           <path d="M16 11.5h.01M17.5 13.5h.01" />
         </svg>
       </button>
+      </template>
 
       <AccountSelector v-if="visible.account" :account="currentAccount" :accounts="accounts"
         @update:account="emit('update:account', $event)" />
@@ -296,43 +311,4 @@ const emit = defineEmits<{
   background: var(--green);
 }
 
-.topbar-icon-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-
-.topbar-icon-btn:hover {
-  background: var(--bg-card);
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.topbar-icon-btn.pressed {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
-
-/* 空实例时主页键不可用：保留"按下"态（主页正显示着），去掉悬停反馈，免得看着还能点 */
-.topbar-icon-btn:disabled {
-  cursor: default;
-}
-
-.topbar-icon-btn:disabled:hover {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-dim);
-}
-
-.topbar-icon-btn:disabled.pressed:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
 </style>

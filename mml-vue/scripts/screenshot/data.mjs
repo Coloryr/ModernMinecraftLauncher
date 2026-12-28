@@ -1150,15 +1150,18 @@ export const downloadStatus = {
   speed: 5242880,
   paused: false,
 };
-// 真实 Adoptium 最新 LTS 列表（x64 Windows JDK，每个主版本一条）
-export const javaDownloadList = real.javaDownloadList;
-
-export const javaOptions = {
-  types: ["adoptium", "zulu", "openj9", "foojay"],
-  majors: [8, 11, 17, 21, 25],
-  systems: ["windows", "linux", "mac"],
-  archs: ["x64", "arm64"],
-};
+// 各 Java 下载源的真实选项与列表：默认筛选为 jdk / 最新主版本 / windows / 本机架构
+export const javaDownloadSources = real.javaSources;
+export const javaDownloadList = javaDownloadSources.adoptium?.list ?? [];
+export const javaDownloadOptionsBySource = Object.fromEntries(
+  Object.entries(javaDownloadSources).map(([source, data]) => [
+    source,
+    data.options ?? { types: [], majors: [], systems: [], archs: [], distributions: [] },
+  ]),
+);
+export const javaDownloadListBySource = Object.fromEntries(
+  Object.entries(javaDownloadSources).map(([source, data]) => [source, data.list ?? []]),
+);
 
 /** 其余窗口启动时会问到的命令；给空值也让界面能画出来 */
 export function moreCommands(extra = {}) {
@@ -1271,15 +1274,11 @@ export function moreCommands(extra = {}) {
     collect_remove_items: null,
     collect_add_group: null,
     collect_remove_group: null,
-    // 搜索源是四个下载源；get_options 的 types 是包类型 jdk / jre，别混用
-    java_download_get_types: ["adoptium", "zulu", "openj9", "foojay"],
-    java_download_get_options: {
-      types: ["jdk", "jre"],
-      majors: javaOptions.majors,
-      systems: javaOptions.systems,
-      archs: javaOptions.archs,
-    },
-    java_download_get_list: [],
+    // 搜索源是六个下载源；get_options 的 types 是包类型 jdk / jre，别混用
+    java_download_get_types: ["adoptium", "zulu", "openj9", "foojay", "liberica", "custom"],
+    // 按 source 参数取该源的真实选项与列表；自定义源没有下载列表
+    java_download_get_options: { __bySource: javaDownloadOptionsBySource },
+    java_download_get_list: { __bySource: javaDownloadListBySource },
     block_get_groups: blockGroups,
     block_skin_cat: [],
     block_set_groups: null,

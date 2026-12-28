@@ -287,6 +287,72 @@ export function groupsOfTab(tab: SettingsTab): string[] {
   return groups;
 }
 
+/** 一条设置项索引的本地化视图，设置页搜索与全局搜索共用 */
+export interface SettingsEntry {
+  /** 所在标签页 */
+  tab: SettingsTab;
+  /** 分组 id，与设置页的 DOM 锚点 `set-<id>` 对应 */
+  group: string;
+  /** 标签页显示名 */
+  tabLabel: string;
+  /** 分组显示名 */
+  groupLabel: string;
+  /** 设置项显示名 */
+  label: string;
+  /** 额外匹配词：含文案键与中英别名 */
+  keywords: string[];
+}
+
+/** 取标签页显示名；未知标签退回 id */
+function tabLabelOf(tab: SettingsTab): string {
+  const item = SETTINGS_TABS.find((x) => x.id === tab);
+  return item ? t(`winSettings.tab.${item.id}`) : tab;
+}
+
+/**
+ * 全部设置项，按索引顺序，标题与别名已按当前语言本地化
+ *
+ * # 返回值
+ *
+ * 全局搜索把每一条当成「打开到该设置分组」的指令
+ */
+export function settingsEntries(): SettingsEntry[] {
+  return SETTINGS_INDEX.map((e) => {
+    const groupTitleKey = GROUP_TITLES[e.group];
+    return {
+      tab: e.tab,
+      group: e.group,
+      tabLabel: tabLabelOf(e.tab),
+      groupLabel: groupTitleKey ? t(groupTitleKey) : e.group,
+      label: t(e.labelKey),
+      keywords: [e.labelKey, ...(e.extra ?? [])],
+    };
+  });
+}
+
+/**
+ * 按标签页与分组构造一条设置命中，供全局搜索等外部入口复用设置页的滚动高亮
+ *
+ * - `tab`: 目标标签页
+ * - `group`: 目标分组 id
+ *
+ * # 返回值
+ *
+ * 命中项；索引里没有这个分组时为 null
+ */
+export function settingsHitOf(tab: SettingsTab, group: string): SettingsHit | null {
+  const entry = SETTINGS_INDEX.find((e) => e.tab === tab && e.group === group);
+  if (!entry) return null;
+  const groupTitleKey = GROUP_TITLES[entry.group];
+  return {
+    tab: entry.tab,
+    group: entry.group,
+    tabLabel: tabLabelOf(entry.tab),
+    groupLabel: groupTitleKey ? t(groupTitleKey) : entry.group,
+    label: t(entry.labelKey),
+  };
+}
+
 /**
  * 按关键词搜索设置项
  *
@@ -301,26 +367,18 @@ export function searchSettings(query: string, limit = 40): SettingsHit[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
 
-  const tabLabelOf = (tab: SettingsTab) => {
-    const item = SETTINGS_TABS.find((x) => x.id === tab);
-    return item ? t(`winSettings.tab.${item.id}`) : tab;
-  };
-
   const hits: SettingsHit[] = [];
-  for (const e of SETTINGS_INDEX) {
-    const groupTitleKey = GROUP_TITLES[e.group];
-    const groupLabel = groupTitleKey ? t(groupTitleKey) : e.group;
-    const label = t(e.labelKey);
-    const haystack = [label, groupLabel, tabLabelOf(e.tab), e.labelKey, ...(e.extra ?? [])]
+  for (const e of settingsEntries()) {
+    const haystack = [e.label, e.groupLabel, e.tabLabel, ...e.keywords]
       .join(" ")
       .toLowerCase();
     if (!haystack.includes(q)) continue;
     hits.push({
       tab: e.tab,
       group: e.group,
-      tabLabel: tabLabelOf(e.tab),
-      groupLabel,
-      label,
+      tabLabel: e.tabLabel,
+      groupLabel: e.groupLabel,
+      label: e.label,
     });
     if (hits.length >= limit) break;
   }

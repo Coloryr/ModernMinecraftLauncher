@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 把文本里命中查询词的部分包成 <mark>；大小写不敏感，查询词为空或没命中就原样输出
+// 查询词按空白切成多个词分别高亮（多词搜索每一词都算命中），与全局搜索的筛选口径一致
 // 用于方块名等搜索结果，让用户看出「为什么这个条目被搜出来」
 import { computed } from "vue";
 
@@ -22,8 +23,9 @@ interface Part {
 const parts = computed<Part[]>(() => {
   const q = props.query.trim();
   if (!q) return [{ text: props.text, hit: false }];
-  // 转义正则元字符：用户可能输入 . * ( ) [ 等
-  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+  // 按空白分词、长的优先；转义正则元字符：用户可能输入 . * ( ) [ 等
+  const tokens = [...new Set(q.split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length);
+  const re = new RegExp(`(${tokens.map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
   const out: Part[] = [];
   let last = 0;
   for (const m of props.text.matchAll(re)) {
