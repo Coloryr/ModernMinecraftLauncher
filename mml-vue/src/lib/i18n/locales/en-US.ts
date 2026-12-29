@@ -1518,6 +1518,7 @@ export default {
 
   // Global search
   "globalSearch.open": "Search commands",
+  "globalSearch.openTip": "Search commands (double-tap Shift)",
   "globalSearch.placeholder": "Search commands, e.g. open folder",
   "globalSearch.placeholderInline": "Search commands…",
   "globalSearch.openModal": "Search in a dialog",
@@ -2143,8 +2144,8 @@ export default {
   "winSettings.windowOpacity": "Window opacity",
   "winSettings.tab.cloud": "Cloud sync",
   "winSettings.tabDesc.cloud": "Manage instance cloud sync servers",
-  "winSettings.tab.experimental": "Experimental",
-  "winSettings.tabDesc.experimental": "Switches still being validated",
+  "winSettings.tab.experimental": "Launcher features",
+  "winSettings.tabDesc.experimental": "Launcher features and experimental features",
   "winSettings.secOpenlist": "OpenList sources",
   "winSettings.secOneDrive": "OneDrive",
   "winSettings.onedriveHint": "Sign in with a Microsoft account; multiple accounts are allowed. Files and instance lists live under /mml in OneDrive.",
@@ -2187,7 +2188,6 @@ export default {
   "winSettings.openlistAdded": "OpenList server added",
   "winSettings.openlistRemoved": "OpenList server removed",
   "winSettings.openlistOk": "OpenList connection works",
-  "winSettings.secCloud": "Cloud sync servers",
   "winSettings.cloudAddServer": "Add cloud sync server",
   "winSettings.cloudRefresh": "Check again",
   "winSettings.cloudKind": "Type",
@@ -2232,6 +2232,7 @@ export default {
   "winSettings.cloudRenameTitle": "Rename cloud server",
   "winSettings.cloudRenamed": "Cloud server renamed",
   "winSettings.secExperimental": "Experimental",
+  "winSettings.secLauncherFeatures": "Launcher features",
   "winSettings.launcherAdmin": "Launcher as administrator",
   "winSettings.instanceAdmin": "Instance as administrator",
   "winSettings.resourceLink": "Resource mapping",
@@ -2566,7 +2567,7 @@ export default {
   "winSettings.commandNotice": "Confirm before running commands",
   // Custom music
   "winSettings.secClientLock": "Lock client settings",
-  "winSettings.clientLockDesc": "When locked, the client settings page, theme / background / custom UI, JVM and launch arguments, and experimental switches are hidden until the password is entered.",
+  "winSettings.clientLockDesc": "When locked, the client settings page, theme / background / custom UI, JVM and launch arguments, and launcher features are hidden until the password is entered.",
   "winSettings.clientLockOn": "Locked",
   "winSettings.clientLockOff": "Unlocked",
   "winSettings.clientLockSet": "Set password and lock",

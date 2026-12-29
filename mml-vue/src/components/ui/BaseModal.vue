@@ -24,6 +24,8 @@ const props = withDefaults(
     /** 遮罩从自绘标题栏下方开始，让标题栏（可拖动 / 窗口按钮）保持可操作。
      *  默认开启：所有弹窗都不应挡住标题栏 */
     belowTitlebar?: boolean;
+    /** 面板附加类名，用于个别弹窗调整面板内边距 / 滚动条位置 */
+    panelClass?: string;
   }>(),
   {
     title: "",
@@ -32,6 +34,7 @@ const props = withDefaults(
     closable: true,
     closeDisabled: false,
     belowTitlebar: true,
+    panelClass: "",
   },
 );
 
@@ -70,7 +73,7 @@ onMounted(async () => {
     <!-- 点遮罩空白处**不关**：误触一下就把弹窗收掉太容易丢东西，关它走右上角 ✕ 或弹窗自己的按钮 -->
     <Transition name="modal">
       <div v-if="active" class="modal-mask" :class="{ 'below-titlebar': props.belowTitlebar }">
-        <div ref="panel" class="modal" :class="{ 'fixed-h': !!props.fixedHeight }"
+        <div ref="panel" class="modal" :class="[{ 'fixed-h': !!props.fixedHeight }, props.panelClass]"
           :style="{ width: width + 'px', height: props.fixedHeight || undefined }">
           <div v-if="title" class="modal-head">
             <h3>{{ title }}</h3>

@@ -240,7 +240,7 @@ watch(memoryConflict, async (bad) => {
     <SettingsGroup id="gameWindow" title-key="winSettings.secGameWindow" :flash="flashGroup === 'gameWindow'">
       <!-- 窗口大小：与实例设置同一套 —— 标签固定第一列，右侧下拉一行、宽 / 高一行，
            标签在两者之间垂直居中；全屏时尺寸无效，宽 / 高那行整行收起 -->
-      <div class="args-row size-row">
+      <div class="args-row size-row" data-setting="gameWindowSize">
         <span class="args-label">{{ t("args.windowSize") }}</span>
         <div class="size-controls">
           <select class="field-select pick-select res-pick" :value="resPick" @change="onResPick">
@@ -265,7 +265,7 @@ watch(memoryConflict, async (bad) => {
       <div class="args-row mem-row" :class="{ 'field-invalid': memoryConflict }">
         <span class="args-label">{{ t("args.memory") }}</span>
         <div class="mem-groups">
-          <div class="mem-group">
+          <div class="mem-group" data-setting="minMemory">
             <span class="sub-tag">{{ t("args.minMemory") }}</span>
             <select class="field-select pick-select" :value="minMemPick" @change="onMinMemPick">
               <option v-for="m in COMMON_MIN_MEMORY" :key="m" :value="String(m)">{{ memoryLabel(m) }}</option>
@@ -274,7 +274,7 @@ watch(memoryConflict, async (bad) => {
             <NumberStepper ref="minMemoryRef" v-model="run!.minMemory" :min="256" :max="65536" :step="256" />
             <span class="mem-unit">MB</span>
           </div>
-          <div class="mem-group">
+          <div class="mem-group" data-setting="maxMemory">
             <span class="sub-tag">{{ t("args.maxMemory") }}</span>
             <select class="field-select pick-select" :value="memPick" @change="onMemPick">
               <option v-for="m in COMMON_MEMORY" :key="m" :value="String(m)">{{ memoryLabel(m) }}</option>

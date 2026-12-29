@@ -441,18 +441,18 @@ impl Default for ClientConfig {
     }
 }
 
-/// 实验性功能开关
+/// 启动器功能 / 实验性开关
 ///
 /// `launcher_admin`、`instance_admin` 与 `resource_link` 已接线；`uri_launch` 与 `sandbox_launch`
 /// 目前只保存选择，生效要等各自的实现落地。
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct ExperimentalConfig {
     /// 启动器自身以管理员身份运行
     pub launcher_admin: bool,
     /// 启动实例时提升到管理员身份
     pub instance_admin: bool,
-    /// 模组与资源包下载到公共目录，实例内用硬链接映射
+    /// 模组与资源包下载到公共目录，实例内用硬链接映射；默认开启，兼容模式下强制关闭
     pub resource_link: bool,
     /// 允许通过 URI（自定义协议）直接启动实例
     pub uri_launch: bool,
@@ -463,6 +463,21 @@ pub struct ExperimentalConfig {
     /// 旧版地形背景开关，仅用于读取旧配置迁移到 `bg_mode`，不再序列化或暴露给前端
     #[serde(default, rename = "TerrainBg", skip_serializing)]
     pub legacy_terrain_bg: bool,
+}
+
+impl Default for ExperimentalConfig {
+    /// 资源映射默认开启，其余启动器功能 / 实验性开关默认关闭
+    fn default() -> Self {
+        Self {
+            launcher_admin: false,
+            instance_admin: false,
+            resource_link: true,
+            uri_launch: false,
+            sandbox_launch: false,
+            minecraft_folder_compat: false,
+            legacy_terrain_bg: false,
+        }
+    }
 }
 
 /// 启动前检查开关
@@ -635,8 +650,21 @@ pub fn init<P: AsRef<Path>>(path: P) {
     };
     normalize_window_effect(&mut config);
     normalize_bg_mode(&mut config);
-    mml_link::set_enabled(config.experimental.resource_link);
+    mml_link::set_enabled(resource_link_enabled(&config));
     let _ = CONFIG.set(Arc::new(RwLock::new(config)));
+}
+
+/// 资源映射是否应启用：配置开启且不在兼容模式
+///
+/// - `config`: 当前 GUI 配置
+///
+/// # 返回值
+///
+/// 配置开启且未处于兼容模式时为 `true`
+fn resource_link_enabled(config: &GuiConfig) -> bool {
+    config.experimental.resource_link
+        && !config.experimental.minecraft_folder_compat
+        && mml_game::launcher_path::legacy_game_root().is_none()
 }
 
 /// 把老配置里的材质值归一到现在这几个选项
@@ -764,7 +792,7 @@ pub fn sync_core_lang(locale: Lang) {
 /// - `config`: 新配置
 pub fn set(config: GuiConfig) {
     sync_core_lang(config.locale);
-    mml_link::set_enabled(config.experimental.resource_link);
+    mml_link::set_enabled(resource_link_enabled(&config));
 
     if let Some(c) = CONFIG.get() {
         *c.write().unwrap() = config;
@@ -852,5 +880,17 @@ mod tests {
         assert_eq!(back.collect, Some(false));
         assert_eq!(back.help, Some(true));
         assert_eq!(back.home, None, "没写的字段保持自动");
+    }
+
+    /// 资源映射默认开启；旧配置缺字段也按默认开启，兼容模式下强制关闭
+    #[test]
+    fn resource_link_defaults_on_and_compat_disables_it() {
+        let config = GuiConfig::default();
+        assert!(config.experimental.resource_link);
+        let old: ExperimentalConfig = serde_json::from_str("{}").expect("旧配置要能读");
+        assert!(old.resource_link);
+        let mut compat = config;
+        compat.experimental.minecraft_folder_compat = true;
+        assert!(!resource_link_enabled(&compat));
     }
 }

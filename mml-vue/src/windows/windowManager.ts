@@ -155,6 +155,8 @@ export interface WindowOpenParams {
   tab?: string;
   /** 打开设置窗口时要滚到并短暂高亮的分组 id；与 tab 一起传，取自设置搜索索引 */
   settingsGroup?: string;
+  /** 打开设置窗口时要精确高亮的设置项文案键；与 settingsGroup 一起传，缺省只高亮分组 */
+  settingsItem?: string;
   /** 文件源窗口要预选的来源，形如 `ol:<id>` / `od:<id>`；云同步里点某一项的浏览按钮时带过去 */
   source?: string;
 }
@@ -190,6 +192,8 @@ export interface WindowParamsState {
   tab: string | null;
   /** 要滚到并高亮的设置分组，见 {@link WindowOpenParams.settingsGroup} */
   settingsGroup: string | null;
+  /** 要精确高亮的设置项文案键，见 {@link WindowOpenParams.settingsItem} */
+  settingsItem: string | null;
   /** 文件源窗口要预选的来源，见 {@link WindowOpenParams.source} */
   source: string | null;
 }
@@ -209,6 +213,7 @@ function emptyWindowParams(): WindowParamsState {
     javaMajor: null,
     tab: null,
     settingsGroup: null,
+    settingsItem: null,
     source: null,
   };
 }
@@ -239,6 +244,7 @@ function normalizeWindowParams(params?: WindowOpenParams): WindowParamsState {
     javaMajor: params?.javaMajor ?? null,
     tab: params?.tab ?? null,
     settingsGroup: params?.settingsGroup ?? null,
+    settingsItem: params?.settingsItem ?? null,
     source: params?.source ?? null,
   };
 }
@@ -519,6 +525,30 @@ export function clearTargetSettingsGroup() {
 }
 
 /**
+ * 取本次要精确高亮的设置项文案键
+ *
+ * 与 {@link targetSettingsGroup} 同一口径：单窗口读带入参数，多窗口读本窗口 URL。
+ *
+ * # 返回值
+ *
+ * 设置项文案键；没有指定时为 null
+ */
+export function targetSettingsItem(): string | null {
+  return multiWindow.value
+    ? new URLSearchParams(window.location.search).get(SETTINGS_ITEM_PARAM)
+    : windowParams.value.settingsItem;
+}
+
+/** 用掉本次的设置项参数；设置窗口定位到具体设置项后就清掉 */
+export function clearTargetSettingsItem() {
+  windowParams.value = { ...windowParams.value, settingsItem: null };
+  if (!multiWindow.value) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete(SETTINGS_ITEM_PARAM);
+  window.history.replaceState({}, "", url);
+}
+
+/**
  * 取本次要直接打开的日志文件
  *
  * 单窗口取 openWindow 带入的参数，多窗口取本窗口 URL 上的参数。
@@ -568,6 +598,7 @@ function paramsFromUrl(): WindowParamsState {
     javaMajor: javaMajorFromUrl(),
     tab: q.get(SETTINGS_TAB_PARAM),
     settingsGroup: q.get(SETTINGS_GROUP_PARAM),
+    settingsItem: q.get(SETTINGS_ITEM_PARAM),
     source: q.get(SOURCE_PARAM),
   };
 }
@@ -670,6 +701,9 @@ const SETTINGS_TAB_PARAM = "stab";
 /** 设置窗口要滚动并高亮哪个分组的 URL 键；与标签一起传 */
 const SETTINGS_GROUP_PARAM = "sgroup";
 
+/** 设置窗口要精确高亮哪个设置项的 URL 键；与分组一起传 */
+const SETTINGS_ITEM_PARAM = "sitem";
+
 /** 文件源窗口预选来源的 URL 键；多窗口模式下只能靠 URL 送 */
 const SOURCE_PARAM = "fsrc";
 
@@ -736,6 +770,11 @@ function urlFor(
     url.searchParams.set(SETTINGS_GROUP_PARAM, params.settingsGroup);
   } else {
     url.searchParams.delete(SETTINGS_GROUP_PARAM);
+  }
+  if (params?.settingsItem) {
+    url.searchParams.set(SETTINGS_ITEM_PARAM, params.settingsItem);
+  } else {
+    url.searchParams.delete(SETTINGS_ITEM_PARAM);
   }
   if (params?.source) {
     url.searchParams.set(SOURCE_PARAM, params.source);
@@ -960,6 +999,8 @@ export interface SettingsTargetPayload {
   tab: string | null;
   /** 要滚到并高亮的分组 id；与 tab 一起传 */
   settingsGroup: string | null;
+  /** 要精确高亮的设置项文案键；与分组一起传，可缺省 */
+  settingsItem: string | null;
 }
 
 /**
@@ -967,17 +1008,25 @@ export interface SettingsTargetPayload {
  *
  * - `tab`: 目标标签页 id
  * - `settingsGroup`: 要滚到并高亮的分组 id
+ * - `settingsItem`: 要精确高亮的设置项文案键，可缺省
  */
-export function applySettingsTarget(tab: string | null | undefined, settingsGroup: string | null | undefined) {
+export function applySettingsTarget(
+  tab: string | null | undefined,
+  settingsGroup: string | null | undefined,
+  settingsItem?: string | null,
+) {
   const nextTab = tab || null;
   const nextGroup = settingsGroup || null;
+  const nextItem = settingsItem || null;
   const url = new URL(window.location.href);
   if (nextTab) url.searchParams.set(SETTINGS_TAB_PARAM, nextTab);
   else url.searchParams.delete(SETTINGS_TAB_PARAM);
   if (nextGroup) url.searchParams.set(SETTINGS_GROUP_PARAM, nextGroup);
   else url.searchParams.delete(SETTINGS_GROUP_PARAM);
+  if (nextItem) url.searchParams.set(SETTINGS_ITEM_PARAM, nextItem);
+  else url.searchParams.delete(SETTINGS_ITEM_PARAM);
   window.history.replaceState({}, "", url);
-  windowParams.value = { ...windowParams.value, tab: nextTab, settingsGroup: nextGroup };
+  windowParams.value = { ...windowParams.value, tab: nextTab, settingsGroup: nextGroup, settingsItem: nextItem };
 }
 
 /**
@@ -1045,7 +1094,7 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
     return;
   }
 
-  if (isTauri() && kind === "settings" && (params?.tab || params?.settingsGroup)) {
+  if (isTauri() && kind === "settings" && (params?.tab || params?.settingsGroup || params?.settingsItem)) {
     // 设置窗口已经开着：用事件把目标标签 / 分组推给它并聚焦，避免 reopenWindow 导航整页闪白
     const open = await commands.windows.isOpen("mml-settings").catch(() => false);
     if (open) {
@@ -1053,6 +1102,7 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
         const payload: SettingsTargetPayload = {
           tab: params.tab ?? null,
           settingsGroup: params.settingsGroup ?? null,
+          settingsItem: params.settingsItem ?? null,
         };
         await emitTo("mml-settings", SETTINGS_TARGET_EVENT, payload);
         await commands.windows.openWindow("settings", null, null);
@@ -1086,6 +1136,7 @@ async function openWindowNow(kind: WindowKind, params?: WindowOpenParams) {
       params?.addType ||
       params?.tab ||
       params?.settingsGroup ||
+      params?.settingsItem ||
       params?.source ||
       params?.project ||
       (kind === "server_pack" && !!params?.uuid)

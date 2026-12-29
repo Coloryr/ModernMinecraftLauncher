@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 设置窗口 · 本地文件标签
 //
-// 列出运行目录下各文件夹的占用：缓存与下载内容可清理，游戏实例和 Java 只统计；
+// 列出运行目录下各文件夹的占用：缓存与下载内容可清理，游戏实例和 Java 只统计；资源映射开启后这里还放映射操作；
 // 图片缓存与界面数据作为「缓存」的明细出现，Java 运行时下面是每个运行时。
 // 统计只在第一次打开本标签时做，之后靠「重新统计」刷新。
 import { computed, onMounted, ref } from "vue";
@@ -16,17 +16,57 @@ import SettingsGroup from "../SettingsGroup.vue";
 import { commands, type LocalFileChildDto } from "../../../../lib/bindings";
 import { showToast } from "../../../../lib/toast";
 import { showError } from "../../../../lib/errorDialog";
+import { openWindow } from "../../../../windows/windowManager";
+import {
+  attachMapping,
+  mapping as mappingResources,
+  progress as mapProgress,
+  result as mapResult,
+  startMapping,
+} from "../../../../lib/resourceMap";
 
 import type { useSettingsLocalFiles } from "../../composables/useSettingsLocalFiles";
 
 const props = defineProps<{
   /** 本地文件标签的状态与操作，来自 useSettingsLocalFiles */
   files: ReturnType<typeof useSettingsLocalFiles>;
+  /** 资源映射是否可用：开启且不在兼容模式 */
+  resourceLink?: boolean;
   /** 需要高亮脉冲的分组 id（搜索命中） */
   flashGroup?: string;
 }>();
 
 const { entries, loading, downloading, clearing, total, load, clear, open } = props.files;
+
+/** 处理进度百分比 */
+const mapPercent = computed(() => {
+  const total = mapProgress.value?.total ?? 0;
+  if (total <= 0) return 0;
+  return Math.min(100, ((mapProgress.value?.done ?? 0) / total) * 100);
+});
+
+/** 总数还不知道（0 / 0）：进度条走无限滚动 */
+const mapRolling = computed(() => (mapProgress.value?.total ?? 0) <= 0);
+
+/** 处理中的 done/total 文字 */
+const mapProgressText = computed(() =>
+  t("winSettings.resourceLinkProgress", {
+    done: mapProgress.value?.done ?? 0,
+    total: mapProgress.value?.total ?? 0,
+  }),
+);
+
+/** 上一次处理的统计文字 */
+const mapState = computed(() =>
+  mapResult.value
+    ? t("winSettings.resourceLinkMapDone", {
+        instances: mapResult.value.instances,
+        mapped: mapResult.value.mapped,
+        failed: mapResult.value.failed,
+        skipped: mapResult.value.skipped,
+      })
+    : "",
+);
 
 /** 等待确认清理的项 id；空串表示没有弹窗 */
 const pending = ref("");
@@ -80,6 +120,7 @@ function toggle(id: string) {
 
 // 统计一次就够：切走再回来沿用上次结果，要最新的点「重新统计」
 onMounted(() => {
+  void attachMapping();
   if (entries.value.length === 0) {
     void load();
   }
@@ -169,6 +210,25 @@ async function onConfirmClear() {
       </BaseButton>
     </div>
 
+    <!-- 资源映射开启后，映射操作放在本地文件页，和下载内容 / 缓存占用一起看 -->
+    <div v-if="resourceLink" class="local-files-map flex flex-col gap-2">
+      <div class="map-actions flex items-center flex-wrap gap-2">
+        <BaseButton size="sm" variant="accent" :disabled="mappingResources" @click="startMapping">
+          {{ mappingResources ? t("winSettings.resourceLinkMapping") : t("winSettings.resourceLinkMap") }}
+        </BaseButton>
+        <BaseButton size="sm" @click="openWindow('downloaded_resources')">{{ t("winSettings.resourceLinkList") }}</BaseButton>
+        <span v-if="mapState" class="map-state text-meta text-dim">{{ mapState }}</span>
+      </div>
+      <div v-if="mappingResources" class="map-progress flex items-center gap-2">
+        <div class="map-progress-track flex-1 h-2 bg-card border border-border rounded-pill overflow-hidden">
+          <div class="map-progress-fill h-full bg-accent transition-[width] duration-150" :class="{ 'is-roll': mapRolling }"
+            :style="mapRolling ? undefined : { width: mapPercent + '%' }" />
+        </div>
+        <span class="map-state text-meta text-dim">{{ mapProgressText }}</span>
+      </div>
+      <p class="field-desc m-0">{{ t("winSettings.resourceLinkMapHint") }}</p>
+    </div>
+
     <!-- 首次统计：骨架行占位，形状贴着真行，数完直接换内容不跳版。
          行数固定为后端那六项，高度一致，换内容时整页不会上下跳 -->
     <div v-if="loading && entries.length === 0" class="local-files-list flex flex-col gap-2">
@@ -189,6 +249,7 @@ async function onConfirmClear() {
     <div v-else class="local-files-list flex flex-col gap-2" :class="{ 'is-loading-dim': loading && !clearing }">
       <div v-for="e in entries" :key="e.id" class="local-file-block flex flex-col">
         <div class="local-file-row flex cursor-pointer items-center gap-3 py-2.5 px-3 bg-raised hover:bg-hover border border-border rounded-card"
+          :data-setting="`localFile.${e.id}`"
           :style="isExpanded(e.id) ? { borderBottomLeftRadius: '0', borderBottomRightRadius: '0' } : undefined"
           @click="toggle(e.id)">
           <div class="local-file-main flex-1 min-w-0 flex flex-col gap-[2px]">

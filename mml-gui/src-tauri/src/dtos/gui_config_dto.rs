@@ -432,15 +432,15 @@ impl From<ClientConfigDto> for ClientConfig {
     }
 }
 
-/// 实验性功能开关，wire 为 camelCase
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// 启动器功能 / 实验性开关，wire 为 camelCase
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ExperimentalConfigDto {
     /// 启动器自身以管理员身份运行
     pub launcher_admin: bool,
     /// 启动实例时提升到管理员身份
     pub instance_admin: bool,
-    /// 模组与资源包下载到公共目录，实例内用硬链接映射
+    /// 模组与资源包下载到公共目录，实例内用硬链接映射；默认开启，兼容模式下禁用
     pub resource_link: bool,
     /// 允许通过 URI（自定义协议）直接启动实例
     pub uri_launch: bool,
@@ -448,6 +448,20 @@ pub struct ExperimentalConfigDto {
     pub sandbox_launch: bool,
     /// .minecraft 文件夹兼容（尚未实现，预留配置）
     pub minecraft_folder_compat: bool,
+}
+
+impl Default for ExperimentalConfigDto {
+    /// 资源映射默认开启，其余启动器功能 / 实验性开关默认关闭
+    fn default() -> Self {
+        Self {
+            launcher_admin: false,
+            instance_admin: false,
+            resource_link: true,
+            uri_launch: false,
+            sandbox_launch: false,
+            minecraft_folder_compat: false,
+        }
+    }
 }
 
 /// 启动前检查开关，wire 为 camelCase

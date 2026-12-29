@@ -70,6 +70,9 @@ struct MissingProject {
 pub async fn settings_tidy_link_resources(
     app: AppHandle,
 ) -> Result<LinkResourceTidyResultDto, String> {
+    if super::resource_link::compat_mode() {
+        return Err(err_keys::COMPAT_OFF.to_string());
+    }
     if TIDY_RUNNING.swap(true, Ordering::SeqCst) {
         return Err(err_keys::RESOURCE_TIDY_RUNNING.to_string());
     }

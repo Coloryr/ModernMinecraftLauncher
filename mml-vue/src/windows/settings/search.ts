@@ -38,6 +38,7 @@ export const GROUP_TITLES: Record<string, string> = {
   gameTitle: "winSettings.secGameTitle",
   localFiles: "winSettings.secLocalFiles",
   experimental: "winSettings.secExperimental",
+  launcherFeatures: "winSettings.secLauncherFeatures",
   programIcon: "winSettings.secProgramIcon",
 };
 
@@ -51,6 +52,8 @@ interface IndexEntry {
   labelKey: string;
   /** 额外匹配词，可选；中英别名都列进来，与界面语言无关 */
   extra?: string[];
+  /** 精确高亮目标的选择器（相对分组元素）；缺省按 label 文案在分组里找 */
+  anchor?: string;
 }
 
 /** 设置项索引（按标签顺序，同组内按界面顺序） */
@@ -102,14 +105,14 @@ const SETTINGS_INDEX: IndexEntry[] = [
 
   // ---- 皮肤与头像 ----
   { tab: "skin", group: "skin", labelKey: "winSettings.headDisplay", extra: ["head", "头像"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.headRotX", extra: ["rotate", "头像", "旋转"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.headRotY", extra: ["rotate", "头像", "旋转"] },
+  { tab: "skin", group: "skin", labelKey: "winSettings.headRotX", extra: ["rotate", "头像", "旋转"], anchor: '[data-setting="headRotX"]' },
+  { tab: "skin", group: "skin", labelKey: "winSettings.headRotY", extra: ["rotate", "头像", "旋转"], anchor: '[data-setting="headRotY"]' },
   { tab: "skin", group: "skin", labelKey: "winSettings.skinDisplay", extra: ["skin", "皮肤"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.skinRotX", extra: ["skin", "rotate", "皮肤", "旋转"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.skinRotY", extra: ["skin", "rotate", "皮肤", "旋转"] },
+  { tab: "skin", group: "skin", labelKey: "winSettings.skinRotX", extra: ["skin", "rotate", "皮肤", "旋转"], anchor: '[data-setting="skinRotX"]' },
+  { tab: "skin", group: "skin", labelKey: "winSettings.skinRotY", extra: ["skin", "rotate", "皮肤", "旋转"], anchor: '[data-setting="skinRotY"]' },
   { tab: "skin", group: "skin", labelKey: "winSettings.capeDisplay", extra: ["cape", "elytra", "披风", "鞘翅"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.capeRotX", extra: ["cape", "rotate", "披风", "旋转"] },
-  { tab: "skin", group: "skin", labelKey: "winSettings.capeRotY", extra: ["cape", "rotate", "披风", "旋转"] },
+  { tab: "skin", group: "skin", labelKey: "winSettings.capeRotX", extra: ["cape", "rotate", "披风", "旋转"], anchor: '[data-setting="capeRotX"]' },
+  { tab: "skin", group: "skin", labelKey: "winSettings.capeRotY", extra: ["cape", "rotate", "披风", "旋转"], anchor: '[data-setting="capeRotY"]' },
 
   // ---- 网络与下载 ----
   { tab: "network", group: "download", labelKey: "winSettings.downloadSource", extra: ["source", "bmclapi", "下载源"] },
@@ -136,11 +139,11 @@ const SETTINGS_INDEX: IndexEntry[] = [
   { tab: "network", group: "gameCheck", labelKey: "winSettings.checkModSha1", extra: ["sha1"] },
 
   // ---- 游戏启动 ----
-  { tab: "launch", group: "gameWindow", labelKey: "winSettings.fullScreen", extra: ["fullscreen", "全屏"] },
-  { tab: "launch", group: "gameWindow", labelKey: "winSettings.width", extra: ["width", "宽"] },
-  { tab: "launch", group: "gameWindow", labelKey: "winSettings.height", extra: ["height", "高"] },
-  { tab: "launch", group: "memory", labelKey: "winSettings.minMemory", extra: ["memory", "内存", "xmx"] },
-  { tab: "launch", group: "memory", labelKey: "winSettings.maxMemory", extra: ["memory", "内存", "xmx"] },
+  { tab: "launch", group: "gameWindow", labelKey: "winSettings.fullScreen", extra: ["fullscreen", "全屏"], anchor: '[data-setting="gameWindowSize"]' },
+  { tab: "launch", group: "gameWindow", labelKey: "winSettings.width", extra: ["width", "宽"], anchor: '[data-setting="gameWindowSize"]' },
+  { tab: "launch", group: "gameWindow", labelKey: "winSettings.height", extra: ["height", "高"], anchor: '[data-setting="gameWindowSize"]' },
+  { tab: "launch", group: "memory", labelKey: "winSettings.minMemory", extra: ["memory", "内存", "xmx"], anchor: '[data-setting="minMemory"]' },
+  { tab: "launch", group: "memory", labelKey: "winSettings.maxMemory", extra: ["memory", "内存", "xmx"], anchor: '[data-setting="maxMemory"]' },
   { tab: "launch", group: "jvm", labelKey: "winSettings.gcMode", extra: ["gc", "g1gc", "zgc"] },
   { tab: "launch", group: "jvm", labelKey: "winSettings.colorasm", extra: ["asmtools", "彩色日志"] },
   { tab: "launch", group: "jvm", labelKey: "winSettings.isolateHome", extra: ["home", "isolate", "user profile", "隔离", "用户目录"] },
@@ -210,25 +213,29 @@ const SETTINGS_INDEX: IndexEntry[] = [
   { tab: "client", group: "gameTitle", labelKey: "winSettings.gameTitle", extra: ["title", "标题文字"] },
   { tab: "client", group: "gameTitle", labelKey: "winSettings.titleDelay", extra: ["title", "间隔"] },
   { tab: "client", group: "serverPack", labelKey: "winSettings.serverPackExport", extra: ["server pack", "serverpack", "服务器包", "导出", "分发"] },
-  { tab: "gamepad", group: "gamepad", labelKey: "winSettings.tabDesc.gamepad", extra: ["gamepad", "joystick", "controller", "手柄", "摇杆", "按键映射"] },
+  { tab: "gamepad", group: "gamepad", labelKey: "winSettings.tabDesc.gamepad", extra: ["gamepad", "joystick", "controller", "手柄", "摇杆", "按键映射"], anchor: ".set-content-sub" },
   { tab: "gamepad", group: "gamepad", labelKey: "winGamepad.separateCursor", extra: ["button", "bindings", "mouse mode", "鼠标模式", "按钮绑定", "分离"] },
   { tab: "gamepad", group: "gamepad", labelKey: "winGamepad.ingame", extra: ["gamepad", "in-game", "enable", "游戏内", "启用", "手柄"] },
 
-  // ---- 实验性功能 ----
-  { tab: "experimental", group: "experimental", labelKey: "winSettings.launcherAdmin", extra: ["admin", "管理员", "启动器"] },
-  { tab: "experimental", group: "experimental", labelKey: "winSettings.instanceAdmin", extra: ["admin", "管理员", "实例"] },
-  { tab: "experimental", group: "experimental", labelKey: "winSettings.resourceLink", extra: ["resource mapping", "hard link", "资源映射", "硬链接", "公共目录"] },
+  // ---- 启动器功能 / 实验性功能 ----
+  { tab: "experimental", group: "launcherFeatures", labelKey: "winSettings.launcherAdmin", extra: ["admin", "管理员", "启动器"] },
+  { tab: "experimental", group: "launcherFeatures", labelKey: "winSettings.instanceAdmin", extra: ["admin", "管理员", "实例"] },
+  { tab: "experimental", group: "launcherFeatures", labelKey: "winSettings.resourceLink", extra: ["resource mapping", "hard link", "资源映射", "硬链接", "公共目录"] },
   { tab: "experimental", group: "experimental", labelKey: "winSettings.minecraftFolderCompat", extra: ["minecraft", "pcl", "hmcl", "版本隔离", "兼容", "游戏文件夹"] },
 
   // ---- 本地文件 ----
-  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.cache", extra: ["cache", "cleanup", "disk", "缓存", "清理", "占用"] },
-  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.image", extra: ["image cache", "icon cache", "图片缓存", "图标缓存"] },
-  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.download", extra: ["download", "下载"] },
+  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.cache", extra: ["cache", "cleanup", "disk", "缓存", "清理", "占用"], anchor: '[data-setting="localFile.cache"]' },
+  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.image", extra: ["image cache", "icon cache", "图片缓存", "图标缓存"], anchor: '[data-setting="localFile.cache"]' },
+  { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.download", extra: ["download", "下载"], anchor: '[data-setting="localFile.download"]' },
 ];
 
 export interface SettingsHit {
   tab: SettingsTab;
   group: string;
+  /** 设置项文案键，用于在分组里定位具体设置项 */
+  labelKey: string;
+  /** 精确高亮目标的选择器（相对分组元素），可缺省 */
+  anchor?: string;
   /** 标签页显示名 */
   tabLabel: string;
   /** 分组显示名 */
@@ -293,6 +300,10 @@ export interface SettingsEntry {
   tab: SettingsTab;
   /** 分组 id，与设置页的 DOM 锚点 `set-<id>` 对应 */
   group: string;
+  /** 设置项文案键，用于在分组里定位具体设置项 */
+  labelKey: string;
+  /** 精确高亮目标的选择器（相对分组元素），可缺省 */
+  anchor?: string;
   /** 标签页显示名 */
   tabLabel: string;
   /** 分组显示名 */
@@ -322,6 +333,8 @@ export function settingsEntries(): SettingsEntry[] {
     return {
       tab: e.tab,
       group: e.group,
+      labelKey: e.labelKey,
+      anchor: e.anchor,
       tabLabel: tabLabelOf(e.tab),
       groupLabel: groupTitleKey ? t(groupTitleKey) : e.group,
       label: t(e.labelKey),
@@ -340,13 +353,16 @@ export function settingsEntries(): SettingsEntry[] {
  *
  * 命中项；索引里没有这个分组时为 null
  */
-export function settingsHitOf(tab: SettingsTab, group: string): SettingsHit | null {
-  const entry = SETTINGS_INDEX.find((e) => e.tab === tab && e.group === group);
+export function settingsHitOf(tab: SettingsTab, group: string, item?: string | null): SettingsHit | null {
+  const entries = SETTINGS_INDEX.filter((e) => e.tab === tab && e.group === group);
+  const entry = (item ? entries.find((e) => e.labelKey === item) : undefined) ?? entries[0];
   if (!entry) return null;
   const groupTitleKey = GROUP_TITLES[entry.group];
   return {
     tab: entry.tab,
     group: entry.group,
+    labelKey: entry.labelKey,
+    anchor: entry.anchor,
     tabLabel: tabLabelOf(entry.tab),
     groupLabel: groupTitleKey ? t(groupTitleKey) : entry.group,
     label: t(entry.labelKey),
@@ -376,6 +392,8 @@ export function searchSettings(query: string, limit = 40): SettingsHit[] {
     hits.push({
       tab: e.tab,
       group: e.group,
+      labelKey: e.labelKey,
+      anchor: e.anchor,
       tabLabel: e.tabLabel,
       groupLabel: e.groupLabel,
       label: e.label,

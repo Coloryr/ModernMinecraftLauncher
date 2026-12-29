@@ -457,7 +457,7 @@ async function copyId(text: string) {
         </BaseButton>
       </span>
       <span class="res-head-search" :class="{ 'is-busy': tidying }" :inert="tidying || undefined">
-        <SearchBox v-model="keyword" width="200px"
+        <SearchBox v-model="keyword" width="320px"
           :placeholder="t('winSettings.resourceLinkListSearch')" />
       </span>
       <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="loading || tidying"

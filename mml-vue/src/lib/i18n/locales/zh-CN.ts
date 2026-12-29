@@ -1519,6 +1519,7 @@ export default {
 
   // 全局搜索
   "globalSearch.open": "搜索指令",
+  "globalSearch.openTip": "搜索指令（双击 Shift）",
   "globalSearch.placeholder": "搜索指令，例如：打开文件夹",
   "globalSearch.placeholderInline": "搜索指令…",
   "globalSearch.openModal": "在弹窗中搜索",
@@ -2144,8 +2145,8 @@ export default {
   "winSettings.windowOpacity": "窗口不透明度",
   "winSettings.tab.cloud": "云同步",
   "winSettings.tabDesc.cloud": "管理实例云同步服务器",
-  "winSettings.tab.experimental": "实验性功能",
-  "winSettings.tabDesc.experimental": "还在验证中的开关",
+  "winSettings.tab.experimental": "启动器功能",
+  "winSettings.tabDesc.experimental": "启动器功能与实验性功能",
   "winSettings.secOpenlist": "OpenList 下载源",
   "winSettings.secOneDrive": "OneDrive",
   "winSettings.onedriveHint": "使用微软账户登录 OneDrive；可以添加多个账户。下载与实例列表都放在 OneDrive 的 /mml 目录。",
@@ -2188,7 +2189,6 @@ export default {
   "winSettings.openlistAdded": "OpenList 服务器已添加",
   "winSettings.openlistRemoved": "OpenList 服务器已移除",
   "winSettings.openlistOk": "OpenList 连接正常",
-  "winSettings.secCloud": "云同步服务器",
   "winSettings.cloudAddServer": "添加云同步服务器",
   "winSettings.cloudRefresh": "重新检测",
   "winSettings.cloudKind": "类型",
@@ -2233,6 +2233,7 @@ export default {
   "winSettings.cloudRenameTitle": "重命名云服务器",
   "winSettings.cloudRenamed": "云同步服务器已重命名",
   "winSettings.secExperimental": "实验性功能",
+  "winSettings.secLauncherFeatures": "启动器功能",
   "winSettings.launcherAdmin": "启动器管理员启动",
   "winSettings.instanceAdmin": "实例管理员启动",
   "winSettings.resourceLink": "资源映射",
@@ -2567,7 +2568,7 @@ export default {
   "winSettings.commandNotice": "执行命令前确认",
   // 自定义音乐
   "winSettings.secClientLock": "锁定客户端设置",
-  "winSettings.clientLockDesc": "锁定后隐藏客户端设置页、主题 / 背景 / 自定义界面、JVM 与启动参数、实验性功能，需要密码才能重新打开。",
+  "winSettings.clientLockDesc": "锁定后隐藏客户端设置页、主题 / 背景 / 自定义界面、JVM 与启动参数、启动器功能，需要密码才能重新打开。",
   "winSettings.clientLockOn": "已锁定",
   "winSettings.clientLockOff": "未锁定",
   "winSettings.clientLockSet": "设置密码并锁定",

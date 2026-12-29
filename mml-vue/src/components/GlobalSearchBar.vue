@@ -3,6 +3,7 @@
 //
 // 默认是标题栏里的一枚放大镜图标键：点开后原地展开搜索框，输入内容在下方下拉里列出指令；
 // 输入框内右侧还有一枚「在弹窗中搜索」按钮，点它把当前输入带进 GlobalSearchModal 弹窗搜索。
+// 在主窗口、资源管理与设置窗口里连续单独按两次 Shift 也会直接打开这个搜索弹窗。
 // 三个窗口共用这一份组件，外观与交互不另写第二套。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "../lib/i18n";
@@ -12,6 +13,8 @@ import GlyphIcon from "./ui/GlyphIcon.vue";
 import HighlightText from "./ui/HighlightText.vue";
 import SearchBox from "./ui/SearchBox.vue";
 import GlobalSearchModal from "../windows/main/GlobalSearchModal.vue";
+import { createDoubleShiftDetector } from "../lib/doubleShift";
+import { usePageActive } from "../lib/pageActive";
 
 const props = withDefaults(
   defineProps<{
@@ -55,12 +58,16 @@ const rootRef = ref<HTMLElement | null>(null);
 const inputRef = ref<InstanceType<typeof SearchBox> | null>(null);
 /** 下拉结果容器，键盘移动时把高亮行滚进视口 */
 const listRef = ref<HTMLElement | null>(null);
+/** 双击 Shift 判定器 */
+const doubleShift = createDoubleShiftDetector();
+/** 所属页面是否在前台；单窗口模式下常驻主页面在后台不响应快捷键 */
+const pageActive = usePageActive();
 
 /** 输入框是否展开（弹窗打开时标题栏输入框收起） */
 const boxOpen = computed(() => expanded.value && !modalOpen.value);
 
-/** 外层占位：展开时立刻占到最终输入框宽度（不做宽度动画，避免过渡帧挤到窗口按钮），其余保持图标键宽度 */
-const rootWidth = computed(() => (modalOpen.value ? "0px" : boxOpen.value ? props.width : "var(--ctl-h)"));
+/** 外层占位：展开时立刻占到最终输入框宽度（不做宽度动画，避免过渡帧挤到窗口按钮），其余保持图标键宽度；弹窗打开时图标键留在原位显示选中态 */
+const rootWidth = computed(() => (boxOpen.value ? props.width : "var(--ctl-h)"));
 
 /** 槽位宽度与占位一致；展开 / 收起只做透明度淡入淡出 */
 const slotWidth = computed(() => rootWidth.value);
@@ -100,6 +107,7 @@ function move(step: number) {
     index = (index + step + list.length) % list.length;
     if (list[index].enabled) {
       active.value = index;
+      if (showDrop.value) void scrollActiveIntoView();
       return;
     }
   }
@@ -110,11 +118,16 @@ function hover(index: number, command: GlobalSearchCommand) {
   if (command.enabled) active.value = index;
 }
 
-/** 把当前高亮行滚进下拉视口 */
+/** 把当前高亮行滚进下拉视口；只动下拉自己的 scrollTop，不带动页面 */
 async function scrollActiveIntoView() {
   await nextTick();
-  const el = listRef.value?.querySelector<HTMLElement>(`[data-index="${active.value}"]`);
-  el?.scrollIntoView({ block: "nearest" });
+  const list = listRef.value;
+  const el = list?.querySelector<HTMLElement>(`[data-index="${active.value}"]`);
+  if (!list || !el) return;
+  const listRect = list.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (elRect.top < listRect.top) list.scrollTop -= listRect.top - elRect.top;
+  else if (elRect.bottom > listRect.bottom) list.scrollTop += elRect.bottom - listRect.bottom;
 }
 
 /** 收起标题栏输入框并清空本次输入 */
@@ -124,29 +137,49 @@ function collapse() {
   active.value = 0;
 }
 
-/** 点放大镜：原地展开标题栏搜索框并聚焦 */
+/** 点放大镜：弹窗开着时收起弹窗，否则原地展开标题栏搜索框并聚焦 */
 async function openInline() {
+  if (modalOpen.value) {
+    closeModal();
+    return;
+  }
   emit("open");
   expanded.value = true;
   await nextTick();
   inputRef.value?.focus();
 }
 
-/** 点输入框内的弹窗按钮：把当前输入带进弹窗搜索 */
-function openModal() {
-  if (!expanded.value) return;
-  modalQuery.value = query.value.trim();
+/** 打开搜索弹窗
+ *
+ * - `text`: 带入弹窗输入框的初始搜索词
+ */
+function showModal(text: string) {
+  modalQuery.value = text;
   modalOpen.value = true;
   expanded.value = false;
   query.value = "";
   active.value = 0;
+  doubleShift.reset();
   emit("open");
+}
+
+/** 点输入框内的弹窗按钮：把当前输入带进弹窗搜索 */
+function openModal() {
+  if (!expanded.value) return;
+  showModal(query.value.trim());
+}
+
+/** 双击 Shift：直接打开搜索弹窗；标题栏输入框已展开时把当前输入带进去 */
+function openModalByShortcut() {
+  if (modalOpen.value) return;
+  showModal(expanded.value ? query.value.trim() : "");
 }
 
 /** 关闭弹窗搜索 */
 function closeModal() {
   modalOpen.value = false;
   modalQuery.value = "";
+  doubleShift.reset();
 }
 
 /** 执行指令：先收起搜索界面，再交给指令自己处理错误 */
@@ -194,12 +227,46 @@ function onDocumentPointerDown(event: PointerEvent) {
   collapse();
 }
 
+/** 双击 Shift 快捷键：已有弹窗、页面不在前台或正在输入法组合时不触发 */
+function onShortcutKeyDown(event: KeyboardEvent) {
+  if (event.isComposing || modalOpen.value || !pageActive.value || document.querySelector(".modal-mask")) {
+    doubleShift.reset();
+    return;
+  }
+  if (!doubleShift.keydown(event)) return;
+  event.preventDefault();
+  openModalByShortcut();
+}
+
+/** 窗口失焦时丢掉第一次 Shift 的记录，回来再按不接成双击 */
+function onShortcutBlur() {
+  doubleShift.reset();
+}
+
+// 快捷键只在本页面处于前台时挂在 document 上：单窗口模式下主页面被 KeepAlive 停用后要摘掉
+watch(
+  pageActive,
+  (active) => {
+    if (active) {
+      document.addEventListener("keydown", onShortcutKeyDown, true);
+      window.addEventListener("blur", onShortcutBlur);
+    } else {
+      document.removeEventListener("keydown", onShortcutKeyDown, true);
+      window.removeEventListener("blur", onShortcutBlur);
+      doubleShift.reset();
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown, true);
 });
 
 onUnmounted(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+  document.removeEventListener("keydown", onShortcutKeyDown, true);
+  window.removeEventListener("blur", onShortcutBlur);
 });
 
 // 指令列表或查询变化后，高亮不能停在不可执行的条目上
@@ -217,7 +284,8 @@ watch(
   { immediate: true },
 );
 
-watch([active, rows], () => {
+// 只在结果集变化（输入 / 指令更新）时把高亮行滚进视口；鼠标悬停只改高亮，不触发滚动
+watch(rows, () => {
   if (showDrop.value) void scrollActiveIntoView();
 });
 
@@ -235,14 +303,14 @@ watch(
   <div ref="rootRef" class="gs-control" :class="{ 'is-open': boxOpen }" :style="{ width: rootWidth }">
     <div class="gs-slot" :style="{ width: slotWidth }">
       <Transition name="gs-trigger">
-        <button v-if="!expanded && !modalOpen && props.variant === 'topbar'" key="topbar-trigger" type="button"
-          class="topbar-icon-btn" v-tip="t('globalSearch.open')" :aria-label="t('globalSearch.open')"
-          @click="openInline">
+        <button v-if="!expanded && props.variant === 'topbar'" key="topbar-trigger" type="button"
+          class="topbar-icon-btn" :class="{ pressed: modalOpen }" :aria-pressed="modalOpen"
+          v-tip="t('globalSearch.openTip')" :aria-label="t('globalSearch.open')" @click="openInline">
           <GlyphIcon name="search" :size="17" />
         </button>
-        <BaseButton v-else-if="!expanded && !modalOpen" key="titlebar-trigger" size="sm" variant="ghost"
-          class="icon-btn-head" v-tip="t('globalSearch.open')" :aria-label="t('globalSearch.open')"
-          @click="openInline">
+        <BaseButton v-else-if="!expanded" key="titlebar-trigger" size="sm" :variant="modalOpen ? 'accent' : 'ghost'"
+          class="icon-btn-head" :aria-pressed="modalOpen" v-tip="t('globalSearch.openTip')"
+          :aria-label="t('globalSearch.open')" @click="openInline">
           <GlyphIcon name="search" :size="15" :weight="1.8" />
         </BaseButton>
       </Transition>

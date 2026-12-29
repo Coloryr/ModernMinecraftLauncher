@@ -19,6 +19,8 @@ import { useStaggerEnter } from "../../composables/useStaggerEnter";
 const props = defineProps<{
   /** 标题栏文案，同时作为原生窗口标题 */
   title: string;
+  /** 标题栏显示文案；缺省用 title。用于标题栏显示面包屑而原生窗口标题保持窗口名 */
+  displayTitle?: string;
   /** 内容区不整页滚动，即 overflow hidden + flex 列，滚动交给视图内部的容器；
    *  详情表格这类"工具栏固定、表格自己滚"的布局用 */
   bodyFill?: boolean;
@@ -127,7 +129,7 @@ onMounted(() => {
         @click="emit('close')">
         <GlyphIcon name="chevron-left" :size="18" />
       </button>
-      <h1>{{ title }}</h1>
+      <h1>{{ displayTitle || title }}</h1>
       <span class="spacer"></span>
       <!-- 标题栏右侧扩展区（如查询进度指示） -->
       <slot name="head-right" />

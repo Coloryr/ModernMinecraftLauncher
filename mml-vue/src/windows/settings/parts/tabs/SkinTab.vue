@@ -51,12 +51,12 @@ const {
     <span class="field-label">{{ t("winSettings.headDisplay") }}</span>
     <SegmentedTabs :model-value="headType" :options="headTypeOptions" @update:model-value="onHeadTypeChange" />
     <div v-if="offsetAdjustable" class="grid-2">
-      <div>
+      <div data-setting="headRotX">
         <span class="field-label">{{ t("winSettings.rotX") }}</span>
         <NumberStepper v-model="headX" :min="-90" :max="90"
           @update:model-value="(v) => setHeadConfig(headType, v, headY)" />
       </div>
-      <div>
+      <div data-setting="headRotY">
         <span class="field-label">{{ t("winSettings.rotY") }}</span>
         <NumberStepper v-model="headY" :min="-180" :max="180"
           @update:model-value="(v) => setHeadConfig(headType, headX, v)" />
@@ -66,12 +66,12 @@ const {
     <span class="field-label">{{ t("winSettings.skinDisplay") }}</span>
     <SegmentedTabs :model-value="skinDisplay" :options="skinDisplayOptions" @update:model-value="onSkinDisplayChange" />
     <div v-if="skinAngleAdjustable" class="grid-2">
-      <div>
+      <div data-setting="skinRotX">
         <span class="field-label">{{ t("winSettings.rotX") }}</span>
         <NumberStepper v-model="skinPitch" :min="-90" :max="90"
           @update:model-value="(v) => setSkinConfig(skinDisplay, v, skinYaw)" />
       </div>
-      <div>
+      <div data-setting="skinRotY">
         <span class="field-label">{{ t("winSettings.rotY") }}</span>
         <NumberStepper v-model="skinYaw" :min="-180" :max="180"
           @update:model-value="(v) => setSkinConfig(skinDisplay, skinPitch, v)" />
@@ -81,12 +81,12 @@ const {
     <span class="field-label">{{ t("winSettings.capeDisplay") }}</span>
     <SegmentedTabs :model-value="capeDisplay" :options="capeDisplayOptions" @update:model-value="onCapeDisplayChange" />
     <div v-if="capeAngleAdjustable" class="grid-2">
-      <div>
+      <div data-setting="capeRotX">
         <span class="field-label">{{ t("winSettings.rotX") }}</span>
         <NumberStepper v-model="capePitch" :min="-90" :max="90"
           @update:model-value="(v) => setCapeConfig(capeDisplay, v, capeYaw)" />
       </div>
-      <div>
+      <div data-setting="capeRotY">
         <span class="field-label">{{ t("winSettings.rotY") }}</span>
         <NumberStepper v-model="capeYaw" :min="-180" :max="180"
           @update:model-value="(v) => setCapeConfig(capeDisplay, capePitch, v)" />

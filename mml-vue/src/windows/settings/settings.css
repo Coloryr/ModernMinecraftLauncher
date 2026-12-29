@@ -145,6 +145,14 @@
   display: contents;
 }
 
+/* 面包屑标题可能较长：允许在标题栏内省略，不挤掉右侧搜索与窗口按钮 */
+.settings-frame.is-breadcrumb .frame-head h1 {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* 右侧内容：自己滚，留白取全 app 内容区那一档 22/26；右内边距减掉滚动条那 9px，内容右缘仍落在 26px 上。
 左右留白提成变量：吸顶条这类要铺满整条内容宽度的元素按它反向撑开 */
 .settings-layout {
@@ -161,7 +169,23 @@
 /* 页面顶部留白：必须落在滚动内容里，吸顶元素才不会比内容区顶边低 22px。
 这里写成无层规则：工具类在 @layer utilities 里，任何无层同名声明都能压掉它 */
 .settings-layout .set-page {
+  position: relative;
   padding-top: 22px;
+}
+
+/* 搜索命中具体设置项时的蓝色高亮框：按目标元素的实际矩形计算，只框住命中的那一项 */
+.settings-layout .setting-flash-box {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  border: 2px solid var(--accent-border);
+  border-radius: var(--ctl-radius);
+  animation: setting-item-flash 0.8s var(--ease-out);
+}
+
+@keyframes setting-item-flash {
+  0% { border-color: var(--accent); }
+  100% { border-color: var(--accent-border); }
 }
 
 

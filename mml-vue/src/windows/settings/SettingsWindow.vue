@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 启动器设置窗口：左侧标签导航 + 右侧内容区
-// 标签：界面 / Java / 网络与下载 / 游戏启动 / 手柄 / 皮肤与头像 / 客户端设置 / 本地文件 / 实验性功能
+// 标签：界面 / Java / 网络与下载 / 游戏启动 / 手柄 / 皮肤与头像 / 客户端设置 / 本地文件 / 启动器功能
 //
 // 这里只做编排：状态与保存逻辑全在 composables/（每个标签一份），排版在 parts/tabs/，窗口级样式在 settings.css。
 // 本文件负责：标签切换（记忆上次所在页）、Esc 关窗、分组级「恢复默认」的派发与高亮。
@@ -33,10 +33,12 @@ import { buildGlobalSearchCommands } from "../main/globalSearchCommands";
 import {
   applySettingsTarget,
   clearTargetSettingsGroup,
+  clearTargetSettingsItem,
   clearTargetSettingsTab,
   isTauri,
   SETTINGS_TARGET_EVENT,
   targetSettingsGroup,
+  targetSettingsItem,
   targetSettingsTab,
   windowParams,
   type SettingsTargetPayload,
@@ -53,7 +55,7 @@ import { useSettingsLocalFiles } from "./composables/useSettingsLocalFiles";
 import { useSettingsGamepad } from "./composables/useSettingsGamepad";
 import { useStaggerEnter } from "../../composables/useStaggerEnter";
 import { isSettingsTab, SETTINGS_TABS, type SettingsTab } from "./types";
-import { groupsOfTab, RESETTABLE_GROUPS, settingsHitOf, type SettingsHit } from "./search";
+import { GROUP_TITLES, groupsOfTab, RESETTABLE_GROUPS, settingsHitOf, type SettingsHit } from "./search";
 import "./settings.css";
 
 const emit = defineEmits<{
@@ -112,6 +114,21 @@ function storedTab(): SettingsTab {
 }
 
 const tab = ref<SettingsTab>(storedTab());
+/** 右侧内容滚动容器 */
+const contentEl = ref<HTMLElement | null>(null);
+/** 页头滚出标题栏后显示面包屑 */
+const showBreadcrumb = ref(false);
+/** 当前滚动到的分组 id；空串表示还没进入分组 */
+const currentGroupId = ref("");
+
+/** 标题栏文案：页头滚出标题栏后显示「启动器设置 > 当前标签 > 当前分组」 */
+const windowTitle = computed(() => {
+  if (!showBreadcrumb.value) return t("features.settings");
+  const parts = [t("features.settings"), t(`winSettings.tab.${tab.value}`)];
+  const groupKey = GROUP_TITLES[currentGroupId.value];
+  if (groupKey) parts.push(t(groupKey));
+  return parts.join(" > ");
+});
 
 /**
  * 落到本次打开指定的标签
@@ -120,18 +137,23 @@ const tab = ref<SettingsTab>(storedTab());
  * 所以除了挂载时读一次，还要跟着参数变化再读。参数读完即清，之后切页不受它影响。
  */
 const pendingSettingsGroup = ref<string | null>(null);
+/** 本次要精确高亮的设置项文案键；与分组一起读走 */
+const pendingSettingsItem = ref<string | null>(null);
 /** 配置是否加载完；加载前不处理分组跳转，免得锁定的分组被当成未锁定 */
 let settingsReady = false;
 
 function applyTargetTab() {
   const wanted = targetSettingsTab();
   const wantedGroup = targetSettingsGroup();
-  if (!wanted && !wantedGroup) return;
+  const wantedItem = targetSettingsItem();
+  if (!wanted && !wantedGroup && !wantedItem) return;
   clearTargetSettingsTab();
   clearTargetSettingsGroup();
+  clearTargetSettingsItem();
   if (isSettingsTab(wanted)) tab.value = wanted;
   ensureVisibleTab();
   pendingSettingsGroup.value = wantedGroup;
+  pendingSettingsItem.value = wantedItem;
   if (settingsReady) void applyPendingSettingsGroup();
 }
 
@@ -140,11 +162,13 @@ async function applyPendingSettingsGroup() {
   const group = pendingSettingsGroup.value;
   if (!group) return;
   pendingSettingsGroup.value = null;
-  const hit = settingsHitOf(tab.value, group);
+  const item = pendingSettingsItem.value;
+  pendingSettingsItem.value = null;
+  const hit = settingsHitOf(tab.value, group, item);
   if (hit) await onSearchSelect(hit);
 }
 
-watch(() => [windowParams.value.tab, windowParams.value.settingsGroup], applyTargetTab);
+watch(() => [windowParams.value.tab, windowParams.value.settingsGroup, windowParams.value.settingsItem], applyTargetTab);
 
 /** 右侧换页：标题只渐变、不位移；各分组按顺序落下 */
 const { enter: enterPage, leave: leavePage } = useStaggerEnter(".setting-group", {
@@ -153,6 +177,8 @@ const { enter: enterPage, leave: leavePage } = useStaggerEnter(".setting-group",
 
 watch(tab, (v) => {
   writeString(KEYS.settingsTab, v);
+  clearFlash();
+  void nextTick(updateBreadcrumb);
 });
 
 // ================= 各区域状态 =================
@@ -165,6 +191,8 @@ const java = useSettingsJava();
 const client = useSettingsClient();
 // 本地文件的统计只在打开那一页时做，见 LocalFilesTab 的 onMounted
 const files = useSettingsLocalFiles();
+/** 资源映射是否可用：开启且不在兼容模式 */
+const resourceLinkOn = computed(() => client.experimental.value.resourceLink && !client.experimental.value.minecraftFolderCompat);
 // 手柄编辑状态放在这一层：切标签时 GamepadTab 会被卸载，未保存内容不能跟着丢
 const gamepad = useSettingsGamepad();
 
@@ -196,6 +224,7 @@ const LOCKED_GROUPS = [
   "servers", "cloud", "loginLock", "instanceLock", "customHome",
   "customUi", "music", "gameTitle", "serverPack",
   "theme", "bgImage", "jvm", "launchCmd", "experimental",
+  "launcherFeatures",
 ];
 
 /**
@@ -305,18 +334,169 @@ async function unlockClientSettings() {
 // 游戏标题那组显示在客户端设置页，但数据属于 window 设置：这里取出给 ClientTab
 const { win: launchWin } = launch;
 
-/** 刚被搜索命中的分组：短暂高亮 */
+/** 搜索命中项的高亮框，坐标相对 .set-page，单位 px */
+interface FlashBox {
+  /** 左边缘 */
+  left: number;
+  /** 上边缘 */
+  top: number;
+  /** 宽度 */
+  width: number;
+  /** 高度 */
+  height: number;
+}
+
+/** 刚被搜索命中的分组：找不到具体设置项时的兜底高亮 */
 const flashGroup = ref("");
+/** 搜索命中具体设置项时的高亮框 */
+const flashBox = ref<FlashBox | null>(null);
 let flashTimer: number | null = null;
 
-/** 让某个分组短暂高亮，等用户看清落点 */
-function flash(id: string) {
-  flashGroup.value = id;
-  if (flashTimer !== null) clearTimeout(flashTimer);
-  flashTimer = window.setTimeout(() => {
+/** 清掉当前高亮 */
+function clearFlash() {
+  flashGroup.value = "";
+  flashBox.value = null;
+  if (flashTimer !== null) {
+    clearTimeout(flashTimer);
     flashTimer = null;
-    flashGroup.value = "";
-  }, 1600);
+  }
+}
+
+/** 让某个分组短暂高亮（兜底），等用户看清落点 */
+function flash(id: string) {
+  clearFlash();
+  flashGroup.value = id;
+  flashTimer = window.setTimeout(clearFlash, 1600);
+}
+
+/** 折叠文本空白，用于把搜索索引文案和 DOM 文本对齐 */
+function normalizeLabel(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** 在 root 里找文案 / aria-label / placeholder 与 label 精确匹配的最深可见元素 */
+function findLabelElement(root: HTMLElement, label: string): HTMLElement | null {
+  const wanted = normalizeLabel(label);
+  if (!wanted) return null;
+  const all = Array.from(root.querySelectorAll<HTMLElement>("*"));
+  const matches = all.filter((el) => {
+    const text = normalizeLabel(el.textContent ?? "");
+    const aria = normalizeLabel(el.getAttribute("aria-label") ?? "");
+    const placeholder = normalizeLabel(el.getAttribute("placeholder") ?? "");
+    return text === wanted || aria === wanted || placeholder === wanted;
+  });
+  const leaves = matches.filter((el) => !matches.some((other) => other !== el && el.contains(other)));
+  return leaves.find((el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+  }) ?? leaves[0] ?? null;
+}
+
+/** 直接挂在分组下的标签往后并控件时，遇到这些兄弟就停：它们属于下一个设置项 */
+function isSettingBoundary(el: HTMLElement): boolean {
+  return el.matches(
+    ".group-head, .field-label, .args-label, .range-label, .look-label, .switch-row, .args-row, .args-switch-row, .range-row, .local-files-head, .local-files-list, .custom-ui-head, .custom-ui-sep, .custom-ui-actions, .java-add-row, .set-save-row, .tip-note, .lock-list, .lock-add, .custom-home-row, .program-icon-row, .bg-buttons, .pair-row, .grid-2, .look-row, .sample-row, .java-list-actions, .java-progress, .empty-tip",
+  );
+}
+
+/** 把命中的标签元素扩成要框住的设置项：整行卡片优先，其次标签 + 后面的控件 */
+function settingFlashTargets(labelEl: HTMLElement): HTMLElement[] {
+  if (labelEl.matches("button, input, select, textarea")) {
+    // 开关按钮（aria-label 命中）扩到所在行 / 标题行；其它按钮 / 输入框直接框控件
+    if (labelEl.matches("button.switch")) {
+      const row = labelEl.closest<HTMLElement>(".switch-row, .custom-ui-head, .gp-button-mode");
+      if (row) return [row];
+    }
+    return [labelEl];
+  }
+  const row = labelEl.closest<HTMLElement>(
+    ".local-file-row, .switch-row, .range-row, .args-switch, .look-item, .pair-item, .general-col, .gp-field, .gp-button-mode, .custom-ui-head, .custom-home-row, .java-add-row, .bg-buttons, .program-icon-row, .lock-add, .lock-item, .cloud-server, .custom-page-item, .custom-css-item, .java-card, .sample-row, .args-row, .group-head",
+  );
+  if (row) return [row];
+  const parent = labelEl.parentElement;
+  if (
+    parent &&
+    parent.matches(
+      ".grid-2 > div, .general-col, .pair-item, .look-item, .gp-field, .custom-ui-head, .switch-text, .args-switch, .mem-group, .size-controls, .java-add-row, .bg-buttons, .program-icon-row, .lock-add, .custom-home-row",
+    )
+  ) {
+    return [parent];
+  }
+  if (
+    labelEl.matches(
+      ".field-label, .args-label, .range-label, .look-label, .switch-label, .gp-bar-label, .custom-ui-title, .local-file-name, .group-title, .set-content-sub",
+    )
+  ) {
+    const targets: HTMLElement[] = [labelEl];
+    let sibling = labelEl.nextElementSibling;
+    while (sibling instanceof HTMLElement) {
+      if (isSettingBoundary(sibling)) break;
+      targets.push(sibling);
+      sibling = sibling.nextElementSibling;
+    }
+    return targets;
+  }
+  return [labelEl];
+}
+
+/** 找搜索命中项对应的 DOM 高亮目标；找不到返回 null */
+function findSettingTarget(groupEl: HTMLElement, hit: SettingsHit): HTMLElement[] | null {
+  const page = groupEl.closest<HTMLElement>(".set-page");
+  if (hit.anchor) {
+    const anchored = groupEl.querySelector<HTMLElement>(hit.anchor) ?? page?.querySelector<HTMLElement>(hit.anchor);
+    if (anchored) return [anchored];
+  }
+  const header = page?.querySelector<HTMLElement>(".set-content-head");
+  const labelEl = findLabelElement(groupEl, hit.label) ?? (header ? findLabelElement(header, hit.label) : null);
+  return labelEl ? settingFlashTargets(labelEl) : null;
+}
+
+/** 把目标元素的矩形并起来，换算成 .set-page 内的坐标并留 4px 边距 */
+function measureFlashBox(targets: HTMLElement[]): FlashBox | null {
+  const page = targets[0]?.closest<HTMLElement>(".set-page");
+  if (!page) return null;
+  const pageRect = page.getBoundingClientRect();
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const el of targets) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    left = Math.min(left, rect.left);
+    top = Math.min(top, rect.top);
+    right = Math.max(right, rect.right);
+    bottom = Math.max(bottom, rect.bottom);
+  }
+  if (!Number.isFinite(left)) return null;
+  const pad = 4;
+  return {
+    left: left - pageRect.left - pad,
+    top: top - pageRect.top - pad,
+    width: right - left + pad * 2,
+    height: bottom - top + pad * 2,
+  };
+}
+
+/** 让具体设置项短暂高亮；量不到矩形时返回 false，由调用方退回分组高亮 */
+function flashTargets(targets: HTMLElement[]): boolean {
+  const box = measureFlashBox(targets);
+  if (!box) return false;
+  clearFlash();
+  flashBox.value = box;
+  flashTimer = window.setTimeout(clearFlash, 1600);
+  return true;
+}
+
+/** 等具体设置项渲染出来（本地文件统计 / 手柄配置是异步加载的），超时返回 null */
+async function waitForSettingTarget(groupEl: HTMLElement, hit: SettingsHit, timeoutMs = 1500): Promise<HTMLElement[] | null> {
+  const deadline = performance.now() + timeoutMs;
+  for (;;) {
+    const targets = findSettingTarget(groupEl, hit);
+    if (targets) return targets;
+    if (performance.now() >= deadline) return null;
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+  }
 }
 
 /** 各区域的 composable，顺序即"恢复默认"的派发顺序 */
@@ -351,7 +531,43 @@ async function onResetPage() {
 
 // ================= 设置项搜索 =================
 
-/** 命中搜索项：切到它的标签页，滚到分组锚点，短暂高亮 */
+/** 取自绘标题栏高度，单位 px；取不到主题变量时按 0 处理 */
+function titlebarHeight(): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--titlebar-h");
+  const value = Number.parseFloat(raw);
+  return Number.isFinite(value) ? value : 0;
+}
+
+/** 根据滚动位置更新标题栏面包屑：页头滚出标题栏后显示当前标签与分组 */
+function updateBreadcrumb() {
+  const scroller = contentEl.value;
+  if (!scroller) return;
+  const page = scroller.querySelector<HTMLElement>(".set-page");
+  if (!page) {
+    showBreadcrumb.value = false;
+    currentGroupId.value = "";
+    return;
+  }
+  const scrollerTop = scroller.getBoundingClientRect().top;
+  const bar = titlebarHeight();
+  const header = page.querySelector<HTMLElement>(".set-content-head");
+  const scrolled = !!header && header.getBoundingClientRect().bottom <= scrollerTop + bar + 1;
+  showBreadcrumb.value = scrolled;
+  if (!scrolled) {
+    currentGroupId.value = "";
+    return;
+  }
+  // 取最后一个顶部越过标题栏下沿（含页面 22px 上边距）的分组作为当前分组
+  const threshold = scrollerTop + bar + 22;
+  let current = "";
+  for (const group of page.querySelectorAll<HTMLElement>(".setting-group")) {
+    if (group.getBoundingClientRect().top <= threshold) current = group.id.startsWith("set-") ? group.id.slice(4) : "";
+    else break;
+  }
+  currentGroupId.value = current;
+}
+
+/** 命中搜索项：切到它的标签页，滚到命中的设置项，短暂高亮 */
 async function onSearchSelect(hit: SettingsHit) {
   // 目标分组或整个客户端设置页锁着：先要密码，解锁后再跳转
   if (locked.value && (hit.tab === "client" || SEARCH_LOCKED_GROUPS.includes(hit.group))) {
@@ -380,8 +596,13 @@ async function onSearchSelect(hit: SettingsHit) {
       new Promise<void>((resolve) => window.setTimeout(resolve, 900)),
     ]);
   }
-  // 对齐到内容区顶部并留出与页面一致的 22px 上边距；已在目标位置时差值为 0，不再滚动
-  scrollToElementSmooth(target, 22);
+  const targets = await waitForSettingTarget(target, hit);
+  // 具体设置项没渲染出来（如列表为空 / 异步未到）时，退到分组标题或本地文件统计行，别框整组
+  const fallback = target.querySelector<HTMLElement>(".group-head, .local-files-head");
+  // 标题栏悬浮在内容上方，定位时要在页面 22px 上边距之外再让出标题栏高度；已在目标位置时差值为 0，不再滚动
+  scrollToElementSmooth(targets?.[0] ?? fallback ?? target, 22 + titlebarHeight());
+  if (targets && flashTargets(targets)) return;
+  if (fallback && flashTargets([fallback])) return;
   flash(hit.group);
 }
 
@@ -400,11 +621,12 @@ const { track: trackUnlisteners } = useUnlisteners();
 
 onMounted(async () => {
   bindKeys();
+  window.addEventListener("resize", updateBreadcrumb);
   if (isTauri()) {
     // 其它窗口的全局搜索选中设置项：就地切页 / 滚动，不重载本窗口
     trackUnlisteners(
       listen<SettingsTargetPayload>(SETTINGS_TARGET_EVENT, (event) => {
-        applySettingsTarget(event.payload?.tab, event.payload?.settingsGroup);
+        applySettingsTarget(event.payload?.tab, event.payload?.settingsGroup, event.payload?.settingsItem);
       }),
     );
   }
@@ -424,11 +646,13 @@ onMounted(async () => {
   ensureVisibleTab();
   settingsReady = true;
   await applyPendingSettingsGroup();
+  void nextTick(updateBreadcrumb);
 });
 
 onUnmounted(() => {
   unbindKeys();
-  if (flashTimer !== null) clearTimeout(flashTimer);
+  clearFlash();
+  window.removeEventListener("resize", updateBreadcrumb);
 });
 
 /** 切到客户端设置页时刷新实例列表 / 自定义主页状态；设置窗口开着时它们可能已被改动 */
@@ -478,7 +702,7 @@ function onKeyDown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <WindowFrame :class="['settings-frame', { 'is-search-active': searchActive }]" enter=":scope > *" glass-head :title="t('features.settings')" body-fill body-flush @close="requestClose">
+  <WindowFrame :class="['settings-frame', { 'is-search-active': searchActive, 'is-breadcrumb': showBreadcrumb }]" enter=":scope > *" glass-head :title="t('features.settings')" :display-title="windowTitle" body-fill body-flush @close="requestClose">
     <!-- 设置项搜索放在标题栏：全局可用，切哪个标签都在，且不随内容区滚动 -->
     <template #head-right>
       <SaveStateText v-if="headerSave" class="head-save-state" :state="headerSave.state"
@@ -495,7 +719,7 @@ function onKeyDown(e: KeyboardEvent) {
       <TabRail v-model="tab" :items="railItems" />
 
       <!-- 右侧内容区：每个标签一个面板，独立滚动 -->
-      <div class="tab-content flex-1 min-w-0 overflow-y-scroll [scrollbar-gutter:stable] pt-0 pb-[22px]">
+      <div ref="contentEl" class="tab-content flex-1 min-w-0 overflow-y-scroll [scrollbar-gutter:stable] pt-0 pb-[22px]" @scroll.passive="updateBreadcrumb">
         <Transition :css="false" mode="out-in" @enter="enterPage" @leave="leavePage">
           <div :key="tab" class="set-page pt-[22px]">
         <!-- 当前页大标题 + 恢复本页默认（整页只保留这一个重置入口） -->
@@ -519,11 +743,15 @@ function onKeyDown(e: KeyboardEvent) {
           <SkinTab v-else-if="tab === 'skin'" :settings="skin" :flash-group="flashGroup" />
           <ClientTab v-else-if="tab === 'client' && (clientUnlocked || !clientLocked)" :settings="client"
             v-model:win="launchWin" :flash-group="flashGroup" />
-          <LocalFilesTab v-else-if="tab === 'files'" :files="files" :flash-group="flashGroup" />
+          <LocalFilesTab v-else-if="tab === 'files'" :files="files" :resource-link="resourceLinkOn"
+            :flash-group="flashGroup" />
           <CloudTab v-else-if="tab === 'cloud'" :flash-group="flashGroup" />
           <ExperimentalTab v-else :settings="client" :client-unlocked="clientUnlocked" :flash-group="flashGroup"
             @unlock="openUnlock()" />
         </section>
+        <!-- 搜索命中具体设置项时的高亮框：按目标元素的实际矩形计算，只框住命中的那一项 -->
+        <div v-if="flashBox" class="setting-flash-box" aria-hidden="true"
+          :style="{ left: flashBox.left + 'px', top: flashBox.top + 'px', width: flashBox.width + 'px', height: flashBox.height + 'px' }" />
           </div>
         </Transition>
       </div>

@@ -444,16 +444,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SettingsGroup id="cloud" title-key="winSettings.secCloud" :flash="flashGroup === 'cloud'">
-    <template #action>
-      <button class="ui-btn-icon" :disabled="checking" v-tip="t('winSettings.cloudRefresh')"
-        :aria-label="t('winSettings.cloudRefresh')" @click="load(true)">
-        <GlyphIcon name="refresh" :size="15" />
-      </button>
+  <SettingsGroup id="cloud" :flash="flashGroup === 'cloud'">
+    <div class="cloud-toolbar flex items-center justify-end gap-2 mt-3">
+      <BaseButton size="sm" :disabled="checking" @click="load(true)">
+        <GlyphIcon name="refresh" :size="13" :class="{ 'is-spinning': checking }" />
+        {{ t("winSettings.cloudRefresh") }}
+      </BaseButton>
       <BaseButton size="sm" :disabled="busy" @click="openAdd">
         {{ t("winSettings.cloudAddServer") }}
       </BaseButton>
-    </template>
+    </div>
 
     <div class="cloud-list flex flex-col gap-2">
       <p v-if="!servers.length" class="empty-tip">{{ t("winSettings.cloudEmpty") }}</p>

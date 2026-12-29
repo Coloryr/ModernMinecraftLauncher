@@ -57,7 +57,7 @@ function onInput(value: string) {
   active.value = firstEnabledIndex(filterGlobalCommands(props.commands, value));
 }
 
-/** 上下移动高亮，跳过不可执行的指令 */
+/** 上下移动高亮，跳过不可执行的指令；键盘移动后把高亮行滚进列表视口 */
 function move(step: number) {
   const list = filtered.value;
   if (!list.length) return;
@@ -66,6 +66,7 @@ function move(step: number) {
     index = (index + step + list.length) % list.length;
     if (list[index].enabled) {
       active.value = index;
+      void scrollActiveIntoView();
       return;
     }
   }
@@ -76,11 +77,16 @@ function hover(index: number, command: GlobalSearchCommand) {
   if (command.enabled) active.value = index;
 }
 
-/** 把当前高亮行滚进列表视口（长列表键盘移动时不让选中项跑出屏幕） */
+/** 把当前高亮行滚进列表视口；只动列表自己的 scrollTop，不带动弹窗或页面 */
 async function scrollActiveIntoView() {
   await nextTick();
-  const el = listRef.value?.querySelector<HTMLElement>(`[data-index="${active.value}"]`);
-  el?.scrollIntoView({ block: "nearest" });
+  const list = listRef.value;
+  const el = list?.querySelector<HTMLElement>(`[data-index="${active.value}"]`);
+  if (!list || !el) return;
+  const listRect = list.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  if (elRect.top < listRect.top) list.scrollTop -= listRect.top - elRect.top;
+  else if (elRect.bottom > listRect.bottom) list.scrollTop += elRect.bottom - listRect.bottom;
 }
 
 /** 执行指令：先收起面板，再交给指令自己处理错误 */
@@ -118,6 +124,7 @@ onMounted(async () => {
   await nextTick();
   searchRef.value?.focus();
   window.addEventListener("keydown", onKeydown, true);
+  void scrollActiveIntoView();
 });
 
 onUnmounted(() => {
@@ -149,13 +156,14 @@ watch(
   { immediate: true },
 );
 
-watch([active, rows], () => {
+// 只在结果集变化（输入 / 指令更新）时把高亮行滚进视口；鼠标悬停只改高亮，不触发滚动
+watch(rows, () => {
   void scrollActiveIntoView();
 });
 </script>
 
 <template>
-  <BaseModal :width="640" :closable="false" @close="emit('close')">
+  <BaseModal :width="640" :closable="false" panel-class="gs-modal" @close="emit('close')">
     <SearchBox ref="searchRef" :model-value="query" :placeholder="t('globalSearch.placeholder')" width="100%"
       :clear-label="t('common.clearSearch')" @update:model-value="onInput" />
     <p class="gs-context m-0 mt-2 text-meta text-dim">
@@ -163,7 +171,7 @@ watch([active, rows], () => {
     </p>
 
     <p v-if="!filtered.length" class="empty-tip s-lg py-4">{{ t("globalSearch.empty", { query: query.trim() }) }}</p>
-    <div v-else ref="listRef" class="gs-list mt-2.5 flex max-h-[52vh] flex-col gap-1 overflow-y-auto" role="listbox"
+    <div v-else ref="listRef" class="gs-list mt-2.5 flex flex-col gap-1" role="listbox"
       :aria-label="t('globalSearch.open')">
       <button v-for="(row, index) in rows" :key="row.command.id" type="button" role="option" :data-index="index"
         class="gs-row flex items-center gap-2.5" :class="{ 'is-active': index === active, 'is-disabled': !row.command.enabled }"
@@ -196,6 +204,28 @@ watch([active, rows], () => {
 </template>
 
 <style scoped>
+/* 搜索弹窗：结果列表的滚动条贴弹窗右缘，列表项与滚动条之间留出 24px（15px 内边距 + 9px 滚动条） */
+:global(.modal-mask .modal.gs-modal) {
+  padding: 22px 0 22px 24px;
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
+
+:global(.modal-mask .modal.gs-modal .modal-body) {
+  padding-right: 24px;
+}
+
+.gs-list {
+  /* 列表撑到弹窗右缘：负右边距吃掉 .modal-body 的 24px 内边距，滚动条落在最右 */
+  margin-right: -24px;
+  /* 15px 内边距 + 9px 滚动条 = 24px，与搜索框右缘对齐 */
+  padding-right: 15px;
+  /* 弹窗固定高度内留给搜索框 / 上下文 / 页脚 168px，列表不把弹窗撑出滚动条 */
+  max-height: min(52vh, calc(85vh - 168px));
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+}
+
 /* 指令行：悬停 / 键盘高亮统一底色与描边；不可执行的置灰 */
 .gs-row {
   width: 100%;

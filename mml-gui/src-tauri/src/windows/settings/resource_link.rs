@@ -20,6 +20,12 @@ use crate::log_text::LogText;
 /// 存量映射是否正在处理
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// 当前是否处于兼容模式（配置已开启或本次启动已切到 .minecraft 根）
+pub(crate) fn compat_mode() -> bool {
+    crate::gui_config::get().experimental.minecraft_folder_compat
+        || mml_game::launcher_path::legacy_game_root().is_some()
+}
+
 /// 存量映射正在处理的守卫，命令退出或 panic 时自动复位
 struct RunningGuard;
 
@@ -59,6 +65,9 @@ pub fn emit_resource_map_progress(app: &AppHandle, dto: ResourceMapProgressDto) 
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub async fn settings_map_resources(app: AppHandle) -> Result<ResourceMapResultDto, String> {
+    if compat_mode() {
+        return Err(err_keys::COMPAT_OFF.to_string());
+    }
     if !mml_link::is_enabled() {
         return Err(err_keys::RESOURCE_LINK_OFF.to_string());
     }
@@ -470,6 +479,9 @@ fn cmp_pid(a: &str, b: &str) -> std::cmp::Ordering {
 #[gui_macros::ipc_group("settings")]
 #[gui_macros::command]
 pub fn settings_open_link_resource(kind: String, file: String) -> Result<(), String> {
+    if compat_mode() {
+        return Err(err_keys::COMPAT_OFF.to_string());
+    }
     let dir = match kind.as_str() {
         "mod" => mml_link::get_mod_download_path(),
         "resourcepack" => mml_link::get_resource_pack_download_path(),

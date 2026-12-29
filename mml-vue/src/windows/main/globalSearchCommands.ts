@@ -957,7 +957,7 @@ function settingsItemCommands(): GlobalSearchCommand[] {
     enabled: true,
     run: async () => {
       try {
-        await openWindow("settings", { tab: entry.tab, settingsGroup: entry.group });
+        await openWindow("settings", { tab: entry.tab, settingsGroup: entry.group, settingsItem: entry.labelKey });
       } catch (e) {
         showError(tErr(e));
       }

@@ -160,13 +160,13 @@ export interface LoginLockItem {
   server: string;
 }
 
-/** 实验性功能开关，对应 Rust ExperimentalConfig，wire 为 experimental */
+/** 启动器功能 / 实验性开关，对应 Rust ExperimentalConfig，wire 为 experimental */
 export interface ExperimentalConfig {
   /** 启动器自身以管理员身份运行 */
   launcherAdmin: boolean;
   /** 启动实例时提升到管理员身份 */
   instanceAdmin: boolean;
-  /** 模组与资源包下载到公共目录，实例内用硬链接映射 */
+  /** 模组与资源包下载到公共目录，实例内用硬链接映射；默认开启，兼容模式下禁用 */
   resourceLink: boolean;
   /** 允许通过 URI 直接启动实例 */
   uriLaunch: boolean;
@@ -550,7 +550,7 @@ export function defaultConfig(): GuiConfig {
     experimental: {
       launcherAdmin: false,
       instanceAdmin: false,
-      resourceLink: false,
+      resourceLink: true,
       uriLaunch: false,
       sandboxLaunch: false,
       minecraftFolderCompat: false,

@@ -59,9 +59,9 @@ pub async fn window_open_window(
     instance: Option<String>,
     query: Option<String>,
 ) -> Result<(), String> {
-    // 兼容模式不提供按实例同步 / 发布的能力：云同步、在线实例与服务器包三个窗口一律拦掉
+    // 兼容模式不提供按实例同步 / 发布与资源映射的能力：云同步、在线实例、服务器包与已下载资源窗口一律拦掉
     if mml_game::launcher_path::legacy_game_root().is_some()
-        && matches!(kind.as_str(), "cloud" | "server_instance" | "server_pack")
+        && matches!(kind.as_str(), "cloud" | "server_instance" | "server_pack" | "downloaded_resources")
     {
         return Err(crate::err_keys::COMPAT_OFF.to_string());
     }
