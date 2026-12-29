@@ -56,6 +56,8 @@ const previewWidth = ref(560);
 const decorated = ref(false);
 const titlebarEl = ref<HTMLElement>();
 const maximized = ref(false);
+/** macOS 用原生红黄绿；Windows / Linux 与启动器一样画右侧三个方按钮 */
+const isMac = /Macintosh|Mac OS X/.test(navigator.userAgent);
 let unregisterSnap: (() => void) | undefined;
 let unlistenResize: (() => void) | undefined;
 const panelOpen = ref(true);
@@ -654,17 +656,17 @@ onBeforeUnmount(() => { unregisterSnap?.(); unlistenResize?.(); window.clearInte
 
 <template>
   <div class="studio-shell" :class="{ 'is-decorated': decorated }">
-    <header ref="titlebarEl" class="titlebar" data-tauri-drag-region>
+    <header ref="titlebarEl" class="titlebar" :class="isMac ? 'macos' : 'windows'" data-tauri-drag-region>
       <div class="title-brand" data-tauri-drag-region>
         <div class="title-text" data-tauri-drag-region><h1 data-tauri-drag-region>{{ t('title') }}</h1><small data-tauri-drag-region>{{ project?.name || t('empty') }}</small></div>
       </div>
       <nav class="title-actions" :aria-label="t('title')">
-        <button class="title-icon" :disabled="working" :title="t('new')" :aria-label="t('new')" @click="run(() => showNew('project'))"><GlyphIcon name="plus" :size="16" /></button>
-        <button class="title-icon" :disabled="working" :title="t('open')" :aria-label="t('open')" @click="run(() => openProject())"><GlyphIcon name="folder" :size="16" /></button>
-        <button class="title-icon" :disabled="!dirty || working" :title="t('save')" :aria-label="t('save')" @click="save"><GlyphIcon name="save" :size="16" /></button>
-        <button class="title-icon" :disabled="!project || working" :title="t('install')" :aria-label="t('install')" @click="run(async () => { await call('install'); await loadCatalog(); })"><GlyphIcon name="download" :size="16" /></button>
-        <button class="title-icon" :disabled="!project || working" :title="t('build')" :aria-label="t('build')" @click="run(build)"><GlyphIcon name="export" :size="16" /></button>
-        <button class="title-icon" :disabled="!project || working" :title="t('openEditorHint')" :aria-label="t('openEditor')" @click="run(() => call('openEditor'))"><GlyphIcon name="wrench" :size="16" /></button>
+        <button class="title-icon" :disabled="working" :title="t('new')" :aria-label="t('new')" @click="run(() => showNew('project'))"><GlyphIcon name="plus" :size="17" /></button>
+        <button class="title-icon" :disabled="working" :title="t('open')" :aria-label="t('open')" @click="run(() => openProject())"><GlyphIcon name="folder" :size="17" /></button>
+        <button class="title-icon" :disabled="!dirty || working" :title="t('save')" :aria-label="t('save')" @click="save"><GlyphIcon name="save" :size="17" /></button>
+        <button class="title-icon" :disabled="!project || working" :title="t('install')" :aria-label="t('install')" @click="run(async () => { await call('install'); await loadCatalog(); })"><GlyphIcon name="download" :size="17" /></button>
+        <button class="title-icon" :disabled="!project || working" :title="t('build')" :aria-label="t('build')" @click="run(build)"><GlyphIcon name="export" :size="17" /></button>
+        <button class="title-icon" :disabled="!project || working" :title="t('openEditorHint')" :aria-label="t('openEditor')" @click="run(() => call('openEditor'))"><GlyphIcon name="wrench" :size="17" /></button>
       </nav>
       <div class="title-drag" data-tauri-drag-region />
       <div class="title-right">
@@ -674,10 +676,22 @@ onBeforeUnmount(() => { unregisterSnap?.(); unlistenResize?.(); window.clearInte
         </label>
         <select v-model="locale" class="field-select language-select" :aria-label="t('language')" :disabled="working" @change="call('locale', locale).catch(showError)"><option value="zh-CN">中文</option><option value="en-US">English</option></select>
       </div>
-      <div class="window-controls" role="group" aria-label="窗口控制">
-        <button type="button" class="wc-btn" data-window-control="minimize" :title="t('windowMinimize')" :aria-label="t('windowMinimize')" @click="windowMinimize"><GlyphIcon name="minus" :size="12" /></button>
-        <button type="button" class="wc-btn" data-window-control="maximize" :title="maximized ? t('windowRestore') : t('windowMaximize')" :aria-label="maximized ? t('windowRestore') : t('windowMaximize')" @click="windowToggleMaximize"><GlyphIcon :name="maximized ? 'restore' : 'maximize'" :size="12" /></button>
-        <button type="button" class="wc-btn is-close" data-window-control="close" :title="t('windowClose')" :aria-label="t('windowClose')" @click="windowClose"><GlyphIcon name="close" :size="12" /></button>
+      <div v-if="!isMac" class="window-controls windows" role="group" aria-label="窗口控制">
+        <button type="button" class="wc-btn minimize" data-window-control="minimize" :title="t('windowMinimize')" :aria-label="t('windowMinimize')" @click="windowMinimize">
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="0.75" stroke-linecap="round"><path d="M2.5 6h7" /></svg>
+        </button>
+        <button type="button" class="wc-btn maximize" data-window-control="maximize" :title="maximized ? t('windowRestore') : t('windowMaximize')" :aria-label="maximized ? t('windowRestore') : t('windowMaximize')" @click="windowToggleMaximize">
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="0.75" stroke-linejoin="round">
+            <rect v-if="!maximized" x="2.5" y="2.5" width="7" height="7" rx="1" />
+            <template v-else>
+              <rect x="2" y="4" width="6" height="6" rx="1" />
+              <path d="M4.5 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1" />
+            </template>
+          </svg>
+        </button>
+        <button type="button" class="wc-btn close" data-window-control="close" :title="t('windowClose')" :aria-label="t('windowClose')" @click="windowClose">
+          <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="0.75" stroke-linecap="round"><path d="m3 3 6 6M9 3l-6 6" /></svg>
+        </button>
       </div>
     </header>
     <div v-if="error" class="error-banner" role="alert"><span>{{ error }}</span><button class="ui-btn v-ghost s-sm" :aria-label="t('close')" @click="error = ''">×</button></div>

@@ -59,6 +59,7 @@
 | `mml-core/` | 启动器内核（多 crate，隶属根目录 workspace） |
 | `mml-gui/` | Tauri 桌面壳：只放 GUI 相关代码（窗口、界面状态、IPC 适配、系统集成）；下载、协议、存储、算法等非界面业务逻辑放 `mml-core` 对应 crate；`src-tauri/src/windows/<窗口>.rs` 只保留该窗口的 GUI 规格 / 模型 / IPC |
 | `mml-vue/` | 前端（Vue3 + Vite）；窗口在 `src/windows/<kind>/`，通用组件在 `src/components/` |
+| `mml-lang/` | 全项目文案唯一来源：`zh_cn.json` / `en_us.json` 各放一种语言，`gen.mjs` 生成前端、内核与 GUI 的语言代码 |
 | `ipc-gen/` | IPC 代码生成器（`gui-ipc-gen`）+ 过程宏（`ipc-gen/macros`，`gui-macros`） |
 | `mml-ipc/` | npm 契约包：类型、命令包装、事件订阅、`window.mml` 契约与自定义界面注册表 |
 
@@ -199,7 +200,8 @@
 ## 15. 文案与日志的国际化（硬性）
 
 - 会被人看到的字都要 i18n：前端界面文案、日志（`[TEMP]` 除外）。
-- 三张表：前端 `mml-vue/src/lib/i18n/locales/{zh-CN,en-US}.ts`（`t("winSettings.xxx")`）；内核 `mml-core/mml-names/src/i18_items/` 与 `i18/{zh_cn,en_us}.rs`（`info_type` / `error_type`）；GUI `mml-gui/src-tauri/src/log_text.rs`（`LogText::X{..}.text()`）。
+- 所有语言文案的统一来源是仓库根 `mml-lang/{zh_cn,en_us}.json`（每种语言一个文件）；`node mml-lang/gen.mjs`（或 `cd mml-vue && npm run gen:i18n`）生成前端 `mml-vue/src/lib/i18n/locales/{zh-CN,en-US}.ts`、内核 `mml-core/mml-names/src/i18/{zh_cn,en_us}.rs`、GUI `mml-gui/src-tauri/src/log_text_generated.rs`。生成物勿手改；语法与分工见 `mml-lang/README.md`。
+- 消费入口：前端 `t("winSettings.xxx")`；内核 `info_type` / `error_type` 等 `i18_items` 与 `I18Lang`；GUI `LogText::X{..}.text()`、`NotifyText::X.parts()`。
 - 两种语言一起加；`zh_cn` / `en_us` 与 `LogText` 的 match 是穷尽的，别绕过。
 - 新加变体，不往现成变体塞别的语义；带数据的用结构体字段传。
 - 判据：会出现在界面或用户会贴进 issue 的字必须 i18n；只有 `[TEMP]` 与 debug 日志可写字面量。

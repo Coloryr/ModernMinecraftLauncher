@@ -17,6 +17,8 @@ npm run dev      # http://localhost:1420
 | npm run build | vue-tsc --noEmit && vite build，产物在 dist/ |
 | npm run lint | ESLint，要求 0 error |
 | npm test | node --test 单元测试 |
+| npm run gen:i18n | 由仓库根 mml-lang 的 JSON 重新生成全部语言代码 |
+| npm run check:i18n | 只校验语言代码生成物是否与 mml-lang JSON 同步 |
 | npm run shots | 用公开列表快照把各窗口渲染为 PNG，见 [截图工具](scripts/screenshot/README.md) |
 | npm run shots:sync -- --allow-network | 明确允许联网后重新抓取 Modrinth、Minecraft 官网、Adoptium 的真实列表与图片到已忽略的 target/temp/screenshot-real/（不写进仓库） |
 
@@ -59,3 +61,7 @@ cd ../mml-gui && cargo check --manifest-path src-tauri/Cargo.toml
 - 全局样式放 src/styles/：主题变量、控件外观、毛玻璃和 Tailwind 工具类；窗口专属排版留在窗口 CSS。Tailwind 只负责工具类，颜色指向主题变量，入口不带 preflight。
 - 修改 src/components/ui 里的控件后运行 npm run gen，同步 src/generated/ 和 mml-vue/ui-kit。
 - 界面规范（字号、颜色、间距、圆角、弹窗等）见 [AGENTS.md](../AGENTS.md) 第 16 节。
+
+## 国际化
+
+文案的唯一来源是仓库根 `mml-lang/{zh_cn,en_us}.json`（结构与模板语法见 [mml-lang/README.md](../mml-lang/README.md)）。`src/lib/i18n/locales/{zh-CN,en-US}.ts` 由 `../mml-lang/gen.mjs` 生成，勿手改；改完 JSON 运行 `npm run gen:i18n`，`npm run check:i18n` 只比对生成物是否最新。同一个生成器还产出 `mml-names` 的 Rust 语言实现与 GUI 的 `log_text_generated.rs`。

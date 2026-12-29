@@ -100,7 +100,7 @@ export function registerSnapTarget(root: HTMLElement | null): () => void {
   runtime.setExternalControlProvider(measure.bind(null, root));
   // 热区盖住最大化按钮后，DOM 收不到悬停与点击，改由插件转发
   runtime.externalControlHoverListener = (hovered: boolean) => {
-    findMaximize(root)?.classList.toggle("is-snap-hover", hovered);
+    findMaximize(root)?.classList.toggle("snap-hover", hovered);
   };
   runtime.externalControlClickListener = () => {
     findMaximize(root)?.click();
@@ -110,6 +110,6 @@ export function registerSnapTarget(root: HTMLElement | null): () => void {
     runtime.setExternalControlProvider?.(null);
     runtime.externalControlHoverListener = null;
     runtime.externalControlClickListener = null;
-    findMaximize(root)?.classList.remove("is-snap-hover");
+    findMaximize(root)?.classList.remove("snap-hover");
   };
 }

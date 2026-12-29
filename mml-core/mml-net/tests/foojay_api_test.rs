@@ -29,7 +29,7 @@ async fn test() {
         data.types, data.majors, data.systems, data.archs
     );
 
-    let data = foojay_api::get_java_list(21, "windows", "x64", "jdk")
+    let data = foojay_api::get_java_list(21, "windows", "x64", "jdk", "dragonwell")
         .await
         .unwrap();
     assert!(!data.is_empty());

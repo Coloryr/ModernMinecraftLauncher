@@ -20,6 +20,8 @@
     "test": "node --test \"tests/**/*.test.mjs\"",
     "preview": "vite preview",
     "gen": "node scripts/gen-ui.ts",
+    "gen:i18n": "node ../mml-lang/gen.mjs",
+    "check:i18n": "node ../mml-lang/gen.mjs --check",
     "gen:nls": "node scripts/gen-monaco-nls.ts",
     "gen:icons": "node scripts/gen-icons.ts",
     "shots": "node scripts/screenshot/run.mjs",

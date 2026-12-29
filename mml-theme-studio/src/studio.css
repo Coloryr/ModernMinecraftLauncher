@@ -21,31 +21,37 @@ small { font-size: 10.5px; }
 .studio-shell .inspector { user-select: text; -webkit-user-select: text; }
 
 /* ---------- 标题栏 ---------- */
-/* 自绘装饰的控件由插件叠加在窗口右上角，高度与标题栏一致 */
+/* 高度、留白、字阶与按钮外观对齐启动器：主窗口顶栏 MainTopbar / MainBrand、子窗口 WindowFrame、窗口按钮 WindowControls */
+/* 插件根节点不插入页面，仍按它的标题栏高度与层叠口径留好变量 */
 :root {
   --tauri-plugin-decoration-titlebar-height: var(--titlebar-h);
   --tauri-plugin-decoration-z-index: 3;
 }
-.titlebar { position: relative; z-index: 2; display: flex; flex: none; align-items: center; gap: 12px; height: var(--titlebar-h); padding-left: max(10px, var(--tauri-plugin-decoration-left-clearance, 0px)); padding-right: max(10px, var(--tauri-plugin-decoration-right-clearance, 0px)); background: var(--bg-side); border-bottom: 1px solid var(--border); }
+.titlebar { position: relative; z-index: 10; display: flex; flex: none; align-items: center; gap: 12px; height: var(--titlebar-h); min-height: var(--titlebar-h); max-height: var(--titlebar-h); padding: 0 18px; background: var(--bg-side); border-bottom: 1px solid var(--border); }
+/* 启动器 Windows 顶栏右缘由窗口按钮收尾，只留 10px；macOS 把左侧让给原生红黄绿 */
+.titlebar.windows { padding-right: 10px; }
+.titlebar.macos { padding-left: var(--titlebar-left-clearance); }
 /* 品牌区整块可拖动：子元素不给命中，鼠标按下落在 .title-brand 上 */
 .title-brand > * { pointer-events: none; }
 .title-drag { flex: 1; align-self: stretch; }
 .title-brand { display: flex; align-items: center; min-width: 0; }
-.title-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.title-text h1 { font-size: 12.5px; font-weight: 600; }
-.title-text small { max-width: 280px; overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; white-space: nowrap; }
-.title-actions { display: flex; align-items: center; gap: 2px; margin-left: 6px; }
-.title-icon { display: grid; flex: none; width: 32px; height: 32px; padding: 0; place-items: center; border: 0; border-radius: var(--ctl-radius); background: transparent; color: var(--text-dim); transition: background 0.12s, color 0.12s; }
-.title-icon:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.title-icon.is-active { background: var(--accent-soft); color: var(--accent); }
-.title-icon:disabled { opacity: 0.35; cursor: default; }
+.title-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.title-text h1 { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.title-text small { max-width: 280px; overflow: hidden; color: var(--text-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.title-actions { display: flex; align-items: center; gap: 6px; }
+/* 方形图标键：透明底，悬停出卡片底与描边，选中态走强调色 */
+.title-icon { display: grid; flex: none; width: var(--ctl-h); height: var(--ctl-h); padding: 0; place-items: center; border: 1px solid transparent; border-radius: var(--ctl-radius); background: transparent; color: var(--text-dim); transition: all 0.15s; }
+.title-icon:hover:not(:disabled) { background: var(--bg-card); border-color: var(--border); color: var(--text); }
+.title-icon.is-active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+.title-icon:disabled { opacity: 0.5; cursor: not-allowed; }
 .title-icon.is-flipped { transform: rotate(180deg); }
-.title-right { display: flex; flex: none; align-items: center; gap: 8px; margin-right: 4px; }
-/* 自绘窗口按钮：尺寸 / 圆角 / 悬停沿用 mml 的窗口按钮；热区盖住最大化键时靠 is-snap-hover 表现悬停 */
-.window-controls { display: flex; flex: none; align-items: center; align-self: center; gap: 2px; margin-right: 4px; }
+.title-right { display: flex; flex: none; align-items: center; gap: 8px; }
+/* 窗口按钮沿用启动器 WindowControls 的 windows 样式：34px 方块、6px 圆角，关闭悬停变红 */
+/* 最大化键被原生命中区盖住时 DOM 收不到 :hover，插件转发后由 decoration.ts 打 .snap-hover */
+.window-controls { display: flex; flex: none; align-items: center; align-self: center; gap: 2px; }
 .wc-btn { display: flex; flex: none; width: 34px; height: 34px; padding: 0; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-dim); cursor: default; transition: background 0.12s, color 0.12s; }
-.wc-btn:hover, .wc-btn.is-snap-hover { background: var(--bg-hover); color: var(--text); }
-.wc-btn.is-close:hover, .wc-btn.is-close.is-snap-hover { background: var(--window-close); color: var(--on-accent); }
+.wc-btn:hover, .wc-btn.snap-hover { background: var(--bg-hover); color: var(--text); }
+.wc-btn.close:hover, .wc-btn.close.snap-hover { background: var(--window-close); color: var(--on-accent); }
 .theme-control { display: flex; flex: none; align-items: center; gap: 6px; color: var(--text-dim); font-size: 11.5px; white-space: nowrap; }
 .theme-control .field-select { width: 104px; }
 .language-select { width: 104px; }

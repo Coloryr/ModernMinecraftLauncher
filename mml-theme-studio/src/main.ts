@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import '../../mml-vue/src/styles/themes.css';
+import '../../mml-vue/src/styles/base.css';
 import '../../mml-vue/src/styles/controls.css';
 import '../../mml-vue/src/styles/scrollbar.css';
 import './studio.css';

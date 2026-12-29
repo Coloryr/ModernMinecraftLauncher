@@ -148,6 +148,9 @@ ModernMinecraftLauncher/
 │  ├─ src/generated/               gen-ui 生成的控件清单与样式出口
 │  └─ scripts/gen-ui.ts            生成 UI 出口
 ├─ mml-ipc/                        npm 契约包
+├─ mml-lang/                       前端 / 内核 / GUI 文案的唯一来源（zh_cn.json、en_us.json）
+│  └─ gen.mjs                      由两份 JSON 生成 TS 与 Rust 语言代码（含校验）
+├─ mml-ipc/                        npm 契约包
 │  └─ src/
 │     ├─ types/                    生成的 DTO，按来源 .rs 拆分
 │     ├─ bindings.ts               生成的命令包装
@@ -185,6 +188,7 @@ ModernMinecraftLauncher/
 - 前端：[mml-vue](mml-vue/README.md)（界面开发、IPC 契约、样式约定）
 - 桌面壳：[mml-gui](mml-gui/README.md)（窗口、构建、vendor 还原）
 - 契约包：[mml-ipc](mml-ipc/README.md)（命令包装、事件与自定义页面接口）
+- 语言文案：[mml-lang](mml-lang/README.md)（中英文 JSON 与源生成器）
 - 自定义界面：[custom](custom/README.md)（五个示例与打包方式）
 - 主题开发工具：[mml-theme-studio](mml-theme-studio/README.md)（可视化编辑、实时预览）
 - 第三方源码还原：[build/vendor](build/vendor/README.md)（SDL 裁剪补丁、插件还原）

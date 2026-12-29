@@ -9,6 +9,4 @@
 /design/video
 /.google-oauth-client.json
 /.dsh-drop
-
-# 构建时注入的 CurseForge / 微软 OAuth 平台密钥（不入库）
 /.mml-keys.json
