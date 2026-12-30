@@ -805,7 +805,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         <div v-if="tab === 'instance'" key="instance" class="cloud-pane flex min-h-0 flex-1 flex-col gap-4">
           <p v-if="!status" class="empty-tip cloud-loading">
             {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
-            <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
+            <span v-if="loading" class="loading-bar" aria-hidden="true" />
           </p>
           <template v-else>
             <div v-if="status.enabled || bound" class="cloud-status flex items-center justify-between gap-3">
@@ -839,7 +839,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
                   v-tip="lockReason" @click="openBind">{{ t("cloud.bindExisting") }}</BaseButton>
                 <div v-if="creating" class="cloud-busy" role="status">
                   <p class="field-hint">{{ t("cloud.creating") }}</p>
-                  <span class="cloud-loading-bar" aria-hidden="true" />
+                  <span class="loading-bar" aria-hidden="true" />
                 </div>
               </div>
             </div>
@@ -888,7 +888,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
               </p>
               <p v-if="filesLoading" class="empty-tip cloud-loading">
                 {{ t("cloud.loadingFiles") }}
-                <span class="cloud-loading-bar" aria-hidden="true" />
+                <span class="loading-bar" aria-hidden="true" />
               </p>
               <p v-else-if="!fileTotal" class="empty-tip">{{ t("cloud.filesEmpty") }}</p>
               <div v-else class="cloud-tree file-tree-box">
@@ -903,7 +903,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         <div v-else-if="tab === 'mods' || tab === 'packs'" :key="tab" class="cloud-pane flex min-h-0 flex-1 flex-col gap-4">
           <p v-if="!status" class="empty-tip cloud-loading">
             {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
-            <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
+            <span v-if="loading" class="loading-bar" aria-hidden="true" />
           </p>
           <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
           <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
@@ -950,7 +950,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
             <div class="flex flex-wrap items-center justify-end gap-2">
               <div v-if="busy" class="cloud-busy" role="status">
                 <p class="field-hint">{{ t("cloud.working") }}</p>
-                <span class="cloud-loading-bar" aria-hidden="true" />
+                <span class="loading-bar" aria-hidden="true" />
               </div>
               <!-- 与「同步文件」那一行一致：刷新是右端的图标键 -->
               <BaseButton size="sm" variant="ghost" class="icon-btn-head" :disabled="busy || !status?.enabled"
@@ -961,7 +961,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
           </div>
           <p v-if="!status" class="empty-tip cloud-loading">
               {{ t(loading ? "cloud.loadingStatus" : "cloud.connectHint") }}
-              <span v-if="loading" class="cloud-loading-bar" aria-hidden="true" />
+              <span v-if="loading" class="loading-bar" aria-hidden="true" />
             </p>
           <p v-else-if="!status.enabled" class="empty-tip">{{ t("cloud.notEnabled") }}</p>
           <div v-else class="cloud-list flex flex-col gap-2.5">
@@ -1067,7 +1067,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
           <BaseButton :disabled="cancelling" @click="cancelUpload">
             {{ t(cancelling ? "cloud.cancelling" : "actions.cancel") }}
           </BaseButton>
-          <span v-if="cancelling" class="cloud-loading-bar" aria-hidden="true" />
+          <span v-if="cancelling" class="loading-bar" aria-hidden="true" />
         </div>
       </div>
     </BaseModal>
@@ -1076,7 +1076,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
       <p class="modal-text">{{ t("cloud.bindText") }}</p>
       <div v-if="bindLoading" class="cloud-busy">
         <p class="field-hint">{{ t("cloud.bindLoading") }}</p>
-        <span class="cloud-loading-bar" aria-hidden="true" />
+        <span class="loading-bar" aria-hidden="true" />
       </div>
       <select v-else-if="bindList.length" v-model="bindUuid" class="field-select" :disabled="busy"
         :aria-label="t('cloud.bindTitle')">
@@ -1100,7 +1100,7 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
         <BaseButton :disabled="busy" @click="pending = null">{{ t("actions.cancel") }}</BaseButton>
         <div class="cloud-busy is-center">
           <BaseButton variant="primary" :disabled="busy" @click="execute">{{ t(busy ? "cloud.working" : "cloud.continue") }}</BaseButton>
-          <span v-if="busy" class="cloud-loading-bar" aria-hidden="true" />
+          <span v-if="busy" class="loading-bar" aria-hidden="true" />
         </div>
       </div>
     </BaseModal>
@@ -1136,35 +1136,6 @@ watch(() => [props.uuid, props.serverId], reload, { immediate: true });
 
 .cloud-busy > .field-hint {
   margin-top: 0;
-}
-
-/* 不定进度：一条色块来回滑动，表示"在跑，还算不出百分比" */
-.cloud-loading-bar {
-  width: 120px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--bg-hover);
-}
-
-.cloud-loading-bar::after {
-  content: "";
-  display: block;
-  width: 40%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: cloud-loading-roll 1.1s var(--ease-in-out) infinite;
-}
-
-@keyframes cloud-loading-roll {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(300%);
-  }
 }
 
 /* 卡片与已启用状态横幅共用同一档圆角与内边距，区别只在描边与底色 */

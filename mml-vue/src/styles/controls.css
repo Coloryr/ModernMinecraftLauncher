@@ -722,6 +722,25 @@ select.field-select {
   }
 }
 
+/* 不定进度加载条：不知道总量时用，和 .progress-fill.is-roll 同一套滚动节奏 */
+.loading-bar {
+  width: 120px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+
+.loading-bar::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: progress-roll 1.1s var(--ease-in-out) infinite;
+}
+
 /* 左侧边栏 / 分类栏右边缘的拖宽把手：透明热区，悬停才亮。
    贴在栏的右边框内侧（栏自己 overflow: hidden，放到外面会被裁掉），不挡内容 */
 .rail-split {

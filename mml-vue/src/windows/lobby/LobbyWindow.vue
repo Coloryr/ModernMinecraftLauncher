@@ -841,8 +841,9 @@ onBeforeUnmount(deactivate);
 
       <div class="lobby-content min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]">
         <div class="page-scope flex min-h-full w-full flex-col gap-3.5 pb-[22px] pl-[26px] pr-[17px] pt-[22px]">
-          <div v-if="loading" class="flex flex-1 items-center justify-center" role="status">
+          <div v-if="loading" class="flex flex-1 flex-col items-center justify-center gap-2.5" role="status">
             <p class="empty-tip">{{ t('lobby.verifying') }}</p>
+            <span class="loading-bar" aria-hidden="true" />
           </div>
           <!-- 验证失败不关窗、不丢页面：就地给原因和重试，免得要重新点一次大厅入口 -->
           <div v-else-if="!view" class="flex flex-1 flex-col items-center justify-center gap-3">
@@ -1025,10 +1026,9 @@ onBeforeUnmount(deactivate);
               </section>
 
               <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.group.tunnels') }}</h3>
-                <div class="page-row">
-                  <span class="page-hint">{{ t('lobby.frp.natfrpHint') }}</span>
-                  <BaseButton :disabled="busy || !natfrpToken.trim()" :loading="fetchingKind === 'natfrp'"
+                <div class="flex items-center gap-3">
+                  <h3 class="page-group-title min-w-0 flex-1">{{ t('lobby.group.tunnels') }}</h3>
+                  <BaseButton size="sm" :disabled="busy || !natfrpToken.trim()" :loading="fetchingKind === 'natfrp'"
                     @click="fetchTunnels('natfrp')">
                     {{ t('lobby.frp.fetchTunnels') }}
                   </BaseButton>
@@ -1036,8 +1036,7 @@ onBeforeUnmount(deactivate);
                 <p v-if="view.frp.downloading" class="page-hint">
                   {{ t('lobby.frp.frpcDownloading', { percent: view.frp.downloadPercent }) }}
                 </p>
-                <p v-else-if="!natfrpLoaded" class="page-hint">{{ t('lobby.frp.pending') }}</p>
-                <p v-else-if="!natfrpTunnels.length" class="page-hint">{{ t('lobby.frp.noTunnels') }}</p>
+                <p v-else-if="natfrpLoaded && !natfrpTunnels.length" class="page-hint">{{ t('lobby.frp.noTunnels') }}</p>
                 <div v-for="tunnel in natfrpTunnels" :key="tunnel.id" class="page-row">
                   <div class="flex min-w-0 flex-col gap-1">
                     <span class="min-w-0 truncate text-title">{{ tunnel.name }}</span>
@@ -1125,10 +1124,9 @@ onBeforeUnmount(deactivate);
               </section>
 
               <section class="page-group">
-                <h3 class="page-group-title">{{ t('lobby.group.tunnels') }}</h3>
-                <div class="page-row">
-                  <span class="page-hint">{{ t('lobby.frp.openfrpHint') }}</span>
-                  <BaseButton :disabled="busy || !openfrpAuth.trim()" :loading="fetchingKind === 'openfrp'"
+                <div class="flex items-center gap-3">
+                  <h3 class="page-group-title min-w-0 flex-1">{{ t('lobby.group.tunnels') }}</h3>
+                  <BaseButton size="sm" :disabled="busy || !openfrpAuth.trim()" :loading="fetchingKind === 'openfrp'"
                     @click="fetchTunnels('openfrp')">
                     {{ t('lobby.frp.fetchTunnels') }}
                   </BaseButton>
@@ -1136,8 +1134,7 @@ onBeforeUnmount(deactivate);
                 <p v-if="view.frp.downloading" class="page-hint">
                   {{ t('lobby.frp.frpcDownloading', { percent: view.frp.downloadPercent }) }}
                 </p>
-                <p v-else-if="!openfrpLoaded" class="page-hint">{{ t('lobby.frp.pending') }}</p>
-                <p v-else-if="!openfrpTunnels.length" class="page-hint">{{ t('lobby.frp.noTunnels') }}</p>
+                <p v-else-if="openfrpLoaded && !openfrpTunnels.length" class="page-hint">{{ t('lobby.frp.noTunnels') }}</p>
                 <div v-for="tunnel in openfrpTunnels" :key="tunnel.id" class="page-row">
                   <div class="flex min-w-0 flex-col gap-1">
                     <span class="min-w-0 truncate text-title">{{ tunnel.name }}</span>
