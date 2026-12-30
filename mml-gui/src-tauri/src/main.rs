@@ -90,6 +90,7 @@ fn main() {
     collect_utils::init(&obj.path);
     block_groups::init(&obj.path);
     mml_gui_lib::integrations::init(&obj.path);
+    mml_gui_lib::config::mcp::init(&obj.path);
 
     // .minecraft 文件夹兼容：游戏文件（libraries / assets / versions）与实例游戏数据
     // 全部指向同一份 .minecraft，PCL / HMCL 切回来仍使用相同的运行库与隔离目录

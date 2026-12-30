@@ -37,6 +37,7 @@ pub mod config {
     pub mod gui_config;
     pub mod gui_setting;
     pub mod integrations;
+    pub mod mcp;
 }
 pub mod dtos;
 pub mod err_keys;
@@ -60,6 +61,8 @@ pub mod sys {
     pub mod tray;
 }
 pub mod update;
+// 内嵌的本地 MCP 服务：协议与传输在 mml_mcp crate，工具集合在本 crate 的 mcp 模块
+pub mod mcp;
 pub mod windows;
 pub mod windows_manager;
 
@@ -267,6 +270,9 @@ pub fn run() {
             if let Err(err) = cloud::load() {
                 mml_log::error_type(err);
             }
+            if let Err(err) = config::mcp::load() {
+                mml_log::error_type(err);
+            }
 
             // 自定义主页面：把压缩包打开成常驻句柄，不落盘解压，请求时按条目现读
             windows::custom_home::reload();
@@ -314,6 +320,9 @@ pub fn run() {
                 }
             });
 
+            // 本地 MCP 服务：配置启用时在后台开始监听，不阻塞窗口初始化
+            mcp::start(app.handle().clone());
+
             Ok(())
         })
         .invoke_handler(tauri_commands!())
@@ -332,7 +341,8 @@ pub fn run() {
                 api.prevent_exit();
                 return;
             }
-            // 房间里的联机会话在关窗时留到了后台，退出前统一收掉
+            // 状态页的 MCP 监听任务与房间里的联机会话一起在退出前收掉
+            mcp::stop();
             windows::lobby::shutdown();
             if code.is_none() && mml_core::get_state() {
                 // 兜底：关窗时实例恰好在退出，那条路径可能没来得及停核心

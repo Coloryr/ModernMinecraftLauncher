@@ -40,6 +40,8 @@ pub const BLOCK_GROUPS_UUID: Uuid = uuid!("00000000-0000-0000-0000-000000000012"
 pub const INTEGRATIONS_UUID: Uuid = uuid!("00000000-0000-0000-0000-000000000013");
 /// 云服务器列表 cloud.json 的保存任务
 pub const CLOUD_FILE_UUID: Uuid = uuid!("00000000-0000-0000-0000-000000000017");
+/// 本地 MCP 服务配置 mcp.json 的保存任务
+pub const MCP_CONFIG_UUID: Uuid = uuid!("00000000-0000-0000-0000-000000000018");
 
 /// 实例映射记录 link_info.json 的保存任务命名空间
 ///
@@ -69,6 +71,7 @@ static UUIDS: LazyLock<Vec<Uuid>> = LazyLock::new(|| {
         BLOCK_GROUPS_UUID,
         INTEGRATIONS_UUID,
         CLOUD_FILE_UUID,
+        MCP_CONFIG_UUID,
         LINK_UUID,
         MOD_DOWNLOAD_INFO_UUID,
         RESOURCE_PACK_DOWNLOAD_INFO_UUID,

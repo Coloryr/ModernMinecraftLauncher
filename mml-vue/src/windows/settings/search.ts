@@ -40,6 +40,7 @@ export const GROUP_TITLES: Record<string, string> = {
   experimental: "winSettings.secExperimental",
   launcherFeatures: "winSettings.secLauncherFeatures",
   programIcon: "winSettings.secProgramIcon",
+  mcp: "winSettings.secMcp",
 };
 
 /** 索引里的一条设置项 */
@@ -222,6 +223,11 @@ const SETTINGS_INDEX: IndexEntry[] = [
   { tab: "experimental", group: "launcherFeatures", labelKey: "winSettings.instanceAdmin", extra: ["admin", "管理员", "实例"] },
   { tab: "experimental", group: "launcherFeatures", labelKey: "winSettings.resourceLink", extra: ["resource mapping", "hard link", "资源映射", "硬链接", "公共目录"] },
   { tab: "experimental", group: "experimental", labelKey: "winSettings.minecraftFolderCompat", extra: ["minecraft", "pcl", "hmcl", "版本隔离", "兼容", "游戏文件夹"] },
+  { tab: "experimental", group: "mcp", labelKey: "winSettings.mcpEnable", extra: ["mcp", "model context protocol", "ai", "assistant", "助手", "接口"] },
+  { tab: "experimental", group: "mcp", labelKey: "winSettings.mcpPort", extra: ["mcp", "port", "端口"] },
+  { tab: "experimental", group: "mcp", labelKey: "winSettings.mcpUrl", extra: ["mcp", "url", "address", "地址"] },
+  { tab: "experimental", group: "mcp", labelKey: "winSettings.mcpToken", extra: ["mcp", "token", "令牌", "密钥"] },
+  { tab: "experimental", group: "mcp", labelKey: "winSettings.mcpCopyPrompt", extra: ["prompt", "提示词", "mcp", "ai", "复制"] },
 
   // ---- 本地文件 ----
   { tab: "files", group: "localFiles", labelKey: "winSettings.localFile.cache", extra: ["cache", "cleanup", "disk", "缓存", "清理", "占用"], anchor: '[data-setting="localFile.cache"]' },

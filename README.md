@@ -120,6 +120,7 @@ ModernMinecraftLauncher/
 │  ├─ mml-jvms/                    Java 扫描、版本与架构匹配
 │  ├─ mml-net/                     HTTP 客户端与 Mojang / Modrinth / CurseForge 等 API
 │  ├─ mml-ipc/                     启动器与游戏进程的本机 IPC
+│  ├─ mml-mcp/                     本地 MCP 协议核心与 Streamable HTTP 传输
 │  ├─ mml-nbt/                     NBT 与区块读写
 │  ├─ mml-analysis/                崩溃日志分析
 │  ├─ mml-cloud/                   云同步客户端

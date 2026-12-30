@@ -40,5 +40,5 @@ M²L 是一个集实例管理、资源管理、下载、账户、联机、统计
 
 ## 相关文档
 
-- [实例云同步](cloud-sync.md) · [OpenList 下载源](openlist.md) · [OneDrive 云盘](onedrive.md) · [Google Drive 云盘](google-drive.md) · [构建期密钥](build-secrets.md)
+- [本地 MCP 服务](mcp.md) · [实例云同步](cloud-sync.md) · [OpenList 下载源](openlist.md) · [OneDrive 云盘](onedrive.md) · [Google Drive 云盘](google-drive.md) · [构建期密钥](build-secrets.md)
 - [服务器实例操作指导](server-instance.md) · [开发与构建](development.md) · [开源许可](licensing.md) · [更新日志](changelog.md)

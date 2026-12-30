@@ -18,7 +18,7 @@ use uuid::Uuid;
 /// # 返回值
 ///
 /// 前端启动参数 DTO。核心侧没设的内存 / 窗口填的是**全局生效值**，同时把`memory_inherit` / `window_inherit` 置真，界面据此把对应输入框禁掉
-pub(super) fn args_from_core(inst: &InstanceSettingObj) -> InstanceArgsDto {
+pub(crate) fn args_from_core(inst: &InstanceSettingObj) -> InstanceArgsDto {
     let mut a = InstanceArgsDto::default();
     let global = mml_config::read_config();
     if let Some(jvm) = &inst.jvm_arg {
@@ -148,7 +148,7 @@ pub(super) fn args_from_core(inst: &InstanceSettingObj) -> InstanceArgsDto {
 ///
 /// - `inst`: 待写入的核心实例配置，缺失的子对象就地创建
 /// - `a`: 前端提交的启动参数
-pub(super) fn apply_args_to_core(inst: &mut InstanceSettingObj, a: &InstanceArgsDto) {
+pub(crate) fn apply_args_to_core(inst: &mut InstanceSettingObj, a: &InstanceArgsDto) {
     let jvm = inst.jvm_arg.get_or_insert_with(RunArgObj::default);
     if a.memory_inherit {
         // 跟随全局：把实例这一层的值清掉，启动时才会回落到 mml_config 里的那份

@@ -27,6 +27,7 @@ pub mod java_download_dto;
 pub mod java_dto;
 pub mod log_dto;
 pub mod main_dto;
+pub mod mcp_dto;
 pub mod minecraft_dto;
 pub mod mod_export_dto;
 pub mod motd_dto;
@@ -86,6 +87,7 @@ pub use java_download_dto::{
 };
 pub use java_dto::{JavaImportProgressDto, JavaInfoDto};
 pub use log_dto::{LogFocusDto, LogSettingDto};
+pub use mcp_dto::McpStatusDto;
 pub use main_dto::{
     AutoSaveTargetDto, Block2dFaceDto, BlockGroupDto, BlockGroupsDto, BlockItemDto, BlockStatusDto,
     CustomJsonItemDto, ErrorEvent, ExitEvent, IconSourceDto, InstanceChangeEvent, InstanceLangDto,

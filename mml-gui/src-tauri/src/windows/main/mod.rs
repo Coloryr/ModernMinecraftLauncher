@@ -3,7 +3,7 @@
 //! `MainWindowModel` 只是内存兜底，实例 / 分组 / 运行态以 mml-game 为准；分组表由
 //! `mml_game::game_group` 的 `group_save.json` 持有，本模块只转发。
 
-mod args;
+pub(crate) mod args;
 mod catalog;
 pub(crate) mod custom_json;
 pub(crate) mod deleting;

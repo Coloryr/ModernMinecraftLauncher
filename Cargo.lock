@@ -3558,6 +3558,7 @@ dependencies = [
  "mml-legacy",
  "mml-link",
  "mml-log",
+ "mml-mcp",
  "mml-names",
  "mml-nbt",
  "mml-net",
@@ -3660,6 +3661,18 @@ dependencies = [
  "mml-names",
  "mml-testutil",
  "semrs",
+]
+
+[[package]]
+name = "mml-mcp"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "mml-testutil",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]

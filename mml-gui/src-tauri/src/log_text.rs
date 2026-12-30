@@ -99,6 +99,18 @@ pub enum LogText {
         /// 失败原因
         error: String,
     },
+    /// 本地 MCP 服务启动失败
+    McpStartFailed {
+        /// 监听端口
+        port: u16,
+        /// 失败原因
+        error: String,
+    },
+    /// 本地 MCP 服务已开始监听
+    McpStarted {
+        /// MCP 客户端访问地址
+        url: String,
+    },
     /// IPC 端口没记下来，下一次启动找不到本进程
     IpcPortSaveFailed {
         /// 端口文件路径

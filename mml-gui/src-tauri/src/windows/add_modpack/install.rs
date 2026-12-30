@@ -7,6 +7,7 @@
 use std::sync::atomic::Ordering;
 
 use mml_game::add_game;
+use mml_game::gui_hook::AddInstanceGui;
 use mml_game::launcher::ModPackType;
 use mml_net::{curseforge_api, modrinth_api};
 use tauri::{AppHandle, WebviewWindow};
@@ -45,6 +46,30 @@ pub async fn add_modpack_install(
     project_id: String,
     file_id: String,
     group: Option<String>,
+) -> Result<(), String> {
+    let gui = instance_gui(&window, "add_modpack");
+    install_online(app, source, project_id, file_id, group, gui).await
+}
+
+/// 安装在线整合包（核心）：调用方提供重名确认回调，任务在后台跑
+///
+/// - `app`: 应用句柄，用于登记任务并发状态事件
+/// - `source`: 下载源标识，取值 `curseforge` / `modrinth`
+/// - `project_id`: 项目 ID
+/// - `file_id`: 文件 ID
+/// - `group`: 分组 uuid；空 / 非法 = 默认分组
+/// - `instance_gui`: 重名确认回调；MCP 等无界面调用传 `None`，重名时自动改名
+///
+/// # 返回值
+///
+/// 任务登记成功即返回 `Ok(())`，不等安装结束；下载源不支持、同 pid+fid 已在安装返回 `Err`
+pub(crate) async fn install_online(
+    app: AppHandle,
+    source: String,
+    project_id: String,
+    file_id: String,
+    group: Option<String>,
+    instance_gui: AddInstanceGui,
 ) -> Result<(), String> {
     // 前端传的是分组 uuid；空 / 非法 = 默认分组
     let group = crate::windows_manager::parse_group_id(group);
@@ -95,7 +120,7 @@ pub async fn add_modpack_install(
         token.clone(),
     )?;
 
-    let gui = instance_gui(&window, "add_modpack");
+    let gui = instance_gui;
 
     // 后台安装：命令不等安装结束，安装 future 非 Send，放阻塞线程上 block_on
     let app_task = app.clone();

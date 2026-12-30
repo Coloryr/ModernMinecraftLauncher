@@ -12,6 +12,7 @@ members = [
     "mml-core/mml-gamepad",
     "mml-core/mml-gpu",
     "mml-core/mml-ipc",
+    "mml-core/mml-mcp",
     "mml-core/mml-jvms",
     "mml-core/mml-log",
     "mml-core/mml-names",

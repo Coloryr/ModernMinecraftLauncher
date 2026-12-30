@@ -7,6 +7,7 @@ import { isSourceBuild } from "../../../../lib/buildInfo";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseSwitch from "../../../../components/ui/BaseSwitch.vue";
 import SettingsGroup from "../SettingsGroup.vue";
+import McpSettings from "../McpSettings.vue";
 import type { useSettingsClient } from "../../composables/useSettingsClient";
 
 const props = defineProps<{
@@ -100,6 +101,9 @@ function setResourceLink(on: boolean) {
       </div>
     </template>
   </SettingsGroup>
+
+  <McpSettings v-if="!locked" :flash-group="flashGroup" />
+
 
   <!-- 锁定客户端设置：那一页在锁定时隐藏，解锁入口放这里 -->
   <SettingsGroup v-if="client.lockClient" id="clientLock" title-key="winSettings.secClientLock"

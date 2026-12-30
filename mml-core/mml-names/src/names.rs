@@ -107,6 +107,8 @@ pub const GAMEPAD_DIR: &str = "gamepad";
 pub const GAMEPAD_DEFAULT_MAP_FILE: &str = "default.json";
 pub const COLLECT_FILE: &str = "collect.json";
 pub const INTEGRATIONS_FILE: &str = "integrations.json";
+/// 本地 MCP 服务配置（端口 / 令牌 / 启用开关），放运行根目录
+pub const MCP_CONFIG_FILE: &str = "mcp.json";
 /// 云服务器列表，放在账户目录（auth.json 同级），不走运行根目录
 pub const CLOUD_FILE: &str = "cloud.json";
 pub const BLOCK_GROUPS_FILE: &str = "block_groups.json";
@@ -381,6 +383,7 @@ mod tests {
             ITEM_FILE,
             GUI_CONFIG_FILE,
             INTEGRATIONS_FILE,
+            MCP_CONFIG_FILE,
             CLOUD_FILE,
             GAMEPAD_DIR,
             GAMEPAD_DEFAULT_MAP_FILE,
