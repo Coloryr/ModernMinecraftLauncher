@@ -1080,7 +1080,6 @@ onBeforeUnmount(deactivate);
                     </BaseButton>
                   </div>
                   <span v-if="!nodeGroups.length" class="page-hint">{{ t('lobby.frp.createNoNode') }}</span>
-                  <span v-else-if="!natfrpAccount" class="page-hint">{{ t('lobby.frp.accountUnknown') }}</span>
                   <span v-else class="page-hint">{{ t('lobby.frp.createHintLocal', { port: tunnelPort }) }}</span>
                 </div>
               </section>
@@ -1178,7 +1177,6 @@ onBeforeUnmount(deactivate);
                     </BaseButton>
                   </div>
                   <span v-if="!openfrpNodeGroups.length" class="page-hint">{{ t('lobby.frp.createNoNode') }}</span>
-                  <span v-else-if="!openfrpAccount" class="page-hint">{{ t('lobby.frp.accountUnknown') }}</span>
                   <span v-else class="page-hint">{{ t('lobby.frp.createHintLocal', { port: tunnelPort }) }}</span>
                 </div>
               </section>

@@ -54,6 +54,30 @@ struct Instance {
     directory: String,
 }
 
+/// 服务器包里保留的实例锁列表：包内实例全部被锁定时才保留，并只留包内实例
+///
+/// - `locked`: 导出者配置的实例锁定列表
+/// - `games`: 包内实例 uuid
+///
+/// # 返回值
+///
+/// 包内实例全部在锁定列表里时返回按包内顺序的锁定 uuid；否则为空
+fn locked_instances_in_pack(locked: &[String], games: &[uuid::Uuid]) -> Vec<String> {
+    if games.is_empty() {
+        return Vec::new();
+    }
+    games
+        .iter()
+        .map(|game| {
+            locked
+                .iter()
+                .find(|id| id.parse::<uuid::Uuid>().is_ok_and(|id| id == *game))
+                .cloned()
+        })
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
+}
+
 /// 打一个服务器包：多个实例、可选启动器、可选配置与自定义界面文件
 ///
 /// 实例锁定只留一个：包里不止一个实例、或锁的不是包里的那个时清空锁，否则玩家进不去包里其它实例。界面配置里的开关按实际带走的文件回填。
@@ -124,6 +148,10 @@ pub(super) fn export_pack(
     for name in options.java.iter().filter(|name| !name.is_empty()) {
         let info = mml_jvms::get_java_info(name)
             .ok_or_else(|| err_keys::SERVER_PACK_INVALID.to_string())?;
+        // 只允许内置启动器 java/ 目录里的运行时；外部 Java 不能进包
+        if !super::is_downloaded_java(&info.path) {
+            return Err(err_keys::SERVER_PACK_INVALID.into());
+        }
         // 运行时名称要当目录名进 zip：按包内条目的同一套规则清洗，清洗完不合法就不带
         let name = java_dir_name(name);
         if !format::safe_component(&name) || !bundled.insert(name.clone()) {
@@ -165,16 +193,10 @@ pub(super) fn export_pack(
             }
         }
     }
-    // 实例锁定只认一个实例：包里不止一个，或锁的不是包里的，就去掉。否则玩家进不去包里其它实例
-    let locked_in_pack = games.len() == 1
-        && ui
-            .client
-            .lock_instance
-            .parse::<uuid::Uuid>()
-            .is_ok_and(|id| id == games[0].uuid);
-    if !locked_in_pack {
-        ui.client.lock_instance.clear();
-    }
+    // 实例锁定可多选：导出的全部实例都在锁定列表里才保留，否则整块去掉，免得包里部分实例进不去
+    let game_ids: Vec<uuid::Uuid> = games.iter().map(|game| game.uuid).collect();
+    let locked_in_pack = locked_instances_in_pack(&ui.client.lock_instances, &game_ids);
+    ui.client.lock_instances = locked_in_pack;
     // 导入后落到包里的第一个实例，别停在导出者当时选的那个
     if let Some(first) = games.first() {
         ui.main_window.selected_instance = first.uuid.to_string();
@@ -313,7 +335,8 @@ pub async fn export_import_server_pack(app: AppHandle, file: String) -> Result<(
 
 #[cfg(test)]
 mod tests {
-    use super::java_dir_name;
+    use super::{java_dir_name, locked_instances_in_pack};
+    use uuid::Uuid;
 
     /// 运行时名称要当包内目录名：非法字符换成下划线，结尾的点与空格去掉
     #[test]
@@ -325,5 +348,24 @@ mod tests {
         assert_eq!(java_dir_name("Java 17 (x64)"), "Java 17 (x64)");
         assert_eq!(java_dir_name("jdk21. "), "jdk21");
         assert!(super::format::safe_component(&java_dir_name("a/b:c*?")));
+    }
+
+    /// 多实例锁：包内实例全在锁定列表里才保留，并只留包内实例；缺一个就整块去掉
+    #[test]
+    fn instance_lock_keeps_only_fully_locked_pack_instances() {
+        let a = Uuid::from_u128(1);
+        let b = Uuid::from_u128(2);
+        let c = Uuid::from_u128(3);
+        let id = |uuid: Uuid| uuid.to_string();
+        let locked = vec![id(a), id(b), id(c)];
+        assert_eq!(locked_instances_in_pack(&locked, &[a, b]), vec![id(a), id(b)]);
+        assert_eq!(
+            locked_instances_in_pack(&locked, &[b, a]),
+            vec![id(b), id(a)],
+            "输出按包内实例顺序",
+        );
+        assert!(locked_instances_in_pack(&[id(a)], &[a, b]).is_empty());
+        assert!(locked_instances_in_pack(&[], &[a]).is_empty());
+        assert!(locked_instances_in_pack(&locked, &[]).is_empty());
     }
 }

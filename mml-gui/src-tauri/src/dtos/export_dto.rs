@@ -71,7 +71,7 @@ pub struct ServerPackOptionsDto {
     pub config: bool,
     /// 是否导出界面配置 gui_config.json
     pub gui_config: bool,
-    /// 要打进包的 Java 运行时名称，取已检测到的 Java 列表；空表表示不带
+    /// 要打进包的 Java 运行时名称，取启动器 java/ 目录内下载的 Java；空表表示不带
     ///
     /// 每个运行时解到包内 mml/java/<名称>/，导入端落进运行目录的 java/ 并登记进 Java 列表
     #[serde(default)]

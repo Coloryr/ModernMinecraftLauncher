@@ -11,3 +11,14 @@ mod selection;
 pub(crate) mod server_pack;
 
 pub use self::list::emit_export_focus;
+
+/// 是否是启动器下载 / 导入到 `java/` 目录的运行时；服务器包只能内置这种 Java
+///
+/// - `path`: Java 可执行文件路径
+///
+/// # 返回值
+///
+/// 位于启动器 `java/` 目录内时为 `true`
+pub(crate) fn is_downloaded_java(path: &std::path::Path) -> bool {
+    path.starts_with(mml_jvms::get_java_dir())
+}

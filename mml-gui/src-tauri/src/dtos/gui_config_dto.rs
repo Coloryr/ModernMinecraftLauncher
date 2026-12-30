@@ -273,8 +273,8 @@ pub struct ClientConfigDto {
     pub auto_join_server: String,
     /// MOTD 显示地址，host 或 host:port，空串表示不显示真实服务器信息
     pub motd_server: String,
-    /// 实例锁定：锁定的实例 uuid，空串表示未锁定；锁定时主窗口不允许切换到其它实例
-    pub lock_instance: String,
+    /// 实例锁定：锁定的实例 uuid 列表，空列表表示未锁定；锁定时主窗口只能使用列表内的实例
+    pub lock_instances: Vec<String>,
     /// 锁定客户端设置：由运行目录的隐藏锁文件推导，只读
     pub lock_client: bool,
     /// 自定义主页面：启用后主窗口的启动器主页换成导入的页面
@@ -370,7 +370,7 @@ impl From<ClientConfig> for ClientConfigDto {
             command_notice: c.command_notice,
             auto_join_server: c.auto_join_server,
             motd_server: c.motd_server,
-            lock_instance: c.lock_instance,
+            lock_instances: c.lock_instances,
             lock_client: crate::client_lock::locked(),
             custom_home: c.custom_home,
             custom_home_url: c.custom_home_url,
@@ -412,7 +412,7 @@ impl From<ClientConfigDto> for ClientConfig {
             command_notice: c.command_notice,
             auto_join_server: c.auto_join_server,
             motd_server: c.motd_server,
-            lock_instance: c.lock_instance,
+            lock_instances: c.lock_instances,
             custom_home: c.custom_home,
             custom_home_url: c.custom_home_url,
             custom_home_auto_update: c.custom_home_auto_update,
@@ -592,7 +592,7 @@ impl From<GuiConfig> for GuiConfigDto {
                 command_notice: c.client.command_notice,
                 auto_join_server: c.client.auto_join_server,
                 motd_server: c.client.motd_server,
-                lock_instance: c.client.lock_instance,
+                lock_instances: c.client.lock_instances,
                 lock_client: crate::client_lock::locked(),
                 custom_home: c.client.custom_home,
                 custom_home_url: c.client.custom_home_url,
@@ -694,7 +694,7 @@ impl From<GuiConfigDto> for GuiConfig {
                 command_notice: d.client.command_notice,
                 auto_join_server: d.client.auto_join_server,
                 motd_server: d.client.motd_server,
-                lock_instance: d.client.lock_instance,
+                lock_instances: d.client.lock_instances,
                 custom_home: d.client.custom_home,
                 custom_home_url: d.client.custom_home_url,
                 custom_home_auto_update: d.client.custom_home_auto_update,

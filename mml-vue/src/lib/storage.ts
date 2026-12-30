@@ -107,8 +107,8 @@ export const KEYS = {
   autoJoinServer: "mml.client.autoJoinServer",
   /** MOTD 显示地址 */
   motdServer: "mml.client.motdServer",
-  /** 实例锁定 uuid */
-  lockInstance: "mml.client.lockInstance",
+  /** 实例锁定 uuid 列表（JSON） */
+  lockInstances: "mml.client.lockInstances",
   /** 自定义主页面开关 */
   customHome: "mml.client.customHome",
 

@@ -148,12 +148,21 @@ pub async fn window_save_gui_config(app: AppHandle, config: GuiConfigDto) -> Res
     let new_custom_accent = new_config.custom_accent.clone();
     let new_client = new_config.client.clone();
     if client_changed {
-        let uuid = new_client.lock_instance.clone();
-        if !uuid.is_empty()
-            && let Ok(uuid) = Uuid::parse_str(&uuid)
-            && mml_game::have_instance_uuid(&uuid)
+        // 当前选中项不在锁定列表里时，落到列表里第一个还存在的实例上
+        let locked = new_client
+            .lock_instances
+            .iter()
+            .find(|uuid| {
+                Uuid::parse_str(uuid).is_ok_and(|id| mml_game::have_instance_uuid(&id))
+            })
+            .cloned();
+        if let Some(first) = locked
+            && !new_client
+                .lock_instances
+                .iter()
+                .any(|uuid| uuid.eq_ignore_ascii_case(&new_config.main_window.selected_instance))
         {
-            new_config.main_window.selected_instance = new_client.lock_instance.clone();
+            new_config.main_window.selected_instance = first;
         }
     }
     let new_view_mode = new_config.main_window.view_mode;

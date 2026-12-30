@@ -16,7 +16,7 @@ function recorder() {
 const CLIENT_KEYS = [
   'accountCheck', 'animations', 'autoEnterSave', 'autoJoin', 'autoJoinServer', 'autoSaveNotice',
   'commandNotice', 'customCss', 'customCssOn', 'customHome', 'customHomeAutoUpdate', 'customHomeUrl',
-  'customPageId', 'customPageOn', 'customPages', 'loginLock', 'loginLockOn', 'lockClient', 'lockInstance',
+  'customPageId', 'customPageOn', 'customPages', 'loginLock', 'loginLockOn', 'lockClient', 'lockInstances',
   'motdCard', 'motdInterval', 'motdServer', 'musicOn', 'musicSource', 'programIcon', 'topbar',
   'windowEffect', 'windowOpacity',
 ].sort();

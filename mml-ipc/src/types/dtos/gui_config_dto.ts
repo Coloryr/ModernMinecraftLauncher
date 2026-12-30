@@ -79,7 +79,7 @@ export type ClientConfigDto = {
   commandNotice: boolean,
   autoJoinServer: string,
   motdServer: string,
-  lockInstance: string,
+  lockInstances: string[],
   lockClient: boolean,
   customHome: boolean,
   customHomeUrl: string,

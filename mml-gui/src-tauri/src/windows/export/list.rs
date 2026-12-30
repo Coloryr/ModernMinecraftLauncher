@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::{
     dtos::export_dto::{ExportEntryDto, ExportInfoDto, ExportProgressDto},
+    dtos::java_dto::JavaInfoDto,
     dtos::log_dto::LogFocusDto,
     listens,
 };
@@ -182,6 +183,22 @@ pub(super) fn list_entries(
 
     list.sort_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.path.cmp(&b.path)));
     Ok(list)
+}
+
+/// 服务器包「内置 Java」可选的运行时：只取启动器 `java/` 目录里的 Java
+///
+/// 系统扫描和手动添加的外部 Java 不列出来，免得把任意位置的运行时打进包里。
+///
+/// # 返回值
+///
+/// 由启动器下载或导入的 Java 列表；没有时为空
+#[gui_macros::ipc_group("export")]
+#[gui_macros::command]
+pub fn export_get_java_list() -> Vec<JavaInfoDto> {
+    crate::windows::main::query::instance::java_list()
+        .into_iter()
+        .filter(|j| super::is_downloaded_java(Path::new(&j.path)))
+        .collect()
 }
 
 /// 获取实例导出信息：实例元数据加 `mods` 目录下的模组

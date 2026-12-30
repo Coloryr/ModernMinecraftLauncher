@@ -240,8 +240,8 @@ export interface ClientConfig {
   windowOpacity: number;
   /** MOTD 显示地址：host 或 host:port，空表示不显示真实服务器信息 */
   motdServer: string;
-  /** 实例锁定：锁定的实例 uuid（空 = 未锁定）；锁定时主窗口不允许切换到其它实例 */
-  lockInstance: string;
+  /** 实例锁定：锁定的实例 uuid 列表（空 = 未锁定）；锁定时主窗口只能使用列表内的实例 */
+  lockInstances: string[];
   /** 锁定客户端设置：设置页隐藏客户端设置，需要密码解锁；只读，真值来自运行目录的隐藏锁文件 */
   lockClient: boolean;
   /** 自定义主页面：启用后主窗口的启动器主页换成导入的页面 */
@@ -450,6 +450,20 @@ function safeLockList(raw: string | null): LoginLockItem[] {
   }
 }
 
+/** 把本地存储里的 uuid JSON 数组解析成列表：非法 / 缺省 → 空列表 */
+function safeStringList(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+      .map((x) => x.trim());
+  } catch {
+    return [];
+  }
+}
+
 /** 默认配置，浏览器回退用，也是设置窗口「恢复默认」的取值来源
  *
  * 口径与 Rust 侧 `GuiConfig::default()` 一致，改这里要同步那边。
@@ -514,7 +528,7 @@ export function defaultConfig(): GuiConfig {
       windowEffect: "none",
       windowOpacity: 85,
       motdServer: readString(KEYS.motdServer),
-      lockInstance: readString(KEYS.lockInstance),
+      lockInstances: safeStringList(readRaw(KEYS.lockInstances)),
       lockClient: false,
       customHome: readFlag(KEYS.customHome),
       // 网络升级地址只认 gui_config，前端不给本地兜底；自动升级默认开，配了地址就生效

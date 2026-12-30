@@ -53,7 +53,7 @@ function normalizeNide8Uuid(raw: string): string {
  * - `client`: `gui_config.client` 的副本，即改即存
  * - `serverAddr`: 自动进服与 MOTD 共用的服务器地址，可双向绑定
  * - `loginTypeLabel` / `addLock*` / `checkLockServerUuid` / `lockServerError` / `lockServerPlaceholder`: 登录方式锁定的添加表单
- * - `lockInstances` / `refreshLockInstances` / `lockMissing` / `onLockInstanceChange`: 实例锁定
+ * - `lockInstances` / `refreshLockInstances` / `lockMissingUuids` / `toggleLockInstance` / `clearLockInstances`: 实例锁定
  * - `customHome` / `importingCustomHome` / `customHomeState` / `refreshCustomHome` / `importCustomHome` / `removeCustomHome`: 自定义主页面
  * - `customUi` / `customPageState` / `refreshCustomUi` / `importCustomPage` / `removeCustomPage`: 完全自定义界面的整页包
  * - `addCustomCss` / `setCustomCssEnabled` / `moveCustomCss` / `removeCustomCss` / `openCustomUiDir`: 自定义 CSS 的安装、启停、排序与删除
@@ -281,19 +281,29 @@ export function useSettingsClient() {
     lockInstances.value = await commands.main.getInstances().catch(() => []);
   }
 
-  // 实例在别的窗口里被增删改：锁定的下拉跟着变，删掉的那条不再出现
+  // 实例在别的窗口里被增删改：锁定候选跟着刷新，已删掉的锁定项改为缺失占位
   useInstanceChange(refreshLockInstances);
 
-  /** 已保存的锁定 uuid 在实例列表里找不到（实例被删 / 改名）：下拉框额外补一条选中项 */
-  const lockMissing = computed(
-    () =>
-      !!client.value.lockInstance &&
-      !lockInstances.value.some((i) => i.uuid === client.value.lockInstance),
+  /** 锁定的 uuid 在实例列表里找不到（实例被删 / 改名）：列表末尾补占位项供取消勾选 */
+  const lockMissingUuids = computed(() =>
+    client.value.lockInstances.filter(
+      (uuid) => !lockInstances.value.some((i) => i.uuid === uuid),
+    ),
   );
 
-  /** 切换锁定的实例（空串 = 不锁定） */
-  function onLockInstanceChange(uuid: string) {
-    client.value.lockInstance = uuid;
+  /** 勾选 / 取消锁定一个实例；空列表即不锁定 */
+  function toggleLockInstance(uuid: string) {
+    const list = client.value.lockInstances;
+    client.value.lockInstances = list.includes(uuid)
+      ? list.filter((id) => id !== uuid)
+      : [...list, uuid];
+    void applyClient();
+  }
+
+  /** 清空实例锁定列表 */
+  function clearLockInstances() {
+    if (!client.value.lockInstances.length) return;
+    client.value.lockInstances = [];
     void applyClient();
   }
 
@@ -568,7 +578,7 @@ export function useSettingsClient() {
         client.value.loginLock = [];
         break;
       case "instanceLock":
-        client.value.lockInstance = d.lockInstance;
+        client.value.lockInstances = [...d.lockInstances];
         break;
       case "launchCmd":
         // 启动命令组里属于 client 的那一项：执行命令前是否确认
@@ -647,8 +657,9 @@ export function useSettingsClient() {
     checkLockServerUuid,
     lockInstances,
     refreshLockInstances,
-    lockMissing,
-    onLockInstanceChange,
+    lockMissingUuids,
+    toggleLockInstance,
+    clearLockInstances,
     customHome,
     importingCustomHome,
     customHomeState,

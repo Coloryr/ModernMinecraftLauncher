@@ -72,17 +72,17 @@ const serverPack = computed(() => currentKind.value === "server_pack");
 const pack = ref<PackId>(serverPack.value ? "server" : "mml");
 const includeLauncher = ref(false);
 
-/** 已检测到的 Java 运行时，服务器包的「内置 Java」从这里多选 */
+/** 启动器 java/ 目录内的运行时，服务器包的「内置 Java」从这里多选 */
 const javas = ref<JavaInfoDto[]>([]);
 /** 要打进包的运行时名称，可多个；与实例多选同一套交互 */
 const javaPicked = ref<string[]>([]);
 
 /** 服务器包的三组选择：配置 → 自定义内容 → 实例 */
-/** 拉一次已检测到的 Java，服务器包用来挑要打进去的那几个 */
+/** 拉一次启动器下载的 Java，服务器包用来挑要打进去的那几个 */
 async function loadJavas() {
   if (!serverPack.value) return;
   try {
-    javas.value = await api.getJavaList();
+    javas.value = await commands.export.getJavaList();
   } catch {
     javas.value = [];
   }
@@ -768,13 +768,13 @@ function filePicks() {
   return picks;
 }
 
-/** 导出界面配置时，如果实例或登录方式没锁，先问一句 */
+/** 导出界面配置时，如果导出的实例没全部锁住或登录方式没锁，先问一句 */
 function needsLockWarn() {
   const c = guiConfig.value?.client;
   if (!c) return false;
-  if (!c.loginLockOn || !c.lockInstance.trim()) return true;
-  // 实例锁定只能锁一个：包里不止一个实例，或锁的不是包里的实例时，玩家仍能切走
-  return serverPicked.value.length > 1 || !serverPicked.value.includes(c.lockInstance);
+  if (!c.loginLockOn || !c.lockInstances.length) return true;
+  // 实例锁定可多选：导出的每个实例都要在锁定列表里，否则导出后端会去掉整份实例锁定
+  return serverPicked.value.some((uuid) => !c.lockInstances.includes(uuid));
 }
 
 /** 询问后继续导出 */

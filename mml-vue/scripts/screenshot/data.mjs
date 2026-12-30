@@ -86,7 +86,7 @@ export const baseConfig = {
     commandNotice: false,
     autoJoinServer: "",
     motdServer: "",
-    lockInstance: "",
+    lockInstances: [],
     lockClient: false,
     customHome: false,
     customHomeUrl: "",
@@ -226,6 +226,12 @@ export const javaList = [
   { name: "Java 17", path: "C:\\Program Files\\Java\\jdk-17\\bin\\java.exe", version: "17.0.12", major: 17, javaType: "openjdk", vendor: "Temurin", arch: "x86_64" },
   { name: "Java 21", path: "C:\\Program Files\\Java\\jdk-21\\bin\\java.exe", version: "21.0.4", major: 21, javaType: "java", vendor: "Oracle", arch: "x86_64" },
   { name: "Java 8", path: "C:\\Program Files\\Java\\jre-8\\bin\\java.exe", version: "1.8.0_421", major: 8, javaType: "openjdk", vendor: "OpenJDK", arch: "x86_64" },
+];
+
+/** 服务器包内置 Java 列表：只列启动器 java/ 目录里的运行时 */
+export const downloadedJavaList = [
+  { name: "Java 21", path: "E:\\M2L\\java\\java-21\\bin\\java.exe", version: "21.0.4", major: 21, javaType: "java", vendor: "Oracle", arch: "x86_64" },
+  { name: "Java 17", path: "E:\\M2L\\java\\java-17\\bin\\java.exe", version: "17.0.12", major: 17, javaType: "openjdk", vendor: "Temurin", arch: "x86_64" },
 ];
 
 /** 首次启动 · 探测到的 ColorMC 工作目录 */
@@ -1387,6 +1393,7 @@ export function commonCommands(extra = {}) {
     account_get_accounts: accounts,
     account_refresh_account_token: true,
     main_get_java_list: javaList,
+    export_get_java_list: downloadedJavaList,
     main_get_running: [],
     main_get_news: news,
     main_get_system_memory: { total: 32768, free: 16384 },

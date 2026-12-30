@@ -345,6 +345,25 @@ pub struct TopbarConfig {
     pub lobby: Option<bool>,
 }
 
+/// 旧配置的实例锁定是单个 uuid 字符串，新配置是 uuid 数组；两种都接受
+fn deserialize_lock_instances<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Value {
+        List(Vec<String>),
+        One(String),
+    }
+
+    Ok(match Option::<Value>::deserialize(deserializer)? {
+        Some(Value::List(list)) => list,
+        Some(Value::One(uuid)) => vec![uuid],
+        None => Vec::new(),
+    })
+}
+
 /// 客户端设置：MOTD 卡片、登录方式锁定、自定义界面、自定义音乐与窗口外观
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "PascalCase")]
@@ -371,8 +390,9 @@ pub struct ClientConfig {
     pub auto_join_server: String,
     /// MOTD 显示地址，host 或 host:port；空串表示不显示真实服务器信息
     pub motd_server: String,
-    /// 实例锁定：锁定的实例 uuid，空串表示未锁定；锁定时主窗口不允许切换到其它实例
-    pub lock_instance: String,
+    /// 实例锁定：锁定的实例 uuid 列表，空列表表示未锁定；锁定时主窗口只能使用列表内的实例
+    #[serde(alias = "LockInstance", deserialize_with = "deserialize_lock_instances")]
+    pub lock_instances: Vec<String>,
     /// 自定义主页面：启用后主窗口的启动器主页换成 base_dir/home 里的 index.html
     pub custom_home: bool,
     /// 自定义主页面更新清单地址：清单 JSON 的直链，空串表示只用本地导入的包
@@ -421,7 +441,7 @@ impl Default for ClientConfig {
             command_notice: true,
             auto_join_server: String::new(),
             motd_server: String::new(),
-            lock_instance: String::new(),
+            lock_instances: Vec::new(),
             custom_home: false,
             custom_home_url: String::new(),
             custom_home_auto_update: true,
@@ -650,6 +670,7 @@ pub fn init<P: AsRef<Path>>(path: P) {
     };
     normalize_window_effect(&mut config);
     normalize_bg_mode(&mut config);
+    normalize_lock_instances(&mut config);
     mml_link::set_enabled(resource_link_enabled(&config));
     let _ = CONFIG.set(Arc::new(RwLock::new(config)));
 }
@@ -696,6 +717,20 @@ fn normalize_bg_mode(config: &mut GuiConfig) {
     } else {
         BgMode::None
     });
+}
+
+/// 实例锁定列表去空去重，保留第一次出现的顺序
+///
+/// - `config`: 要归一的配置
+fn normalize_lock_instances(config: &mut GuiConfig) {
+    let mut list = Vec::new();
+    for raw in std::mem::take(&mut config.client.lock_instances) {
+        let uuid = raw.trim();
+        if !uuid.is_empty() && !list.iter().any(|item: &String| item.eq_ignore_ascii_case(uuid)) {
+            list.push(uuid.to_string());
+        }
+    }
+    config.client.lock_instances = list;
 }
 
 /// 系统语言：首次启动没有配置文件时按它选界面语言
@@ -892,5 +927,31 @@ mod tests {
         let mut compat = config;
         compat.experimental.minecraft_folder_compat = true;
         assert!(!resource_link_enabled(&compat));
+    }
+
+    /// 旧配置的单个 LockInstance 字符串要迁成数组；新数组原样读取，写出一律用 LockInstances
+    #[test]
+    fn instance_lock_reads_legacy_single_and_new_list() {
+        let old: ClientConfig =
+            serde_json::from_str(r#"{"LockInstance":"11111111-2222-3333-4444-555555555555"}"#)
+                .expect("旧单实例锁定要能读");
+        assert_eq!(old.lock_instances.len(), 1);
+        assert_eq!(old.lock_instances[0], "11111111-2222-3333-4444-555555555555");
+
+        let new: ClientConfig =
+            serde_json::from_str(r#"{"LockInstances":["a","b"]}"#).expect("新数组要能读");
+        assert_eq!(new.lock_instances, vec!["a".to_string(), "b".to_string()]);
+        let json = serde_json::to_string(&new).expect("序列化");
+        assert!(json.contains(r#""LockInstances":["a","b"]"#), "{json}");
+        assert!(!json.contains(r#""LockInstance""#), "{json}");
+    }
+
+    /// 实例锁列表去掉空串与重复项，保留首次出现顺序
+    #[test]
+    fn instance_lock_normalizes_empty_and_duplicates() {
+        let mut config = GuiConfig::default();
+        config.client.lock_instances = vec!["a".into(), " ".into(), "A".into(), "b".into(), "b".into()];
+        normalize_lock_instances(&mut config);
+        assert_eq!(config.client.lock_instances, vec!["a".to_string(), "b".to_string()]);
     }
 }

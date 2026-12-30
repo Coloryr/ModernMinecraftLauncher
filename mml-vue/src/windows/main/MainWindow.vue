@@ -196,8 +196,8 @@ watch(
 );
 
 function select(inst: InstanceInfoDto) {
-  // 实例锁定：只能使用锁定的那个实例；对玩家静默拦截，不暴露"被锁定"这件事
-  if (lockActive.value && inst.uuid !== lockUuid.value) return;
+  // 实例锁定：只能使用锁定列表内的实例；对玩家静默拦截，不暴露"被锁定"这件事
+  if (lockActive.value && !lockSet.value.has(inst.uuid)) return;
   selected.value = inst;
   // 持久化当前选中实例到 gui_config.json；uuid 未变时内部跳过，不会重复写盘
   setSelectedInstance(inst.uuid);
@@ -1038,7 +1038,7 @@ function onInstContext(e: MouseEvent, inst: InstanceInfoDto) {
     openCtxMenu(e, { kind: "multi" });
   } else {
     // 实例锁定时选不中别的实例，菜单动作又是按选中实例执行的，这里直接不给开
-    if (lockActive.value && inst.uuid !== lockUuid.value) return;
+    if (lockActive.value && !lockSet.value.has(inst.uuid)) return;
     // 普通模式：先选中该实例，再弹出实例菜单
     select(inst);
     openCtxMenu(e, { kind: "instance", instance: inst });
@@ -1623,9 +1623,7 @@ const globalSearchCommands = computed(() =>
         launching: isLaunching.value,
         preparing: isPreparing.value,
       },
-      instances: lockActive.value
-        ? instances.value.filter((item) => item.uuid === lockUuid.value)
-        : instances.value,
+      instances: lockActive.value ? lockedInstances.value : instances.value,
       groups: groups.value.map((item) => ({ uuid: item.id, name: item.name })),
       groupIdOf: (inst) => groupIdOf(inst),
       groupNameOf: (inst) => groupNameOf(groupIdOf(inst)),
@@ -1782,7 +1780,7 @@ const clientConfig = ref<ClientConfig>({
   commandNotice: true,
   autoJoinServer: "",
   motdServer: "",
-  lockInstance: "",
+  lockInstances: [],
   lockClient: false,
   customHome: false,
   customHomeUrl: "",
@@ -1820,13 +1818,17 @@ const topbarVisible = computed(() => resolveTopbar(clientConfig.value, useCustom
 /** 顶部栏功能入口：按显示状态过滤，隐藏的入口不占位 */
 const topbarFeatures = computed(() => features.filter((f) => topbarVisible.value[f.id]));
 
-// ---- 实例锁定：只允许使用锁定的那个实例，入口在设置窗口「客户端设置 → 实例锁定」 ----
-/** 锁定的实例 uuid（空 = 未锁定） */
-const lockUuid = computed(() => clientConfig.value.lockInstance);
-/** 锁定是否生效：uuid 非空且实例还在；实例被删掉后走 lockMissing 的错误页 */
-const lockActive = computed(
-  () => !!lockUuid.value && instances.value.some((i) => i.uuid === lockUuid.value),
+// ---- 实例锁定：只能使用锁定的实例，入口在设置窗口「客户端设置 → 实例锁定」 ----
+/** 锁定的实例 uuid 列表；空列表 = 未锁定 */
+const lockUuids = computed(() => clientConfig.value.lockInstances);
+/** 当前还存在的锁定实例；锁定时主窗口只允许在这些实例里切换 */
+const lockedInstances = computed(() =>
+  instances.value.filter((inst) => lockUuids.value.includes(inst.uuid)),
 );
+/** 锁定 uuid 集合，给选中与右键拦截用 */
+const lockSet = computed(() => new Set(lockUuids.value));
+/** 锁定是否生效：列表非空且至少还有一个实例在；全都不在了走 lockMissing 的错误页 */
+const lockActive = computed(() => lockUuids.value.length > 0 && lockedInstances.value.length > 0);
 /** 实例列表是否已加载过：区分「还在加载」与「确实没有这个实例」，避免启动瞬间闪错误页 */
 const instancesLoaded = ref(false);
 /**
@@ -1839,12 +1841,9 @@ const homeLocked = computed(() => instancesLoaded.value && instances.value.lengt
 watch(homeLocked, (locked) => {
   if (locked) newsActive.value = true;
 }, { immediate: true });
-/** 锁定的实例已不存在，例如整合包作者的实例目录被删 / 改名：主窗口整块换成错误页 */
+/** 锁定的实例一个都不存在了，例如整合包作者的实例目录被删 / 改名：主窗口整块换成错误页 */
 const lockMissing = computed(
-  () =>
-    instancesLoaded.value &&
-    !!lockUuid.value &&
-    !instances.value.some((i) => i.uuid === lockUuid.value),
+  () => instancesLoaded.value && lockUuids.value.length > 0 && lockedInstances.value.length === 0,
 );
 /** 锁定生效时强制按列表模式渲染；只覆盖渲染，不写回 gui_config，解锁后自动回到原模式 */
 const effectiveMode = computed<ViewMode>(() => (lockActive.value ? "list" : mode.value));
@@ -1871,13 +1870,18 @@ watch(
   },
 );
 
-// 锁定生效时把选中实例压到锁定实例：切换入口已隐藏，若还停在别处（比如上次退出时选的是另一个）
-// 就会启动错的实例。不走 select()——那会关掉启动器主页。
+// 锁定生效时当前选中项必须在锁定列表内；还停在别处（比如上次退出时选的另一个）就换到
+// 第一个仍存在的锁定实例。不走 select()——那会关掉启动器主页。
 watch(
-  () => (lockActive.value ? lockUuid.value : ""),
-  (uuid) => {
-    if (!uuid || selected.value?.uuid === uuid) return;
-    const inst = instances.value.find((i) => i.uuid === uuid);
+  [
+    lockActive,
+    () => selected.value?.uuid,
+    () => lockedInstances.value.map((item) => item.uuid).join("|"),
+  ],
+  () => {
+    if (!lockActive.value) return;
+    if (selected.value && lockSet.value.has(selected.value.uuid)) return;
+    const inst = lockedInstances.value[0];
     if (!inst) return;
     selected.value = inst;
     setSelectedInstance(inst.uuid);
@@ -2619,7 +2623,7 @@ async function handleStartArg() {
     return;
   }
   select(inst);
-  // 实例锁定生效时 select 会拒绝切换：这时候别顺手把锁定的那个实例启动了
+  // 实例锁定生效时 select 会拒绝列表外的实例：别顺手把当前选中的实例启动了
   if (selected.value?.uuid !== arg.value) {
     showError(t("err.gameNotFound"));
     return;
@@ -3381,7 +3385,7 @@ onMounted(async () => {
       <main class="main relative flex flex-1 min-h-0"
         :class="{ 'side-right': sidebarSide === 'Right', 'sidebar-anim': sidebarAnim, 'pane-max': paneMaximized, 'pane-absolute': paneAbsolute,
           'sidebar-collapsed': sidebarCollapsed, 'home-active': newsActive, 'mode-swap': modeSwapping }">
-        <!-- 锁定的实例已不存在，例如整合包作者的实例被删 / 改名：整块换成错误页，顶部栏保留 -->
+        <!-- 锁定的实例一个都不存在，例如整合包作者的实例目录被删 / 改名：整块换成错误页，顶部栏保留 -->
         <template v-if="lockMissing">
           <section class="lock-error">
             <div class="lock-error-badge">!</div>
@@ -3457,9 +3461,10 @@ onMounted(async () => {
                    一个实例都没选时整行不渲染，免得与下拉框的「选择游戏实例」说两遍 -->
               <p v-if="listStats" class="list-stats">{{ listStats }}</p>
 
-              <!-- 实例锁定生效：只有这一个实例可用，切换入口整块隐藏 -->
-              <InstanceSelect v-if="!lockActive" variant="card" :instances="instances"
-                :model-value="selected?.uuid ?? null" :add-label="t('add.title')"
+              <!-- 实例锁定生效：只能在锁定的实例里切换；只剩一个时切换入口整块隐藏 -->
+              <InstanceSelect v-if="!lockActive || lockedInstances.length > 1" variant="card"
+                :instances="lockActive ? lockedInstances : instances"
+                :model-value="selected?.uuid ?? null" :add-label="lockActive ? '' : t('add.title')"
                 @update:model-value="onPickInstance" @add="openAdd" />
 
               <!-- 启动按钮一行、次级操作一行方形图标键，两块宽度不同、整块居中不撑满，

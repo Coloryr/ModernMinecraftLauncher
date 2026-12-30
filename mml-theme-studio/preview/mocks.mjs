@@ -79,7 +79,7 @@ function defaultClientConfig(topbar, template) {
     windowEffect: "none",
     windowOpacity: 85,
     motdServer: "",
-    lockInstance: "",
+    lockInstances: [],
     lockClient: false,
     customHome: template === "home",
     customHomeUrl: "",

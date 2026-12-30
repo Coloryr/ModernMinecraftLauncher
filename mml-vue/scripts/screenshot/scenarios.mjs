@@ -2674,10 +2674,10 @@ export const scenarios = [
     actions: [
       { eval: clickTab("运行环境"), after: 500 },
       {
-        eval: "(() => { const card = [...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置 Java')); const box = card && card.querySelector('.instance-row input'); if (!box) return false; box.click(); return true; })()",
+        eval: "(() => { const card = [...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置Java')); const box = card && card.querySelector('.instance-row input'); if (!box) return false; box.click(); return true; })()",
         after: 500,
       },
-      { assert: "[...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置 Java')).querySelectorAll('.instance-row.is-on').length === 1", label: "选中的运行时高亮" },
+      { assert: "[...document.querySelectorAll('.page-group')].find((c) => c.textContent.includes('内置Java')).querySelectorAll('.instance-row.is-on').length === 1", label: "选中的运行时高亮" },
     ],
   },
   {
@@ -3817,7 +3817,7 @@ export const scenarios = [
     commands: base({
       window_get_gui_config: {
         ...baseConfig,
-        client: { ...baseConfig.client, lockClient: true, lockInstance: "", loginLockOn: false },
+        client: { ...baseConfig.client, lockClient: true, lockInstances: [], loginLockOn: false },
       },
     }),
     actions: [

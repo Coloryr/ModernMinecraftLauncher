@@ -9,7 +9,6 @@ import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import BaseSwitch from "../../../../components/ui/BaseSwitch.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
-import InstanceSelect from "../../../../components/InstanceSelect.vue";
 import NumberStepper from "../../../../components/ui/NumberStepper.vue";
 import SettingsGroup from "../SettingsGroup.vue";
 import { selectedInstance } from "../../../../lib/settings";
@@ -18,7 +17,6 @@ import { useModalKeys } from "../../../../composables/useModalKeys";
 import { openWindow } from "../../../../windows/windowManager";
 import type { useSettingsClient } from "../../composables/useSettingsClient";
 import type { WindowSettingDto } from "../../../../lib/bindings";
-import type { InstanceOption } from "../../../../lib/instancePicker";
 
 const props = defineProps<{
   /** 客户端设置标签的状态与保存方法，来自 useSettingsClient */
@@ -66,8 +64,9 @@ const {
   lockServerPlaceholder,
   checkLockServerUuid,
   lockInstances,
-  lockMissing,
-  onLockInstanceChange,
+  lockMissingUuids,
+  toggleLockInstance,
+  clearLockInstances,
   customHome,
   importingCustomHome,
   customHomeState,
@@ -76,6 +75,22 @@ const {
   setClientLock,
   clearClientLock,
 } = props.settings;
+
+/** 实例锁定多选列表的行：现有实例在前，已丢失的锁定 uuid 占位在后 */
+const lockChoices = computed(() => [
+  ...lockInstances.value.map((inst) => ({
+    uuid: inst.uuid,
+    name: inst.name,
+    meta: `${inst.version} · ${t(`add.loader.${inst.loader}`)}`,
+    missing: false,
+  })),
+  ...lockMissingUuids.value.map((uuid) => ({
+    uuid,
+    name: t("winSettings.instanceLockMissing"),
+    meta: uuid,
+    missing: true,
+  })),
+]);
 
 /**
  * 点「立即检查」：输入框是 change 才落盘，先提交地址，再拉清单。
@@ -87,26 +102,6 @@ async function checkCustomHomeUpdate() {
   await manualCustomHomeUpdate();
 }
 
-/**
- * 实例锁定下拉的选项
- *
- * 锁定的实例被删掉后补一条占位项：用户能看到当前锁的是什么，
- * 也能从这里切回「不锁定」，而不是看到一个空白下拉。
- */
-const lockItems = computed<InstanceOption[]>(() => {
-  const list: InstanceOption[] = lockInstances.value.map((inst) => ({
-    uuid: inst.uuid,
-    name: inst.name,
-    group: inst.group,
-    version: inst.version,
-    loader: inst.loader,
-    running: inst.running,
-  }));
-  if (lockMissing.value) {
-    list.push({ uuid: client.value.lockInstance, name: t("winSettings.instanceLockMissing") });
-  }
-  return list;
-});
 
 /** 锁定客户端设置的密码弹窗 */
 const lockOpen = ref(false);
@@ -276,9 +271,20 @@ watch(lockServerError, async (msg) => {
         <span class="switch-label">{{ t("winSettings.instanceLockOn") }}</span>
         <span class="switch-state">{{ t("winSettings.instanceLockOnDesc") }}</span>
       </div>
-      <InstanceSelect class="lock-select" :instances="lockItems" :model-value="client.lockInstance"
-        :empty-label="t('winSettings.instanceLockNone')" @update:model-value="onLockInstanceChange" />
+      <BaseButton v-if="client.lockInstances.length" size="sm" @click="clearLockInstances">
+        {{ t("winSettings.instanceLockClear") }}
+      </BaseButton>
     </div>
+    <div v-if="lockChoices.length" class="lock-list lock-instance-list">
+      <label v-for="item in lockChoices" :key="item.uuid" class="lock-item lock-instance-item"
+        :class="{ 'is-on': client.lockInstances.includes(item.uuid), 'is-missing': item.missing }">
+        <input type="checkbox" :checked="client.lockInstances.includes(item.uuid)"
+          @change="toggleLockInstance(item.uuid)" />
+        <span class="lock-item-type">{{ item.name }}</span>
+        <span class="lock-item-meta">{{ item.meta }}</span>
+      </label>
+    </div>
+    <p v-else class="field-hint">{{ t("winSettings.instanceLockNoInstances") }}</p>
   </SettingsGroup>
 
   <SettingsGroup id="music" title-key="winSettings.secMusic" :flash="flashGroup === 'music'">
@@ -433,7 +439,7 @@ watch(lockServerError, async (msg) => {
 
   <!-- 设置 / 修改解锁密码 -->
   <BaseModal v-if="lockOpen" :title="t('winSettings.clientLockSet')" @close="lockOpen = false">
-    <p v-if="!client.loginLockOn || !client.lockInstance" class="modal-text">
+    <p v-if="!client.loginLockOn || !client.lockInstances.length" class="modal-text">
       {{ t("winSettings.clientLockNoLockHint") }}
     </p>
     <label class="field-label" for="set-client-lock-password">{{ t("winSettings.clientLockPassword") }}</label>
@@ -450,3 +456,31 @@ watch(lockServerError, async (msg) => {
   </BaseModal>
 
 </template>
+
+<style scoped>
+/* 实例锁定可多选：勾选行沿用登录锁定的 lock-item 外观，长列表自己滚 */
+.lock-instance-list {
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.lock-instance-item {
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.lock-instance-item.is-on {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.lock-instance-item input {
+  flex: none;
+  margin: 0;
+}
+
+.lock-instance-item.is-missing .lock-item-type {
+  color: var(--red);
+}
+</style>

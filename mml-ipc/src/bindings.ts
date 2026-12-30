@@ -231,6 +231,7 @@ export function createCommands(invoke: Invoke) {
       cancel: () => invoke<void>("export_cancel"),
       generateInfo: (uuid: string, file: string) => invoke<void>("export_generate_info", { uuid, file }),
       getInfo: (uuid: string) => invoke<ExportInfoDto>("export_get_info", { uuid }),
+      getJavaList: () => invoke<JavaInfoDto[]>("export_get_java_list"),
       importServerPack: (file: string) => invoke<void>("export_import_server_pack", { file }),
       listDir: (uuid: string, dir: string) => invoke<ExportEntryDto[]>("export_list_dir", { uuid, dir }),
       listDirSized: (uuid: string, dir: string) => invoke<ExportEntryDto[]>("export_list_dir_sized", { uuid, dir }),
