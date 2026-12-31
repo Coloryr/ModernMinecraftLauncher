@@ -101,6 +101,9 @@ export function useSystemMemory() {
     });
   });
 
+  /** 首次读数还没回来：设置的占位文字下面据此显示加载条 */
+  const loading = computed(() => !loaded.value);
+
   // 条左段画的是"已用"：这个读数的用途就是让人判断还能开多大堆；右段（轨道本身）即剩余
   const usedPercent = computed(() => {
     const { total, free } = data.value;
@@ -108,5 +111,5 @@ export function useSystemMemory() {
     return Math.min(100, Math.max(0, ((total - free) / total) * 100));
   });
 
-  return { text, usedPercent };
+  return { text, usedPercent, loading };
 }

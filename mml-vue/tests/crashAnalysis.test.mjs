@@ -68,7 +68,7 @@ test("诊断细节保留等号、翻译已知线索并忽略未知线索", () =>
     "hint=watchdog_log_output", "hint=watchdog_log_output", "hint=future_hint", "future=value"]), translator(zh));
   assert.deepEqual(result.details, ["异常调用位置：at a.run(x=y)", "future=value"]);
   assert.equal(result.hints.length, 1);
-  assert.match(result.hints[0], /日志输出/);
+  assert.equal(result.hints[0], zh["analysis.hint.watchdog_log_output"]);
   assert.ok(!JSON.stringify(result).includes("analysis.hint."));
 });
 
@@ -87,7 +87,7 @@ for (const [name, messages] of [["中文", zh], ["英文", en]]) {
     const html = await renderToString(app);
     assert.ok(html.includes(messages["analysis.finding.bytecode_verification"]));
     assert.ok(html.includes(messages["analysis.advice.bytecode_verification"].replaceAll("'", "&#39;")));
-    assert.ok(html.includes("CustomBuffer"));
+    assert.ok(html.includes("LWJGL"));
     assert.ok(html.includes("&lt;script&gt;"));
     assert.ok(!html.includes("<script>"));
     assert.ok(!html.includes("original evidence"));
@@ -131,9 +131,9 @@ function mountCard(data) {
 test("证据展开包含异常链，次级发现有建议，切换报告后收起旧内容", async () => {
   const card = mountCard(analysis());
   try {
-    await card.click("查看日志证据");
-    assert.match(card.text(), /外层异常：java.lang.InternalError: wrapper/);
-    assert.match(card.text(), /由此引起：java.lang.VerifyError: bad type/);
+    await card.click("查看日志判断");
+    assert.match(card.text(), /可能异常：java.lang.InternalError: wrapper/);
+    assert.match(card.text(), /引起原因：java.lang.VerifyError: bad type/);
     assert.match(card.text(), /original evidence/);
     await card.click("展开其它发现");
     assert.ok(card.text().includes(zh["analysis.advice.mod_entrypoint_failure"]));

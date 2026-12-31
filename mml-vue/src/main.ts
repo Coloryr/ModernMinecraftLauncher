@@ -37,6 +37,7 @@ import { installFrontendErrorLog } from "./lib/frontendLog";
 import { buildChannel, loadBuildInfo } from "./lib/buildInfo";
 import { vTip } from "./lib/tip";
 import { initSelectDirection } from "./lib/selectDirection";
+import { installI18nVariableHighlight } from "./lib/i18nVariableHighlight";
 
 // 自定义 CSS 包的入口脚本按 IIFE 打包，Vue 从页面全局取，避免包里再打一份
 (window as Window & { __mmlVue?: typeof Vue }).__mmlVue = Vue;
@@ -213,6 +214,7 @@ async function bootstrap() {
   // 账户列表由 Rust 提供（浏览器环境静默跳过），不挡首屏
   void loadAccounts();
   createApp(App).directive("tip", vTip).mount("#app");
+  installI18nVariableHighlight();
   // 入口函数要查挂载后的控件，必须等 mount 完成再放行
   startCustomCss();
 }

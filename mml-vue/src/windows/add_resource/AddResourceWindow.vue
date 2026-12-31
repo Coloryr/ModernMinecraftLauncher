@@ -1184,7 +1184,10 @@ watch(instanceUuid, async () => {
         @close="savePickFile = null">
         <p class="modal-text">{{ t("addResource.chooseSaveHint") }}</p>
         <div class="save-list">
-          <div v-if="savesLoading" class="empty-tip s-lg">{{ t("resource.loading") }}</div>
+          <div v-if="savesLoading" class="empty-tip s-lg flex flex-col items-center gap-2.5" role="status">
+            {{ t("resource.loading") }}
+            <span class="loading-bar" aria-hidden="true" />
+          </div>
           <div v-else-if="savesError" class="empty-tip s-lg">
             <p>{{ savesError }}</p>
             <BaseButton variant="primary" size="sm" @click="loadSaves">{{ t("modpack.retry") }}</BaseButton>

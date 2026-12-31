@@ -17,6 +17,7 @@ use mml_base::{
     serialize_tools,
 };
 use mml_game::{
+    game_export::{custom_loader_patch, CUSTOM_LOADER_UID},
     launcher::{ModPackType, instance_setting_obj::InstanceSettingObj},
     loader::LoaderType,
     other_launcher::mmc_obj::{ComponentsObj, MMCObj},
@@ -73,10 +74,19 @@ pub(super) fn export_pack(
     let icon = icon_file(game);
     // 包内带一份生成好的清单：导入后第一次同步拿它当旧清单，删除与可选模组状态才对得上
     let manifest = read_manifest(options)?;
+    let custom_patch = custom_loader_patch(game).map_err(|e| e.to_string())?;
+    let mut components = components(game);
+    if let Some(patch) = &custom_patch {
+        components.push(ComponentsObj {
+            cached_version: patch.version.clone(),
+            uid: CUSTOM_LOADER_UID.to_string(),
+            version: patch.version.clone(),
+        });
+    }
 
     let data = serialize_tools::json_to_bytes(&MMCObj {
         format_version: 1,
-        components: components(game),
+        components,
     })
     .map_err(|e| e.to_string())?;
     let icon_key = icon.as_ref().and_then(|(icon_name, _)| {
@@ -165,8 +175,11 @@ pub(super) fn export_pack(
     }
     let inst = format!("{name}/");
     let inner = format!("{}/", names::GAME_DIR);
-    // 六个自动条目 + 待打包文件；进度条按"当前写到哪个文件"上报
-    let total = 6 + pending.len();
+    let extra = custom_patch
+        .as_ref()
+        .map_or(0, |patch| patch.local_libraries.len() + 1);
+    // 六个自动条目 + 待打包文件 + 自定义加载器补丁；进度条按"当前写到哪个文件"上报
+    let total = 6 + pending.len() + extra;
     let mut zip =
         BaseArchive::create_empty(ArchiveType::Zip, file).map_err(|e| e.to_string())?;
     progress(0, total, names::MMCJSON_FILE.to_string());
@@ -190,6 +203,20 @@ pub(super) fn export_pack(
     zip.add_data(&format!("{inst}{inner}{}", names::SERVER_FILE), &manifest)
         .map_err(|e| e.to_string())?;
 
+    let mut offset = 6;
+    if let Some(patch) = &custom_patch {
+        for (name, data) in &patch.local_libraries {
+            progress(offset, total, format!("libraries/{name}"));
+            zip.add_data(&format!("{inst}libraries/{name}"), data)
+                .map_err(|e| e.to_string())?;
+            offset += 1;
+        }
+        progress(offset, total, format!("patches/{CUSTOM_LOADER_UID}.json"));
+        zip.add_data(&format!("{inst}patches/{CUSTOM_LOADER_UID}.json"), &patch.data)
+            .map_err(|e| e.to_string())?;
+        offset += 1;
+    }
+
     let mut pending_files = Vec::with_capacity(pending.len());
     for (rel, src) in pending {
         pending_files.push(ArchiveAddFile {
@@ -201,7 +228,7 @@ pub(super) fn export_pack(
         progress: Arc::clone(&progress),
         total,
     }) as Arc<dyn IBaseArchiveGui>);
-    zip.add_files_reporting(&pending_files, gui, 6)
+    zip.add_files_reporting(&pending_files, gui, offset)
         .map_err(|e| e.to_string())?;
     // 没有待打包文件时上面不会有 update，收尾也要推到 100%
     progress(total, total, String::new());

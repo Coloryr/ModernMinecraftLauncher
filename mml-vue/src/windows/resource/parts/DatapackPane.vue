@@ -88,9 +88,12 @@ async function batchToggle(enable: boolean) {
 function batchRemove() {
   const picked = selectedItems.value;
   if (!picked.length) return;
+  const names = picked.map((item) => item.name || item.file);
   askConfirm(
     t("resource.delete"),
-    t("resource.batchDeleteConfirm", { n: picked.length }),
+    picked.length === 1
+      ? t("resource.batchDeleteConfirmSingle", { name: names[0] })
+      : t("resource.batchDeleteConfirmMultiple", { n: picked.length }),
     async () => {
       await act(async () => {
         for (const item of picked) await deleteDatapack(instanceUuid.value, dpSave.value, item.name);
@@ -98,7 +101,7 @@ function batchRemove() {
       clear();
     },
     // act 内部已经重拉过列表了，这里别再拉一遍
-    { reload: false },
+    { reload: false, list: picked.length > 1 ? names : undefined },
   );
 }
 

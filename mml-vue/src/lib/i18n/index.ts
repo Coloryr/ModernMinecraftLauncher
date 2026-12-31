@@ -53,12 +53,18 @@ onStorageChange(KEYS.locale, (value) => {
  *
  * # 返回值 译文；键不存在时原样返回 `key`
  */
+/** 占位符替换值前后的零宽标记，供全局 i18nVariableHighlight 找变量区间上色 */
+export const I18N_VAR_START = "\u2063";
+export const I18N_VAR_END = "\u2064";
+
 export function t(key: string, params?: Record<string, string | number>): string {
   const msg = messages[locale.value][key];
   if (msg === undefined) return key;
   if (!params) return msg;
   return msg.replace(/\{(\w+)\}/g, (_, k: string) =>
-    params[k] !== undefined ? String(params[k]) : `{${k}}`,
+    params[k] !== undefined
+      ? `${I18N_VAR_START}${String(params[k])}${I18N_VAR_END}`
+      : `{${k}}`,
   );
 }
 

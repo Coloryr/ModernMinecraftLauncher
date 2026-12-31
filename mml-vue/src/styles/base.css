@@ -172,3 +172,8 @@ img[data-mml-fallback] {
   background-repeat: no-repeat;
   pointer-events: none;
 }
+
+/* 全应用带变量的翻译文本：t() 包出的变量值用强调色（CSS Custom Highlight，不改 DOM） */
+::highlight(mml-i18n-variable) {
+  color: var(--accent);
+}

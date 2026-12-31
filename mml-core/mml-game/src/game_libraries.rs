@@ -185,7 +185,7 @@ impl GameArgObj {
 /// # 返回值
 ///
 /// 文件名；坐标段数不足时原样返回
-fn local_lib_name(name: &str) -> String {
+pub(crate) fn local_lib_name(name: &str) -> String {
     let parts: Vec<&str> = name.split(':').collect();
     if parts.len() < 3 {
         return name.to_string();

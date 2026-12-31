@@ -22,7 +22,6 @@ import { isPickedPath } from "./picked";
 import InfoExportButton from "./parts/InfoExportButton.vue";
 import { t, tErr } from "../../lib/i18n";
 import { detectOs } from "../../lib/titlebar";
-import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
 
 import { api, onCloseBlocked, onExportFocus, onExportProgress } from "../../lib/api";
@@ -302,11 +301,6 @@ const fileExt = computed(() => {
 
 /** 只有 Modrinth 的清单带下载地址，其余格式整包打包 */
 const withUrls = computed(() => pack.value === "modrinth");
-
-/** 自定义加载器只在两种整包格式下会丢：它们的包内没有这个组件位，其余格式原样带着 */
-const customLoaderLost = computed(
-  () => !!info.value?.customLoader && (pack.value === "mmc" || pack.value === "hmcl"),
-);
 
 /** 实例目录下的游戏目录名；「直接压缩」以实例目录为根，需要它来展开子项 */
 const GAME_DIR = ".minecraft";
@@ -843,7 +837,6 @@ async function startExport(confirmed = false) {
       bg: serverOptions.bg,
     },
   };
-  const warnCustomLoader = customLoaderLost.value;
   const dialogOptions = {
     title: t("winExport.pickSave"),
     defaultPath: `${packName.value || info.value?.name || "modpack"}.${fileExt.value}`,
@@ -859,7 +852,6 @@ async function startExport(confirmed = false) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const picked = await save(dialogOptions);
     if (!picked) return;
-    if (warnCustomLoader) showToast(t("winExport.customLoaderWarn"), 4000);
     progress.value = { state: "running", now: 0, total: 0, text: "", error: null, file: picked };
     await api.runExport(uuid, { ...config, file: picked });
   } catch (e) {
@@ -1165,9 +1157,6 @@ onBeforeUnmount(() => {
               </select>
             </div>
           </div>
-
-          <!-- 这层限制在选择格式时就说清楚，别让用户以为包里带了自定义加载器 -->
-          <p v-if="customLoaderLost" class="warn-hint">{{ t("winExport.customLoaderWarn") }}</p>
 
           <!-- 选项卡：与「添加实例」窗口同一套图标页签；「直接压缩」只有文件一页，不画页签 -->
           <IconTabs v-if="pack !== 'mml'" v-model="tab" :tabs="tabOptions" />
@@ -1492,13 +1481,6 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 11.5px;
   color: var(--text-dim);
-}
-
-/* 会丢东西的提示：与设置页里那些"改了要重启"的提示同一档观感 */
-.warn-hint {
-  margin: 0;
-  font-size: var(--ctl-font);
-  color: var(--yellow);
 }
 
 .sec-bar {

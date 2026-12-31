@@ -453,7 +453,7 @@ export function createCommands(invoke: Invoke) {
       upload: (serverId: string, path: string, localPath: string) => invoke<void>("openlist_upload", { serverId, path, localPath }),
     },
     resource: {
-      backupSave: (uuid: string, dir: string) => invoke<string>("resource_backup_save", { uuid, dir }),
+      backupSave: (uuid: string, dir: string, note: string) => invoke<string>("resource_backup_save", { uuid, dir, note }),
       clearScreenshots: (uuid: string) => invoke<void>("resource_clear_screenshots", { uuid }),
       datapackDelete: (uuid: string, dir: string, name: string) => invoke<void>("resource_datapack_delete", { uuid, dir, name }),
       datapackToggle: (uuid: string, dir: string, name: string) => invoke<void>("resource_datapack_toggle", { uuid, dir, name }),

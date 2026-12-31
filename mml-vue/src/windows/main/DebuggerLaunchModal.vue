@@ -188,6 +188,9 @@ async function generate() {
 
     <template v-else-if="step === 'loading'">
       <p class="modal-text">{{ t("debugger.generating") }}</p>
+      <div class="mt-3 flex justify-center" role="status">
+        <span class="loading-bar" aria-hidden="true" />
+      </div>
       <div class="modal-actions">
         <BaseButton @click="step = 'choice'">{{ t("debugger.back") }}</BaseButton>
       </div>

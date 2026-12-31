@@ -335,11 +335,9 @@ const visible = computed(() => rows.value.slice(start.value, end.value));
               t("resource.modFail") }}</span>
           <!-- 「CoreMod」：会改写别的类的字节码 —— 老式 coremod 或声明了 ASM 变压器 -->
           <span v-if="row.item.coremod"
-            class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent"
-            v-tip="t('resource.modCoreModTip')">{{ t("resource.modCore") }}</span>
+            class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.modCore") }}</span>
           <!-- 「Mixin N」：注入了多少处目标，展开这一行就能看到具体的类与方法 -->
-          <span v-if="row.item.mixins.length" class="badge badge-mixin shrink-0 rounded-[6px] px-[7px] py-px text-caption"
-            v-tip="t('resource.modMixinTip')">{{ t("resource.modMixin", { n: row.item.mixins.length }) }}</span>
+          <span v-if="row.item.mixins.length" class="badge badge-mixin shrink-0 rounded-[6px] px-[7px] py-px text-caption">{{ t("resource.modMixin", { n: row.item.mixins.length }) }}</span>
           <span v-if="row.depth === depth && row.item.jarInJar.length"
             class="badge badge-dim shrink-0 rounded-[6px] px-[7px] py-px text-caption">
             {{ t("resource.modBuiltinCount", { n: row.item.jarInJar.length }) }}

@@ -366,15 +366,14 @@ pub(crate) mod import {
     //! 资源管理窗口的拖拽导入：把拖进来的文件放进**当前分类**对应的目录
     //!
     //! 落点就是当前面板那一类，见 [`dir_of`]：模组 / 资源包 / 光影包 / 截图 / 服务器 /
-    //! 结构文件都是"把文件复制进那个目录"；存档页收的是存档压缩包，走内核 `import_save`
-    //! 解压成一个存档目录，目录名由压缩包内结构决定，不由调用方指定。
+    //! 结构文件都是"把文件复制进那个目录"；资源包 / 光影包 / 数据包 / 存档也可以整目录拖入。
+    //! 存档压缩包走内核 `import_save` 解压成一个存档目录，存档目录则整棵复制。
     //!
     //! 同名冲突按"每次问我"处理：先以 `mode = "check"` 预检拿冲突清单，用户在前端弹窗里
     //! 选完再带 `overwrite` / `skip` / `rename` 回来真正导入 —— 判定与落盘都在这一个命令里，
     //! 免得"预检"和"导入"两处对同名口径各写一遍。
     //!
-    //! 目录一律跳过：拖进来的东西是目录时不导入、也不报错，前端据此不显示导入遮罩，
-    //! 见 useFileDrop 的 accept。
+    //! 目录只在这些分类收；其余分类仍只收文件，前端在悬停阶段就不放行，后端按分类再过滤一次。
 
     mod common;
     pub(crate) mod files;
@@ -556,21 +555,24 @@ pub(crate) mod import {
             cleanup(&[&root]);
         }
 
-        /// 目录一律跳过：不导入、不报错，这是"拖目录不显示导入标志"那条的兜底
+        /// 资源包等支持的分类可以整目录导入：目录嵌套内容一起带过去
         #[test]
-        fn directories_are_skipped() {
+        fn imports_directory_as_a_whole() {
             ensure_boot();
             let root = temp_dir("import-dir");
-            let dst = root.join("mods");
+            let dst = root.join("resourcepacks");
             std::fs::create_dir_all(&dst).unwrap();
             let folder = root.join("some-pack");
-            std::fs::create_dir_all(&folder).unwrap();
-            write(&folder, "inside.jar");
+            std::fs::create_dir_all(folder.join("assets/test/lang")).unwrap();
+            write(&folder, "pack.mcmeta");
+            write(&folder.join("assets/test/lang"), "zh_cn.json");
 
             let result = copy_into(&dst, &[folder], "overwrite").unwrap();
-            assert!(result.imported.is_empty());
-            assert!(result.skipped.is_empty());
-            assert_eq!(std::fs::read_dir(&dst).unwrap().count(), 0);
+            assert_eq!(result.imported, vec![String::from("some-pack")]);
+            assert_eq!(
+                std::fs::read_to_string(dst.join("some-pack/assets/test/lang/zh_cn.json")).unwrap(),
+                "zh_cn.json"
+            );
 
             cleanup(&[&root]);
         }

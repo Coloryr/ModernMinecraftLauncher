@@ -583,6 +583,11 @@ watch(
  * 与主窗口那条路共用 [`applyDrop`]，最后落到同一个模式切换上。
  */
 async function onFilesDropped(payload: FileDropPayload) {
+  // 拖入多个文件时整次拒绝，不能取第一个偷偷继续
+  if (payload.paths.length > 1) {
+    showToast(t("drop.multiple"));
+    return;
+  }
   // 正在创建 / 扫描 / 读压缩包：模式切换本身就禁用着（busy），
   // 这里也不能把在跑的流程丢在半路，archiveScanning 这类状态是共用的
   if (busy.value) {
@@ -592,7 +597,6 @@ async function onFilesDropped(payload: FileDropPayload) {
   // 本窗口只认文件（整合包 / 文件夹）：网页卡片那种文本是账户窗口的事
   const first = payload.paths[0];
   if (!first) return;
-  if (payload.paths.length > 1) showToast(t("drop.onlyFirst"));
   // 压缩包按后缀直接进"导入压缩包"：探测要开一次包，1GB 的包要等好几秒，
   // 服务器包判断改由读条目那一步顺手做掉，见 applyArchivePath
   if (isArchivePath(first)) {

@@ -393,6 +393,11 @@ async function consumeDrop() {
 
 /** 本窗口自己也接：网页卡片（DOM 给的文本地址）与 .url / .webloc 快捷方式文件 */
 async function onFilesDropped(payload: FileDropPayload) {
+  // 拖入多个文件时整次拒绝
+  if (payload.paths.length > 1) {
+    showToast(t("drop.multiple"));
+    return;
+  }
   // ① 网页卡片：地址已经在手上
   if (payload.url) {
     applyAuthDrop(payload.url);
@@ -405,7 +410,6 @@ async function onFilesDropped(payload: FileDropPayload) {
     showError(t("account.dropNotShortcut"));
     return;
   }
-  if (payload.paths.length > 1) showToast(t("drop.onlyFirst"));
   let probe: { kind: string; url: string };
   try {
     probe = await commands.windows.probeDrop(first);

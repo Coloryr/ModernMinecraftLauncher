@@ -227,6 +227,9 @@ let modScanSeq = 0;
 /** 当前面板对应的后端 kind */
 const dropKind = computed(() => dropKindOf(category.value, saveTab.value));
 
+/** 能整目录拖入的分类：资源包 / 光影包 / 数据包 / 存档本身就是目录资源；模组的目录走扫描 */
+const DIRECTORY_DROP_KINDS = new Set(["mods", "saves", "resourcepacks", "shaderpacks", "datapacks"]);
+
 /**
  * 当前面板的显示名（遮罩文案里报"落到哪一类"）
  *
@@ -321,8 +324,9 @@ const dropTitle = computed(() =>
  * 这次拖入接不接，**只在悬停阶段问一次**，见 useFileDrop 的 accept 说明
  *
  * 不接的内容**连拖都拖不进来**：`dragover` 不放行 → 系统画"禁止"光标、松手也不会有 drop。
- * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`：模组页要收文件夹（松手后扫描里面的 jar），
- * 其它分类不收目录；没带文件（文本 / 网页卡片）一律不接。登录快捷方式松手后由 onFilesDropped 再过滤。
+ * 悬停阶段 DOM 只给 `types` 与能认出来时的 `isDirectory`：资源包 / 光影包 / 数据包 / 存档按目录导入，
+ * 模组的目录会扫描里面的 jar；其余分类不收目录。没带文件（文本 / 网页卡片）一律不接。
+ * 登录快捷方式松手后由 onFilesDropped 再过滤。
  *
  * 数据包页还得先选中一个存档，否则无处可放。
  */
@@ -334,11 +338,11 @@ async function canAcceptDrop(payload: FileDropPayload) {
       return false;
     }
   }
-  if (payload.isDirectory === true && dropKind.value !== "mods") return false;
+  if (payload.isDirectory === true && !DIRECTORY_DROP_KINDS.has(dropKind.value)) return false;
   return payload.types.includes("Files");
 }
 
-/** 松手：模组页先简单扫描再弹选择框；其它分类滤掉目录 / 快捷方式，预检同名冲突后直接导入 */
+/** 松手：模组页先简单扫描再弹选择框；其它分类滤掉不收的目录 / 快捷方式，预检同名冲突后直接导入 */
 async function onFilesDropped(payload: FileDropPayload) {
   const kind = dropKind.value;
   const uuid = instanceUuid.value;
@@ -347,10 +351,7 @@ async function onFilesDropped(payload: FileDropPayload) {
   if (kind === "datapacks" && !parent) return;
 
   if (kind === "mods") {
-    if (!payload.paths.length) {
-      showError(t("resource.dropUnsupported"));
-      return;
-    }
+    if (!payload.paths.length) return;
     const seq = ++modScanSeq;
     modImport.value = null;
     modConflict.value = null;
@@ -371,24 +372,22 @@ async function onFilesDropped(payload: FileDropPayload) {
     return;
   }
 
-  // 这一页只落"资源文件"：目录与登录快捷方式，如 .url / .webloc，跳过
+  // 登录快捷方式一律跳过；目录只在不收文件夹的分类里跳过（材质包 / 光影包等收目录）
   const paths: string[] = [];
+  const acceptsFolder = DIRECTORY_DROP_KINDS.has(kind);
   try {
     for (const path of payload.paths) {
       const probe = await commands.windows.probeDrop(path);
-      if (probe.kind !== "folder" && probe.kind !== "shortcut") {
-        paths.push(path);
-      }
+      if (probe.kind === "shortcut") continue;
+      if (probe.kind === "folder" && !acceptsFolder) continue;
+      paths.push(path);
     }
   } catch (e) {
     showError(tErr(e));
     return;
   }
-  if (!paths.length) {
-    // 悬停时没认出目录、松手才滤空的，即 `webkitGetAsEntry` 拿不到：给一句说明，别静默
-    showError(t("resource.dropUnsupported"));
-    return;
-  }
+  // 悬停时没认出目录、松手才滤空的，或只剩快捷方式 / 不收的目录：直接跳过
+  if (!paths.length) return;
 
   try {
     const check = await commands.resource.importFiles(uuid, kind, paths, "check", parent);
@@ -581,6 +580,9 @@ const { fileDragOver } = useFileDrop(onFilesDropped, { accept: canAcceptDrop });
         @close="modConflict = null" @pick="answerModConflict" />
       <BaseModal v-if="modScanning" :title="t('resource.modImportScanning')" :width="380" :closable="false">
         <p class="modal-text mb-0">{{ t("resource.modImportScanningHint") }}</p>
+        <div class="mt-3 flex justify-center" role="status">
+          <span class="loading-bar" aria-hidden="true" />
+        </div>
       </BaseModal>
     </div>
 

@@ -47,6 +47,8 @@ pub struct SaveBackupObj {
     pub dir: String,
     /// 该存档的备份文件名列表，按加入顺序排列
     pub back: Vec<String>,
+    /// 备份文件名 → 备注；旧索引没有这项时为空表
+    pub notes: HashMap<String, String>,
 }
 
 /// 游戏存档，由 level.dat 解析而来
@@ -116,7 +118,7 @@ mod tests {
     use mml_sys::path_helper;
     use uuid::Uuid;
 
-    use super::{SaveEditObj, SaveObj};
+    use super::{SaveBackupObj, SaveEditObj, SaveObj};
 
     /// 改模式 / 难度 / 极限 / 名字 / 种子都要落到 level.dat 上：写回的文件重新读出来是改后的值
     #[test]
@@ -199,5 +201,51 @@ mod tests {
         assert_eq!(data.get_int("keep"), Some(7));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 本地备份的备注跟着备份文件名进索引；旧索引没有 Notes 字段时按空备注读
+    #[test]
+    fn backup_note_is_persisted_with_the_backup_file() {
+        let run = crate::test_support::boot();
+        crate::launcher_path::instance_path::init(&run).unwrap();
+
+        let instance = crate::launcher::instance_setting_obj::InstanceSettingObj {
+            uuid: Uuid::new_v4(),
+            dir: format!("save-backup-note-{}", Uuid::new_v4()),
+            ..Default::default()
+        };
+        let world = instance.get_saves_path().join("NoteWorld");
+        fs::create_dir_all(&world).unwrap();
+        fs::write(world.join(names::LEVEL_FILE), b"level").unwrap();
+
+        let save = SaveObj {
+            path: world,
+            level_name: String::from("NoteWorld"),
+            ..Default::default()
+        };
+        let file = save.backup(&instance, None, "打Boss前").unwrap();
+
+        // config_save 是后台落盘：轮询索引文件，等这次写入完成
+        let mut read_back = None;
+        for _ in 0..100 {
+            if let Ok(info) = instance.get_backups() {
+                if let Some(entry) = info.get("NoteWorld") {
+                    if entry.notes.get(&file).is_some() {
+                        read_back = Some(entry.clone());
+                        break;
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let entry = read_back.expect("备份索引应写出备注");
+        assert_eq!(entry.back, vec![file.clone()]);
+        assert_eq!(entry.notes.get(&file).map(String::as_str), Some("打Boss前"));
+
+        let old: SaveBackupObj =
+            serde_json::from_str(r#"{"Dir":"NoteWorld","Back":["old.zip"]}"#).unwrap();
+        assert!(old.notes.is_empty(), "旧版索引没有备注字段时按无备注读");
+
+        let _ = fs::remove_dir_all(instance.get_base_path());
     }
 }

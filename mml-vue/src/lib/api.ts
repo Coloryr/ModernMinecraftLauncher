@@ -2982,13 +2982,14 @@ export function editSave(uuid: string, dir: string, info: SaveEditDto): Promise<
  *
  * - `uuid`: 实例 uuid
  * - `dir`: 存档目录名
+ * - `note`: 可选备注，空串表示不写
  *
  * # 返回值
  *
  * 备份文件名；备份是 zip，放在实例备份目录
  */
-export function backupSave(uuid: string, dir: string): Promise<string> {
-  return commands.resource.backupSave(uuid, dir);
+export function backupSave(uuid: string, dir: string, note = ""): Promise<string> {
+  return commands.resource.backupSave(uuid, dir, note);
 }
 
 /**

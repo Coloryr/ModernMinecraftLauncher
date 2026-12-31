@@ -288,6 +288,8 @@ pub struct SaveBackupDto {
     pub size: u64,
     /// 落盘时间，Unix 毫秒；取不到时为 0
     pub time: i64,
+    /// 备份备注；没写时为空串
+    pub note: String,
 }
 
 /// 截图条目

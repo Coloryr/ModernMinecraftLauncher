@@ -5,12 +5,14 @@
 // 读数是整机一份、5s 刷新，见 lib/systemMemory。
 import { useSystemMemory } from "../lib/systemMemory";
 
-const { text, usedPercent } = useSystemMemory();
+const { text, usedPercent, loading } = useSystemMemory();
 </script>
 
 <template>
   <div class="mem-hint">
     <span class="mem-text">{{ text }}</span>
+    <!-- 首次读本机内存时只有占位文字，下面接统一的滚动加载条 -->
+    <span v-if="loading" class="loading-bar" aria-hidden="true" />
     <!-- 条分两段：左段（强调色）是占用，右段就是轨道本身，代表剩余。
            读不到物理内存时整条不画，只留上面的文字；数值已写在上面那行，这条对读屏是重复信息 -->
     <div v-if="usedPercent > 0" class="mem-bar" aria-hidden="true">

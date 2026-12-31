@@ -110,9 +110,10 @@ function pick(item: FileListItemDto) {
     <p v-if="target.version" class="rep-sub mb-0 mt-[3px] text-body text-dim">{{ t("resource.updateCurrent", { version: target.version }) }}</p>
 
     <p v-if="error" class="error-text">{{ error }}</p>
-    <p v-else-if="!pageFiles.length" class="empty-tip">
+    <div v-else-if="!pageFiles.length" class="empty-tip replace-wait" role="status">
       {{ loading ? t("resource.replaceWait") : t("resource.replaceEmpty") }}
-    </p>
+      <span v-if="loading" class="loading-bar" aria-hidden="true" />
+    </div>
 
     <div v-else class="rep-list mr-[-8px] mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2">
       <button v-for="item in pageFiles" :key="item.source.fid" class="rep-row flex w-full cursor-pointer items-start gap-2.5 rounded-ctl border border-border bg-card px-2.5 py-2 text-left text-fg transition-all duration-150 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft"
@@ -156,6 +157,14 @@ function pick(item: FileListItemDto) {
 .modal-body>.empty-tip,
 .modal-body>.error-text {
   flex: 1;
+}
+
+/* 取版本列表时的等待提示：文案与滚动加载条上下居中 */
+.replace-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 /* 翻页靠左下角，取消仍贴右边；.modal-actions 默认整排右对齐，这里改成两端 */

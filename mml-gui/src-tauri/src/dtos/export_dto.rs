@@ -40,7 +40,7 @@ pub struct ExportInfoDto {
     pub can_bundle_launcher: bool,
     /// 实例名
     pub name: String,
-    /// 实例用的是自定义加载器：MMC / HMCL 的包内没有它的组件位，导出的包里只有游戏版本
+    /// 实例是否使用自定义加载器
     pub custom_loader: bool,
     /// `mods` 目录下的模组，有在线来源的带上项目号与下载地址
     pub mods: Vec<ExportEntryDto>,

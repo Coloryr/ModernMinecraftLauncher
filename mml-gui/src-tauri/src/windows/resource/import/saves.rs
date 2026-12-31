@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use mml_game::launcher::instance_setting_obj::InstanceSettingObj;
+use mml_sys::path_helper;
 
 use crate::dtos::ResourceDropDto;
 
@@ -13,7 +14,7 @@ use super::common::{MODE_CHECK, MODE_RENAME, MODE_SKIP, save_dir_name, unique_na
 /// 存档导入：压缩包解压成一个存档目录，口径与内核 `import_save` 一致
 ///
 /// - `game`: 实例设置本体
-/// - `files`: 待导入的存档压缩包
+/// - `files`: 待导入的存档压缩包或存档文件夹
 /// - `mode`: 同名冲突的处理方式
 ///
 /// # 返回值
@@ -30,7 +31,14 @@ pub(super) fn import_saves(
     let mut result = ResourceDropDto::default();
 
     for file in files {
-        let name = save_dir_name(file);
+        let is_dir = file.is_dir();
+        let name = if is_dir {
+            file.file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_default()
+        } else {
+            save_dir_name(file)
+        };
         if name.is_empty() {
             continue;
         }
@@ -54,7 +62,15 @@ pub(super) fn import_saves(
                 _ => {}
             }
         }
-        game.import_save(file).map_err(|err| err.to_string())?;
+        if is_dir {
+            // 存档文件夹按「一个目录一个存档」整棵复制：覆盖时先移走旧存档目录，深处文件不混在一起
+            if target.exists() {
+                path_helper::move_to_trash(&target).map_err(|err| err.to_string())?;
+            }
+            path_helper::copy_dir(file.as_path(), target.as_path()).map_err(|err| err.to_string())?;
+        } else {
+            game.import_save(file).map_err(|err| err.to_string())?;
+        }
         result.imported.push(name);
     }
     Ok(result)

@@ -79,8 +79,8 @@
 | 直接压缩 | 把实例目录打成 zip，可在本启动器重新导入 |
 | CurseForge | 生成 CurseForge 整合包清单 |
 | Modrinth | 生成 .mrpack，方便在 Modrinth 或其它启动器使用 |
-| MMC | 供 MultiMC / Prism 导入；不保留自定义加载器 |
-| HMCL | 供 HMCL 导入；不保留自定义加载器 |
+| MMC | 供 MultiMC / Prism 导入；自定义加载器会转为 patches 随包带上 |
+| HMCL | 供 HMCL 导入；自定义加载器会改走 MMC patches 格式 |
 
 「文件」页可以勾选要打包的内容，「整合包信息」页填写包名、作者、版本和简介。默认不打包日志、崩溃报告、缓存、临时目录和备份；只有 Modrinth 格式支持为模组单独填写下载地址。
 

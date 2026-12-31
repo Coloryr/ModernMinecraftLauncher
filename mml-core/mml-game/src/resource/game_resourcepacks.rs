@@ -305,6 +305,65 @@ fn read_lang_map<Z: Read + std::io::Seek>(
     map
 }
 
+/// 读目录形式资源包的语言表，文件口径与 zip 版 `read_lang_map` 一致
+fn read_lang_map_dir(root: &Path, code: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for code in [code, "en_us"] {
+        for file in path_helper::get_all_files(root) {
+            let Ok(rel) = file.strip_prefix(root) else {
+                continue;
+            };
+            if !is_pack_lang_file(&rel.to_string_lossy().replace('\\', "/"), code) {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            let Ok(part) =
+                serialize_tools::json_from_str::<HashMap<String, serde_json::Value>>(&text)
+            else {
+                continue;
+            };
+            map.extend(
+                part.into_iter()
+                    .filter_map(|(key, value)| Some((key, value.as_str()?.to_string()))),
+            );
+        }
+        if !map.is_empty() {
+            break;
+        }
+    }
+    map
+}
+
+/// 解析目录形式的资源包（`pack.mcmeta`、`pack.png` 和语言表都在包目录里）
+///
+/// - `path`: 资源包目录
+/// - `lang`: 界面语言代码
+///
+/// # 返回值
+///
+/// 资源包信息；目录里没有合法的 pack.mcmeta 时返回 `fail=true` 的条目
+pub fn process_resourcepack_dir<P: AsRef<Path>>(path: P, lang: &str) -> CoreResult<ResourcepackObj> {
+    let root = path.as_ref();
+    let lang_map = read_lang_map_dir(root, lang);
+    let meta = path_helper::open_read(root.join(names::PACK_META_FILE))
+        .ok()
+        .and_then(|stream| MiniJsonObj::from_stream(stream).ok())
+        .and_then(|json| parse_pack_meta(json, &lang_map));
+    let mut pack = meta.unwrap_or_else(|| ResourcepackObj {
+        fail: true,
+        ..Default::default()
+    });
+    let icon = root.join(names::PACK_ICON_FILE);
+    if icon.is_file() {
+        if let Ok(bytes) = std::fs::read(&icon) {
+            pack.icon = Some(bytes);
+        }
+    }
+    Ok(pack)
+}
+
 /// 资源包信息
 #[derive(Default)]
 pub struct ResourcepackObj {
@@ -402,6 +461,7 @@ impl InstanceSettingObj {
             Default::default()
         } else {
             let files = path_helper::get_files(&dir);
+            let dirs = path_helper::get_dirs(&dir);
             // `spawn_blocking` 要 `'static`，借用进不去，收成 `String`
             let lang = lang.to_string();
             // 启用状态记在 options.txt 的 `resourcePacks` 里，不是 OptiFine 那份配置
@@ -456,6 +516,30 @@ impl InstanceSettingObj {
                         fail: true,
                         enable: enabled,
                     });
+                });
+
+                // 拖入的目录资源包：和 zip 一样读 pack.mcmeta / pack.png，不存在 hash
+                dirs.par_iter().for_each(|item| {
+                    let enabled = config.contains(&format!(
+                        "file/{}",
+                        item.file_name().unwrap_or_default().to_string_lossy()
+                    ));
+                    match process_resourcepack_dir(item, &lang) {
+                        Ok(mut obj) => {
+                            obj.path = item.clone();
+                            obj.enable = enabled;
+                            list.lock().unwrap().push(obj);
+                        }
+                        Err(err) => {
+                            mml_log::error_type(err);
+                            list.lock().unwrap().push(ResourcepackObj {
+                                path: item.clone(),
+                                enable: enabled,
+                                fail: true,
+                                ..Default::default()
+                            });
+                        }
+                    }
                 });
 
                 list.into_inner().unwrap()
@@ -529,7 +613,10 @@ impl InstanceSettingObj {
 
 #[cfg(test)]
 mod tests {
-    use super::{ResourcepackObj, flatten_text, is_pack_lang_file, parse_pack_meta};
+    use super::{
+        ResourcepackObj, flatten_text, is_pack_lang_file, parse_pack_meta, process_resourcepack_dir,
+    };
+    use std::fs;
     use crate::test_support::{TextEntry, text_entry};
     use mml_base::serialize_tools::MiniJsonObj;
     use std::collections::HashMap;
@@ -731,5 +818,33 @@ mod tests {
         assert!(!is_pack_lang_file("assets/fo/zh_cn.json", "zh_cn"));
         // zip 里的目录条目也不是语言表，真实包里就有 `assets/fo/lang/` 这么一条
         assert!(!is_pack_lang_file("assets/fo/lang/", "zh_cn"));
+    }
+
+    /// 目录形式的材质包也能读 pack.mcmeta / 语言表 / pack.png，和 zip 包一样展示
+    #[test]
+    fn directory_resourcepack_reads_meta_icon_and_lang() {
+        let dir = mml_testutil::temp_dir()
+            .join(format!("mml-resourcepack-dir-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(dir.join("assets/demo/lang")).unwrap();
+        fs::write(
+            dir.join("pack.mcmeta"),
+            r#"{"pack":{"pack_format":15,"description":{"translate":"demo.desc"}}}"#,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("assets/demo/lang/zh_cn.json"),
+            r#"{"demo.desc":"目录材质包"}"#,
+        )
+        .unwrap();
+        fs::write(dir.join("pack.png"), b"png").unwrap();
+
+        let pack = process_resourcepack_dir(&dir, "zh_cn").unwrap();
+        assert!(!pack.fail);
+        assert_eq!(pack.pack_format, 15);
+        assert_eq!(pack.description, "目录材质包");
+        assert_eq!(pack.icon.as_deref(), Some(b"png".as_slice()));
+        assert!(process_resourcepack_dir(dir.join("missing"), "zh_cn").unwrap().fail);
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

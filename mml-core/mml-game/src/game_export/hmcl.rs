@@ -32,6 +32,11 @@ use crate::{
 /// 成功返回 `Ok(())`；打包失败返回对应错误。自定义加载器在 HMCL 里没有对应组件，
 /// 这时只导游戏版本
 pub(super) fn hmcl(game: &InstanceSettingObj, arg: ExportArg) -> CoreResult<()> {
+    // HMCL 自己的 mcbbs.packmeta 没有自定义加载器组件位；搬运 MMC 包解析器认本地 patches，
+    // 自定义加载器改走带 patch 的 MMC 整包，由它按普通加载器 JSON 合并进游戏版本。
+    if game.loader == LoaderType::Custom {
+        return super::mmc::mmc(game, arg);
+    }
     let obj = HMCLObj {
         name: game.name.clone(),
         addons: hmcl_addons(game),

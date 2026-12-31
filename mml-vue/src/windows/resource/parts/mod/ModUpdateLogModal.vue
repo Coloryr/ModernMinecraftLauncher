@@ -227,8 +227,9 @@ function shortSha1(value: string): string {
 <template>
   <BaseModal :title="t('resource.updateLog')" :width="560" fixed-height="520px" :closable="false"
     @close="emit('close')">
-    <p v-if="!groups.length" class="empty-tip">
+    <p v-if="!groups.length" class="empty-tip log-loading" role="status">
       {{ loading ? t("resource.updateLogLoading") : t("resource.updateLogEmpty") }}
+      <span v-if="loading" class="loading-bar" aria-hidden="true" />
     </p>
 
     <template v-else>
@@ -327,6 +328,12 @@ function shortSha1(value: string): string {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* 更新记录加载中：提示文字下面接统一的滚动加载条 */
+.modal-body > .empty-tip.log-loading {
+  flex-direction: column;
+  gap: 10px;
 }
 
 .log-group-head.collapsed .log-group-caret {

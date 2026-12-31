@@ -77,7 +77,7 @@ function apply() {
     :title="t(serverPackModsInstall ? 'update.serverPackModsTitleInstall' : 'update.serverPackModsTitle')"
     :width="620" :closable="false" @close="answerServerPackMods(null)">
     <p class="mods-hint">
-      {{ t(serverPackModsInstall ? "update.serverPackModsHintInstall" : "update.serverPackModsHint") }}
+      {{ t("update.serverPackModsHint") }}
     </p>
     <div class="mods-toolbar">
       <label class="mods-all">

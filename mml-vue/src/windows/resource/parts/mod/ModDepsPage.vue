@@ -326,7 +326,10 @@ defineExpose({ resetView, showAll });
     进出场用同一套 `detail-page` 过渡，底下的模组列表**不卸载**，关掉后滚动位置还在。
   -->
   <div class="dep-page flex flex-col">
-    <div v-if="loading" class="empty-tip dep-page-body min-h-0 flex-1 p-6">{{ t("resource.loading") }}</div>
+    <div v-if="loading" class="empty-tip dep-page-body min-h-0 flex-1 p-6 flex flex-col items-center justify-center gap-2.5" role="status">
+      {{ t("resource.loading") }}
+      <span class="loading-bar" aria-hidden="true" />
+    </div>
 
     <div v-else-if="error" class="empty-tip dep-page-body min-h-0 flex-1 p-6">
       <p>{{ error }}</p>

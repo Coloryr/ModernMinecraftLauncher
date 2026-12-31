@@ -91,7 +91,7 @@ function packFixture(save) {
   // 单实例导出：不是服务器包窗口，实例多选那几个引用短路不取
   const state = Object.fromEntries(Object.entries({ currentUuid: "a", preparing: false, loadingInfo: false, filePicksReady: true, progress: null,
     pack: "modrinth", includeLauncher: false, packName: "A", author: "author", version: "1", summary: "summary",
-    packLabel: "Modrinth", fileExt: "mrpack", zipLevel: "normal", customLoaderLost: false,
+    packLabel: "Modrinth", fileExt: "mrpack", zipLevel: "normal",
     info: { name: "A", canBundleLauncher: true },
     pickedMods: new Map([["mods/a.jar", {}]]), pickedFiles: new Map(), unpickedFiles: new Set(),
     urls: new Map([["mods/a.jar", "https://example.invalid/a"]]), modIds: new Map(),

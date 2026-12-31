@@ -488,11 +488,9 @@ function onNoteEnter(event: KeyboardEvent) {
             <!-- 「有更新」：这一行在更新检查里查到了新版本；下不下由更新弹窗里勾 -->
             <span v-if="updateKeys?.has(modSelectKey(row.item))" class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.updateTag") }}</span>
             <!-- 「CoreMod」：会改写别的类的字节码 —— 老式 coremod 或声明了 ASM 变压器 -->
-            <span v-if="row.item.coremod" class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent"
-              v-tip="t('resource.modCoreModTip')">{{ t("resource.modCore") }}</span>
+            <span v-if="row.item.coremod" class="badge shrink-0 rounded-[6px] bg-accent-soft px-[7px] py-px text-caption text-accent">{{ t("resource.modCore") }}</span>
             <!-- 「Mixin N」统计注入条数，展开后按目标类汇总。 -->
-            <span v-if="row.item.mixins.length" class="badge badge-mixin shrink-0 rounded-[6px] px-[7px] py-px text-caption"
-              v-tip="t('resource.modMixinTip')">{{ t("resource.modMixin", { n: row.item.mixins.length }) }}</span>
+            <span v-if="row.item.mixins.length" class="badge badge-mixin shrink-0 rounded-[6px] px-[7px] py-px text-caption">{{ t("resource.modMixin", { n: row.item.mixins.length }) }}</span>
           </span>
 
           <!--

@@ -52,7 +52,7 @@ function updateForm<K extends keyof ServerFormDraft>(key: K, value: ServerFormDr
     </div>
     <div class="modal-actions">
       <BaseButton :disabled="busy" @click="emit('close')">{{ t("resource.cancel") }}</BaseButton>
-      <BaseButton variant="primary" :disabled="busy" @click="emit('submit')">
+      <BaseButton variant="primary" :disabled="busy" :loading="busy" @click="emit('submit')">
         {{ busy ? t("actions.saving") : t("resource.save") }}
       </BaseButton>
     </div>

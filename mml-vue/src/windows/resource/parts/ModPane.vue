@@ -823,9 +823,12 @@ async function batchSetState(wantDisable: boolean) {
 function batchRemove() {
   const picked = selectedItems.value;
   if (!picked.length) return;
+  const names = picked.map((item) => item.name || item.file);
   askConfirm(
     t("resource.delete"),
-    t("resource.batchDeleteConfirm", { n: picked.length }),
+    picked.length === 1
+      ? t("resource.batchDeleteConfirmSingle", { name: names[0] })
+      : t("resource.batchDeleteConfirmMultiple", { n: picked.length }),
     async () => {
       await act(async () => {
         for (const item of picked) {
@@ -835,7 +838,7 @@ function batchRemove() {
       clearSelection();
     },
     // act 内部已经重拉过列表了，这里别再拉一遍；重拉模组要重解析所有 jar，很慢
-    { reload: false },
+    { reload: false, list: picked.length > 1 ? names : undefined },
   );
 }
 
@@ -995,9 +998,12 @@ async function groupSetState(id: string, wantDisable: boolean) {
 function groupRemoveMods(id: string, label: string) {
   const picked = groupItems(id);
   if (!picked.length) return;
+  const names = picked.map((item) => item.name || item.file);
   askConfirm(
     t("resource.delete"),
-    t("resource.deleteGroupModsConfirm", { name: label, n: picked.length }),
+    picked.length === 1
+      ? t("resource.deleteGroupModsConfirmSingle", { name: label, mod: names[0] })
+      : t("resource.deleteGroupModsConfirmMultiple", { name: label, n: picked.length }),
     async () => {
       await act(async () => {
         for (const item of picked) {
@@ -1006,7 +1012,7 @@ function groupRemoveMods(id: string, label: string) {
       });
     },
     // act 内部已经重拉过列表，这里别再拉一遍；重拉要重解析所有 jar，很慢
-    { reload: false },
+    { reload: false, list: picked.length > 1 ? names : undefined },
   );
 }
 
@@ -2294,10 +2300,10 @@ onBeforeUnmount(() => {
     :title="t(stateAsk.wantDisable ? 'resource.disableDepsTitle' : 'resource.enableDepsTitle')"
     @close="stateAsk = null">
     <p class="dep-note break-all text-meta text-dim">
-      {{t(stateAsk.wantDisable ? "resource.disableDepsHint" : "resource.enableDepsHint", {
+      {{ t(stateAsk.wantDisable ? "resource.disableDepsHint" : "resource.enableDepsHint", {
         name: stateAsk.picked.map((item) => item.name || item.file).join(", "),
         list: stateAsk.related.map((item) => item.name || item.file).join(", "),
-      })}}
+      }) }}
     </p>
     <div class="modal-actions">
       <BaseButton @click="answerStateAsk(false)">

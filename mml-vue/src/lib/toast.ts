@@ -17,23 +17,31 @@ let nextId = 1;
  *
  * 装完一个整合包时有多份订阅在监听状态：根组件管右下角入口、主窗口接管新实例、
  * 下载整合包那一页自己显示进度。各份"该不该由我提示"的判定独立求值，稍有偏差就会弹
- * 两条；与其维护它们之间的互斥，不如在这里兜住。去重键用调用方给的事件标识（如任务
- * uuid），不用文案：同时装完两个同名整合包是两件事，各自都该提示。
+ * 两条；与其维护它们之间的互斥，不如在这里兜住。去重键由整条提示文案的哈希算出来，
+ * 同一段文本一秒内只弹一条。
  */
 const DEDUP_MS = 1000;
 
-/** 最近弹出过的事件键 → 时间戳 */
+/** FNV-1a 32 位，对整条提示文案取哈希，避免把长文本直接拿来当 Map 键 */
+function hashToastText(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/** 最近弹过的文案哈希 → 时间戳 */
 const recent = new Map<string, number>();
 
 /** 弹出轻提示，duration 毫秒后自动消失（默认 2200）
  *
- * - `msg`: 提示文案，调用方已 `t()` 好的成品
+ * - `msg`: 提示文案，调用方已 `t()` 好的成品，整条文本参与去重哈希
  * - `duration`: 显示时长，单位毫秒，缺省 2200
- * - `key`: 去重键，同一件事的多次调用给同一个值。不传时退回用文案去重，
- *   给"同一句话被多处同时弹出"兜底
  */
-export function showToast(msg: string, duration = 2200, key?: string) {
-  const dedupKey = key ?? msg;
+export function showToast(msg: string, duration = 2200) {
+  const dedupKey = hashToastText(msg);
   const now = Date.now();
   const last = recent.get(dedupKey);
   if (last !== undefined && now - last < DEDUP_MS) {

@@ -60,12 +60,18 @@ impl SaveObj {
     ///
     /// - `instance`: 所属实例
     /// - `gui`: 压缩进度回调
+    /// - `note`: 用户备注，空串表示不写
     ///
     /// # 返回值
     ///
     /// 返回备份文件名，形如 `level_name_年_月_日_时_分_秒.zip`；
     /// 压缩或保存备份信息失败时返回对应错误
-    pub fn backup(&self, instance: &InstanceSettingObj, gui: BaseArchiveGui) -> CoreResult<String> {
+    pub fn backup(
+        &self,
+        instance: &InstanceSettingObj,
+        gui: BaseArchiveGui,
+        note: &str,
+    ) -> CoreResult<String> {
         let path = instance.get_backup_path();
         path_helper::create_dir_all(&path)?;
 
@@ -87,6 +93,11 @@ impl SaveObj {
         let mut info = instance.get_backups()?;
         if let Some(obj) = info.get_mut(&self.level_name) {
             obj.back.push(name.clone());
+            if note.is_empty() {
+                obj.notes.remove(&name);
+            } else {
+                obj.notes.insert(name.clone(), note.to_string());
+            }
         } else {
             let path = instance.get_saves_path();
             let dir = self
@@ -101,7 +112,11 @@ impl SaveObj {
                 .to_string_lossy()
                 .to_string();
             let back: Vec<String> = vec![name.clone()];
-            info.insert(self.level_name.clone(), SaveBackupObj { dir, back });
+            let mut notes = HashMap::new();
+            if !note.is_empty() {
+                notes.insert(name.clone(), note.to_string());
+            }
+            info.insert(self.level_name.clone(), SaveBackupObj { dir, back, notes });
         }
 
         instance.save_backups(&info);

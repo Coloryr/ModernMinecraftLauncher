@@ -913,9 +913,9 @@ onBeforeUnmount(() => {
           <GlyphIcon name="refresh" :size="15" />
         </BaseButton>
         <BaseButton v-if="!liveSource" size="sm" variant="ghost" class="icon-btn-head" :disabled="analyzing"
-          v-tip="analyzing ? t('logWindow.analyzing') : t('logWindow.analyze')"
+          :loading="analyzing" v-tip="analyzing ? t('logWindow.analyzing') : t('logWindow.analyze')"
           :aria-label="analyzing ? t('logWindow.analyzing') : t('logWindow.analyze')" @click="analyzeManually">
-          <GlyphIcon name="alert" :size="15" />
+          <GlyphIcon v-if="!analyzing" name="alert" :size="15" />
         </BaseButton>
         <BaseButton size="sm" variant="ghost" class="icon-btn-head"
           v-tip="t('logWindow.openDir')" :aria-label="t('logWindow.openDir')" @click="openLogDir">
@@ -982,7 +982,8 @@ onBeforeUnmount(() => {
       <!-- 日志正文：有分析区时占下方剩余高度 -->
 <MonacoLogView ref="viewRef" :logs="shownLogs" :auto-scroll="setting.auto"
         :class="{ 'is-under-analysis': !!(analysis && analysis.findings.length) }"
-        :empty-hint="loadingSource ? t('logWindow.loading') : undefined" fill @scroll-away="setting.auto = false" />
+        :empty-hint="loadingSource ? t('logWindow.loading') : undefined" :loading="loadingSource"
+        fill @scroll-away="setting.auto = false" />
     </div>
 
     <!-- 过滤规则：标题栏过滤按钮下的悬浮卡（不是弹窗）；点日志区域或 Esc 收起 -->

@@ -27,9 +27,14 @@ const previewLimit = 5;
 
 <template>
   <BaseModal :title="t('resource.dropConflictTitle')" :closable="false" @close="emit('close')">
-    <p class="delete-tip">{{ t("resource.dropConflictText", { count: props.conflicts.length }) }}</p>
-    <!-- 只列前几条：拖一批进来时清单可能很长，弹窗不能长到看不见按钮 -->
-    <ul class="drop-conflict-list mt-1 mb-0 ml-0 mr-[-8px] max-h-[148px] overflow-y-auto pl-[18px] pr-2 text-title text-dim">
+    <p class="delete-tip">
+      {{ props.conflicts.length === 1
+        ? t("resource.dropConflictTextSingle", { name: props.conflicts[0] })
+        : t("resource.dropConflictTextMultiple", { count: props.conflicts.length }) }}
+    </p>
+    <!-- 多个同名项时列出来问：只列前几条，弹窗不能长到看不见按钮 -->
+    <ul v-if="props.conflicts.length > 1"
+      class="drop-conflict-list mt-1 mb-0 ml-0 mr-[-8px] max-h-[148px] overflow-y-auto pl-[18px] pr-2 text-title text-dim">
       <li v-for="name in props.conflicts.slice(0, previewLimit)" :key="name">{{ name }}</li>
       <li v-if="props.conflicts.length > previewLimit" class="drop-conflict-more -ml-[18px] list-none text-dim">
         {{ t("resource.dropConflictMore", { count: props.conflicts.length - previewLimit }) }}

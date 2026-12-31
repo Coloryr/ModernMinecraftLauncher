@@ -365,7 +365,7 @@ HMCL 把包里的 `.minecraft` 内容摊到实例根，`instance.cfg` 的 `JvmAr
 `mml-server-sync.jar` 与 `server.json` 也跟着到实例根，启动时 agent 按相对路径挂上。
 
 HMCL 的组件解析只支持原版 / Forge / NeoForge / Fabric / Quilt；OptiFine、LiteLoader、Cleanroom
-与自定义加载器导入会失败。
+导入会失败。自定义加载器会通过包内的 patches 补丁合并进版本 JSON。
 
 ### 13.3 MMC / Prism 玩家
 
@@ -445,7 +445,7 @@ HMCL 的服务器包（zip 里有 `server-manifest.json`）可以直接拖进添
 | 模组列表里没有某个模组 | 它在 `mods` 的子目录里；移到顶层 |
 | 资源包列表里没有某个包 | 它是文件夹形式的；压成 zip |
 | 默认带上了截图 / 光影 | 在「配置文件」页把对应目录改成「不同步」 |
-| HMCL 导入 MMC 包报加载器不支持 | 换成原版 / Forge / NeoForge / Fabric / Quilt；自定义加载器 HMCL 解析不了 |
+| HMCL 导入 MMC 包报加载器不支持 | 换成原版 / Forge / NeoForge / Fabric / Quilt；OptiFine、LiteLoader、Cleanroom 仍不支持 |
 | 重新生成后旧文件还在输出目录 | 生成不会自动清理；换空目录或手动删除 |
 | HMCL 服务器包导入后不自动更新 | 这是预期：转换只落到本地 MML 清单，没有发布地址 |
 

@@ -1728,6 +1728,11 @@ async function openFromPath(path: string) {
  * 多个文件只取第一个。
  */
 async function onFilesDropped(payload: FileDropPayload) {
+  // 拖入多个文件时整次拒绝，不能取第一个偷偷继续
+  if (payload.paths.length > 1) {
+    showToast(t("drop.multiple"));
+    return;
+  }
   if (payload.url) {
     openWindow("account", { drop: { path: "", kind: "shortcut", url: payload.url } });
     return;
@@ -1738,7 +1743,6 @@ async function onFilesDropped(payload: FileDropPayload) {
     showError(t("drop.noPath"));
     return;
   }
-  if (payload.paths.length > 1) showToast(t("drop.onlyFirst"));
   await openFromPath(first);
 }
 

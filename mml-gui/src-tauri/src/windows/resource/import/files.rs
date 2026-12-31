@@ -12,7 +12,18 @@ use crate::err_keys;
 
 use super::common::{MODE_CHECK, MODE_RENAME, MODE_SKIP, file_name, unique_name};
 use super::saves::import_saves;
-use crate::windows::resource::{KIND_DATAPACKS, KIND_SAVES, datapack_dir, dir_of, parse_instance};
+use crate::windows::resource::{
+    KIND_DATAPACKS, KIND_RESOURCEPACKS, KIND_SAVES, KIND_SHADERPACKS, datapack_dir, dir_of,
+    parse_instance,
+};
+
+/// 可以直接把整个文件夹拖进来的分类：资源包、光影包、数据包与存档本身就是目录形态的资源
+fn accepts_directory(kind: &str) -> bool {
+    matches!(
+        kind,
+        KIND_SAVES | KIND_DATAPACKS | KIND_RESOURCEPACKS | KIND_SHADERPACKS
+    )
+}
 
 /// 导入实现，同步执行，在阻塞线程里跑
 ///
@@ -32,11 +43,11 @@ pub(super) fn import(
     mode: &str,
     parent: Option<String>,
 ) -> Result<ResourceDropDto, String> {
-    // 只认文件：拖进来的目录一律跳过，前端也不会为目录显示导入遮罩，这里是兜底
+    // 资源包 / 光影包 / 数据包 / 存档可按目录导入；其余分类仍只认文件，后端也兜底过滤
     let files: Vec<PathBuf> = paths
         .iter()
         .map(PathBuf::from)
-        .filter(|item| item.is_file())
+        .filter(|item| item.is_file() || (accepts_directory(kind) && item.is_dir()))
         .collect();
     if files.is_empty() {
         return Err(String::from(err_keys::DROP_NO_FILE));
@@ -69,7 +80,7 @@ pub(super) fn import(
 ///
 /// 本次结果：`imported` / `skipped` / `conflicts` 三个名单
 ///
-/// 只认文件：传进来的目录一律跳过，前端不会为目录显示导入遮罩，这里是兜底。
+/// 文件按文件名复制，目录整棵复制：调用方已经按分类筛过能收目录的才传进来。
 pub(super) fn copy_into(
     dir: &Path,
     files: &[PathBuf],
@@ -80,7 +91,8 @@ pub(super) fn copy_into(
         path_helper::create_dir_all(dir).map_err(|err| err.to_string())?;
     }
 
-    for file in files.iter().filter(|item| item.is_file()) {
+    for file in files.iter().filter(|item| item.is_file() || item.is_dir()) {
+        let is_dir = file.is_dir();
         let Some(name) = file_name(file) else {
             continue;
         };
@@ -100,18 +112,31 @@ pub(super) fn copy_into(
                 }
                 MODE_RENAME => {
                     let unique = unique_name(dir, &name);
-                    path_helper::copy_file(file, &unique.path).map_err(|err| err.to_string())?;
+                    copy_item(file, &unique.path, is_dir)?;
                     result.imported.push(unique.name);
                     continue;
                 }
-                // 剩下的都直接覆盖，含 overwrite 与没传清楚的兜底
-                _ => {}
+                // 剩下的都直接覆盖：目录或目标类型变了时先移走旧项，免得把旧文件混进新目录
+                _ => {
+                    if is_dir || target.is_dir() {
+                        path_helper::move_to_trash(&target).map_err(|err| err.to_string())?;
+                    }
+                }
             }
         }
-        path_helper::copy_file(file, &target).map_err(|err| err.to_string())?;
+        copy_item(file, &target, is_dir)?;
         result.imported.push(name);
     }
     Ok(result)
+}
+
+/// 按来源类型复制一个文件或整个目录
+fn copy_item(file: &Path, target: &Path, is_dir: bool) -> Result<(), String> {
+    if is_dir {
+        path_helper::copy_dir(file, target).map_err(|err| err.to_string())
+    } else {
+        path_helper::copy_file(file, target).map_err(|err| err.to_string())
+    }
 }
 
 /// 拖拽导入：把拖入的文件放进当前分类对应的目录

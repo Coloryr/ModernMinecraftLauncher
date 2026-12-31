@@ -59,7 +59,10 @@ function confirm() {
   <BaseModal :title="t('blocks.pickInstance')" :width="380" :closable="false" @close="busy || emit('close')">
     <p class="pick-desc">{{ t("blocks.pickInstanceDesc") }}</p>
 
-    <div v-if="loading" class="empty-tip">{{ t("blocks.loading") }}</div>
+    <div v-if="loading" class="empty-tip pick-loading" role="status">
+      {{ t("blocks.loading") }}
+      <span class="loading-bar" aria-hidden="true" />
+    </div>
     <div v-else-if="!instances.length" class="empty-tip">{{ t("blocks.noInstances") }}</div>
     <InstanceSelect v-else :instances="instances" :model-value="selected" :disabled="busy"
       :placeholder="t('blocks.pickInstance')" @update:model-value="selected = $event" />
@@ -78,5 +81,13 @@ function confirm() {
   font-size: 12.5px;
   color: var(--text-dim);
   margin-bottom: 10px;
+}
+
+/* 拉取实例列表的等待提示：文案居中，下面接统一的滚动加载条 */
+.pick-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 </style>

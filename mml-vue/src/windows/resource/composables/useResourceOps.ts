@@ -13,6 +13,8 @@ interface ConfirmBox {
   title: string;
   /** 弹窗正文 */
   text: string;
+  /** 需要逐项列出的同名项或待删项；空时不显示列表 */
+  list?: string[];
   /** 点确认后执行的动作 */
   run: () => Promise<void>;
   /** 动作做完是否重拉当前列表 */
@@ -60,14 +62,15 @@ export function useResourceOps(data: ReturnType<typeof useResourceData>) {
    * - `text`: 弹窗正文
    * - `run`: 确认后要做的动作
    * - `opts.reload`: 做完是否重拉当前列表，缺省 `true`；分组这类**不在列表里**的数据传 `false`，重拉模组要重解析 jar
+   * - `opts.list`: 弹窗里要逐项列出的条目；不传时只有正文
    */
   function askConfirm(
     title: string,
     text: string,
     run: () => Promise<void>,
-    opts?: { reload?: boolean },
+    opts?: { reload?: boolean; list?: string[] },
   ) {
-    confirmBox.value = { title, text, run, reload: opts?.reload ?? true };
+    confirmBox.value = { title, text, list: opts?.list, run, reload: opts?.reload ?? true };
   }
 
   /**

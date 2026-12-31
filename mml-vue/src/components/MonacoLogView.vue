@@ -21,6 +21,8 @@ const props = defineProps<{
   fill?: boolean;
   /** 无日志时的遮罩提示；不给就不盖东西，没有日志时直接是空的编辑器 */
   emptyHint?: string;
+  /** 遮罩提示是否表示正在加载：是则提示下方显示不定进度条 */
+  loading?: boolean;
   /** 自动下拉：有新行就跟到末尾 */
   autoScroll?: boolean;
 }>();
@@ -349,7 +351,8 @@ watch(wordWrap, (on) => {
       <div ref="hostEl" class="editor-host"></div>
       <!-- 只有调用方给了提示才盖（如切换日志来源正在加载）；没有日志时不再默认盖一层文案 -->
       <div v-if="props.logs.length === 0 && props.emptyHint" class="log-empty">
-        {{ props.emptyHint }}
+        <span>{{ props.emptyHint }}</span>
+        <span v-if="props.loading" class="loading-bar" aria-hidden="true" />
       </div>
     </div>
 
@@ -394,8 +397,10 @@ watch(wordWrap, (on) => {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   color: var(--text-dim);
   /* 空态整块盖住编辑器，并且自己接住点击：原来放行给下面那层只读编辑器，
      点一下就会在空内容里冒出一个文本光标 */

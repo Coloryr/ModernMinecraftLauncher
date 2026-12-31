@@ -109,6 +109,7 @@ pub fn resource_list_save_backups(uuid: String, dir: String) -> Result<Vec<SaveB
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_millis() as i64)
                     .unwrap_or(0),
+                note: entry.notes.get(file).cloned().unwrap_or_default(),
             }
         })
         .collect();
@@ -174,13 +175,14 @@ pub async fn resource_delete_save(uuid: String, dir: String) -> Result<(), Strin
 ///
 /// - `uuid`: 实例 uuid
 /// - `dir`: 存档目录名，即 saves 下的一级目录
+/// - `note`: 可选备注，空串表示不写；与云同步的备份备注同一口径
 ///
 /// # 返回值
 ///
 /// 该存档的显示名 `level_name`，前端拿去提示；找不到存档返回 `err.saveNotFound`
 #[gui_macros::ipc_group("resource")]
 #[gui_macros::command]
-pub async fn resource_backup_save(uuid: String, dir: String) -> Result<String, String> {
+pub async fn resource_backup_save(uuid: String, dir: String, note: String) -> Result<String, String> {
     let instance = parse_instance(&uuid)?;
 
     // 压缩耗时较长，**不在持锁状态下跑**：只短暂加读锁克隆一份设置快照，取存档列表与压缩都在它上面做。
@@ -197,7 +199,7 @@ pub async fn resource_backup_save(uuid: String, dir: String) -> Result<String, S
             })
             .ok_or_else(|| err_keys::SAVE_NOT_FOUND.to_string())?;
 
-        save.backup(&game, None).map_err(|err| err.to_string())?;
+        save.backup(&game, None, note.trim()).map_err(|err| err.to_string())?;
         Ok(save.level_name.clone())
     })
     .await

@@ -11,6 +11,7 @@ use mml_names::{i18_items::error_type::CoreResult, names};
 
 use super::ExportArg;
 use super::archive::{add_game_files, pack_all_files};
+use super::custom_loader::{custom_loader_patch, CUSTOM_LOADER_UID};
 
 use crate::{
     launcher::instance_setting_obj::InstanceSettingObj,
@@ -55,13 +56,25 @@ pub(super) fn mmc(game: &InstanceSettingObj, arg: ExportArg) -> CoreResult<()> {
         });
     }
 
+    let custom_patch = custom_loader_patch(game)?;
+    if let Some(patch) = &custom_patch {
+        components.push(ComponentsObj {
+            cached_version: patch.version.clone(),
+            uid: CUSTOM_LOADER_UID.to_string(),
+            version: patch.version.clone(),
+        });
+    }
+
     let mut zip = BaseArchive::create_empty(ArchiveType::Zip, &arg.file)?;
     // 顶层套一层实例目录：MMC / Prism 从 zip 导入时按它建实例
     let inst_dir = format!("{}/", game.name);
     let mut files = pack_all_files(&arg);
+    let extra = custom_patch
+        .as_ref()
+        .map_or(0, |patch| patch.local_libraries.len() + 1);
 
     if let Some(gui) = &arg.gui {
-        gui.start(files.len() + 2);
+        gui.start(files.len() + 2 + extra);
         gui.update(Some(names::MMCJSON_FILE.to_string()), 0);
     }
 
@@ -107,6 +120,22 @@ pub(super) fn mmc(game: &InstanceSettingObj, arg: ExportArg) -> CoreResult<()> {
         zip.add_file(&format!("{inst_dir}{name}"), &icon)?;
     }
 
+    let mut offset = 2;
+    if let Some(patch) = &custom_patch {
+        for (name, data) in &patch.local_libraries {
+            if let Some(gui) = &arg.gui {
+                gui.update(Some(format!("libraries/{name}")), offset);
+            }
+            zip.add_data(&format!("{inst_dir}libraries/{name}"), data)?;
+            offset += 1;
+        }
+        if let Some(gui) = &arg.gui {
+            gui.update(Some(format!("patches/{CUSTOM_LOADER_UID}.json")), offset);
+        }
+        zip.add_data(&format!("{inst_dir}patches/{CUSTOM_LOADER_UID}.json"), &patch.data)?;
+        offset += 1;
+    }
+
     // 勾选相对实例目录：.minecraft 原样落在实例目录下，实例根上的文件也按原位置带走
     add_game_files(
         &mut zip,
@@ -114,7 +143,7 @@ pub(super) fn mmc(game: &InstanceSettingObj, arg: ExportArg) -> CoreResult<()> {
         inst_dir.trim_end_matches('/'),
         &files,
         &arg.gui,
-        2,
+        offset,
         &arg.cancel,
     )
 }

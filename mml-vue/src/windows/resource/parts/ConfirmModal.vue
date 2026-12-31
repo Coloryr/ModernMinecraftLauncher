@@ -22,11 +22,16 @@ const { confirmBox, confirmBusy, runConfirm } = props.ops;
 <template>
   <BaseModal v-if="confirmBox" :title="confirmBox.title" :closable="false" @close="emit('close')">
     <p class="delete-tip">{{ confirmBox.text }}</p>
+    <!-- 多个待删项逐条列出：限高自己滚，别把按钮顶出屏幕 -->
+    <ul v-if="confirmBox.list?.length"
+      class="mt-1 mb-0 ml-0 mr-[-8px] max-h-[148px] overflow-y-auto pl-[18px] pr-2 text-title text-dim">
+      <li v-for="(name, index) in confirmBox.list" :key="index">{{ name }}</li>
+    </ul>
     <div class="modal-actions">
       <BaseButton :disabled="confirmBusy" @click="emit('close')">
         {{ t("resource.cancel") }}
       </BaseButton>
-      <BaseButton variant="danger" :disabled="confirmBusy" @click="runConfirm">
+      <BaseButton variant="danger" :disabled="confirmBusy" :loading="confirmBusy" @click="runConfirm">
         {{ confirmBusy ? t("actions.deleting") : t("actions.confirm") }}
       </BaseButton>
     </div>

@@ -84,10 +84,21 @@ function remove(item: SaveItemDto) {
   );
 }
 
-/** 备份存档：后端返回备份出来的文件名 */
+/** 备份前填备注的弹窗；null 表示没开 */
+const backupAsk = ref<{ item: SaveItemDto; note: string } | null>(null);
+
+/** 点击备份：先问备注，空着也可以备份 */
 function backup(item: SaveItemDto) {
-  act(async () => {
-    const name = await backupSave(instanceUuid.value, item.dir);
+  backupAsk.value = { item, note: "" };
+}
+
+/** 确认备份：备注可选，与云同步的备份备注同一口径 */
+async function confirmBackup() {
+  const ask = backupAsk.value;
+  if (!ask || busy.value) return;
+  await act(async () => {
+    const name = await backupSave(instanceUuid.value, ask.item.dir, ask.note.trim());
+    backupAsk.value = null;
     showToast(t("resource.backupOk", { name }));
   });
 }
@@ -120,9 +131,12 @@ const selectedItems = computed(() => saves.value.filter(isSelected));
 function batchRemove() {
   const picked = selectedItems.value;
   if (!picked.length) return;
+  const names = picked.map((item) => item.levelName || item.dir);
   askConfirm(
     t("resource.delete"),
-    t("resource.batchDeleteSaveConfirm", { n: picked.length }),
+    picked.length === 1
+      ? t("resource.batchDeleteSaveConfirmSingle", { name: names[0] })
+      : t("resource.batchDeleteSaveConfirmMultiple", { n: picked.length }),
     async () => {
       await act(async () => {
         for (const item of picked) await deleteSave(instanceUuid.value, item.dir);
@@ -130,7 +144,7 @@ function batchRemove() {
       clear();
     },
     // act 内部已经重拉过列表了，这里别再拉一遍
-    { reload: false },
+    { reload: false, list: picked.length > 1 ? names : undefined },
   );
 }
 
@@ -645,13 +659,30 @@ function saveTip(item: SaveItemDto): string {
     </div>
   </BaseModal>
 
+  <!-- 备份前填备注：与云同步的备份备注同一口径，空着也能备 -->
+  <BaseModal v-if="backupAsk" :title="t('resource.backup')" :closable="false" @close="backupAsk = null">
+    <p class="m-0 mb-2 overflow-hidden text-ellipsis whitespace-nowrap text-title text-fg">
+      <FormattedText :text="backupAsk.item.levelName || backupAsk.item.dir" />
+    </p>
+    <label class="field-label" for="resource-save-backup-note">{{ t("cloud.backupNote") }}</label>
+    <input id="resource-save-backup-note" v-model="backupAsk.note" class="field-input" :disabled="busy"
+      maxlength="80" :aria-label="t('cloud.backupNote')" :placeholder="t('cloud.backupNotePlaceholder')"
+      @keydown.enter="confirmBackup" />
+    <div class="modal-actions">
+      <BaseButton :disabled="busy" @click="backupAsk = null">{{ t("resource.cancel") }}</BaseButton>
+      <BaseButton variant="primary" :disabled="busy" @click="confirmBackup">
+        {{ t("resource.backup") }}
+      </BaseButton>
+    </div>
+  </BaseModal>
+
   <!-- 选一个备份来还原（破坏性，选中后还会再确认一次） -->
   <BaseModal v-if="restorePick" :title="t('resource.restorePickTitle')" :closable="false" @close="restorePick = null">
     <div class="backup-pick-list mr-[-8px] flex max-h-[320px] flex-col gap-1 overflow-y-auto pr-2">
       <button v-for="b in restorePick.list" :key="b.file" class="backup-pick-row flex w-full cursor-pointer items-center gap-2.5 rounded-ctl border border-border bg-hover p-[8px_12px] text-left text-body text-fg transition-all duration-150 [font-family:inherit] enabled:hover:border-accent enabled:hover:bg-accent-soft enabled:hover:text-accent disabled:cursor-default disabled:opacity-50" :disabled="busy"
         @click="pickRestore(b.file)">
         <span class="backup-pick-name min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" :title="b.file">{{ b.file }}</span>
-        <span class="backup-pick-meta shrink-0 text-meta text-dim">{{ formatTime(b.time) }} · {{ formatSize(b.size) }}</span>
+        <span class="backup-pick-meta shrink-0 text-meta text-dim">{{ formatTime(b.time) }} · {{ formatSize(b.size) }}<template v-if="b.note"> · {{ b.note }}</template></span>
       </button>
     </div>
     <div class="modal-actions">

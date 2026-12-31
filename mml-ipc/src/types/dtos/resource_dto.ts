@@ -113,6 +113,7 @@ export type SaveBackupDto = {
   file: string,
   size: number,
   time: number,
+  note: string,
 };
 
 export type ScreenshotItemDto = {

@@ -121,7 +121,7 @@ const sourcesManifest = ref<string[]>([]);
 /** 手动追加的来源，可编辑 */
 const sourcesManual = ref<string[]>([]);
 /** 每个来源的测试结果：地址 → 是否可用与文案 */
-const sourceTests = ref(new Map<string, { ok: boolean; text: string }>());
+const sourceTests = ref(new Map<string, { ok: boolean; text: string; loading?: boolean }>());
 
 /** 打开来源管理，读实例当前的三份来源 */
 async function openSources() {
@@ -177,7 +177,7 @@ function restoreSources() {
 async function testSource(value: string) {
   const url = value.trim();
   if (!url) return;
-  sourceTests.value.set(url, { ok: true, text: t("meta.sourcesTesting") });
+  sourceTests.value.set(url, { ok: true, text: t("meta.sourcesTesting"), loading: true });
   try {
     const result = await api.testServerPackSource(url);
     sourceTests.value.set(url, {
@@ -701,6 +701,10 @@ function onPlatformChange(value: string) {
         <option value="vulkan">{{ t("meta.rendererVulkan") }}</option>
       </select>
     </template>
+    <!-- 语言列表加载中：语言下拉的占位项只有文字，下面补一条滚动加载条 -->
+    <div v-if="langsLoading" class="meta-progress lang-loading" role="status" :aria-label="t('meta.langLoading')">
+      <span class="loading-bar" aria-hidden="true" />
+    </div>
 
     <!-- 日志编码：实例级的查看行为 -->
     <span class="meta-label meta-row-start">{{ t("meta.logEncoding") }}</span>
@@ -771,7 +775,8 @@ function onPlatformChange(value: string) {
             </BaseButton>
             <span v-if="sourceTest(sourcesEntry)" class="src-test"
               :class="{ 'is-ok': sourceTest(sourcesEntry)?.ok, 'is-fail': !sourceTest(sourcesEntry)?.ok }">
-              {{ sourceTest(sourcesEntry)?.text }}
+              <span>{{ sourceTest(sourcesEntry)?.text }}</span>
+              <span v-if="sourceTest(sourcesEntry)?.loading" class="loading-bar" aria-hidden="true" />
             </span>
           </div>
           <div v-for="url in sourcesManifest" :key="url" class="src-item">
@@ -780,7 +785,8 @@ function onPlatformChange(value: string) {
             <BaseButton size="sm" @click="testSource(url)">{{ t("meta.sourcesTest") }}</BaseButton>
             <span v-if="sourceTest(url)" class="src-test"
               :class="{ 'is-ok': sourceTest(url)?.ok, 'is-fail': !sourceTest(url)?.ok }">
-              {{ sourceTest(url)?.text }}
+              <span>{{ sourceTest(url)?.text }}</span>
+              <span v-if="sourceTest(url)?.loading" class="loading-bar" aria-hidden="true" />
             </span>
           </div>
           <div v-for="(url, index) in sourcesManual" :key="`manual-${index}`" class="src-item">
@@ -804,7 +810,8 @@ function onPlatformChange(value: string) {
             </button>
             <span v-if="sourceTest(url)" class="src-test"
               :class="{ 'is-ok': sourceTest(url)?.ok, 'is-fail': !sourceTest(url)?.ok }">
-              {{ sourceTest(url)?.text }}
+              <span>{{ sourceTest(url)?.text }}</span>
+              <span v-if="sourceTest(url)?.loading" class="loading-bar" aria-hidden="true" />
             </span>
           </div>
         </div>
@@ -882,6 +889,11 @@ function onPlatformChange(value: string) {
 /* 加载器查询进度所在的那一行：跨满整行，跟在字段下面 */
 .meta-progress {
   grid-column: 1 / -1;
+}
+
+.meta-progress.lang-loading {
+  display: flex;
+  align-items: center;
 }
 
 /* 版本清单为空时的提示：同样跨满整行，纵向间距交给网格的 row-gap */
@@ -997,6 +1009,10 @@ function onPlatformChange(value: string) {
 
 .src-test {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   font-size: 11.5px;
   color: var(--text-dim);
 }

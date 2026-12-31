@@ -22,6 +22,7 @@ use crate::launcher::{
 
 mod archive;
 mod curseforge;
+mod custom_loader;
 mod hmcl;
 mod mmc;
 mod modrinth;
@@ -30,6 +31,7 @@ use self::archive::{colormc, zip_pack};
 use self::curseforge::curseforge;
 use self::hmcl::hmcl;
 use self::mmc::mmc;
+pub use self::custom_loader::{CustomLoaderPatch, CUSTOM_LOADER_UID, custom_loader_patch};
 pub use self::mmc::{mmc_instance_cfg, mmc_vars};
 use self::modrinth::modrinth;
 
