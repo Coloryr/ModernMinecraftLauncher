@@ -37,6 +37,9 @@ pub struct CurseForgeFileDataObj {
     /// 文件名
     #[serde(rename = "fileName")]
     pub file_name: String,
+    /// 该文件标注的游戏版本与加载器（如 1.20.1、Forge），对应 `gameVersions`
+    #[serde(rename = "gameVersions")]
+    pub game_versions: Vec<String>,
     /// 文件哈希列表，含 SHA-1 与 MD5
     #[serde(rename = "hashes")]
     pub hashes: Vec<HashesObj>,

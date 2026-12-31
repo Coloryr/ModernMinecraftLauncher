@@ -43,7 +43,7 @@ import type { CollectItemDto, InstanceInfoDto } from "../../lib/bindings";
 import { openWindow } from "../windowManager";
 
 defineEmits<{
-  /** 请求关闭本窗口，由标题栏关闭按钮与 Esc 触发 */
+  /** 请求关闭本窗口，由标题栏关闭按钮触发 */
   (e: "close"): void;
 }>();
 
@@ -394,7 +394,7 @@ useInstanceChange(() => {
 
 // ---------------- 窗口级键盘 ----------------
 
-/** Esc：先收右键菜单，再逐层关掉打开的弹窗；Ctrl+A 全选当前分组的收藏 */
+/** Ctrl+A 全选当前分组的收藏 */
 function onDocKeyDown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
     const el = e.target as HTMLElement | null;
@@ -404,38 +404,6 @@ function onDocKeyDown(e: KeyboardEvent) {
     multiSelect.value = true;
     selectAllVisible();
     return;
-  }
-  if (e.key !== "Escape") return;
-  if (groupMenu.value) {
-    groupMenu.value = null;
-    return;
-  }
-  if (installTargets.value.length) {
-    installTargets.value = [];
-    return;
-  }
-  if (menu.value) {
-    closeMenu();
-    return;
-  }
-  if (showAddGroup.value) {
-    showAddGroup.value = false;
-    return;
-  }
-  if (deleteGroupTarget.value) {
-    deleteGroupTarget.value = "";
-    return;
-  }
-  if (clearOpen.value) {
-    clearOpen.value = false;
-    return;
-  }
-  if (removeOpen.value) {
-    removeOpen.value = false;
-    return;
-  }
-  if (addToGroupTarget.value !== "") {
-    addToGroupTarget.value = "";
   }
 }
 

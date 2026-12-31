@@ -342,7 +342,7 @@ function applyAuthDrop(url: string) {
 /** 菜单带来的账户动作是否已消费：多窗口模式下参数留在 URL 上，只认第一次 */
 let actionApplied = false;
 
-/** 消费菜单带来的账户动作：添加账户 / 重新登录当前账户，参数从哪读见 windowManager */
+/** 消费菜单带来的账户动作：添加账户，参数从哪读见 windowManager */
 async function consumeAction() {
   let action: string | null;
   if (multiWindow.value) {
@@ -356,21 +356,7 @@ async function consumeAction() {
     // 单窗口：参数用完就清，同 consumeDrop 的做法
     windowParams.value = { ...windowParams.value, action: null };
   }
-  if (action === "add") {
-    openAdd();
-    return;
-  }
-  if (action === "relogin") {
-    // 重新登录的是当前账户，与顶栏账户选择器选中的那个一致；
-    // 窗口刚挂载时列表可能还没读完，先补一次再取
-    if (!currentAccount.value) await loadAccounts();
-    const acc = currentAccount.value;
-    if (!acc || !acc.canRelogin) {
-      showError(t("account.reloginNoAccount"));
-      return;
-    }
-    relogin(acc);
-  }
+  if (action === "add") openAdd();
 }
 
 /** 消费"拖入的登录快捷方式"，参数从哪读见 windowManager 的 targetDrop */
@@ -928,7 +914,6 @@ function tokenLabel(acc: AccountStoreDto): string {
         </label>
         <input id="acc-relogin-server" class="field-input" :value="reloginTarget.server" disabled
           spellcheck="false" />
-        <div class="field-hint">{{ t("account.reloginServerLocked") }}</div>
       </template>
 
       <label class="field-label" for="acc-relogin-name">{{ t("account.username") }}</label>

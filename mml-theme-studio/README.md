@@ -22,6 +22,7 @@ npm start 等同于 tauri dev：还原 vendor 插件与 SDL 源码，启动 1421
 4. **插入控件或变量**：「CSS 控件 / CSS 变量」读取当前项目 SDK 的 mml-vue/ui-kit/controls，点击后把选择器骨架或变量定义追加到 custom.css，并自动引入入口。两个 HTML 模板直接改 src/style.css。
 5. **检查元素**：按 F12 或 Ctrl+Shift+I 进入检查模式，点预览中的元素后，下方显示元素树、命中的 CSS 规则、行内样式和计算值；行内样式修改只作用于预览。再按 F12 退出；编辑器里的 F12 留给 Monaco。
 6. **构建 ZIP**：点「构建 ZIP」生成主题包并查看输出路径，导入启动器验证实际效果。
+   自定义主页面（`home` / `home-html`）模板在 `src/theme.json` 里写了 `update.url` 时，还会在 ZIP 旁生成同名 `.json` 更新清单：`version` 取 `theme.json`，`url` 取 `update.url`，`sha1` / `size` 按新 ZIP 现算；`update.notes` 可写字符串或字符串数组，会原样写进清单。把清单的地址填到启动器「自定义主页面 → 更新清单地址」即可自动更新；没写 `update.url` 不生成。
 
 预览使用内存里的 window.mml 假实现：账户与实例是假数据，不会写磁盘、登录服务器或启动游戏。顶部「标题栏」只对自定义主页面预览精简按钮；主题包和自定义 CSS 不精简。left activity bar 可以切换文件、编辑器、预览、检查和输出，编辑器 / 预览分隔条可拖动，底部输出可折叠为 30px。
 

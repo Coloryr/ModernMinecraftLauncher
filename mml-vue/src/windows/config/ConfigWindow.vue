@@ -25,8 +25,6 @@ import {
 } from "../../lib/api";
 import { loadGuiConfig } from "../../lib/guiConfig";
 import { buildConfigTree, visibleConfigRows, type ConfigTreeRow } from "./configTree";
-import { useModalKeys } from "../../composables/useModalKeys";
-import { usePageActive } from "../../lib/pageActive";
 import { configClosePrompt, registerConfigEditor } from "./closeGuard";
 import { applyHunks, diffLines, joinLines, splitLines } from "../../lib/textDiff";
 import { familyInstanceFromLabel, multiWindow, targetSaveDir, targetUuid, windowParams } from "../windowManager";
@@ -141,14 +139,6 @@ function answerDiscard(discard: boolean) {
   pendingDiscard.value = null;
   resolve?.(discard);
 }
-
-// BaseModal 不处理键盘：放弃改动确认框开着时 Esc 按"继续编辑"处理。
-// 页面被 KeepAlive 缓存时弹窗已被隐藏，不能再抢别的页面的 Esc
-const pageActive = usePageActive();
-useModalKeys((e) => {
-  if (!pageActive.value) return;
-  if (e.key === "Escape" && pendingDiscard.value) answerDiscard(false);
-});
 
 /** 当前文件该用哪种 Monaco 语言 */
 function langOf(file: FileItemDto): string {

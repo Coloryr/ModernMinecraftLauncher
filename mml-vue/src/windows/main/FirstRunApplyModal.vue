@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 首启最后一步：在用户按下「完成」后才真正执行前面选择好的旧数据处理。
-// 按 ColorMC → .minecraft 的顺序跑，显示进度；只有兼容模式才需要重启，其它情况直接完成。
+// 首启最后一步：用户确认后执行前面选择好的旧数据处理。
+// 按 ColorMC → .minecraft 的顺序跑，显示进度；兼容模式完成后自动重启，其它情况直接完成。
 import { computed, onMounted, ref } from "vue";
 import { commands } from "../../lib/bindings";
 import { api, onColormcProgress, onMinecraftProgress } from "../../lib/api";
@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** 文件迁移 / 导入结束，主窗口刷新实例、分组与账户 */
   (e: "updated"): void;
-  /** 用户选择稍后重启，关闭结果弹窗 */
+  /** 关闭结果弹窗 */
   (e: "close"): void;
 }>();
 
@@ -147,6 +147,8 @@ async function run() {
     busy.value = false;
     emit("updated");
   }
+  // 兼容模式的入口按钮已写明「重启启动器」：应用完直接重启，不再二次询问
+  if (needsRestart.value) await restart();
 }
 
 /** 立即重启启动器 */
@@ -173,15 +175,11 @@ onMounted(() => void run());
     <template v-else>
       <p class="apply-stage">{{ hasFailed ? t("firstRunApply.partial") : t("firstRunApply.done") }}</p>
       <p v-for="line in results" :key="line" class="apply-detail">{{ line }}</p>
-      <template v-if="needsRestart">
-        <p class="apply-question">{{ t("firstRunApply.restartQuestion") }}</p>
-        <div class="modal-actions">
-          <BaseButton @click="emit('close')">{{ t("firstRunApply.later") }}</BaseButton>
-          <BaseButton variant="primary" @click="restart">{{ t("firstRunApply.restartNow") }}</BaseButton>
-        </div>
-      </template>
-      <div v-else class="modal-actions">
-        <BaseButton variant="primary" @click="emit('close')">{{ t("actions.close") }}</BaseButton>
+      <div class="modal-actions">
+        <BaseButton v-if="needsRestart" variant="primary" @click="restart">
+          {{ t("firstRunApply.restartNow") }}
+        </BaseButton>
+        <BaseButton v-else variant="primary" @click="emit('close')">{{ t("actions.close") }}</BaseButton>
       </div>
     </template>
   </BaseModal>
@@ -224,10 +222,4 @@ onMounted(() => void run());
   word-break: break-all;
 }
 
-.apply-question {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-  color: var(--text);
-  line-height: 1.6;
-}
 </style>

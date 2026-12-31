@@ -101,7 +101,7 @@ import CollapsePanel from "../../components/ui/CollapsePanel.vue";
 import { detectOs, titleBarStyle, onTitleBarPointerDown, useWindowTitle } from "../../lib/titlebar";
 import { useWindowDecoration } from "../../lib/useWindowDecoration";
 import { useWindowFullscreen } from "../../lib/useWindowFullscreen";
-import { closeSplash, splashError, splashVisible } from "../../lib/splash";
+import { closeSplash, setSplashStage, splashError, splashStage, splashVisible } from "../../lib/splash";
 import {
   accounts as storeAccounts,
   currentAccount as storeCurrentAccount,
@@ -112,7 +112,7 @@ import {
   clearCurrentAccount,
 } from "../../lib/accountStore";
 import { listen } from "@tauri-apps/api/event";
-import { LoadDone, UpdateProgress } from "../../lib/listens.ts";
+import { LoadDone, LoadProgress, UpdateProgress } from "../../lib/listens.ts";
 
 // 注意：不能用顶层 await —— 会让 <script setup> 变成 async setup，
 // App.vue 没有 <Suspense> 包裹，Vue 将不渲染该组件（窗口白屏）
@@ -1374,7 +1374,7 @@ async function multiLaunch() {
   if (launched) showToast(t("multi.launched", { count: launched }));
 }
 
-// 点击空白处关闭菜单；Esc 依次关闭菜单 / 退出多选；Ctrl+A 全选当前列表
+// 点击空白处关闭菜单；Ctrl+A 全选当前列表
 function onDocClick(e: MouseEvent) {
   if (ctxMenu.value) closeCtxMenu();
   if (!updateAssetOpen.value) return;
@@ -1391,12 +1391,6 @@ function isSelectAllKey(e: KeyboardEvent): boolean {
 }
 
 function onDocKeyDown(e: KeyboardEvent) {
-  if (e.key === "Escape") {
-    if (ctxMenu.value) closeCtxMenu();
-    else if (updateAssetOpen.value) updateAssetOpen.value = false;
-    else if (multiSelect.value) exitMultiSelect();
-    return;
-  }
   if (!isSelectAllKey(e)) return;
   // 主页新闻与列表模式里没有"一排实例"可选，Ctrl+A 仍归页面自己的文字选择
   if (newsActive.value || mode.value === "list") return;
@@ -2136,7 +2130,7 @@ let oldDataChecked = false;
 const firstRunSetup = ref(false);
 /** 在旧数据向导中选定、等首启最后「完成」才执行的方案 */
 const firstRunPlan = ref<FirstRunOldDataPlan | null>(null);
-/** 非空表示正在执行旧数据处理并等待是否重启的选择 */
+/** 非空表示正在执行旧数据处理；兼容模式完成后会自动重启 */
 const firstRunApplyPlan = ref<FirstRunOldDataPlan | null>(null);
 
 /**
@@ -2166,10 +2160,16 @@ function endLang() {
 /**
  * 首启向导往下走一步：语言与旧数据都问过了，就进主页面设置
  *
- * 三个步骤的顺序在这里定：语言 → 旧数据 → 主页面设置。旧数据没探测到就跳过那一步。
+ * 三个步骤的顺序在这里定：语言 → 旧数据 → 主页面设置。旧数据没探测到就跳过那一步；
+ * 选了 .minecraft 兼容模式则直接去执行旧数据处理并重启，不走主页面设置。
  */
 function advanceFirstRun() {
   if (!firstRun.value || !langDone.value || !oldDataChecked || oldData.value) return;
+  // 兼容模式的按钮已经写明「重启启动器」，直接进执行流程并重启，不再弹主页面设置
+  if (firstRunPlan.value?.minecraft?.mode === "compat") {
+    void onFirstRunDone();
+    return;
+  }
   firstRunSetup.value = true;
 }
 
@@ -2232,7 +2232,7 @@ async function onFirstRunDone() {
     theme: "System",
     windowMode: multiWindow.value ? "Multi" : "Single",
   });
-  // 「前一步只收集选择，最后完成才执行」：不迁移只落标记，其余进执行弹窗做进度与重启询问
+  // 「前一步只收集选择，最后完成才执行」：不迁移只落标记，其余进执行弹窗做进度；兼容模式做完自动重启
   await runOldDataPlan(plan);
 }
 
@@ -2298,19 +2298,26 @@ async function doInit() {
   inited = true;
   try {
     // 统计在这一步重拉一次：挂在 onMounted 上的那次可能早于核心加载完成，只拿到空表
-    await Promise.all([
-      loadInstances(),
-      loadGroups(),
-      loadJava(),
-      loadCustomHome(),
-      refreshStats(),
-    ]);
+    // 逐项 await 是为了让启动页下方能跟着显示当前读的是哪一步
+    setSplashStage("init.stage.instances");
+    await loadInstances();
+    setSplashStage("init.stage.groups");
+    await loadGroups();
+    setSplashStage("init.stage.java");
+    await loadJava();
+    setSplashStage("init.stage.customHome");
+    await loadCustomHome();
+    setSplashStage("init.stage.stats");
+    await refreshStats();
     restoreSelection();
     // 首启向导在主页面**之前**：先语言、再旧数据，都答完才关启动页。
     // 配置也在这里等一次：顶栏的显示开关要用它，别先画一版全显示的顶栏再跳
+    setSplashStage("init.stage.config");
     const cfg = await configReady.catch(() => null);
     if (cfg?.client) onClientConfig(cfg.client);
+    setSplashStage("init.stage.firstRun");
     await langReady;
+    setSplashStage("init.stage.oldData");
     await oldDataReady;
     closeSplash();
     // 自定义主页面网络升级：配置、主页状态与 HTTP 客户端都就绪后再检查，
@@ -3241,9 +3248,6 @@ onMounted(async () => {
         case "add_account":
           void openWindow("account", { action: "add" });
           break;
-        case "relogin":
-          void openWindow("account", { action: "relogin" });
-          break;
         case "collect":
         case "settings":
         case "stats":
@@ -3298,6 +3302,13 @@ trackAsync(
   }),
 );
 
+// 核心加载的阶段：后端每进入一步就发来阶段 id，显示在启动页下方
+trackAsync(
+  listen<string>(LoadProgress, (data) => {
+    setSplashStage(`init.stage.${data.payload}`);
+  }),
+);
+
 // 自更新下载进度：后端流式下载逐块发已下载字节数，更新弹窗里的进度条据此刷新
 trackAsync(
   listen<UpdateTaskDto>(UpdateProgress, (data) => {
@@ -3345,7 +3356,7 @@ onMounted(async () => {
 
     <!-- ===== 启动画面 / 初始化失败错误页（SplashScreen 组件） ===== -->
     <SplashScreen v-if="splashVisible || splashError" :splash-visible="splashVisible" :splash-error="splashError"
-      @feedback="openFeedback" />
+      :splash-stage="splashStage" @feedback="openFeedback" />
 
     <!-- ===== 主界面 ===== -->
     <template v-else>
@@ -4073,7 +4084,7 @@ onMounted(async () => {
       <p class="modal-text">{{ t("compatMode.ask") }}</p>
       <div class="modal-actions">
         <BaseButton :disabled="migrating" @click="migrateAsk = false">{{ t("compatMode.later") }}</BaseButton>
-        <BaseButton variant="primary" :disabled="migrating" @click="confirmMigrateCompat">
+        <BaseButton variant="primary" :loading="migrating" @click="confirmMigrateCompat">
           {{ migrating ? t("compatMode.running") : t("compatMode.migrate") }}
         </BaseButton>
       </div>
@@ -4090,7 +4101,7 @@ onMounted(async () => {
     <!-- ===== 首启向导第三步：主页面设置（见 advanceFirstRun）===== -->
     <FirstRunSetup v-if="firstRunSetup" @close="onFirstRunDone" />
 
-    <!-- ===== 首启最后：执行前面收集的旧数据处理，全部完成后询问是否重启 ===== -->
+    <!-- ===== 首启最后：执行前面收集的旧数据处理，兼容模式完成后自动重启 ===== -->
     <FirstRunApplyModal v-if="firstRunApplyPlan" :plan="firstRunApplyPlan"
       @updated="onOldDataDone" @close="firstRunApplyPlan = null" />
 

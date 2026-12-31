@@ -296,15 +296,26 @@ export type ModDepTreeDto = {
   edges: ModDepEdgeDto[],
 };
 
+export type ModPackUpdateTargetDto = {
+  fileId: string,
+  version: string,
+  file: string,
+  date: string,
+  gameVersions: string[],
+};
+
 export type ModPackUpdateDto = {
   hasUpdate: boolean,
   source: string,
   projectId: string,
   fileId: string,
+  currentGameVersion: string,
+  sameGameVersion: ModPackUpdateTargetDto | null,
   newFileId: string,
   newVersion: string,
   newFile: string,
   date: string,
+  newGameVersions: string[],
   instanceName: string,
   addedFiles: number,
   removedFiles: number,

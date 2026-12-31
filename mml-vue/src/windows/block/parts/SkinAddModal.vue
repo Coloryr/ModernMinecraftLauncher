@@ -2,7 +2,6 @@
 // 方块列表 · 添加玩家皮肤：输入正版用户名或 UUID（同名覆盖）
 import { ref } from "vue";
 import { t } from "../../../lib/i18n";
-import { useModalKeys } from "../../../composables/useModalKeys";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 
@@ -20,10 +19,6 @@ const emit = defineEmits<{
 
 /** 输入的用户名或 UUID，提交时去掉前后空白 */
 const input = ref("");
-
-useModalKeys((e) => {
-  if (e.key === "Escape" && !props.busy) emit("close");
-});
 
 /** 提交输入；空输入或提交中时不发 */
 function submit() {

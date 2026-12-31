@@ -66,6 +66,8 @@ pub(crate) struct LatestFile {
     pub(crate) file: String,
     /// 发布时间，ISO 8601
     pub(crate) date: String,
+    /// 该文件标注的适用游戏版本
+    pub(crate) game_versions: Vec<String>,
 }
 
 /// 取 CurseForge 上最新的那个文件
@@ -77,7 +79,7 @@ pub(crate) struct LatestFile {
 /// # 返回值
 ///
 /// 见 [`LatestFile`]；当前版本 / 加载器下一个文件都没有时返回 `Ok(None)`
-pub(super) async fn latest_curseforge(
+pub(crate) async fn latest_curseforge(
     pid: &str,
     version: &str,
     loader: LoaderType,
@@ -111,7 +113,15 @@ pub(crate) fn newest_curseforge(list: Vec<CurseForgeFileDataObj>) -> Option<Late
             version: item.display_name,
             file: item.file_name,
             date: item.file_date,
+            game_versions: cf_game_versions(item.game_versions),
         })
+}
+
+/// CurseForge 的 gameVersions 混着 Forge / NeoForge / Client 这类标签，只留游戏版本号
+fn cf_game_versions(list: Vec<String>) -> Vec<String> {
+    list.into_iter()
+        .filter(|version| version.chars().next().is_some_and(|ch| ch.is_ascii_digit()))
+        .collect()
 }
 
 /// 取 Modrinth 上最新的那个版本
@@ -123,7 +133,7 @@ pub(crate) fn newest_curseforge(list: Vec<CurseForgeFileDataObj>) -> Option<Late
 /// # 返回值
 ///
 /// 见 [`LatestFile`]；当前版本 / 加载器下一个版本都没有时返回 `Ok(None)`
-pub(super) async fn latest_modrinth(
+pub(crate) async fn latest_modrinth(
     pid: &str,
     version: &str,
     loader: LoaderType,
@@ -160,6 +170,7 @@ pub(crate) fn newest_modrinth(list: Vec<ModrinthVersionObj>) -> Option<LatestFil
                 version: item.version_number,
                 file,
                 date: item.date_published,
+                game_versions: item.game_versions,
             }
         })
 }

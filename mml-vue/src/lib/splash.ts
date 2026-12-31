@@ -8,6 +8,18 @@ import { ref } from "vue";
 /** 启动画面是否显示（主窗口读取） */
 export const splashVisible = ref(true);
 
+/** 启动页下方当前阶段的 i18n 键 */
+export const splashStage = ref("init.stage.loading");
+
+/**
+ * 更新启动页下方显示的阶段
+ *
+ * - `stage`: i18n 键，如 init.stage.instances
+ */
+export function setSplashStage(stage: string) {
+  splashStage.value = stage;
+}
+
 /** 初始化失败信息：非空时启动页关闭后显示错误页 */
 export const splashError = ref("");
 
@@ -23,5 +35,6 @@ export function closeSplash(error?: string) {
 /** 重新显示启动画面，错误页重试时调用，同时清空错误信息 */
 export function openSplash() {
   splashError.value = "";
+  splashStage.value = "init.stage.loading";
   splashVisible.value = true;
 }

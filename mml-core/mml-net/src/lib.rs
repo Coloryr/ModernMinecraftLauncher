@@ -3,6 +3,8 @@
 //! HTTP 客户端层，封装 `reqwest`。两个独立客户端：`WORK_CLIENT` 走下载与 API 调用，
 //! `LOGIN_CLIENT` 走 OAuth / Yggdrasil 登录，两者可分别配代理，让登录与下载走不同通道。
 
+use std::sync::LazyLock;
+
 use mml_names::i18_items::error_type::ErrorType;
 
 pub mod adoptium_api;
@@ -46,8 +48,9 @@ mod response;
 /// 慢速网络下的大文件下载，客户端 jar 有 40+MB
 const DEFAULT_TIMEOUT: u64 = 10;
 
-/// 默认 User-Agent 标识
-const DEFAULT_USER_AGENT: &str = "mml/1.0.0";
+/// 默认 User-Agent 标识：版本号取仓库根 `docs/version`，不再写死旧版本
+static DEFAULT_USER_AGENT: LazyLock<String> =
+    LazyLock::new(|| format!("mml/{}", include_str!("../../../docs/version").trim()));
 
 /// 记录一次失败的请求
 ///

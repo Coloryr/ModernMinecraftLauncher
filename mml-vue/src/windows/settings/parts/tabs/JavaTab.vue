@@ -2,7 +2,6 @@
 // 设置窗口 · Java 标签：手动添加 / 扫描 / 扫描目录 / 压缩包导入 / 下载 / 列表
 import { ref } from "vue";
 import { t } from "../../../../lib/i18n";
-import { useModalKeys } from "../../../../composables/useModalKeys";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import CollapsePanel from "../../../../components/ui/CollapsePanel.vue";
@@ -50,13 +49,6 @@ const groupMenu = ref<{ x: number; y: number; vendor: string; names: string[] } 
 /** 待确认删除的分组；确认后逐个删掉 */
 const confirmRemoveGroup = ref<{ vendor: string; names: string[] } | null>(null);
 
-// 删除确认框：Esc = 取消（分组确认优先，其次才是"删除全部"）
-useModalKeys((e) => {
-  if (e.key !== "Escape") return;
-  if (confirmRemoveGroup.value) confirmRemoveGroup.value = null;
-  else if (confirmRemoveAll.value) confirmRemoveAll.value = false;
-});
-
 /**
  * 在发行商分组标题上右键
  *
@@ -92,7 +84,7 @@ async function removeGroup() {
 
 <template>
   <template v-if="inTauri">
-    <SettingsGroup id="javaAdd" title-key="winSettings.javaAdd" :flash="flashGroup === 'javaAdd'">
+    <SettingsGroup id="javaAdd" :flash="flashGroup === 'javaAdd'">
       <!-- 手动添加：输入名字和路径 -->
       <div class="java-add-row">
         <input v-model="newJavaName" class="field-input java-add-name" :placeholder="t('winSettings.javaName')"
@@ -211,5 +203,4 @@ async function removeGroup() {
     </BaseModal>
 
   </template>
-  <p v-else class="field-desc">{{ t("winSettings.tauriOnly") }}</p>
 </template>

@@ -8,7 +8,7 @@
 // 多选与右键菜单与其它分类同一套（见 useRowSelect / RowMenu），只是这一分类是自绘的
 // 网格而不是列表行：勾选框浮在格子左上角，点格子在多选状态下才是加选，见 onCellClick。
 // 格子上的悬停删除按钮已撤掉 —— 单行动作统一走右键菜单。
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AsyncImage from "../../../components/ui/AsyncImage.vue";
 import ImagePreview from "../../../components/ui/ImagePreview.vue";
 import EmptyState from "../../../components/ui/EmptyState.vue";
@@ -127,22 +127,6 @@ const previewSrc = computed(() => (preview.value ? shotUrl(preview.value) : ""))
 /** 展开起点：被点的那张缩略图的位置，大图从那儿飞过去；null = 直接淡入 */
 const previewOrigin = ref<PreviewOrigin | null>(null);
 
-/**
- * Esc 关掉大图
- *
- * `ImagePreview` 自己不处理 Esc，上层可能还有别的 Esc 语义，见那个组件的说明；
- * 所以这里挂一份，且只在开着预览时才挂监听。
- */
-function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape") preview.value = null;
-}
-
-watch(preview, (val) => {
-  if (val) window.addEventListener("keydown", onKey);
-  else window.removeEventListener("keydown", onKey);
-});
-
-onUnmounted(() => window.removeEventListener("keydown", onKey));
 
 function remove(item: ScreenshotItemDto) {
   askDelete(item.name, async () => {

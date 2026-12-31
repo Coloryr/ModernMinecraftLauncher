@@ -1045,36 +1045,11 @@ async function finishAdding() {
   emit("close");
 }
 
-// ================= Esc：先收浮层，再关窗 =================
-
-function onKeyDown(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  // 1) 分组下拉开着：先收下拉
-  if (groupOpen.value) {
-    groupOpen.value = false;
-    return;
-  }
-  // 2) 有未决弹窗 / 正在创建：不关窗，否则会丢掉后端等着的答复或半个创建流程
-  if (askContinue.value || packProgress.value || creating.value) return;
-  // 3) 其余情况等同点标题栏的关闭按钮（查询在途时后端会拦下并提示）
-  emit("close");
-}
-
 // ================= 初始化 =================
 
 const { track } = useUnlisteners();
 
-/** 挂上 Esc 监听；挂载时装、卸载时摘 */
-function bindKeys() {
-  document.addEventListener("keydown", onKeyDown);
-}
-
-function unbindKeys() {
-  document.removeEventListener("keydown", onKeyDown);
-}
-
 onMounted(async () => {
-  bindKeys();
   // 云同步服务器决定是否露出云实例页签；失败不影响其它模式
   await loadCloudServers();
   // 设置里增删云同步服务器：重拉列表，页签跟着出现 / 收起
@@ -1108,7 +1083,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  unbindKeys();
   // 直接点标题栏关窗、不走 finishAdding 时也要停止轮询、丢弃在途结果
   leaving = true;
   // 页面卸载时释放模型；**创建任务在途时不释放** —— 取消令牌在模型里，丢了就没法取消

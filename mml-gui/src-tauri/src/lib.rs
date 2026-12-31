@@ -302,7 +302,9 @@ pub fn run() {
                     let instances = mml_game::launcher_path::instance_path::get_instance_dir();
                     let _ = mml_legacy::sync_instances(&root, &instances);
                 }
-                match mml_core::load() {
+                match mml_core::load_with_progress(|stage| {
+                    main::emit_load_progress(&handle, stage.to_string())
+                }) {
                     Ok(()) => {
                         // 统计要在实例表加载完之后读：read() 会拿当前实例刷新名字快照
                         mml_game::game_count::init(mml_base::get_base_dir());
@@ -335,10 +337,8 @@ pub fn run() {
         // 没有实例在跑就照常退出 —— 那时既没有托盘，也没有要留在后台干的事。
         // code 为 Some 的是 app.exit() 发起的真退出，不拦。
         if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
-            // 还有事在后台跑（搬资源、运行中的实例）就留在托盘；code 有值是 app.exit() 的真退出
-            if code.is_none()
-                && (windows::settings::resource_link::running() || tray::has_running_instance())
-            {
+            // 还有实例在跑就留在托盘；code 有值是 app.exit() 的真退出
+            if code.is_none() && tray::has_running_instance() {
                 api.prevent_exit();
                 return;
             }

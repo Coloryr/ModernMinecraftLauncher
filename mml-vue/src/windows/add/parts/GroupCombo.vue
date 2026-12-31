@@ -5,7 +5,7 @@
 // 输入框里始终是**组名**（用户手输的就是名字），提交时才由 api.resolveGroupId
 // 转成分组 uuid；候选列表来自后端的 uuid + 名字。
 //
-// 展开态由父组件持有（`v-model:open`）：Esc 的优先级链里要先收下拉再谈关窗。
+// 展开态由父组件持有（`v-model:open`），收起时机由父组件决定。
 import { computed } from "vue";
 import type { GroupDto } from "../../../lib/bindings";
 import { t } from "../../../lib/i18n";
@@ -15,7 +15,7 @@ const props = defineProps<{
   modelValue: string;
   /** 已有分组候选，下拉里按输入内容过滤 */
   groups: GroupDto[];
-  /** 下拉是否展开，由父组件持有以配合 Esc 的优先级链 */
+  /** 下拉是否展开，由父组件持有 */
   open: boolean;
 }>();
 

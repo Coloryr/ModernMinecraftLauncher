@@ -273,8 +273,8 @@ function pageFileCount(id: string): number {
     <p class="field-desc">{{ t("winSettings.bgImageDesc") }}</p>
     <span class="field-label">{{ t("winSettings.bgMode") }}</span>
     <SegmentedTabs :model-value="bgMode" :options="bgModeOptions" @update:model-value="onBgModeChange" />
-    <p v-if="bgMode === 'Terrain'" class="field-desc">
-      {{ terrainBgLoading ? t("winSettings.terrainBgPreparing") : t("winSettings.terrainBgDesc") }}
+    <p v-if="bgMode === 'Terrain' && terrainBgLoading" class="field-desc">
+      {{ t("winSettings.terrainBgPreparing") }}
     </p>
 
     <!-- 自定义背景图：来源输入、选择 / 清除图片；选「无」或地形时保留已导入的图，切回来直接恢复 -->
@@ -362,7 +362,7 @@ function pageFileCount(id: string): number {
     <p v-else class="field-desc">{{ t("winSettings.customPageEmpty") }}</p>
 
     <div class="custom-ui-actions flex items-center gap-2 mt-2.5 flex-wrap">
-      <BaseButton size="sm" variant="accent" :disabled="importingCustomPage" @click="importCustomPage">
+      <BaseButton size="sm" variant="accent" :loading="importingCustomPage" @click="importCustomPage">
         {{ importingCustomPage ? t("winSettings.customUiImporting") : t("winSettings.customPageImport") }}
       </BaseButton>
       <BaseButton size="sm" @click="openCustomUiDir">{{ t("winSettings.customUiOpenDir") }}</BaseButton>

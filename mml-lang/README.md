@@ -6,7 +6,7 @@
 
 | JSON 路径 | 生成物 |
 | --- | --- |
-| `web.messages`、`web.faqs` | `mml-vue/src/lib/i18n/locales/{zh-CN,en-US}.ts` |
+| `web.messages` | `mml-vue/src/lib/i18n/locales/{zh-CN,en-US}.ts` |
 | `core.info`、`core.error`、`core.panic`、`core.thread` | `mml-core/mml-names/src/i18/{zh_cn,en_us}.rs` |
 | `gui.log`、`gui.notify`、`gui.checkKind` | `mml-gui/src-tauri/src/log_text_generated.rs`（由 `log_text.rs` include） |
 
@@ -23,7 +23,7 @@ node mml-lang/gen.mjs --check  # 只检查生成物是否最新
 
 在 `mml-vue` 下等价于 `npm run gen:i18n` / `npm run check:i18n`。生成物带 `@generated` 头，勿手改。
 
-生成器会校验：中英文的键、FAQ 条数、模板字段与条件一致；模板里的字段在当前变体上下文存在；Rust 枚举的每个变体都有翻译；Frontend 的 `{name}` 占位符两边相同。
+生成器会校验：中英文的键、模板字段与条件一致；模板里的字段在当前变体上下文存在；Rust 枚举的每个变体都有翻译；Frontend 的 `{name}` 占位符两边相同。
 
 ## 模板写法
 

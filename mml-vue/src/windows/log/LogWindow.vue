@@ -181,10 +181,6 @@ function onFilterOutside(e: PointerEvent) {
   filterOpen.value = false;
 }
 
-/** Esc 收起过滤悬浮卡 */
-function onFilterEsc(e: KeyboardEvent) {
-  if (e.key === "Escape" && filterOpen.value) filterOpen.value = false;
-}
 
 /** 要显示的行：过滤未启用时全部原样显示，启用后按等级 / 线程 / 分组筛 */
 const shownLogs = computed(() =>
@@ -878,12 +874,10 @@ onMounted(async () => {
 
 onMounted(() => {
   document.addEventListener("pointerdown", onFilterOutside, true);
-  document.addEventListener("keydown", onFilterEsc);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onFilterOutside, true);
-  document.removeEventListener("keydown", onFilterEsc);
   gone = true;
   dropPending();
   window.removeEventListener("keydown", onFindKey, true);
@@ -986,7 +980,7 @@ onBeforeUnmount(() => {
         fill @scroll-away="setting.auto = false" />
     </div>
 
-    <!-- 过滤规则：标题栏过滤按钮下的悬浮卡（不是弹窗）；点日志区域或 Esc 收起 -->
+    <!-- 过滤规则：标题栏过滤按钮下的悬浮卡（不是弹窗）；点日志区域收起 -->
     <Teleport to="body">
       <div v-if="filterOpen" class="log-filter-pop" role="dialog" :aria-label="t('logWindow.filter')"
         :style="{ top: filterPos.top + 'px', right: filterPos.right + 'px' }">

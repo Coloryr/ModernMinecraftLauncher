@@ -82,7 +82,6 @@ function setResourceLink(on: boolean) {
         <BaseButton size="sm" @click="pickMcFolder">{{ t("winSettings.minecraftFolderPick") }}</BaseButton>
         <BaseButton v-if="mcFolder" size="sm" @click="clearMcFolder">{{ t("winSettings.minecraftFolderClear") }}</BaseButton>
       </div>
-      <p class="field-desc">{{ t("winSettings.minecraftFolderHint") }}</p>
     </template>
 
     <!-- 还没实现的开关：只在测试版露出，正式版不显示；保留配置字段等实现后直接接上 -->

@@ -99,11 +99,6 @@ function execute(command: GlobalSearchCommand | undefined) {
 /** 面板打开期间捕获键盘：输入焦点在搜索框或结果按钮上都一样操作 */
 function onKeydown(event: KeyboardEvent) {
   if (event.isComposing) return;
-  if (event.key === "Escape") {
-    event.preventDefault();
-    emit("close");
-    return;
-  }
   if (event.key === "ArrowDown") {
     event.preventDefault();
     move(1);

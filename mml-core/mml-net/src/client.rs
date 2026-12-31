@@ -66,7 +66,7 @@ impl Client {
 
         headers.insert(
             USER_AGENT,
-            HeaderValue::try_from(DEFAULT_USER_AGENT).unwrap(),
+            HeaderValue::try_from(DEFAULT_USER_AGENT.as_str()).unwrap(),
         );
 
         let builder = reqwest::Client::builder()
@@ -105,7 +105,7 @@ impl Client {
 
         headers.insert(
             USER_AGENT,
-            HeaderValue::try_from(DEFAULT_USER_AGENT).unwrap(),
+            HeaderValue::try_from(DEFAULT_USER_AGENT.as_str()).unwrap(),
         );
 
         let scheme = match ptype {

@@ -2,7 +2,6 @@
 // 方块列表 · 设为实例图标：下拉选一个实例，点确认后父级把方块设成它的图标
 import { computed, onMounted, ref } from "vue";
 import { t } from "../../../lib/i18n";
-import { useModalKeys } from "../../../composables/useModalKeys";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import InstanceSelect from "../../../components/InstanceSelect.vue";
@@ -22,10 +21,6 @@ const emit = defineEmits<{
   /** 请求关闭弹窗，设图标进行中不会触发 */
   (e: "close"): void;
 }>();
-
-useModalKeys((e) => {
-  if (e.key === "Escape" && !props.busy) emit("close");
-});
 
 const instances = ref<InstanceInfoDto[]>([]);
 /** 首次拉取中：先别显示「还没有游戏实例」，否则会闪一下错提示 */

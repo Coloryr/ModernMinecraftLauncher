@@ -204,7 +204,7 @@ async function toggle() {
 
 /** 收起浮层
  *
- * - `restoreFocus`: 选完 / 按 Esc 时把焦点还给触发按钮；点外面收起时不抢焦点
+ * - `restoreFocus`: 选完时把焦点还给触发按钮；点外面收起时不抢焦点
  */
 function close(restoreFocus = false) {
   if (!open.value) return;
@@ -240,15 +240,10 @@ function moveActive(delta: number) {
   revealActive();
 }
 
-/** 浮层内的键盘：上下选、回车确认、Esc 收起 */
+/** 浮层内的键盘：上下选、回车确认 */
 function onMenuKeydown(e: KeyboardEvent) {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Escape") {
-    e.stopPropagation();
-    close(true);
-    return;
-  }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     e.stopPropagation();
@@ -266,12 +261,6 @@ function onMenuKeydown(e: KeyboardEvent) {
   }
 }
 
-/** 焦点不在浮层里时的 Esc：日历弹层开着先让它收，下一次才收来源浮层 */
-function onDocKeydown(e: KeyboardEvent) {
-  if (e.key !== "Escape" || !open.value) return;
-  if (document.querySelector(".dp-pop")) return;
-  close(true);
-}
 
 /** 点浮层外面收起；浮层挂在 body 上，根元素、浮层与日历弹层都要判 */
 function onDocPointerDown(e: PointerEvent) {
@@ -319,14 +308,12 @@ watch(visibleOptions, (options) => {
 
 onMounted(() => {
   document.addEventListener("pointerdown", onDocPointerDown, true);
-  document.addEventListener("keydown", onDocKeydown);
   window.addEventListener("scroll", onScroll, true);
   window.addEventListener("resize", onResize);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocPointerDown, true);
-  document.removeEventListener("keydown", onDocKeydown);
   window.removeEventListener("scroll", onScroll, true);
   window.removeEventListener("resize", onResize);
 });

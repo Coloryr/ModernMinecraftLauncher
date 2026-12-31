@@ -4,7 +4,7 @@
 // 动作**全部抛给父组件**（ModPane）处理 —— 只有它认识分组、模组与各种弹窗。这里只管画菜单与定位。
 //
 // 定位与主窗口的右键菜单同一套：`position: fixed` 钉在点击处，渲染后量一次并收进窗口；
-// 关闭：点菜单外面 / 按 Esc / 选中任意一项。
+// 关闭：点菜单外面 / 选中任意一项。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { t } from "../../../../lib/i18n";
 
@@ -66,21 +66,16 @@ onMounted(async () => {
   }
   // 捕获阶段监听：点菜单内部时 `el.contains` 会命中，不会误关
   window.addEventListener("pointerdown", onOutside, true);
-  window.addEventListener("keydown", onKey, true);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("pointerdown", onOutside, true);
-  window.removeEventListener("keydown", onKey, true);
 });
 
 function onOutside(e: PointerEvent) {
   if (!el.value?.contains(e.target as Node)) emit("close");
 }
 
-function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape") emit("close");
-}
 
 /** 选中一项：先抛动作再关菜单，父组件收到动作时菜单还在，方便它自己决定关不关 */
 function pick(kind: GroupMenuAction) {

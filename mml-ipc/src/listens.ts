@@ -40,6 +40,7 @@ export const LaunchError = "launch-error"
 export const LaunchState = "launch-state"
 export const LinkResourceTidyProgress = "link-resource-tidy-progress"
 export const LoadDone = "load-done"
+export const LoadProgress = "load-progress"
 export const MenuAction = "menu-action"
 export const MinecraftProgress = "minecraft-progress"
 export const PrepareError = "prepare-error"
@@ -99,6 +100,7 @@ export interface EventPayloads {
   [LaunchState]: StateEvent;
   [LinkResourceTidyProgress]: LinkResourceTidyProgressDto;
   [LoadDone]: LoadState;
+  [LoadProgress]: string;
   [MenuAction]: MenuActionEvent;
   [MinecraftProgress]: MinecraftProgressDto;
   [PrepareError]: ErrorEvent;
@@ -172,6 +174,7 @@ export function createEvents(on: EventOn) {
     onLaunchState: (cb: (payload: StateEvent) => void) => on(LaunchState, cb),
     onLinkResourceTidyProgress: (cb: (payload: LinkResourceTidyProgressDto) => void) => on(LinkResourceTidyProgress, cb),
     onLoadDone: (cb: (payload: LoadState) => void) => on(LoadDone, cb),
+    onLoadProgress: (cb: (payload: string) => void) => on(LoadProgress, cb),
     onMenuAction: (cb: (payload: MenuActionEvent) => void) => on(MenuAction, cb),
     onMinecraftProgress: (cb: (payload: MinecraftProgressDto) => void) => on(MinecraftProgress, cb),
     onPrepareError: (cb: (payload: ErrorEvent) => void) => on(PrepareError, cb),

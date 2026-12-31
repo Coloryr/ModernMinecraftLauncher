@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // 最大化按钮的右键菜单：全屏 / 占满屏幕。
 //
-// 从 WindowControls 拆出来：按钮只负责开与关，定位、Esc、点外面收起、窗口尺寸变化
+// 从 WindowControls 拆出来：按钮只负责开与关，定位、点外面收起、窗口尺寸变化
 // 都在这里；菜单 Teleport 到 body，不占标题栏的布局。
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { t } from "../../lib/i18n";
@@ -34,14 +34,6 @@ function close() {
   emit("close");
 }
 
-/** Esc 收起：菜单开着时不再往下传，免得顺手把窗口也关了 */
-function onKeydown(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  e.preventDefault();
-  e.stopPropagation();
-  close();
-}
-
 onMounted(async () => {
   // 先按"右缘对齐按钮右缘"摆，量到真实宽高后再收进窗口
   const rect = props.anchor?.getBoundingClientRect();
@@ -55,12 +47,10 @@ onMounted(async () => {
     ),
     y: Math.min(rect.bottom + 4, window.innerHeight - menuRect.height - MARGIN),
   };
-  window.addEventListener("keydown", onKeydown, true);
   window.addEventListener("resize", close);
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown, true);
   window.removeEventListener("resize", close);
 });
 </script>

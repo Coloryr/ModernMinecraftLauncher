@@ -66,6 +66,8 @@ pub enum MessageKey {
     Installed,
     /// 构建完成，参数为 `path`
     Built,
+    /// 自定义主页面更新清单已生成，参数为 `path`
+    ManifestBuilt,
     /// 已在外部编辑器中打开项目，参数为 `editor`
     EditorOpened,
     /// 没有找到外部编辑器，改为打开项目文件夹
@@ -248,6 +250,8 @@ pub fn render(locale: Locale, key: MessageKey, values: &[(&'static str, String)]
         (Locale::EnUs, MessageKey::Installed) => "Dependencies installed",
         (Locale::ZhCn, MessageKey::Built) => "构建完成：{path}",
         (Locale::EnUs, MessageKey::Built) => "Build complete: {path}",
+        (Locale::ZhCn, MessageKey::ManifestBuilt) => "更新清单已生成：{path}",
+        (Locale::EnUs, MessageKey::ManifestBuilt) => "Update manifest generated: {path}",
         (Locale::ZhCn, MessageKey::EditorOpened) => "已在 {editor} 中打开项目",
         (Locale::EnUs, MessageKey::EditorOpened) => "Opened the project in {editor}",
         (Locale::ZhCn, MessageKey::EditorMissing) => "找不到 VS Code 或 Cursor 的命令行入口，已改为打开项目文件夹",

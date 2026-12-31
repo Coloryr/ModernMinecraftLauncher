@@ -138,7 +138,7 @@ function pick(command: string) {
   ed?.trigger("mml-menu", command, null);
 }
 
-/** 收起菜单并把焦点还给编辑器：点外面 / Esc 都走这里 */
+/** 收起菜单并把焦点还给编辑器 */
 function closeMenu() {
   menu.value = null;
   ed?.focus();

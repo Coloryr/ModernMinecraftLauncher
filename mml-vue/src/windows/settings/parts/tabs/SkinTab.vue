@@ -3,6 +3,7 @@
 //
 // 结构与其它标签一致：分组标题（强调色竖条 + 分隔线）→ 内容。
 // 两件互不相干的事才分组：显示模式（头像 / 皮肤 / 披风三份配置）与样例预览。
+import { ref, watch } from "vue";
 import { t } from "../../../../lib/i18n";
 import NumberStepper from "../../../../components/ui/NumberStepper.vue";
 import SegmentedTabs from "../../../../components/ui/SegmentedTabs.vue";
@@ -43,6 +44,12 @@ const {
   capeAngleAdjustable,
   offsetAdjustable,
 } = props.settings;
+
+/** 当前样例披风是否已经加载成功；下载完成前显示加载动画，切换模式或角度后重新等待 */
+const capeLoaded = ref(false);
+watch(capePreviewUrl, () => {
+  capeLoaded.value = false;
+});
 </script>
 
 <template>
@@ -105,8 +112,13 @@ const {
         <img v-if="imageBase" class="sample-img h-[220px] w-auto [image-rendering:revert]" :src="skinPreviewUrl" alt="" />
         <span class="sample-label text-meta text-dim">{{ t("winSettings.skinSample") }}</span>
       </div>
-      <div class="sample-box flex flex-col items-center justify-center gap-3 px-3.5 py-2.5 bg-side border border-border rounded-card">
-        <img v-if="imageBase" class="sample-img h-[200px] w-auto [image-rendering:revert]" :src="capePreviewUrl" alt="" />
+      <div class="sample-box flex flex-col items-center justify-center gap-3 px-3.5 py-2.5 bg-side border border-border rounded-card"
+        :aria-busy="!capeLoaded">
+        <div v-if="!capeLoaded" class="flex h-[200px] w-[200px] items-center justify-center">
+          <span class="loading-spin"></span>
+        </div>
+        <img v-if="imageBase" v-show="capeLoaded" class="sample-img h-[200px] w-auto [image-rendering:revert]"
+          :src="capePreviewUrl" alt="" @load="capeLoaded = true" @error="capeLoaded = false" />
         <span class="sample-label text-meta text-dim">{{ t("winSettings.capeSample") }}</span>
       </div>
     </div>

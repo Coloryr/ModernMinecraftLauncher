@@ -492,8 +492,12 @@ impl Studio {
         let project = self.require_project().await?;
         let artifacts = project::build_project(&project, cancel, &self.log_sink()).await?;
         for path in &artifacts {
-            self.message(MessageKey::Built, &[("path", path.clone())])
-                .await;
+            let key = if path.ends_with(".json") {
+                MessageKey::ManifestBuilt
+            } else {
+                MessageKey::Built
+            };
+            self.message(key, &[("path", path.clone())]).await;
         }
         Ok(artifacts)
     }

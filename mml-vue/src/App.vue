@@ -170,8 +170,6 @@ const { status: resourceStatus, init: initResourceStatus } = useResourceStatus(t
 const myLabel = getCurrentWindow().label;
 
 const closeAsk = ref(false);
-/** 这次拦的是"退出应用"还是"关掉下载窗口"——只影响文案 */
-const closeAskQuit = ref(false);
 
 /** 重名确认队列：安装流程在后台暂停等答复，App 根组件统一弹窗，切到主页面也能直接处理 */
 const nameConflicts = ref<NameConflictDto[]>([]);
@@ -213,16 +211,11 @@ onMounted(async () => {
       showError(t("upgrade.hint"));
       return;
     }
-    // 资源映射正在搬文件：后端拒绝关闭，给一句提示，不要弹下载退出确认
-    if (await commands.settings.resourceMapRunning().catch(() => false)) {
-      showError(t("winSettings.resourceLinkBusy"));
-      return;
-    }
     // 导出窗口自己处理：导出中它拦下关闭并问"取消导出并关窗"，这里不再插一句
     if (currentKind.value === "export" || currentKind.value === "server_pack") return;
-    // 单窗口模式：唯一的真实窗口就是主窗口，任何页面都算退出；
-    // 多窗口模式：只有主窗口算退出
-    closeAskQuit.value = !multiWindow.value || currentKind.value === "main";
+    // 单窗口模式任何页面关窗都算退出；多窗口模式下其它窗口各自处理关闭
+    // （下载窗口不拦，方块窗口有自己的确认框）
+    if (multiWindow.value && currentKind.value !== "main") return;
     closeAsk.value = true;
   });
 
@@ -262,7 +255,7 @@ function answerConflict(answer: NameConflictAnswer) {
   if (cur) void answerNameConflict(cur.id, answer).catch(() => { });
 }
 
-/** 确认「停止并关闭 / 停止并退出」：先停掉所有下载，任务清空后 Rust 侧不再拦截，再重放这次关闭 */
+/** 确认「停止并退出」：先停掉所有下载，任务清空后 Rust 侧不再拦截，再重放这次关闭 */
 async function stopDownloadsAndClose() {
   closeAsk.value = false;
   try {
@@ -274,16 +267,6 @@ async function stopDownloadsAndClose() {
   quitWindow();
 }
 
-/** 两套文案：退出应用 / 关掉下载窗口 */
-const closeAskTitle = computed(() =>
-  closeAskQuit.value ? t("winDownload.quitTitle") : t("winDownload.closeTitle"),
-);
-const closeAskText = computed(() =>
-  closeAskQuit.value ? t("winDownload.quitConfirm") : t("winDownload.closeConfirm"),
-);
-const closeAskButton = computed(() =>
-  closeAskQuit.value ? t("winDownload.stopAndQuit") : t("winDownload.stopAndClose"),
-);
 </script>
 
 <template>
@@ -329,13 +312,13 @@ const closeAskButton = computed(() =>
     <!-- 全局错误弹窗（所有窗口统一）：错误提示必须让用户看到并确认 -->
     <AppErrorDialog />
 
-    <!-- 关闭被拦截：还有下载任务时先问一句再停下载、关窗 / 退出。
+    <!-- 关闭被拦截：退出应用时还有下载任务，先问一句再停下载、退出。
        Rust 侧的关闭保护见 src-tauri 的 close_guarded -->
-    <BaseModal v-if="closeAsk" :title="closeAskTitle" :closable="false" @close="closeAsk = false">
-      <p class="modal-text">{{ closeAskText }}</p>
+    <BaseModal v-if="closeAsk" :title="t('winDownload.quitTitle')" :closable="false" @close="closeAsk = false">
+      <p class="modal-text">{{ t("winDownload.quitConfirm") }}</p>
       <div class="modal-actions">
         <BaseButton @click="closeAsk = false">{{ t("actions.cancel") }}</BaseButton>
-        <BaseButton variant="danger" @click="stopDownloadsAndClose">{{ closeAskButton }}</BaseButton>
+        <BaseButton variant="danger" @click="stopDownloadsAndClose">{{ t("winDownload.stopAndQuit") }}</BaseButton>
       </div>
     </BaseModal>
   </template>

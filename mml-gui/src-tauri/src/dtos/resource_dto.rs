@@ -681,10 +681,28 @@ pub struct ModDepTreeDto {
     pub edges: Vec<ModDepEdgeDto>,
 }
 
+/// 整合包更新的一个可选版本
+///
+/// “该游戏版本的最新版”和“全平台最新版”都用它表示，确认窗按它展示版本与发布时间。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModPackUpdateTargetDto {
+    /// 文件编号
+    pub file_id: String,
+    /// 版本名；CurseForge 取文件显示名，Modrinth 取版本号
+    pub version: String,
+    /// 文件名
+    pub file: String,
+    /// 发布时间，ISO 8601 字符串
+    pub date: String,
+    /// 该文件标注的适用游戏版本
+    pub game_versions: Vec<String>,
+}
+
 /// 整合包更新检查的结果
 ///
-/// 实例里记着装的是哪一份（`pid` / `fid`），拿它与平台上的最新文件比；
-/// 比得上就是最新，比不上就把新文件的信息带回去，前端据此问一句要不要更新。
+/// 同时返回当前游戏版本可用的最新文件与全平台最新文件；后者可能跨游戏版本，
+/// 前端让用户从中选要升到哪份。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModPackUpdateDto {
@@ -696,14 +714,20 @@ pub struct ModPackUpdateDto {
     pub project_id: String,
     /// 现在装着的那份文件编号
     pub file_id: String,
-    /// 平台上的最新文件编号；接口没返回文件时为空串
+    /// 实例当前的游戏版本，确认窗里用来区分该游戏版本的最新版与全平台最新版
+    pub current_game_version: String,
+    /// 当前游戏版本与加载器下最新的整合包；平台没有适用文件时为 None
+    pub same_game_version: Option<ModPackUpdateTargetDto>,
+    /// 全平台最新文件编号（不限游戏版本）；接口没返回文件时为空串
     pub new_file_id: String,
-    /// 新版本名；CurseForge 取文件显示名，Modrinth 取版本号
+    /// 全平台最新文件的版本名；CurseForge 取文件显示名，Modrinth 取版本号
     pub new_version: String,
-    /// 新文件名
+    /// 全平台最新文件的文件名
     pub new_file: String,
-    /// 新文件发布时间，ISO 8601 字符串
+    /// 全平台最新文件的发布时间，ISO 8601 字符串
     pub date: String,
+    /// 全平台最新文件标注的适用游戏版本；确认窗据此显示变更后的游戏版本
+    pub new_game_versions: Vec<String>,
     /// 实例名，确认窗里说明这次更新的是哪个实例
     pub instance_name: String,
     /// 本次会新增的文件数；只有在线服务器包算得出来，平台整合包为 0

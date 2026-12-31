@@ -63,6 +63,13 @@ function toggleAll() {
   selectedVersions.value = allSelected.value ? [] : versions.value.map((item) => item.id);
 }
 
+/** 最后一步选了兼容模式时，这个按钮会保存配置并重启，文案直接写明白 */
+const nextLabel = computed(() =>
+  step.value === "minecraft" && mcMode.value === "compat"
+    ? "firstRunApply.restartNow"
+    : "firstRunLang.next",
+);
+
 /** 下一步是否可点：导入模式至少要选一个版本 */
 const canNext = computed(
   () =>
@@ -159,7 +166,7 @@ function loaderText(loader: string): string {
       </section>
 
       <div class="modal-actions old-actions">
-        <BaseButton variant="primary" :disabled="!canNext" @click="next">{{ t("firstRunLang.next") }}</BaseButton>
+        <BaseButton variant="primary" :disabled="!canNext" @click="next">{{ t(nextLabel) }}</BaseButton>
       </div>
     </div>
   </BaseModal>

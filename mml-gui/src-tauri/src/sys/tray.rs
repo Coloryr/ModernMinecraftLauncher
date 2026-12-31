@@ -239,10 +239,6 @@ pub(crate) fn quit_idle(app: &AppHandle) {
 ///
 /// - `app`: 应用句柄
 fn quit(app: &AppHandle) {
-    // 存量资源映射正在搬文件：这时退出会留下半套公共目录 / 实例链接
-    if crate::windows::settings::resource_link::running() {
-        return;
-    }
     // 旧数据升级写到一半退出，下次会重新导一遍；直接挡住
     if crate::windows_manager::upgrade::running() {
         return;

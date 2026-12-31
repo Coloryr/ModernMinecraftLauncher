@@ -51,6 +51,15 @@ pub fn emit_load_done(app: &AppHandle, data: Option<String>) {
     );
 }
 
+/// 核心加载的阶段进度：前端显示在启动页的下方
+///
+/// - `app`: 应用句柄，事件的发送方
+/// - `stage`: 阶段 id：net / auth / java / instances / textures
+#[gui_macros::emit]
+pub fn emit_load_progress(app: &AppHandle, stage: String) {
+    let _ = app.emit(listens::LOAD_PROGRESS, stage);
+}
+
 /// 新实例转来的启动参数已经记下：让已打开的主界面再取一次
 ///
 /// 只在窗口已经开着时有用 —— 窗口是关着的话前端重新初始化时会自己取，见 `start_arg`。

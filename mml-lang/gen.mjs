@@ -618,11 +618,7 @@ function generateFrontendFile(lang, data) {
   for (const [key, text] of Object.entries(data.web.messages)) {
     lines.push("  " + JSON.stringify(key) + ": " + JSON.stringify(text) + ",");
   }
-  lines.push("};", "", "export const faqs: Array<{ q: string; a: string }> = [");
-  for (const faq of data.web.faqs) {
-    lines.push("  {", "    q: " + JSON.stringify(faq.q) + ",", "    a: " + JSON.stringify(faq.a) + ",", "  },");
-  }
-  lines.push("];", "");
+  lines.push("};", "");
   return lines.join("\n");
 }
 
@@ -691,21 +687,12 @@ function validateData(zh, en) {
   exactKeys(zh, ["web", "core", "gui"], "顶层（zh_cn）");
   exactKeys(en, ["web", "core", "gui"], "顶层（en_us）");
 
-  exactKeys(zh.web, ["messages", "faqs"], "web（zh_cn）");
-  exactKeys(en.web, ["messages", "faqs"], "web（en_us）");
+  exactKeys(zh.web, ["messages"], "web（zh_cn）");
+  exactKeys(en.web, ["messages"], "web（en_us）");
   checkKeys(zh.web.messages, en.web.messages, "web.messages");
   for (const key of Object.keys(zh.web.messages)) {
     validatePlainPair(zh.web.messages[key], en.web.messages[key], "web.messages." + key);
   }
-  if (!Array.isArray(zh.web.faqs) || !Array.isArray(en.web.faqs)) fail("web.faqs 必须是数组");
-  if (zh.web.faqs.length !== en.web.faqs.length) fail("web.faqs 中英文条数不一致");
-  zh.web.faqs.forEach((item, i) => {
-    const other = en.web.faqs[i];
-    exactKeys(item, ["q", "a"], "web.faqs[" + i + "]（zh_cn）");
-    exactKeys(other, ["q", "a"], "web.faqs[" + i + "]（en_us）");
-    validatePlainPair(item.q, other.q, "web.faqs[" + i + "].q");
-    validatePlainPair(item.a, other.a, "web.faqs[" + i + "].a");
-  });
 
   exactKeys(zh.core, ["info", "error", "panic", "thread"], "core（zh_cn）");
   exactKeys(en.core, ["info", "error", "panic", "thread"], "core（en_us）");

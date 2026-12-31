@@ -224,7 +224,6 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
     <div v-if="config" class="switch-row">
       <div class="switch-text">
         <span class="switch-label">{{ t("winGamepad.ingame") }}</span>
-        <span class="switch-state">{{ t("winGamepad.ingameHint") }}</span>
       </div>
       <BaseSwitch :model-value="config.enabled" @update:model-value="(value) => config && (config.enabled = value)" />
     </div>
@@ -300,12 +299,10 @@ function setRuleModifier(rule: { modifier: GamepadButtonDto | null }, value: Gam
     <template v-else>
       <section class="gp-sec mb-6">
         <h3 class="gp-sec-title">{{ t("winGamepad.buttons") }}</h3>
-        <p class="field-desc">{{ t("winGamepad.buttonHint") }}</p>
         <!-- 鼠标模式单独一套时，下面这张表跟着上面的分段切 -->
         <div class="gp-button-mode flex items-center justify-between gap-3 mt-2.5">
           <div class="switch-text">
             <span class="switch-label">{{ t("winGamepad.separateCursor") }}</span>
-            <span class="switch-state">{{ t("winGamepad.separateCursorHint") }}</span>
           </div>
           <BaseSwitch :model-value="config.separateCursor"
             @update:model-value="(value) => config && (config.separateCursor = value)" />

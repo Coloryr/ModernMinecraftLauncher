@@ -53,7 +53,7 @@ function normalizeNide8Uuid(raw: string): string {
  * - `client`: `gui_config.client` 的副本，即改即存
  * - `serverAddr`: 自动进服与 MOTD 共用的服务器地址，可双向绑定
  * - `loginTypeLabel` / `addLock*` / `checkLockServerUuid` / `lockServerError` / `lockServerPlaceholder`: 登录方式锁定的添加表单
- * - `lockInstances` / `refreshLockInstances` / `lockMissingUuids` / `toggleLockInstance` / `clearLockInstances`: 实例锁定
+ * - `lockInstances` / `refreshLockInstances` / `lockMissingUuids` / `addLockInstance` / `removeLockInstance` / `clearLockInstances`: 实例锁定
  * - `customHome` / `importingCustomHome` / `customHomeState` / `refreshCustomHome` / `importCustomHome` / `removeCustomHome`: 自定义主页面
  * - `customUi` / `customPageState` / `refreshCustomUi` / `importCustomPage` / `removeCustomPage`: 完全自定义界面的整页包
  * - `addCustomCss` / `setCustomCssEnabled` / `moveCustomCss` / `removeCustomCss` / `openCustomUiDir`: 自定义 CSS 的安装、启停、排序与删除
@@ -284,19 +284,26 @@ export function useSettingsClient() {
   // 实例在别的窗口里被增删改：锁定候选跟着刷新，已删掉的锁定项改为缺失占位
   useInstanceChange(refreshLockInstances);
 
-  /** 锁定的 uuid 在实例列表里找不到（实例被删 / 改名）：列表末尾补占位项供取消勾选 */
+  /** 锁定的 uuid 在实例列表里找不到（实例被删 / 改名）：列表末尾补占位项供移除 */
   const lockMissingUuids = computed(() =>
     client.value.lockInstances.filter(
       (uuid) => !lockInstances.value.some((i) => i.uuid === uuid),
     ),
   );
 
-  /** 勾选 / 取消锁定一个实例；空列表即不锁定 */
-  function toggleLockInstance(uuid: string) {
+  /** 添加一个锁定实例；已在列表里或 uuid 为空时忽略 */
+  function addLockInstance(uuid: string) {
     const list = client.value.lockInstances;
-    client.value.lockInstances = list.includes(uuid)
-      ? list.filter((id) => id !== uuid)
-      : [...list, uuid];
+    if (!uuid || list.includes(uuid)) return;
+    client.value.lockInstances = [...list, uuid];
+    void applyClient();
+  }
+
+  /** 从锁定列表移除一个实例（已不存在的锁定项也按 uuid 移除） */
+  function removeLockInstance(uuid: string) {
+    const list = client.value.lockInstances;
+    if (!list.includes(uuid)) return;
+    client.value.lockInstances = list.filter((id) => id !== uuid);
     void applyClient();
   }
 
@@ -658,7 +665,8 @@ export function useSettingsClient() {
     lockInstances,
     refreshLockInstances,
     lockMissingUuids,
-    toggleLockInstance,
+    addLockInstance,
+    removeLockInstance,
     clearLockInstances,
     customHome,
     importingCustomHome,

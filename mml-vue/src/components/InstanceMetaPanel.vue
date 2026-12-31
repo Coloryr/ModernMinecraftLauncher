@@ -247,7 +247,7 @@ watch(
  *
  * 在线服务器包还有可选模组要变时，先让玩家挑这次更新哪几个，没勾的保留本地现有版本。
  *
- * - `fileId`: 要升到的那份文件编号，取检查结果里的 `newFileId`
+ * - `fileId`: 要升到的那份文件编号，取确认窗里选中的候选
  */
 async function applyModpackUpdate(fileId: string) {
   if (packBusy.value) return;

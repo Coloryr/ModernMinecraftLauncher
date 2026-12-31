@@ -27,8 +27,6 @@ import VirtualList from "../../components/ui/VirtualList.vue";
 import CloudTree from "./parts/CloudTree.vue";
 import { buildTree, collectFileKeys, type FileNode } from "../../lib/fileTree";
 import { useFileTree } from "../../composables/useFileTree";
-import { useModalKeys } from "../../composables/useModalKeys";
-import { usePageActive } from "../../lib/pageActive";
 
 const props = defineProps<{
   /** 当前实例 UUID */
@@ -597,19 +595,6 @@ function closeBind() {
   bindList.value = [];
   bindUuid.value = "";
 }
-
-// BaseModal 不处理键盘：确认 / 绑定弹窗开着时 Esc 取消（正在跑任务时不动）。
-// 页面被 KeepAlive 缓存时弹窗已被隐藏，不能再抢别的页面的 Esc
-const pageActive = usePageActive();
-useModalKeys((e) => {
-  if (!pageActive.value) return;
-  if (e.key !== "Escape" || busy.value) return;
-  if (pending.value) {
-    pending.value = null;
-  } else if (bindOpen.value) {
-    closeBind();
-  }
-});
 
 /** 绑定选中的云端实例。 */
 async function bindExisting() {

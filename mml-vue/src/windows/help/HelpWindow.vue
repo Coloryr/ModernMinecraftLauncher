@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 帮助窗口：启动器信息（右上角挂仓库 / 问题反馈两枚图标按钮）+ FAQ 手风琴 + 开源许可 + 第三方服务，文案取当前语言的 locale 包
+// 帮助窗口：启动器信息（右上角挂仓库 / 问题反馈两枚图标按钮）+ 开源许可 + 第三方服务，文案取当前语言的 locale 包
 //
 // 启动器信息里的 exe SHA1 是打开窗口时现读可执行文件算出来的，见 src-tauri/src/build_info.rs。
 // 开源许可只给**上游地址**：许可全文不随安装包分发，点按钮由系统浏览器打开（见 ./thirdParty.ts）。
@@ -16,8 +16,6 @@ import { showError } from "../../lib/errorDialog";
 import { appVersion, buildBadgeKey, buildChannelClass, isTestBuild, loadBuildInfo } from "../../lib/buildInfo";
 // 与 src-tauri/icons 那套是同一个源（design/icon/f-blend.svg）；换图标时两处一起换
 import appIcon from "../../assets/app-icon.svg";
-import { faqs as zhFaqs } from "../../lib/i18n/locales/zh-CN";
-import { faqs as enFaqs } from "../../lib/i18n/locales/en-US";
 import {
   PROJECT_WORKS,
   RUST_LICENSE_COUNTS,
@@ -103,22 +101,7 @@ async function uploadLog() {
   }
 }
 
-/** 当前语言的 FAQ 列表，文案在 lib/i18n/locales 里 */
-const faqs = computed(() => (locale.value === "en_us" ? enFaqs : zhFaqs));
-
-/** 展开的 FAQ 下标；null 表示全部收起，默认展开第一条 */
-const openIndex = ref<number | null>(0);
-
-/**
- * 展开 / 收起一条 FAQ
- *
- * - `i`: FAQ 下标；再点一次同一条即收起
- */
-function toggle(i: number) {
-  openIndex.value = openIndex.value === i ? null : i;
-}
-
-/** 开源许可默认收起：帮助页以 FAQ 为主，许可清单是查证用的 */
+/** 开源许可默认收起，许可清单是查证用的 */
 const licenseOpen = ref(false);
 
 /** 第三方服务与平台同样默认收起 */
@@ -182,7 +165,7 @@ async function copyQq() {
 
 <template>
   <WindowFrame enter=":scope > *" glass-head :title="t('features.help')" body-gutter @close="$emit('close')">
-    <!-- 启动器信息：图标、名称、版本、作者与这份 exe 的 SHA1，放在 FAQ 之前 -->
+    <!-- 启动器信息：图标、名称、版本、作者与这份 exe 的 SHA1 -->
     <section class="about mb-3.5 flex gap-3.5 rounded-panel border border-border bg-card px-5 py-4">
       <img class="about-icon h-14 w-14 shrink-0 rounded-panel" :src="appIcon" alt="" />
       <div class="about-body flex min-w-0 flex-1 flex-col gap-1">
@@ -238,19 +221,6 @@ async function copyQq() {
         </button>
       </div>
     </section>
-
-    <div class="help-list flex flex-col gap-2.5">
-      <div v-for="(item, i) in faqs" :key="item.q" class="faq-item overflow-hidden rounded-panel border border-border bg-card">
-        <button class="faq-q flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-5 py-3.5 text-left text-title font-semibold text-fg [font-family:inherit] hover:bg-hover" @click="toggle(i)">
-          <span>{{ item.q }}</span>
-          <svg class="shrink-0 text-dim transition-transform duration-150" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"
-            :style="{ transform: openIndex === i ? 'rotate(180deg)' : 'none' }">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-        <div v-if="openIndex === i" class="faq-a px-5 pb-4 pt-1 text-title leading-[1.7] text-dim">{{ item.a }}</div>
-      </div>
-    </div>
 
     <div class="footer-note mt-[22px] rounded-panel border border-border bg-card px-5 py-4 text-body leading-[1.8] text-dim">
       <p>{{ t("winHelp.stillStuck") }}</p>

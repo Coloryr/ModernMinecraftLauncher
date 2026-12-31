@@ -3,8 +3,8 @@
 //! 升级本体在内核 `upgrade_modpack`（下载、覆盖、算差异、写回 manifest 与 `pid` / `fid`）；
 //! 这里只比对实例记着的版本与平台最新版，并把升级挂到共享的整合包任务表上。
 //!
-//! **查更新时不按当前游戏版本过滤**：整合包升版常连游戏版本一起往上走，按实例现在的
-//! 版本过滤会让这类升级永远查不出来；因此取项目下发布时间最晚的那份文件。
+//! 查更新时同时看两份：当前游戏版本 / 加载器下最新的文件，以及不限游戏版本的全平台
+//! 最新文件。前者不会改游戏版本，后者可能随整合包一起换游戏版本；确认窗让用户选要升到哪份。
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -20,13 +20,13 @@ use mml_net::modrinth_api;
 use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
 
-use crate::dtos::{ModPackUpdateDto, ServerPackModDto};
+use crate::dtos::{ModPackUpdateDto, ModPackUpdateTargetDto, ServerPackModDto};
 use crate::err_keys;
 use crate::windows::add_resource::SourceInfo;
 use crate::windows_manager::modpack_task::{RegisteredTask, finish_task, register_task};
 
 use super::parse_instance;
-use super::update::{LatestFile, newest_curseforge, newest_modrinth};
+use super::update::{LatestFile, latest_curseforge, latest_modrinth, newest_curseforge, newest_modrinth};
 
 /// 查整合包有没有新版本
 ///
@@ -52,23 +52,43 @@ pub async fn resource_modpack_check(uuid: String) -> Result<ModPackUpdateDto, St
         "curseforge" => latest_of_curseforge(&id.pid).await?,
         _ => latest_of_modrinth(&id.pid).await?,
     };
+    // 当前游戏版本与加载器下最新的文件：选它不会变更游戏版本
+    let same_game_version = match id.platform {
+        "curseforge" => latest_curseforge(&id.pid, &snapshot.version, snapshot.loader).await?,
+        _ => latest_modrinth(&id.pid, &snapshot.version, snapshot.loader).await?,
+    };
+    let same_game_version = same_game_version.map(|file| ModPackUpdateTargetDto {
+        file_id: file.id,
+        version: file.version,
+        file: file.file,
+        date: file.date,
+        game_versions: file.game_versions,
+    });
 
     let empty = LatestFile {
         id: String::new(),
         version: String::new(),
         file: String::new(),
         date: String::new(),
+        game_versions: Vec::new(),
     };
     let latest = latest.unwrap_or(empty);
+    let has_update = (!latest.id.is_empty() && latest.id != id.fid)
+        || same_game_version
+            .as_ref()
+            .is_some_and(|file| file.file_id != id.fid);
     Ok(ModPackUpdateDto {
-        has_update: !latest.id.is_empty() && latest.id != id.fid,
+        has_update,
         source: id.platform.to_string(),
         project_id: id.pid,
         file_id: id.fid,
+        current_game_version: snapshot.version.clone(),
+        same_game_version,
         new_file_id: latest.id,
         new_version: latest.version,
         new_file: latest.file,
         date: latest.date,
+        new_game_versions: latest.game_versions,
         instance_name: snapshot.name.clone(),
         // 平台整合包的差异要下完新版才能算，这里给 0，界面也就不会显示这一行
         added_files: 0,
@@ -85,7 +105,7 @@ pub async fn resource_modpack_check(uuid: String) -> Result<ModPackUpdateDto, St
 ///
 /// - `app`: 应用句柄，登记任务与广播事件用
 /// - `uuid`: 实例 uuid
-/// - `file_id`: 要升到的那份文件编号，取检查结果里的 `new_file_id`
+/// - `file_id`: 要升到的那份文件编号，取确认窗里选中的候选（同游戏版本最新版或全平台最新版）
 /// - `skip`: 在线服务器包里这次先不更新的文件，取清单里的相对路径；平台整合包忽略
 ///
 /// # 返回值
@@ -214,10 +234,13 @@ async fn check_server_pack(game: &InstanceSettingObj) -> Result<ModPackUpdateDto
             .as_ref()
             .map(|pack| pack.display_version(None))
             .unwrap_or_default(),
+        current_game_version: game.version.clone(),
+        same_game_version: None,
         new_file_id: String::new(),
         new_version: remote.display_version(fetched.info.as_ref()),
         new_file: mml_names::names::SERVER_FILE.to_string(),
         date: String::new(),
+        new_game_versions: Vec::new(),
         instance_name: game.name.clone(),
         added_files: plan.added,
         removed_files: plan.removed,

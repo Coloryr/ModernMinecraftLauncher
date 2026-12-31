@@ -117,11 +117,28 @@ pub fn init(arg: CoreInitObj) -> CoreResult<()> {
 ///
 /// 子模块加载失败时返回相应错误，成功返回 `Ok(())`
 pub fn load() -> CoreResult<()> {
+    load_with_progress(|_| {})
+}
+
+/// 加载配置，并在进入各阶段时报告阶段 id
+///
+/// - `progress`: 阶段回调，依次收到 net / auth / java / instances / textures
+///
+/// # 返回值
+///
+/// 子模块加载失败时返回相应错误，成功返回 `Ok(())`
+pub fn load_with_progress<F: Fn(&str)>(progress: F) -> CoreResult<()> {
     mml_net::init();
+    // net 阶段的回调会经事件发给界面，界面可能马上发请求；先建客户端，避免这时 get_work_client 取到空值
+    progress("net");
+    progress("auth");
     auths::init();
+    progress("java");
     mml_jvms::load();
 
+    progress("instances");
     mml_game::load()?;
+    progress("textures");
     mml_tex_draw::load()?;
 
     // 退出前把索引与映射记录里攒着的改动写下去

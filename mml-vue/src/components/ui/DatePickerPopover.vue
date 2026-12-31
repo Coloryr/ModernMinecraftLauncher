@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 日期选择器的月历弹层：定位、翻月、选日期、Esc / 滚动 / 点外面收起都在这里。
+// 日期选择器的月历弹层：定位、翻月、选日期、滚动 / 点外面收起都在这里。
 //
 // 触发按钮留在 BaseDatePicker：那边只管开关与回写，弹层挂到 body 上，不受父级滚动容器裁切。
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -158,11 +158,6 @@ function onDocPointerDown(e: PointerEvent) {
   emit("close");
 }
 
-/** Esc 关闭 */
-function onKeydown(e: KeyboardEvent) {
-  if (e.key === "Escape") emit("close");
-}
-
 /** 页面滚动时收起：fixed 坐标不会跟着内容走，留在原地会飘 */
 function onScroll() {
   emit("close");
@@ -177,14 +172,12 @@ onMounted(async () => {
   await nextTick();
   place();
   document.addEventListener("pointerdown", onDocPointerDown, true);
-  document.addEventListener("keydown", onKeydown);
   window.addEventListener("scroll", onScroll, true);
   window.addEventListener("resize", onResize);
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocPointerDown, true);
-  document.removeEventListener("keydown", onKeydown);
   window.removeEventListener("scroll", onScroll, true);
   window.removeEventListener("resize", onResize);
 });

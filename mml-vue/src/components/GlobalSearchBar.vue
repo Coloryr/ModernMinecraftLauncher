@@ -189,20 +189,9 @@ function execute(command: GlobalSearchCommand | undefined) {
   void command.run();
 }
 
-/** 标题栏输入框键盘：↑/↓ 选择、Enter 执行、Esc 先清输入再收起 */
+/** 标题栏输入框键盘：↑/↓ 选择、Enter 执行 */
 function onKey(event: KeyboardEvent) {
   if (event.isComposing) return;
-  if (event.key === "Escape") {
-    event.preventDefault();
-    event.stopPropagation();
-    if (query.value) {
-      query.value = "";
-      active.value = 0;
-    } else {
-      collapse();
-    }
-    return;
-  }
   if (event.key === "ArrowDown") {
     event.preventDefault();
     move(1);

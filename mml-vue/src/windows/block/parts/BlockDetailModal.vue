@@ -1,14 +1,13 @@
 <script setup lang="ts">
 // 方块列表 · 详情弹窗：大图预览 + ID（可复制）/ 分类 + 设为实例图标
 //
-// `BaseModal` 不处理 Esc，且内容被 Teleport 到 body，所以键盘在这里自己接管（只有 Esc）。
+// 内容被 Teleport 到 body，弹窗不响应 Esc 关闭。
 import { computed, ref } from "vue";
 import { t } from "../../../lib/i18n";
 import { showToast } from "../../../lib/toast";
 import { showError } from "../../../lib/errorDialog";
 
 import { copyText } from "../../../lib/clipboard";
-import { useModalKeys } from "../../../composables/useModalKeys";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 import SegmentedTabs from "../../../components/ui/SegmentedTabs.vue";
@@ -116,10 +115,6 @@ const emit = defineEmits<{
   /** 换分组：uuid 为 null 表示未分组 */
   (e: "set-group", uuid: string | null): void;
 }>();
-
-useModalKeys((e) => {
-  if (e.key === "Escape") emit("close");
-});
 
 /**
  * 设为实例图标时该记哪个 2D 面

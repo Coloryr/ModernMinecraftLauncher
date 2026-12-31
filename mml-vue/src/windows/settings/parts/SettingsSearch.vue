@@ -2,7 +2,7 @@
 // 设置窗口 · 设置项搜索
 //
 // 索引在 ../search.ts（静态表，覆盖全部标签页）。这里只负责输入与结果列表：
-// ↑/↓ 选择、Enter 跳转、点击跳转；Esc 有内容时先清空（不关窗口）。
+// ↑/↓ 选择、Enter 跳转、点击跳转。
 // 输入框与清空键的观感走共享组件 SearchBox，结果列表由它的 `drop` 插槽挂出来。
 import { computed, ref, watch } from "vue";
 import { t } from "../../../lib/i18n";
@@ -41,14 +41,8 @@ function choose(i: number) {
   emit("select", hit);
 }
 
-/** 键盘：↑/↓ 移动、Enter 跳转、Esc 有内容时只清搜索 */
+/** 键盘：↑/↓ 移动、Enter 跳转 */
 function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape") {
-    if (!query.value) return; // 没内容：交给窗口的 Esc（关窗）
-    query.value = "";
-    e.stopPropagation(); // 有内容：只清搜索，别把窗口关了
-    return;
-  }
   if (e.key === "ArrowDown") {
     e.preventDefault();
     active.value = Math.min(hits.value.length - 1, active.value + 1);

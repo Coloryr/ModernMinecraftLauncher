@@ -4,7 +4,6 @@
 // 各类共用一份列表，存在账户目录的 cloud.json；添加时按类型弹不同表单，
 // OneDrive 走微软设备码登录，Google Drive 走浏览器 OAuth 授权，登录成功由后端写入列表。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { useModalKeys } from "../../../../composables/useModalKeys";
 import BaseButton from "../../../../components/ui/BaseButton.vue";
 import BaseModal from "../../../../components/ui/BaseModal.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
@@ -164,22 +163,6 @@ watch(addOpen, async (open) => {
   if (!open) return;
   await nextTick();
   addKindSelect.value?.focus();
-});
-
-// BaseModal 不处理键盘：弹窗开着时 Esc 等价于取消，正在提交则不动
-useModalKeys((e) => {
-  if (e.key !== "Escape" || busy.value) return;
-  if (addOpen.value) {
-    closeAdd();
-  } else if (removing.value) {
-    removing.value = null;
-  } else if (renaming.value) {
-    renaming.value = null;
-  } else if (login.value) {
-    stopLogin();
-  } else if (googleLogin.value) {
-    stopGoogleLogin();
-  }
 });
 
 /** 打开添加弹窗，清掉上一次的输入 */

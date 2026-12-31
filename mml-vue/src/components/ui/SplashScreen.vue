@@ -13,10 +13,13 @@ withDefaults(
     splashVisible: boolean;
     /** 初始化失败信息；空串表示没失败 */
     splashError: string;
+    /** 下方当前阶段的 i18n 键 */
+    splashStage: string;
   }>(),
   {
     splashVisible: true,
     splashError: "",
+    splashStage: "init.stage.loading",
   },
 );
 
@@ -32,7 +35,10 @@ const emit = defineEmits<{
     <img class="splash-logo" :src="appIcon" :alt="t('app.name')" />
     <div class="splash-name">{{ t("app.name") }}</div>
     <div class="splash-spinner"></div>
-    <div class="splash-text">{{ t("init.splash") }}</div>
+    <div class="splash-status">
+      <div class="splash-text">{{ t("init.splash") }}</div>
+      <div class="splash-stage" aria-live="polite">{{ t(splashStage) }}</div>
+    </div>
   </div>
 
   <!-- 初始化失败错误页：closeSplash(error) 后显示 -->
@@ -79,8 +85,20 @@ const emit = defineEmits<{
   }
 }
 
+.splash-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
 .splash-text {
   font-size: 13px;
+  color: var(--text-dim);
+}
+
+.splash-stage {
+  font-size: 12.5px;
   color: var(--text-dim);
 }
 </style>

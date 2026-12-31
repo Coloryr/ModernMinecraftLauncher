@@ -58,12 +58,10 @@ onMounted(async () => {
   }
   // 捕获阶段监听：点菜单内部时 `el.contains` 会命中，不会误关
   window.addEventListener("pointerdown", onOutside, true);
-  window.addEventListener("keydown", onKey, true);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("pointerdown", onOutside, true);
-  window.removeEventListener("keydown", onKey, true);
 });
 
 /** 点菜单外面收起 */
@@ -71,14 +69,6 @@ function onOutside(e: PointerEvent) {
   if (!el.value?.contains(e.target as Node)) emit("close");
 }
 
-/** Esc 收起，并拦住继续冒泡 */
-function onKey(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  // 菜单开着时 Esc 只收菜单：不再往下传，免得顺手把窗口也关了
-  e.preventDefault();
-  e.stopPropagation();
-  emit("close");
-}
 
 /** 选中一项：先抛动作再关菜单 */
 function pick(id: string) {

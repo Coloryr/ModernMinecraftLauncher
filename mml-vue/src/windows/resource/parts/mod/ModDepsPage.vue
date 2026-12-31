@@ -5,7 +5,7 @@
 // **关系在后端**：节点与连线由 `resource_mods_dep_tree` 算好（见 AGENTS.md §12.1），这个组件向后端
 // 要一张，交给 dagre 布局后翻成 vue-flow 的 nodes / edges。这里只做三件事：取图与布局；点连线时在
 // 鼠标旁说明"谁需要谁、要什么版本"；打开 / 换目标时按 100% 缩放把根节点摆在视口中央。
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import {
   MarkerType,
   VueFlow,
@@ -303,16 +303,6 @@ watch(graph, () => {
   void centerOnRoot();
 });
 
-/** Esc 返回模组列表：子页面没有 ✕，键盘也要能退出 */
-function onKeyDown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    event.preventDefault();
-    emit("close");
-  }
-}
-
-onMounted(() => window.addEventListener("keydown", onKeyDown));
-onUnmounted(() => window.removeEventListener("keydown", onKeyDown));
 
 // 两个视图按钮在窗口标题栏上，由窗口层调这里：重置视图回到默认视图，全部显示缩到全图
 defineExpose({ resetView, showAll });

@@ -147,8 +147,8 @@ export interface WindowOpenParams {
   category?: string;
   /** 添加资源窗口要预选的资源类型：mod / resourcepack / shaderpack / save / dataPacks */
   addType?: string;
-  /** 打开后要做的一次性动作，账户窗口用：add 打开添加表单，relogin 重新登录当前账户 */
-  action?: "add" | "relogin";
+  /** 打开后要做的一次性动作，账户窗口用：add 打开添加表单 */
+  action?: "add";
   /** Java 下载窗口要预选的主版本，如 17；启动缺 Java 时从提示弹窗带过去 */
   javaMajor?: number;
   /** 打开后落到哪个标签页，设置窗口用；标题栏手柄弹窗的「手柄设置」靠它直接进手柄页 */
@@ -1232,16 +1232,6 @@ function closeInstanceArg(kind: WindowKind): string | null {
  * "回上一层"是另一回事，走 closeWindow —— 标题栏的 ‹ 箭头与各窗口的"取消"都走它。
  */
 export async function quitWindow() {
-  // 单窗口模式下 ✕ 就是退出应用，但资源映射在跑时后端拒绝关主窗口。
-  // 这时如果当前不在主页面，就把 ✕ 当成"关掉这一页" —— 否则用户会被困在设置页里，
-  // 点 ✕ 只弹一句"正在处理资源映射"。主页面照旧交给后端的关闭保护拦
-  if (isTauri() && !multiWindow.value && currentKind.value !== "main") {
-    const busy = await commands.settings.resourceMapRunning().catch(() => false);
-    if (busy) {
-      closeWindow();
-      return;
-    }
-  }
   // 单窗口模式只有主窗口是真的：那里 kind 是"当前页"而不是窗口标签，拿它去找窗口会 not found
   await closeActualWindow(multiWindow.value ? currentKind.value : "main");
 }

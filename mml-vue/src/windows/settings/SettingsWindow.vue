@@ -3,7 +3,7 @@
 // 标签：界面 / Java / 网络与下载 / 游戏启动 / 手柄 / 皮肤与头像 / 客户端设置 / 本地文件 / 启动器功能
 //
 // 这里只做编排：状态与保存逻辑全在 composables/（每个标签一份），排版在 parts/tabs/，窗口级样式在 settings.css。
-// 本文件负责：标签切换（记忆上次所在页）、Esc 关窗、分组级「恢复默认」的派发与高亮。
+// 本文件负责：标签切换（记忆上次所在页）、分组级「恢复默认」的派发与高亮。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import WindowFrame from "../../components/ui/WindowFrame.vue";
@@ -59,7 +59,7 @@ import { GROUP_TITLES, groupsOfTab, RESETTABLE_GROUPS, settingsHitOf, type Setti
 import "./settings.css";
 
 const emit = defineEmits<{
-  /** 请求关闭本窗口，由标题栏关闭按钮与 Esc 触发 */
+  /** 请求关闭本窗口，由标题栏关闭按钮触发 */
   (e: "close"): void;
 }>();
 
@@ -608,19 +608,9 @@ async function onSearchSelect(hit: SettingsHit) {
 
 // ================= 初始化 =================
 
-/** 键盘监听：挂载时装上，卸载时摘掉，否则切到别的页面按 Esc 会被当成"关闭本窗口" */
-function bindKeys() {
-  document.addEventListener("keydown", onKeyDown);
-}
-
-function unbindKeys() {
-  document.removeEventListener("keydown", onKeyDown);
-}
-
 const { track: trackUnlisteners } = useUnlisteners();
 
 onMounted(async () => {
-  bindKeys();
   window.addEventListener("resize", updateBreadcrumb);
   if (isTauri()) {
     // 其它窗口的全局搜索选中设置项：就地切页 / 滚动，不重载本窗口
@@ -650,7 +640,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  unbindKeys();
   clearFlash();
   window.removeEventListener("resize", updateBreadcrumb);
 });
@@ -662,42 +651,9 @@ watch(tab, (v) => {
   void client.refreshCustomHome();
 });
 
-// ================= Esc 关窗 =================
-
-/** 关闭前还有没保存的代理草稿时先确认，别让用户白填 */
-const proxyLeaveAsk = ref(false);
-
+/** 关闭设置窗口；未保存的代理草稿随窗口丢弃，不再拦一次 */
 function requestClose() {
-  if (network.proxyDirty.value) {
-    proxyLeaveAsk.value = true;
-    return;
-  }
   emit("close");
-}
-
-function discardProxyAndClose() {
-  proxyLeaveAsk.value = false;
-  emit("close");
-}
-
-function onKeyDown(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  // 本窗口自己的弹窗先关：BaseModal 不处理键盘，按 Esc 不能毫无反应
-  if (unlockOpen.value) {
-    unlockOpen.value = false;
-    return;
-  }
-  if (confirmResetPage.value) {
-    confirmResetPage.value = false;
-    return;
-  }
-  if (proxyLeaveAsk.value) {
-    proxyLeaveAsk.value = false;
-    return;
-  }
-  // 其它弹窗（如 Java 页的确认框）自己听 Esc，别把整扇窗关掉
-  if (document.querySelector(".modal-mask")) return;
-  requestClose();
 }
 </script>
 
@@ -778,13 +734,6 @@ function onKeyDown(e: KeyboardEvent) {
       <div class="modal-actions">
         <BaseButton @click="confirmResetPage = false">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="danger" @click="onResetPage">{{ t("winSettings.resetPage") }}</BaseButton>
-      </div>
-    </BaseModal>
-    <BaseModal v-if="proxyLeaveAsk" :title="t('winSettings.proxyUnsavedTitle')" @close="proxyLeaveAsk = false">
-      <p class="modal-text">{{ t("winSettings.proxyUnsavedText") }}</p>
-      <div class="modal-actions">
-        <BaseButton @click="proxyLeaveAsk = false">{{ t("winSettings.proxyKeepEditing") }}</BaseButton>
-        <BaseButton variant="danger" @click="discardProxyAndClose">{{ t("winSettings.proxyDiscard") }}</BaseButton>
       </div>
     </BaseModal>
   </WindowFrame>

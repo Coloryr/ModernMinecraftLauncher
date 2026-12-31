@@ -19,7 +19,7 @@ import { useBlockGroups } from "./composables/useBlockGroups";
 import type { InstanceInfoDto } from "../../lib/bindings";
 
 const emit = defineEmits<{
-  /** 请求关闭本窗口，由标题栏关闭按钮与 Esc 触发 */
+  /** 请求关闭本窗口，由标题栏关闭按钮触发 */
   (e: "close"): void;
 }>();
 

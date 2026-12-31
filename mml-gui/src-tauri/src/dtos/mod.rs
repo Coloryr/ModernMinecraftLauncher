@@ -108,7 +108,7 @@ pub use motd_dto::{MotdDto, MotdSegmentDto};
 pub use resource_dto::{
     DataPackItemDto, DepProblemDto, DepProblemKindDto, ModAsmTargetDto, ModAutoMarkDto,
     ModAutoMarkProgressDto, ModDepEdgeDto, ModDepNodeDto, ModDepTreeDto, ModDuplicateDto,
-    ModDuplicateFileDto, ModGroupDto, ModItemDto, ModMixinTargetDto, ModPackUpdateDto,
+    ModDuplicateFileDto, ModGroupDto, ModItemDto, ModMixinTargetDto, ModPackUpdateDto, ModPackUpdateTargetDto,
     ModImportCandidateDto, ModRenameDto, ModScanProgressDto, ModUpdateApplyDto, ModUpdateCheckDto, ModUpdateDoneDto,
     ModUpdateDto, ModUpdateProgressDto, ModUpdateProjectDto, ModUpdateRecordDto, PackItemDto,
     ResourceDropDto, ResourceViewDto, SaveBackupDto, SaveEditDto, SaveItemDto, SchematicBlockDto,

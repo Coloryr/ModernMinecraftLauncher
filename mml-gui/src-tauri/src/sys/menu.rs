@@ -76,12 +76,6 @@ const ADD_ACCOUNT: Action = Action {
     zh: "添加账户",
     en: "Add Account",
 };
-/// 账户 → 重新登录当前账户
-const RELOGIN: Action = Action {
-    id: "relogin",
-    zh: "重新登录",
-    en: "Re-login",
-};
 /// 收藏 → 打开收藏窗口
 const OPEN_COLLECT: Action = Action {
     id: "collect",
@@ -282,7 +276,7 @@ fn build(app: &AppHandle, kind: &str) -> tauri::Result<Menu<Wry>> {
         app,
         lang,
         text(lang, Text::Account),
-        &[&ADD_ACCOUNT, &RELOGIN],
+        &[&ADD_ACCOUNT],
     )?;
     let collect_menu = action_menu(app, lang, text(lang, Text::Collect), &[&OPEN_COLLECT])?;
     let settings_menu = action_menu(app, lang, text(lang, Text::Settings), &[&OPEN_SETTINGS])?;

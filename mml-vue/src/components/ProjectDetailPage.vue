@@ -52,12 +52,12 @@ const props = defineProps<{
   loadDetail: (pid: string) => Promise<ProjectDetailDto>;
   /** 取版本列表，`version` 为 null 表示不限 */
   loadFiles: (pid: string, page: number, version: string | null) => Promise<FileListDto>;
-  /** 上层弹窗打开时禁用 Esc 与翻页快捷键，避免把底下的详情关掉 */
+  /** 上层弹窗打开时禁用翻页快捷键，避免把底下的详情翻走 */
   shortcutsDisabled?: boolean;
 }>();
 
 const emit = defineEmits<{
-  /** 请求关闭详情（Esc），由父组件收起 */
+  /** 请求关闭详情，由父组件收起 */
   (e: "close"): void;
   /** 下载某个版本；头部「下载最新版」也走这条 */
   (e: "download", file: FileListItemDto): void;
@@ -274,7 +274,7 @@ const bodyHtml = computed(() => {
 /**
  * 截图放大预览的图片地址，空 = 关闭
  *
- * 缩放 / 平移 / 点空白关闭都在共用的 `ImagePreview` 里；Esc 先关预览、再关详情页，见 [`onKey`]。
+ * 缩放 / 平移 / 点空白关闭都在共用的 `ImagePreview` 里。
  */
 const preview = ref("");
 
@@ -296,29 +296,6 @@ function closePreview() {
   preview.value = "";
 }
 
-/** Esc：先关截图预览，再关详情页；上层弹窗打开时整层让位 */
-function onKey(e: KeyboardEvent) {
-  if (e.key !== "Escape") return;
-  if (preview.value) {
-    closePreview();
-    return;
-  }
-  if (props.shortcutsDisabled) return;
-  emit("close");
-}
-
-watch(
-  [() => props.item, active],
-  ([item, on]) => {
-    if (item && on) window.addEventListener("keydown", onKey);
-    else window.removeEventListener("keydown", onKey);
-  },
-  { immediate: true },
-);
-
-onUnmounted(() => {
-  window.removeEventListener("keydown", onKey);
-});
 
 watch(
   () => props.item,
@@ -385,9 +362,8 @@ function onStarClick(e: MouseEvent) {
 
 <template>
   <!--
-    截图放大预览：滚轮缩放、拖动平移、点空白处或 Esc 关闭。
+    截图放大预览：滚轮缩放、拖动平移、点空白处关闭。
     UI 与行为都在共用的 `ImagePreview` 里，资源窗口的截图预览用的是同一份。
-    Esc 的"先关预览、再关详情页"层次由本组件处理，见 onKey
   -->
   <ImagePreview :src="preview" :origin="previewOrigin" @close="closePreview" />
 

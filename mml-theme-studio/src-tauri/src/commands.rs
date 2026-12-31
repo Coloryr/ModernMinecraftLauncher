@@ -168,7 +168,7 @@ pub async fn studio_install(studio: State<'_, Arc<Studio>>) -> Result<(), String
 ///
 /// # 返回值
 ///
-/// 成功返回本次新生成的 ZIP 路径列表；忙碌、没有项目、构建失败或没有产出 ZIP 时返回本地化错误文案
+/// 成功返回本次新生成的 ZIP 与更新清单路径列表；忙碌、没有项目、构建失败或没有产出 ZIP 时返回本地化错误文案
 #[tauri::command]
 pub async fn studio_build(studio: State<'_, Arc<Studio>>) -> Result<Vec<String>, String> {
     let studio = studio.inner().clone();

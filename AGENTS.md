@@ -154,7 +154,7 @@
 ### 12.3 实例选择器统一用 `components/InstanceSelect.vue`
 
 - 从实例列表挑一个的界面一律用它，不写原生 `<select>`。
-- 自带搜索、分组、↑↓ / Enter / Esc、虚拟滚动、Teleport 到 body；分组按 `main_get_groups` 顺序，空组不画，只有一组不画标题。
+- 自带搜索、分组、↑↓ / Enter、虚拟滚动、Teleport 到 body；分组按 `main_get_groups` 顺序，空组不画，只有一组不画标题。
 - 两档外观：`variant="card"`（主窗口列表模式）/ 默认 `field`。
 - 实例项用 `lib/instancePicker.ts` 的 `InstanceOption`（`InstanceInfoDto` 直接传；无分组的列表传 `{ uuid, name, running }`）。不另写分组 / 匹配逻辑，默认分组用 `t("group.default")`。
 - 额外项用 `emptyLabel`（如「全部实例」「不锁定」，值为空串），底部入口用 `addLabel` + `add` 事件。
@@ -211,6 +211,8 @@
 ## 16. 前端样式统一（硬性）
 
 一套外观只有一个来源：窗口样式只写"这一屏怎么排"，控件长什么样只在 `styles/`。
+
+- **Esc 不关闭弹窗 / 浮层 / 窗口**：`BaseModal`、子窗口、菜单和下拉都不响应 `Esc`；关闭走标题栏按钮、弹窗按钮或点外部。不要在组件里监听 `Escape` 做关闭或收起（全局 `main.ts` 也会吞掉 Esc）。
 
 ### 16.1 四个来源，各管一摊
 
@@ -319,7 +321,7 @@
   实例标签、下载入口同样收起来。
 - 页面级按钮（导出 / 保存 / 应用）放 `#head-right`，或子窗口页头那一行的右端（页头有选项卡时并排）；
   经 `defineExpose` 调子窗口方法。只有并列二选一才用 `accent`。
-- 子窗口自己听 `Esc` 关闭（`keydown` 挂 `document`，`onBeforeUnmount` 摘掉），与返回键是同一条出口。
+- 子窗口不用 `Esc` 关闭，与弹窗一样只能走标题栏返回键 / 关闭按钮；见 §16 顶部的 Esc 约定。
 - 退出子窗口回到主页面时状态不丢：选中项、滚动位置、时间段都由窗口层持有，进子窗口只换渲染。
 - 参考：`AddModpackWindow` 的整合包详情、`ResourceWindow` 的模组依赖图、`StatsWindow` 的年度游玩报告。
 
@@ -410,7 +412,7 @@
 
 - **主窗口、资源管理、设置三个窗口共用一套全局搜索**：入口与交互只有一份 `mml-vue/src/components/GlobalSearchBar.vue`，三个窗口都放搜索指令的放大镜图标（主窗口顶栏用 `variant="topbar"` 的 `.topbar-icon-btn`，资源管理与设置在 `#head-right` 用 `variant="titlebar"` 的 `icon-btn-head`）。不要为某个窗口另写一份搜索输入框、下拉或弹窗，也不要换一套样式；新增功能窗口需要全局搜索时也挂这一份组件。
 - 主窗口顶栏初始只显示放大镜按钮；点开后原地展开搜索框，同时隐藏搜索按钮右边的 5 个图标按钮（主页 + 4 个功能入口，手柄入口存在时也一起隐藏），账户选择器保留；收起或关闭弹窗后恢复。输入框宽度随窗口宽度自适应（`clamp(160px, 24vw, 240px)`）。资源管理与设置窗口不隐藏标题栏其它按钮。
-- **默认交互是标题栏内联搜索**：点放大镜后原地展开 `SearchBox`，输入文字时在下方下拉列出结果（与设置窗口的设置项搜索同一套思路：`SearchBox` 的 `drop` 插槽 + 绝对定位下拉，`↑/↓` 选择、`Enter` 执行、`Esc` 先清输入再收起、点外部收起）。输入框内右侧固定放一枚「在弹窗中搜索」按钮（`SearchBox` 的 `action` 插槽 + `.input-clear` 图标键），点它把当前输入带进 `mml-vue/src/windows/main/GlobalSearchModal.vue` 弹窗搜索；弹窗是同一套指令与高亮的放大视图，不是另一套搜索。
+- **默认交互是标题栏内联搜索**：点放大镜后原地展开 `SearchBox`，输入文字时在下方下拉列出结果（与设置窗口的设置项搜索同一套思路：`SearchBox` 的 `drop` 插槽 + 绝对定位下拉，`↑/↓` 选择、`Enter` 执行、点外部收起）。输入框内右侧固定放一枚「在弹窗中搜索」按钮（`SearchBox` 的 `action` 插槽 + `.input-clear` 图标键），点它把当前输入带进 `mml-vue/src/windows/main/GlobalSearchModal.vue` 弹窗搜索；弹窗是同一套指令与高亮的放大视图，不是另一套搜索。
 - 指令在 `mml-vue/src/windows/main/globalSearchCommands.ts` 的 `buildGlobalSearchCommands(context)` 构建，按上下文传入当前窗口锁定的实例与 `openResource` 回调；`main` 只由主窗口传入专属动作（启动、停止、重命名等），其它窗口自动改用可直接打开的窗口入口。搜索匹配与别名高亮口径在 `mml-vue/src/lib/globalSearch.ts`。
 - 主窗口的搜索范围还包括**实例、分组与实例设置**：实例按名称 / 版本 / 加载器 / 分组匹配，选中后切到该实例；分组按名称匹配，选中后切到分组视图、展开侧栏与分组并滚到分组标题；实例设置（窗口大小、内存、Java、游戏版本、加载器、游戏内语言、渲染器、日志编码、整合包类型、GC、主类、JVM 参数等）匹配后展开实例设置并滚到对应设置行。新增实例设置项时同步补 `INSTANCE_SETTING_DEFS` 与对应 DOM 锚点 id。
 - **指令要尽量填满**：应用里能从主窗口或当前实例直接执行的常用操作、能直接打开的窗口 / 资源管理分类 / 文件夹 / 设置标签页，以及设置搜索索引里的设置项，都应登记为指令；新增窗口入口、实例操作、文件夹打开命令或设置项时同步补上。不要只放少数几条「打开文件夹」。

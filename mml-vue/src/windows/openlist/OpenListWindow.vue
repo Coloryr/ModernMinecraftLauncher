@@ -571,7 +571,7 @@ onMounted(async () => {
       <label class="field-label" for="openlist-name-input">{{ t("openlist.name") }}</label>
       <input id="openlist-name-input" ref="nameInput" v-model="nameDraft" class="field-input" spellcheck="false"
         autocomplete="off" :placeholder="t('openlist.namePlaceholder')" :disabled="acting"
-        @keydown.enter.prevent="submitName" @keydown.esc.prevent="nameAsk = null" />
+        @keydown.enter.prevent="submitName" />
       <p v-if="nameDraft.trim() && nameDraft.includes('/')" class="field-hint text-red">
         {{ t("openlist.nameInvalid") }}
       </p>

@@ -10,10 +10,10 @@ import BaseModal from "../../../../components/ui/BaseModal.vue";
 import BaseSwitch from "../../../../components/ui/BaseSwitch.vue";
 import GlyphIcon from "../../../../components/ui/GlyphIcon.vue";
 import NumberStepper from "../../../../components/ui/NumberStepper.vue";
+import InstanceSelect from "../../../../components/InstanceSelect.vue";
 import SettingsGroup from "../SettingsGroup.vue";
 import { selectedInstance } from "../../../../lib/settings";
 import { customHomeUpdate, manualCustomHomeUpdate } from "../../../../lib/customHomeUpdate";
-import { useModalKeys } from "../../../../composables/useModalKeys";
 import { openWindow } from "../../../../windows/windowManager";
 import type { useSettingsClient } from "../../composables/useSettingsClient";
 import type { WindowSettingDto } from "../../../../lib/bindings";
@@ -65,7 +65,8 @@ const {
   checkLockServerUuid,
   lockInstances,
   lockMissingUuids,
-  toggleLockInstance,
+  addLockInstance,
+  removeLockInstance,
   clearLockInstances,
   customHome,
   importingCustomHome,
@@ -92,6 +93,36 @@ const lockChoices = computed(() => [
   })),
 ]);
 
+/** 添加锁定实例弹窗：是否打开 + 下拉里选中的实例 uuid */
+const lockAddOpen = ref(false);
+const lockAddUuid = ref("");
+
+/** 还没锁定的现有实例：弹窗下拉的候选 */
+const lockAddChoices = computed(() =>
+  lockInstances.value.filter((inst) => !client.value.lockInstances.includes(inst.uuid)),
+);
+
+// 实例在别处被删 / 被锁后，旧选中项不能继续留在下拉里
+watch(lockAddChoices, (list) => {
+  if (lockAddUuid.value && !list.some((inst) => inst.uuid === lockAddUuid.value)) {
+    lockAddUuid.value = "";
+  }
+});
+
+/** 打开添加锁定实例弹窗 */
+function openLockAdd() {
+  lockAddUuid.value = "";
+  lockAddOpen.value = true;
+}
+
+/** 确认添加弹窗里选中的实例 */
+function confirmLockAdd() {
+  if (!lockAddChoices.value.some((inst) => inst.uuid === lockAddUuid.value)) return;
+  addLockInstance(lockAddUuid.value);
+  lockAddOpen.value = false;
+  lockAddUuid.value = "";
+}
+
 /**
  * 点「立即检查」：输入框是 change 才落盘，先提交地址，再拉清单。
  * 有更新时全局升级弹窗自己开始下载，没有更新只弹一句"已是最新"。
@@ -115,11 +146,6 @@ watch(lockOpen, async (open) => {
   if (!open) return;
   await nextTick();
   lockInput.value?.focus();
-});
-
-// BaseModal 不处理键盘：弹窗开着时 Esc 关掉它，别让用户只能去找取消键
-useModalKeys((e) => {
-  if (e.key === "Escape" && lockOpen.value) lockOpen.value = false;
 });
 
 /** 打开设置 / 修改密码弹窗 */
@@ -217,7 +243,6 @@ watch(lockServerError, async (msg) => {
     <div class="switch-row">
       <div class="switch-text">
         <span class="switch-label">{{ t("winSettings.loginLockOn") }}</span>
-        <span class="switch-state">{{ t("winSettings.loginLockOnDesc") }}</span>
       </div>
       <BaseSwitch v-model="client.loginLockOn" @update:model-value="applyClient" />
     </div>
@@ -269,22 +294,38 @@ watch(lockServerError, async (msg) => {
     <div class="switch-row">
       <div class="switch-text">
         <span class="switch-label">{{ t("winSettings.instanceLockOn") }}</span>
-        <span class="switch-state">{{ t("winSettings.instanceLockOnDesc") }}</span>
       </div>
       <BaseButton v-if="client.lockInstances.length" size="sm" @click="clearLockInstances">
         {{ t("winSettings.instanceLockClear") }}
       </BaseButton>
     </div>
+    <!-- 已锁定的实例：一条一行，右侧图标键移除；实例已不存在也留一行好删掉 -->
     <div v-if="lockChoices.length" class="lock-list lock-instance-list">
-      <label v-for="item in lockChoices" :key="item.uuid" class="lock-item lock-instance-item"
-        :class="{ 'is-on': client.lockInstances.includes(item.uuid), 'is-missing': item.missing }">
-        <input type="checkbox" :checked="client.lockInstances.includes(item.uuid)"
-          @change="toggleLockInstance(item.uuid)" />
+      <div v-for="item in lockChoices" :key="item.uuid" class="lock-item lock-instance-item"
+        :class="{ 'is-missing': item.missing }">
         <span class="lock-item-type">{{ item.name }}</span>
         <span class="lock-item-meta">{{ item.meta }}</span>
-      </label>
+        <button class="ui-btn-icon lock-item-del" :aria-label="t('winSettings.loginLockRemove')"
+          v-tip="t('winSettings.loginLockRemove')" @click="removeLockInstance(item.uuid)">
+          <GlyphIcon name="close" :size="13" />
+        </button>
+      </div>
     </div>
-    <p v-else class="field-hint">{{ t("winSettings.instanceLockNoInstances") }}</p>
+    <p v-else class="field-hint">
+      {{ lockInstances.length ? t("winSettings.instanceLockEmpty") : t("winSettings.instanceLockNoInstances") }}
+    </p>
+
+    <!-- 添加条目：弹窗里用带搜索的 InstanceSelect 挑一个还没锁定的实例 -->
+    <template v-if="lockInstances.length">
+      <label class="field-label" for="instance-lock-add">{{ t("winSettings.instanceLockAddTitle") }}</label>
+      <div class="lock-add">
+        <BaseButton id="instance-lock-add" size="sm" variant="accent" class="lock-add-btn"
+          :disabled="!lockAddChoices.length" @click="openLockAdd">
+          <GlyphIcon name="plus" :size="13" /> {{ t("winSettings.instanceLockAdd") }}
+        </BaseButton>
+      </div>
+      <p v-if="!lockAddChoices.length" class="field-hint">{{ t("winSettings.instanceLockAddNone") }}</p>
+    </template>
   </SettingsGroup>
 
   <SettingsGroup id="music" title-key="winSettings.secMusic" :flash="flashGroup === 'music'">
@@ -455,29 +496,28 @@ watch(lockServerError, async (msg) => {
     </div>
   </BaseModal>
 
+  <!-- 实例锁定 · 添加条目：在带搜索的实例下拉里挑一个，确认后加入锁定列表 -->
+  <BaseModal v-if="lockAddOpen" :title="t('winSettings.instanceLockAddTitle')" :width="380" :closable="false"
+    @close="lockAddOpen = false">
+    <p class="field-desc">{{ t("winSettings.instanceLockAddHint") }}</p>
+    <InstanceSelect :instances="lockAddChoices" :model-value="lockAddUuid"
+      :placeholder="t('launch.selectInstance')" @update:model-value="lockAddUuid = $event" />
+    <div class="modal-actions">
+      <BaseButton @click="lockAddOpen = false">{{ t("actions.cancel") }}</BaseButton>
+      <BaseButton variant="primary" :disabled="!lockAddUuid" @click="confirmLockAdd">
+        {{ t("winSettings.loginLockAdd") }}
+      </BaseButton>
+    </div>
+  </BaseModal>
+
 </template>
 
 <style scoped>
-/* 实例锁定可多选：勾选行沿用登录锁定的 lock-item 外观，长列表自己滚 */
+/* 实例锁定：条目沿用登录锁定的 lock-item 外观，长列表自己滚 */
 .lock-instance-list {
   max-height: 280px;
   overflow-y: auto;
   padding-right: 2px;
-}
-
-.lock-instance-item {
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-.lock-instance-item.is-on {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-}
-
-.lock-instance-item input {
-  flex: none;
-  margin: 0;
 }
 
 .lock-instance-item.is-missing .lock-item-type {

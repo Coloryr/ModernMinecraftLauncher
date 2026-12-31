@@ -6,8 +6,7 @@
 //
 // 项目详情页与资源窗口的截图预览共用这一份。
 //
-// **Esc 不在这里处理**：上层可能还有别的 Esc 语义（项目详情页是"先关预览、再关详情页"），
-// 两个 window 级 keydown 监听同时挂着时谁先跑取决于挂载顺序，很容易一次 Esc 把详情页也关了。
+// 不处理键盘：关闭只靠点击。
 import { onUnmounted, ref, watch } from "vue";
 import { t } from "../../lib/i18n";
 import { animations } from "../../lib/appearance";

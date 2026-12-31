@@ -5,8 +5,6 @@
 // 区域文件由后端按坐标自己算。只负责收集与校验，真正的查找由调用方发命令。
 import { nextTick, onMounted, ref } from "vue";
 import { t } from "../../../lib/i18n";
-import { useModalKeys } from "../../../composables/useModalKeys";
-import { usePageActive } from "../../../lib/pageActive";
 import BaseModal from "../../../components/ui/BaseModal.vue";
 import BaseButton from "../../../components/ui/BaseButton.vue";
 
@@ -29,12 +27,6 @@ const xInput = ref<HTMLInputElement | null>(null);
 onMounted(async () => {
   await nextTick();
   xInput.value?.focus();
-});
-
-// 页面被 KeepAlive 缓存时弹窗已被隐藏，不能再抢别的页面的 Esc
-const pageActive = usePageActive();
-useModalKeys((e) => {
-  if (pageActive.value && e.key === "Escape") emit("close");
 });
 
 function submit() {

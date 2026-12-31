@@ -10,10 +10,12 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha1::{Digest, Sha1};
 use std::{
     path::{Path, PathBuf},
     time::SystemTime,
 };
+use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
 
 /// 官方仓库
@@ -530,7 +532,7 @@ pub async fn install_project(
 ///
 /// # 返回值
 ///
-/// 成功返回本次新生成的 ZIP 路径列表；环境缺失、构建失败、被取消或没有新 ZIP 时返回错误
+/// 成功返回本次新生成的 ZIP 与更新清单路径列表；环境缺失、构建失败、被取消或没有新 ZIP 时返回错误
 pub async fn build_project(
     project: &Project,
     cancel: &CancellationToken,
@@ -580,7 +582,88 @@ pub async fn build_project(
     if artifacts.is_empty() {
         return Err(StudioError::new(MessageKey::MissingBuild));
     }
+    // 自定义主页面还要生成更新清单，一并作为本次构建产物返回
+    let zips = artifacts.clone();
+    for zip in &zips {
+        if let Some(manifest) = write_update_manifest(project, zip).await? {
+            artifacts.push(manifest);
+        }
+    }
     Ok(artifacts)
+}
+
+/// 算文件的小写 SHA1
+///
+/// - `path`: 文件路径
+///
+/// # 返回值
+///
+/// 40 位小写十六进制串；打不开或读失败时返回错误
+async fn sha1_file(path: &Path) -> Result<String, StudioError> {
+    let mut file = tokio::fs::File::open(path).await?;
+    let mut hasher = Sha1::new();
+    let mut buffer = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buffer).await?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+/// 给刚构建出的自定义主页面 ZIP 写更新清单
+///
+/// 清单与 ZIP 同目录同名、后缀 `.json`：`version` 取 `src/theme.json`，
+/// `url` / `notes` 取其中可选的 `update` 对象，`sha1` / `size` 取新 ZIP。
+/// 没写 `update.url` 时不生成：清单没有可下载地址，启动器会直接拒绝。
+///
+/// - `project`: 当前项目，只有 home / home-html 模板生成
+/// - `zip`: 本次构建出的 ZIP 路径
+///
+/// # 返回值
+///
+/// 生成的清单路径；非主页面模板或没有配置 `update.url` 时返回 `None`
+async fn write_update_manifest(
+    project: &Project,
+    zip: &str,
+) -> Result<Option<String>, StudioError> {
+    if !matches!(project.template, Template::Home | Template::HomeHtml) {
+        return Ok(None);
+    }
+    let root = Path::new(&project.root);
+    let theme = read_json(&root.join("src/theme.json")).await?;
+    let update = theme.get("update");
+    let url = update
+        .and_then(|value| value.get("url"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|url| !url.is_empty());
+    let Some(url) = url else { return Ok(None) };
+
+    let zip = Path::new(zip);
+    let size = tokio::fs::metadata(zip).await?.len();
+    let sha1 = sha1_file(zip).await?;
+    let mut manifest = json!({
+        "version": theme.get("version").and_then(Value::as_str).unwrap_or_default(),
+        "url": url,
+        "sha1": sha1,
+        "size": size,
+    });
+    if let Some(notes) = update
+        .and_then(|value| value.get("notes"))
+        .filter(|notes| !notes.is_null())
+    {
+        manifest["notes"] = notes.clone();
+    }
+    let path = zip.with_extension("json");
+    write_json(&path, &manifest).await?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
 /// 递归复制，跳过依赖目录、归档与符号链接
@@ -849,6 +932,64 @@ mod tests {
 
         std::fs::write(root.join("build.mjs"), "process.exit(3);").unwrap();
         assert!(build_project(&project, &token, &log()).await.is_err());
+    }
+
+    /// 自定义主页面构建后按 theme.json 的 update 配置生成更新清单
+    #[tokio::test]
+    async fn builds_home_update_manifest() {
+        let root = temp("home-manifest");
+        fixture(&root, "home").await;
+        write_json(
+            &root.join("src/theme.json"),
+            &json!({
+                "name": "Studio test",
+                "type": "home",
+                "version": "1.2.0",
+                "update": {
+                    "url": "https://example.com/custom-main-demo.zip",
+                    "notes": ["第一行", "第二行"],
+                },
+            }),
+        )
+        .await
+        .unwrap();
+        std::fs::write(
+            root.join("build.mjs"),
+            "import {writeFileSync} from 'node:fs'; writeFileSync('new.zip','hello');",
+        )
+        .unwrap();
+        let project = open_project(&root).await.unwrap();
+        let token = CancellationToken::new();
+        let artifacts = build_project(&project, &token, &log()).await.unwrap();
+        assert!(artifacts.iter().any(|path| path.ends_with("new.zip")));
+        let manifest_path = artifacts
+            .iter()
+            .find(|path| path.ends_with("new.json"))
+            .expect("生成更新清单");
+        let manifest = read_json(Path::new(manifest_path)).await.unwrap();
+        assert_eq!(manifest["version"], "1.2.0");
+        assert_eq!(manifest["url"], "https://example.com/custom-main-demo.zip");
+        assert_eq!(manifest["sha1"], "aaf4c61ddcc5e8a2dabede0f3b482cd9aea9434d");
+        assert_eq!(manifest["size"], 5);
+        assert_eq!(manifest["notes"], json!(["第一行", "第二行"]));
+    }
+
+    /// 没配 update.url 时不生成更新清单
+    #[tokio::test]
+    async fn skips_update_manifest_without_url() {
+        let root = temp("home-manifest-skip");
+        fixture(&root, "home").await;
+        std::fs::write(
+            root.join("build.mjs"),
+            "import {writeFileSync} from 'node:fs'; writeFileSync('new.zip','x');",
+        )
+        .unwrap();
+        let project = open_project(&root).await.unwrap();
+        let artifacts = build_project(&project, &CancellationToken::new(), &log())
+            .await
+            .unwrap();
+        assert_eq!(artifacts.len(), 1);
+        assert!(!root.join("new.json").exists());
     }
 
     /// 文件树排除规则与项目根一致

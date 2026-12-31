@@ -30,7 +30,7 @@ const percent = computed(() => Math.round(customHomeUpdatePercent.value));
     <div class="home-update flex flex-col gap-3">
       <p class="home-update-state text-title font-semibold">
         <template v-if="downloading">
-          {{ customHomeUpdateRolling ? t("customHomeUpdate.downloadingUnknown") : t("customHomeUpdate.downloading") }}
+          {{ t("customHomeUpdate.downloading") }}
         </template>
         <template v-else-if="customHomeUpdate.phase === 'done'">{{ t("customHomeUpdate.done") }}</template>
         <template v-else>{{ t("customHomeUpdate.failed") }}</template>

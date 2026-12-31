@@ -18,7 +18,7 @@ use super::respond::{send_bad, send_png};
 use super::skin::{is_sha1, load_texture_bytes, resolve_skin_files};
 use super::{
     CAPE_3D_IMAGE, CAPE_BACK_IMAGE, CAPE_IMAGE, CAPERAW_IMAGE, ELYTRA_3D_IMAGE,
-    ELYTRA_FLYING_IMAGE, ELYTRA_FOLDED_IMAGE, push_texture_url,
+    ELYTRA_FLYING_IMAGE, ELYTRA_FOLDED_IMAGE,
 };
 
 /// 披风贴图的渲染档位，决定缓存与出图方式
@@ -250,23 +250,53 @@ async fn send_cape_preview(kind: CapeRender, res: UriSchemeResponder) {
     }
 }
 
-/// 设置页样例披风贴图的下载地址，取自 Mojang 纹理服务上的官方披风
+/// 设置页样例披风主源：苦力怕披风
+const PREVIEW_CAPE_URL: &str = "http://textures.minecraft.net/texture/cd9d82ab17fd92022dbd4a86cde4c382a7540e117fae7b9a2853658505a80625";
+
+/// 主源失败时的备用加载源：15th Anniversary Cape 的 Java 版贴图（Minecraft Wiki）
+/// <https://minecraft.wiki/w/15th_Anniversary_Cape#/media/File:15th_Anniversary_Cape_(texture)_JE.png>
+const PREVIEW_CAPE_FALLBACK_URL: &str = "https://minecraft.wiki/images/f/fb/15th_Anniversary_Cape_(texture)_JE.png";
+
+/// 备用贴图在 Mojang 纹理服务上的原始地址；Wiki 直链被拦截时再用
+const PREVIEW_CAPE_FALLBACK_RAW_URL: &str = "https://textures.minecraft.net/texture/9e507afc56359978a3eb3e32367042b853cddd0995d17d0da995662913fb00f7";
+
+/// 样例披风下载后的本地缓存文件；独立于按内容 SHA1 存的账户皮肤，避免更换样例后误用旧图
+fn preview_cape_path() -> std::path::PathBuf {
+    mml_base::get_base_dir()
+        .join(mml_names::names::CACHE_DIR)
+        .join("preview_cape.png")
+}
+
+/// 取设置页样例披风贴图：本地缓存优先，没有才依次尝试主源与备用源
 ///
-/// 不内嵌图片文件：样例贴图与账户披风走同一条取图路径，下载结果按内容 SHA1 落进
-/// 本机皮肤缓存目录，之后切模式 / 角度只在本地读。
-const PREVIEW_CAPE_URL: &str = "https://textures.minecraft.net/texture/9e507afc56359978a3eb3e32367042b853cddd0995d17d0da995662913fb00f7";
-
-/// 上面那张披风贴图的内容 SHA1，同时是本地缓存的键
-const PREVIEW_CAPE_SHA1: &str = "34778e7e10a63aa83050f038e9004e8dac684ed5";
-
-/// 取设置页样例披风贴图，本地缓存优先，没有才从 Mojang 纹理服务下载
+/// 下载成功的 PNG 字节写到运行目录的缓存里，之后切模式 / 角度都只读本地。
 ///
 /// # 返回值
 ///
-/// 贴图 PNG 字节；没缓存且下载失败时返回 `None`，由调用方回失败响应
+/// 贴图 PNG 字节；没缓存且两个源都加载失败时返回 `None`，由调用方回失败响应
 async fn load_preview_cape() -> Option<Vec<u8>> {
-    push_texture_url(PREVIEW_CAPE_SHA1, PREVIEW_CAPE_URL);
-    load_texture_bytes(PREVIEW_CAPE_SHA1).await
+    let path = preview_cape_path();
+    if let Ok(data) = std::fs::read(&path)
+        && Pixmap::decode_png(&data).is_ok()
+    {
+        return Some(data);
+    }
+
+    for url in [
+        PREVIEW_CAPE_URL,
+        PREVIEW_CAPE_FALLBACK_URL,
+        PREVIEW_CAPE_FALLBACK_RAW_URL,
+    ] {
+        let Ok(data) = mml_net::mojang_api::get_assets(&url.to_string()).await else {
+            continue;
+        };
+        if Pixmap::decode_png(&data).is_err() {
+            continue;
+        }
+        let _ = mml_sys::path_helper::write_bytes(&path, &data);
+        return Some(data);
+    }
+    None
 }
 
 /// 解析披风贴图的内容 SHA1

@@ -34,7 +34,7 @@ const emit = defineEmits<{
   (e: "focus"): void;
   /** 输入框失去焦点 */
   (e: "blur"): void;
-  /** 输入框按键；下拉的 ↑ / ↓ / Enter / Esc 由调用方处理 */
+  /** 输入框按键；下拉的 ↑ / ↓ / Enter 由调用方处理 */
   (e: "keydown", ev: KeyboardEvent): void;
 }>();
 

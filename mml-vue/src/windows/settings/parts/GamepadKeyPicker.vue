@@ -168,8 +168,6 @@ onBeforeUnmount(close);
     </button>
 
     <BaseModal v-if="open" :title="t('winGamepad.pickTitle')" :width="560" :closable="false" @close="close">
-      <p class="modal-text">{{ t("winGamepad.pickHint") }}</p>
-
       <GamepadDiagram :state="state" :layout="layout" :swap-ab="swapAb" interactive
         @pick="record" />
 

@@ -11,7 +11,6 @@ use crate::log_text::LogText;
 use crate::windows_manager::lifecycle::{
     close_other_windows, drop_model_for_kind, ensure_model_for_kind,
 };
-use crate::windows::settings;
 use super::gui_config::emit_window_mode_change;
 use super::shared::main_window_label;
 
@@ -63,10 +62,6 @@ pub fn window_drop_model(kind: String) -> Result<(), String> {
 #[gui_macros::ipc_group("windows")]
 #[gui_macros::command]
 pub fn window_restart_app(app: AppHandle) {
-    // 存量映射正在搬文件：重启会直接把进程杀掉
-    if settings::resource_link::running() {
-        return;
-    }
     mml_core::stop();
     mml_game::game_count::stop();
 

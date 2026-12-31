@@ -110,7 +110,6 @@ pub(crate) fn close_guarded(uuid: &Uuid) -> bool {
     // 没有实例在跑时关窗就是退出应用，仍按老规矩先拒绝、由前端问一句
     if *uuid == MAIN_WINDOW_UUID {
         return crate::windows_manager::upgrade::running()
-            || crate::windows::settings::resource_link::running()
             || (!crate::tray::has_running_instance() && !mml_downloader::get_tasks().is_empty());
     }
 

@@ -408,7 +408,6 @@ watch(memoryConflict, async (bad) => {
     </SettingsGroup>
 
   </template>
-  <p v-else class="field-desc">{{ t("winSettings.tauriOnly") }}</p>
 </template>
 
 <!-- 参数行的行 / 标签 / 子标签 / 预设下拉：与实例设置（LaunchArgsPanel）共用这一份 -->

@@ -616,13 +616,11 @@ function onVisibilityChange() {
 }
 onMounted(() => {
   document.addEventListener("visibilitychange", onVisibilityChange);
-  document.addEventListener("keydown", onReportKeydown);
 });
 
 onBeforeUnmount(() => {
   stopTimer();
   document.removeEventListener("visibilitychange", onVisibilityChange);
-  document.removeEventListener("keydown", onReportKeydown);
 });
 
 // 换实例 / 换时间段 / 换自定义日期只重拉图表，汇总表跟着 5 秒轮询，不用为这一下再拉一遍
@@ -1463,13 +1461,6 @@ watch(theme, () => {
   if (reportOpen.value) paintReport();
 });
 
-/** Esc 退出报告子窗口，与其它窗口的子窗口一致（§16.9） */
-function onReportKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape" && reportOpen.value) {
-    event.preventDefault();
-    reportOpen.value = false;
-  }
-}
 
 /** 保存框里的默认文件名：报告 + 范围 + 年份，去掉路径里不能用的字符 */
 const reportFileName = computed(() => {
@@ -1880,7 +1871,7 @@ onBeforeUnmount(() => {
     <!-- 报告强制要求方块贴图：没渲染过就先渲染，渲染完自动进报告 -->
     <BaseModal v-if="blockGate" :title="t('winStats.reportBlocksTitle')"
       :closable="blockGate !== 'running'" @close="leaveBlockGate">
-      <p class="modal-text">{{ t("winStats.reportBlocksNeed") }}</p>
+      <p v-if="blockGate === 'ask'" class="modal-text">{{ t("winStats.reportBlocksNeed") }}</p>
       <template v-if="blockGate === 'running'">
         <p class="modal-text">
           {{ blockStatus?.text || (blockPreparing ? t("blocks.downloadingCore") : t("blocks.rendering")) }}

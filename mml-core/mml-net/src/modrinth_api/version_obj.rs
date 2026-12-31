@@ -14,6 +14,8 @@ pub struct ModrinthVersionObj {
     pub name: String,
     /// 版本号，对应 `version_number`
     pub version_number: String,
+    /// 该版本标注的适用游戏版本，对应 `game_versions`
+    pub game_versions: Vec<String>,
     /// 发布时间，对应 `date_published`，ISO 8601 字符串
     pub date_published: String,
     /// 下载量，对应 `downloads`

@@ -203,5 +203,4 @@ const {
       </div>
     </SettingsGroup>
   </template>
-  <p v-else class="field-desc">{{ t("winSettings.tauriOnly") }}</p>
 </template>

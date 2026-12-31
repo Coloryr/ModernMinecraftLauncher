@@ -242,4 +242,4 @@ mod tests {
     }
 }
 
-pub(super) use self::query::{LatestFile, newest_curseforge, newest_modrinth};
+pub(super) use self::query::{LatestFile, latest_curseforge, latest_modrinth, newest_curseforge, newest_modrinth};
