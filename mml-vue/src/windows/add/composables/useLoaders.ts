@@ -1,8 +1,6 @@
 // 添加实例 · 加载器联动：某个游戏版本支持哪些加载器 + 该加载器的版本列表
 //
 // 数据两级缓存：支持列表按游戏版本、加载器版本按 `loader:mc`；刷新按钮清缓存重查，联动只查不提示。
-// 查询期间后端拦关闭请求（CloseRequested），这里统一维护那个开关。
-// 查询期间后端拦关闭请求（CloseRequested），这里统一维护那个开关。
 import { onMounted, ref, watch, type Ref } from "vue";
 import { api, onAddLoaderProgress } from "../../../lib/api";
 import { showToast } from "../../../lib/toast";
@@ -30,7 +28,7 @@ const FALLBACK_LOADERS = NO_VERSION_LOADERS;
  * - `loaderLoading` / `loaderVerLoading`: 两个查询各自的进行中标志
  * - `queryStep` / `queryTotal` / `showQueryProgress`: 支持列表查询进度，给进度条用
  * - `fetchSupportLoaders` / `refreshSupportLoaders` / `refreshLoaderVersions`: 查询与刷新方法
- * - `dropPending` / `syncCloseGuard`: 丢在途查询状态、按当前状态重判关闭保护
+ * - `dropPending`: 丢在途查询状态
  */
 export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
   const { track } = useUnlisteners();
@@ -205,15 +203,6 @@ export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
     void fetchLoaderVersions();
   });
 
-  // 查询数据期间开启窗口关闭保护，后端在 CloseRequested 阶段拒绝关闭
-  // 只在"这一页正被用户看着、且真的在查"时才拦：页面卸载时 AddInstanceWindow 会主动把守卫关掉
-  // 卸载时 AddInstanceWindow 会主动把守卫关掉，只留 loading 标志不会让守卫一直按着。
-  watch(
-    [loaderLoading, loaderVerLoading],
-    () => syncCloseGuard(),
-    { immediate: true },
-  );
-
   // 支持列表查询进度（每查完一种加载器推一步）
   onMounted(() => {
     track(
@@ -224,19 +213,12 @@ export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
     );
   });
 
-  /** 关窗（不继续添加）时丢掉在途查询状态：否则关闭保护会一直拦着窗口 */
+  /** 关窗（不继续添加）时丢掉在途查询状态 */
   function dropPending() {
     querying = "";
     loaderLoading.value = false;
     loaderVerLoading.value = false;
     showQueryProgress.value = false;
-  }
-
-  /** 按当前状态重新判定关闭保护；页面卸载时 AddInstanceWindow 会直接把守卫关掉 */
-  function syncCloseGuard() {
-    api.setCloseGuard((loaderLoading.value || loaderVerLoading.value) && !isLeaving()).catch(
-      () => { },
-    );
   }
 
   return {
@@ -253,6 +235,5 @@ export function useLoaders(gameVersion: Ref<string>, isLeaving: () => boolean) {
     refreshSupportLoaders,
     refreshLoaderVersions,
     dropPending,
-    syncCloseGuard,
   };
 }

@@ -4,8 +4,9 @@ import { computed, defineAsyncComponent, defineComponent, h, onMounted, onUnmoun
 import { t } from "./lib/i18n";
 import { activeBgImage, bgLayerStyle, loadTerrainBg } from "./lib/appearance";
 import { customPageOn, customUiPageUrl, resolveWindowPage, windowPageVersion } from "./lib/customUi";
-import { api, onCloseBlocked } from "./lib/api";
+import { api, answerNameConflict, onAddNameConflict, onCloseBlocked } from "./lib/api";
 import { commands } from "./lib/bindings";
+import type { NameConflictAnswer, NameConflictDto } from "./lib/bindings";
 import { showError } from "./lib/errorDialog";
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -44,6 +45,7 @@ import ResourcePopup from "./components/ResourcePopup.vue";
 import JavaInstallPopup from "./components/JavaInstallPopup.vue";
 import CustomUiPage from "./components/CustomUiPage.vue";
 import AccountLockModal from "./components/AccountLockModal.vue";
+import NameConflictModal from "./windows/add/parts/NameConflictModal.vue";
 import AutoSaveModal from "./components/AutoSaveModal.vue";
 import LaunchCommandModal from "./components/LaunchCommandModal.vue";
 import LaunchCheckModal from "./components/LaunchCheckModal.vue";
@@ -171,10 +173,16 @@ const closeAsk = ref(false);
 /** 这次拦的是"退出应用"还是"关掉下载窗口"——只影响文案 */
 const closeAskQuit = ref(false);
 
+/** 重名确认队列：安装流程在后台暂停等答复，App 根组件统一弹窗，切到主页面也能直接处理 */
+const nameConflicts = ref<NameConflictDto[]>([]);
+/** 当前要答的重名确认；null 表示没有 */
+const nameConflict = computed(() => nameConflicts.value[0] ?? null);
+
 /** 自定义音乐的配置订阅（配了音乐才需要） */
 let unsubMusic: (() => void) | null = null;
 let unsubWindowMode: (() => void) | null = null;
 let unsubCloseBlocked: (() => void) | null = null;
+let unsubNameConflict: (() => void) | null = null;
 let unsubModpackStatus: (() => void) | null = null;
 let unsubResourceStatus: (() => void) | null = null;
 let unsubJavaStatus: (() => void) | null = null;
@@ -220,6 +228,8 @@ onMounted(async () => {
 
   // 窗口模式在别的窗口里被切掉时，这一侧跟着改（模式是每个 webview 各自一份内存状态）
   unsubWindowMode = await watchWindowMode();
+  // 实例重名确认：后端向本窗口发事件等答复，根组件统一接住，不再依赖发起页是否还在
+  unsubNameConflict = await onAddNameConflict((e) => nameConflicts.value.push(e));
   // 整合包安装状态订阅：挂在这里而不是各窗口里，安装跑在后台、进度要能在任何页面显示
   unsubModpackStatus = await initModpackStatus();
   // 资源下载同理：进度弹窗是全局浮层，下载跑在后台
@@ -235,11 +245,22 @@ onMounted(async () => {
 onUnmounted(() => {
   unsubMusic?.();
   unsubWindowMode?.();
+  unsubNameConflict?.();
   unsubCloseBlocked?.();
   unsubModpackStatus?.();
   unsubResourceStatus?.();
   unsubJavaStatus?.();
 });
+
+/**
+ * 回答当前这条重名确认
+ *
+ * - `answer`: 覆盖、重命名或取消
+ */
+function answerConflict(answer: NameConflictAnswer) {
+  const cur = nameConflicts.value.shift();
+  if (cur) void answerNameConflict(cur.id, answer).catch(() => { });
+}
 
 /** 确认「停止并关闭 / 停止并退出」：先停掉所有下载，任务清空后 Rust 侧不再拦截，再重放这次关闭 */
 async function stopDownloadsAndClose() {
@@ -336,6 +357,8 @@ const closeAskButton = computed(() =>
 
   <!-- 账户占用确认：任何窗口里点启动都可能弹，所以挂在根上 -->
   <AccountLockModal />
+  <!-- 实例重名确认：安装流程在后台等答复，挂根上，切到主页面也能直接处理 -->
+  <NameConflictModal v-if="nameConflict" :name="nameConflict.name" @answer="answerConflict" />
   <!-- 游戏内手柄开着但没启用 ColorASM 时问一次 -->
   <GamepadAsmModal />
   <!-- 启动后自动进入存档的确认，与上面同理 -->

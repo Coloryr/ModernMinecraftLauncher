@@ -39,8 +39,8 @@ function answer(ok: boolean) {
         })
       }}
     </p>
-    <p class="launch-check-hint">
-      {{ t(isLoader ? "launchCheck.hintLoader" : "launchCheck.hintMemory") }}
+    <p v-if="!isLoader" class="launch-check-hint">
+      {{ t("launchCheck.hintMemory") }}
     </p>
     <label class="launch-check-keep">
       <BaseSwitch v-model="disable" />
@@ -54,7 +54,7 @@ function answer(ok: boolean) {
 </template>
 
 <style scoped>
-/* 补充说明比正文低一档：正文讲数量，这行只讲去哪儿改 */
+/* 内存检查的补充说明比正文低一档 */
 .launch-check-hint {
   margin-top: 8px;
   font-size: 11.5px;

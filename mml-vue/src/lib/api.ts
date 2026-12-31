@@ -71,6 +71,8 @@ import type {
   MotdDto,
   NbtEditDto,
   ModPackStatusDto,
+  NameConflictAnswer,
+  NameConflictDto,
   NewsItem,
   PackItemDto,
   PackProgressDto,
@@ -733,12 +735,6 @@ export const api = {
     return commands.add.getSupportLoaders(mc);
   },
 
-  /** 设置添加实例窗口关闭保护
-   * - `enabled`: 为 true 期间拒绝关闭请求
-   */
-  async setCloseGuard(enabled: boolean): Promise<void> {
-    await commands.add.setCloseGuard(enabled);
-  },
 
   /** 确保某个窗口 kind 的模型存在
    * - `kind`: 窗口类型
@@ -2118,19 +2114,14 @@ export function onAddLoaderProgress(cb: (e: { step: number; total: number }) => 
 /**
  * 实例重名确认
  *
- * - `cb`: 需要用户确认时回调，`kind` 取值 overwrite 覆盖 / rename 自动改名
+ * - `cb`: 需要用户选择时回调，弹窗里可选覆盖、重命名或取消
  *
  * # 返回值
  *
  * 取消监听的函数
  */
-export function onAddNameConflict(
-  cb: (e: { id: number; kind: string; name: string; owner: string }) => void,
-): Promise<UnlistenFn> {
-  return listen<{ id: number; kind: string; name: string; owner: string }>(
-    AddNameConflict,
-    (e) => cb(e.payload),
-  );
+export function onAddNameConflict(cb: (e: NameConflictDto) => void): Promise<UnlistenFn> {
+  return listen<NameConflictDto>(AddNameConflict, (e) => cb(e.payload));
 }
 
 /**
@@ -2208,9 +2199,9 @@ export function onAddResourceStatus(cb: (e: ResourceStatusDto) => void): Promise
  * 回答实例重名确认对话框
  *
  * - `id`: 确认请求 id，取自 onAddNameConflict
- * - `answer`: 用户是否同意
+ * - `answer`: 用户选择：覆盖、重命名或取消
  */
-export function answerNameConflict(id: number, answer: boolean): Promise<void> {
+export function answerNameConflict(id: number, answer: NameConflictAnswer): Promise<void> {
   return commands.add.answerNameConflict(id, answer);
 }
 

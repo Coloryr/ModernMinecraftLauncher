@@ -15,7 +15,7 @@ mod common;
 
 use common::{ZipEntry, entry};
 use mml_game::add_game::{self, PackType};
-use mml_game::gui_hook::{AddModPackState, IAddInstanceGui, IAddModPackGui};
+use mml_game::gui_hook::{AddModPackState, IAddInstanceGui, IAddModPackGui, InstanceConflictChoice};
 use mml_game::launcher::ModPackType;
 use mml_game::loader::LoaderType;
 use tokio_util::sync::CancellationToken;
@@ -93,14 +93,9 @@ struct TestGui;
 
 #[async_trait::async_trait]
 impl IAddInstanceGui for TestGui {
-    /// 名字被占用时一律允许自动改名
-    async fn name_replace(&self, _name: &str) -> bool {
-        true
-    }
-
-    /// 一律拒绝覆盖已有实例，逼安装流程走自动改名
-    async fn overwrite(&self, _obj: mml_game::GameInstance) -> bool {
-        false
+    /// 名字被占用时一律选择自动改名
+    async fn name_conflict(&self, _obj: mml_game::GameInstance) -> InstanceConflictChoice {
+        InstanceConflictChoice::Rename
     }
 }
 

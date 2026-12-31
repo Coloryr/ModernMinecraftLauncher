@@ -13,7 +13,7 @@ use mml_sys::path_helper;
 use uuid::Uuid;
 
 use crate::{
-    gui_hook::{AddInstanceGui, ProgressGui},
+    gui_hook::{AddInstanceGui, InstanceConflictChoice, ProgressGui},
     launcher::instance_setting_obj::InstanceSettingObj,
 };
 
@@ -57,13 +57,14 @@ impl InstanceSettingObj {
         self.name = self.name.trim().to_string();
 
         let old = get_instance_by_name(&self.name);
-        // 是否覆盖重名实例；无界面或用户拒绝覆盖时改为自动改名，保留原实例
+        // 是否覆盖重名实例；无界面时自动改名，保留原实例
         let mut overwrite = false;
         if let Some(instance) = &old {
             if let Some(gui) = &gui {
-                overwrite = gui.overwrite(instance.clone()).await;
-                if !overwrite && !gui.name_replace(&self.name).await {
-                    return Err(ErrorType::TaskCancel);
+                match gui.name_conflict(instance.clone()).await {
+                    InstanceConflictChoice::Overwrite => overwrite = true,
+                    InstanceConflictChoice::Rename => {}
+                    InstanceConflictChoice::Cancel => return Err(ErrorType::TaskCancel),
                 }
             }
 

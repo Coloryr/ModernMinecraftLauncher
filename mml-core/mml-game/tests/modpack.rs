@@ -13,6 +13,7 @@ use mml_game::GameInstance;
 use mml_game::add_game::{self, PackType};
 use mml_game::gui_hook::{
     AddInstanceGui, AddModPackGui, AddModPackState, IAddInstanceGui, IAddModPackGui,
+    InstanceConflictChoice,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -24,12 +25,8 @@ struct TestGui;
 
 #[async_trait::async_trait]
 impl IAddInstanceGui for TestGui {
-    async fn name_replace(&self, _name: &str) -> bool {
-        true
-    }
-
-    async fn overwrite(&self, _obj: GameInstance) -> bool {
-        false
+    async fn name_conflict(&self, _obj: GameInstance) -> InstanceConflictChoice {
+        InstanceConflictChoice::Rename
     }
 }
 

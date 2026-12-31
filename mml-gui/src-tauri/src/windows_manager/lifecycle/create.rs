@@ -4,7 +4,7 @@
 //! 都要先做一次合法性收敛。
 
 use crate::log_text::LogText;
-use std::{path::PathBuf, sync::Mutex};
+use std::path::PathBuf;
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -12,7 +12,7 @@ use crate::listens;
 use mml_names::names;
 use uuid::Uuid;
 
-use super::models::{OPEN_WINDOWS, WINDOW_MODELS, ensure_window_model};
+use super::models::{OPEN_WINDOWS, ensure_window_model};
 use crate::windows::block;
 use crate::windows_manager::geometry::{
     Placement, RectF, SizeF, center_placement, child_placement, remember_decorated_inset,
@@ -93,10 +93,9 @@ fn is_app_url(url: &tauri::Url) -> bool {
 ///
 /// - 主窗口：没有实例在跑时关窗就是退出应用，仍有下载任务时拒绝，
 ///   前端弹确认框，确认后停止下载再退出
-/// - 添加实例 / 下载整合包窗口：模型侧关闭保护，查询数据期间拒绝
 /// - 导出 / 服务器包窗口：打包进行中拒绝
 ///
-/// 其余窗口不保护。下载窗口本身也不拦。
+/// 其余窗口不保护。下载窗口本身也不拦；添加实例 / 下载整合包窗口随时可关。
 ///
 /// - `uuid`: 窗口 uuid
 ///
@@ -126,16 +125,7 @@ pub(crate) fn close_guarded(uuid: &Uuid) -> bool {
         return crate::windows::export::run::running();
     }
 
-    let binding = WINDOW_MODELS.read().unwrap();
-    let Some(model) = binding.get(uuid) else {
-        return false;
-    };
-    let model = model.clone();
-    drop(binding);
-    let Ok(model) = model.downcast::<Mutex<crate::windows::add::AddWindowModel>>() else {
-        return false;
-    };
-    model.lock().unwrap().close_guard()
+    false
 }
 
 /// 下载整合包窗口开 / 关时广播一次整合包总览

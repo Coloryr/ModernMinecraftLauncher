@@ -1,10 +1,10 @@
 //! 添加实例窗口的模型与进度回调：窗口模型、重名确认对话框、进度桥
 //!
-//! `AddWindowModel` 持有取消令牌与关闭保护；重名确认的应答通道是**进程级**的
+//! `AddWindowModel` 持有取消令牌；重名确认的应答通道是**进程级**的
 //! （答复只带事件 id），见 `CONFLICT_WAITERS`。
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Instant;
 
@@ -12,6 +12,7 @@ use async_trait::async_trait;
 use mml_game::GameInstance;
 use mml_game::gui_hook::{
     AddInstanceGui, AddModPackGui, AddModPackState, IAddInstanceGui, IAddModPackGui,
+    InstanceConflictChoice,
 };
 use tauri::{Emitter, Manager, WebviewWindow};
 use tokio::sync::oneshot;
@@ -23,12 +24,10 @@ use crate::listens;
 use crate::windows_manager;
 use crate::windows_manager::modpack_task::pack_state_id;
 
-/// 添加实例窗口模型：只存取消令牌 / 关闭保护这些运行态，不落盘
+/// 添加实例窗口模型：只存取消令牌这个运行态，不落盘
 pub(crate) struct AddWindowModel {
     /// 进行中安装任务的取消令牌，None 表示当前无任务
     cancel: Mutex<Option<CancellationToken>>,
-    /// 关闭保护：查询数据期间为 true，`CloseRequested` 阶段拒绝关闭
-    close_guard: AtomicBool,
 }
 
 impl Default for AddWindowModel {
@@ -39,7 +38,7 @@ impl Default for AddWindowModel {
 }
 
 impl AddWindowModel {
-    /// 创建空模型，取消令牌与关闭保护都为空
+    /// 创建空模型，取消令牌为空
     ///
     /// # 返回值
     ///
@@ -47,7 +46,6 @@ impl AddWindowModel {
     pub fn new() -> Self {
         Self {
             cancel: Mutex::new(None),
-            close_guard: AtomicBool::new(false),
         }
     }
 
@@ -69,22 +67,6 @@ impl AddWindowModel {
     /// 有进行中的任务时返回它的取消令牌，否则 `None`
     pub(crate) fn take_cancel(&self) -> Option<CancellationToken> {
         self.cancel.lock().unwrap().take()
-    }
-
-    /// 开关关闭保护
-    ///
-    /// - `enabled`: 是否开启关闭保护
-    pub fn set_close_guard(&self, enabled: bool) {
-        self.close_guard.store(enabled, Ordering::Release);
-    }
-
-    /// 查询关闭保护
-    ///
-    /// # 返回值
-    ///
-    /// 关闭保护是否开启
-    pub fn close_guard(&self) -> bool {
-        self.close_guard.load(Ordering::Acquire)
     }
 }
 
@@ -110,7 +92,7 @@ struct ConflictWaiter {
     /// 弹窗所在窗口的标签；答复必须来自同一窗口
     label: String,
     /// 应答发送端
-    tx: oneshot::Sender<bool>,
+    tx: oneshot::Sender<InstanceConflictChoice>,
 }
 
 /// 进程级的重名确认应答表：添加实例与下载整合包两个窗口都可能发起，答复只带事件 id，不能绑在某个窗口的模型上
@@ -121,13 +103,13 @@ static CONFLICT_WAITERS: LazyLock<Mutex<HashMap<u32, ConflictWaiter>>> =
 ///
 /// - `label`: 答复方窗口标签
 /// - `id`: 对话框事件 id
-/// - `answer`: 用户是否同意
-pub(crate) fn answer_conflict(label: &str, id: u32, answer: bool) {
+/// - `choice`: 用户选择的处理方式
+pub(crate) fn answer_conflict(label: &str, id: u32, choice: InstanceConflictChoice) {
     let mut waiters = CONFLICT_WAITERS.lock().unwrap();
     if waiters.get(&id).is_some_and(|waiter| waiter.label == label)
         && let Some(waiter) = waiters.remove(&id)
     {
-        let _ = waiter.tx.send(answer);
+        let _ = waiter.tx.send(choice);
     }
 }
 
@@ -143,15 +125,15 @@ pub(crate) fn reject_conflicts_of(label: &str) {
         .collect();
     for id in ids {
         if let Some(waiter) = waiters.remove(&id) {
-            let _ = waiter.tx.send(false);
+            let _ = waiter.tx.send(InstanceConflictChoice::Cancel);
         }
     }
 }
 
-/// 实例重名确认对话框事件：kind 取 overwrite 覆盖 / rename 自动改名
+/// 实例重名确认对话框事件：弹窗给出取消、重命名、覆盖三种处理方式
 ///
 /// - `window`: 目标窗口，事件只发给它自己
-/// - `dto`: 对话框内容，含事件 id、确认类型与冲突的实例名
+/// - `dto`: 对话框内容，含事件 id 与冲突的实例名
 #[gui_macros::emit]
 pub(super) fn emit_add_name_conflict(window: &WebviewWindow, dto: NameConflictDto) {
     let _ = window.emit_to(window.label(), listens::ADD_NAME_CONFLICT, dto);
@@ -166,23 +148,22 @@ pub(super) struct AddInstanceDialogGui {
 }
 
 impl AddInstanceDialogGui {
-    /// 弹出确认框并等待答复；窗口已关闭时视为拒绝
+    /// 弹出确认框并等待三选一答复；窗口已关闭时按取消收尾
     ///
-    /// - `kind`: 确认类型，`overwrite` 覆盖 / `rename` 自动改名
     /// - `name`: 冲突的实例名
     ///
     /// # 返回值
     ///
-    /// 用户同意返回 `true`；拒绝或窗口已关闭返回 `false`
-    async fn ask(&self, kind: &str, name: &str) -> bool {
-        // 窗口在注册等待前就没了：没人能答，按拒绝收尾，别把安装 future 挂在通道上
+    /// 用户选择的处理方式
+    async fn ask(&self, name: &str) -> InstanceConflictChoice {
+        // 窗口在注册等待前就没了：没人能答，按取消收尾，别把安装 future 挂在通道上
         if self
             .window
             .app_handle()
             .get_webview_window(self.window.label())
             .is_none()
         {
-            return false;
+            return InstanceConflictChoice::Cancel;
         }
         let id = DIALOG_ID.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
@@ -200,38 +181,26 @@ impl AddInstanceDialogGui {
             &self.window,
             NameConflictDto {
                 id,
-                kind: kind.to_string(),
                 name: name.to_string(),
                 owner: self.owner.to_string(),
             },
         );
-        rx.await.unwrap_or(false)
+        rx.await.unwrap_or(InstanceConflictChoice::Cancel)
     }
 }
 
 #[async_trait]
 impl IAddInstanceGui for AddInstanceDialogGui {
-    /// 是否同意覆盖重名实例
+    /// 重名时让用户选择取消、重命名或覆盖
     ///
     /// - `obj`: 与之重名的已有实例
     ///
     /// # 返回值
     ///
-    /// 用户同意覆盖返回 `true`
-    async fn overwrite(&self, obj: GameInstance) -> bool {
+    /// 用户选择的处理方式
+    async fn name_conflict(&self, obj: GameInstance) -> InstanceConflictChoice {
         let name = obj.read().unwrap().name.clone();
-        self.ask("overwrite", &name).await
-    }
-
-    /// 是否同意自动修改名字
-    ///
-    /// - `name`: 自动改名后的新实例名
-    ///
-    /// # 返回值
-    ///
-    /// 用户同意改名返回 `true`
-    async fn name_replace(&self, name: &str) -> bool {
-        self.ask("rename", name).await
+        self.ask(&name).await
     }
 }
 

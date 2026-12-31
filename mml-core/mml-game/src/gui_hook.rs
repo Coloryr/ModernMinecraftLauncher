@@ -39,25 +39,27 @@ pub enum AddModPackState {
     Done,
 }
 
+/// 重名实例的处理方式
+pub enum InstanceConflictChoice {
+    /// 覆盖已有实例
+    Overwrite,
+    /// 自动改名并保留已有实例
+    Rename,
+    /// 取消本次创建
+    Cancel,
+}
+
 /// 实例创建界面回调
 #[async_trait]
 pub trait IAddInstanceGui: Send + Sync {
-    /// 是否同意替换名字
+    /// 重名时让用户选择处理方式
     ///
-    /// - `name`: 重名的实例名
-    ///
-    /// # 返回值
-    ///
-    /// 返回 `true` 表示同意自动改名后继续创建
-    async fn name_replace(&self, name: &str) -> bool;
-    /// 是否同意覆盖
-    ///
-    /// - `obj`: 已存在的重名实例
+    /// - `obj`: 与之重名的已有实例
     ///
     /// # 返回值
     ///
-    /// 返回 `true` 表示覆盖该实例
-    async fn overwrite(&self, obj: GameInstance) -> bool;
+    /// 用户选择的处理方式
+    async fn name_conflict(&self, obj: GameInstance) -> InstanceConflictChoice;
 }
 
 /// 整合包安装界面回调

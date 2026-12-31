@@ -42,6 +42,7 @@ import type { AccountOAuthDto, AccountOAuthStateDto } from "../../lib/bindings";
 import { loadGuiConfig, type LoginLockItem } from "../../lib/guiConfig";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import { bumpImageVersion, hasNoSkin, resetImageState } from "../../lib/accountImages";
+import LoaderQueryProgress from "../../components/LoaderQueryProgress.vue";
 // 皮肤预览子页面按需加载：它静态引入 skinview3d，含 three.js 整块 ~560 kB。
 // 账户窗口打开时绝大多数操作是看列表 / 切账户，不该为此先付掉这个体积。
 const SkinPage = defineAsyncComponent(() => import("./SkinPage.vue"));
@@ -897,7 +898,7 @@ function tokenLabel(acc: AccountStoreDto): string {
 
     <BaseModal v-if="showOauthRun" :title="t('account.oauthTitle')" :closable="false" below-titlebar
       @close="cancelLogin">
-      <p class="mt-2.5 text-body text-dim">{{ oauthState }}</p>
+      <LoaderQueryProgress kind="versions" :visible="true" :step="0" :total="0" :label="oauthState" />
 
       <div class="modal-actions">
         <BaseButton @click="cancelLogin">{{ t("add.cancel") }}</BaseButton>

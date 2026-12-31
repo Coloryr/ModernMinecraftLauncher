@@ -30,7 +30,7 @@ pub fn on_window_event(window: &tauri::Window<tauri::Wry>, event: &tauri::Window
     };
     match event {
         tauri::WindowEvent::CloseRequested { api, .. } => {
-            // 窗口模型开启关闭保护时，如正在查询数据，拒绝本次关闭请求并通知前端提示
+            // 需要拦截关闭时（主窗口退出确认、渲染或导出进行中等），拒绝本次关闭请求并通知前端提示
             if close_guarded(&uuid) {
                 api.prevent_close();
                 emit_close_blocked(window);

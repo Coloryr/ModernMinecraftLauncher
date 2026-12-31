@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { t } from "../../../lib/i18n";
 import { isArchiveUrl, serverPackUrl } from "../../../lib/onlineInstance";
 import type { ServerPackProbeDto } from "../../../lib/bindings";
+import LoaderQueryProgress from "../../../components/LoaderQueryProgress.vue";
 
 const props = defineProps<{
   /** 在线实例的下载地址 */
@@ -63,7 +64,8 @@ function fillManifest() {
   <p v-else-if="!probing && !probeError" class="field-hint">{{ t("add.urlHint") }}</p>
 
   <!-- 填完地址自动读一次清单：先让人看清会装成什么，再决定要不要下载 -->
-  <p v-if="probing" class="probe-tip mt-2.5 text-body text-dim">{{ t("add.probeReading") }}</p>
+  <LoaderQueryProgress v-if="probing" kind="versions" :visible="true" :step="0" :total="0"
+    :label="t('add.probeReading')" />
   <p v-else-if="probeError" class="probe-tip is-error mt-2.5 text-body">{{ probeError }}</p>
   <div v-else-if="probe" class="probe-card mt-2.5 flex flex-col gap-1 rounded-panel border border-border bg-card px-3.5 py-3">
     <div class="probe-name mb-0.5 text-title font-semibold">{{ probe.name }}</div>

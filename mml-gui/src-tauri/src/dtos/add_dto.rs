@@ -1,6 +1,6 @@
 //! 添加实例窗口 DTO：目录项，由 `add_list_dir` 返回，前端 wire 形态
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::dtos::resource_dto::ServerPackModDto;
 
@@ -38,15 +38,22 @@ pub struct LoaderProgressDto {
 pub struct NameConflictDto {
     /// 冲突实例 ID
     pub id: u32,
-    /// 处理方式：overwrite 覆盖 / rename 自动改名
-    pub kind: String,
     /// 冲突的实例名
     pub name: String,
     /// 发起确认的页面 kind：add / add_modpack
-    ///
-    /// 单窗口模式下两个页面共用一个窗口，事件两边都能收到；
-    /// 页面按这个字段只处理自己发起的那一条。
     pub owner: String,
+}
+
+/// 用户对重名确认弹窗的选择
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NameConflictAnswer {
+    /// 覆盖已有实例
+    Overwrite,
+    /// 自动改名并保留已有实例
+    Rename,
+    /// 取消本次创建
+    Cancel,
 }
 
 /// 压缩包检测结果

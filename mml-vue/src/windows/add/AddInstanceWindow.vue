@@ -10,7 +10,6 @@ import BaseModal from "../../components/ui/BaseModal.vue";
 import DropOverlay from "../../components/ui/DropOverlay.vue";
 import IconTabs from "../../components/ui/IconTabs.vue";
 import GroupCombo from "./parts/GroupCombo.vue";
-import NameConflictModal from "./parts/NameConflictModal.vue";
 import ContinueModal from "./parts/ContinueModal.vue";
 import PackProgressModal from "./parts/PackProgressModal.vue";
 import NewMode from "./modes/NewMode.vue";
@@ -28,11 +27,8 @@ import { buildTree, type FileNode } from "../../lib/fileTree";
 import { askServerPackMods } from "../../lib/serverPackMods";
 import {
   api,
-  onCloseBlocked,
-  onAddNameConflict,
   onAddPackProgress,
   onCloudServerChange,
-  answerNameConflict,
 } from "../../lib/api";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
@@ -862,7 +858,7 @@ const pageActive = usePageActive();
 
 async function create() {
   // 防重复提交：按钮 disabled 之外，Enter / 连续点击也在这里挡住
-  if (creating.value || nameConflict.value || askContinue.value || packProgress.value) return;
+  if (creating.value || askContinue.value || packProgress.value) return;
 
   // 文件夹模式扫到了实例时：每个实例用自己目录的名字，不用用户填实例名
   const scanned = folderScanned.value;
@@ -1045,24 +1041,8 @@ async function finishAdding() {
   // 页面已经切走：没有"本窗口"可关，见 pageActive 的说明，本次添加到此为止即可
   if (!pageActive.value) return;
   leaving = true;
-  // 查询在途时后端有关闭保护，CloseRequested 会被拒，先解除再关，否则窗关不掉
   dropPending();
-  await api.setCloseGuard(false).catch(() => { });
   emit("close");
-}
-
-// ================= 实例重名确认 =================
-
-/** 当前弹出的重名确认；kind = overwrite 覆盖 / rename 自动改名，null 表示没有 */
-const nameConflict = ref<{ id: number; kind: string; name: string } | null>(null);
-
-/** 答复后端创建流程；关闭弹窗视为拒绝，避免创建流程挂起 */
-async function answerConflict(answer: boolean) {
-  const cur = nameConflict.value;
-  nameConflict.value = null;
-  if (cur) {
-    await answerNameConflict(cur.id, answer).catch(() => { });
-  }
 }
 
 // ================= Esc：先收浮层，再关窗 =================
@@ -1075,7 +1055,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   // 2) 有未决弹窗 / 正在创建：不关窗，否则会丢掉后端等着的答复或半个创建流程
-  if (nameConflict.value || askContinue.value || packProgress.value || creating.value) return;
+  if (askContinue.value || packProgress.value || creating.value) return;
   // 3) 其余情况等同点标题栏的关闭按钮（查询在途时后端会拦下并提示）
   emit("close");
 }
@@ -1099,22 +1079,9 @@ onMounted(async () => {
   await loadCloudServers();
   // 设置里增删云同步服务器：重拉列表，页签跟着出现 / 收起
   track(onCloudServerChange(() => void loadCloudServers()));
-  // 先把本页的模型准备好：创建 / 取消 / 关闭保护 / 重名确认都依赖它。
+  // 先把本页的模型准备好：创建 / 取消 / 重名确认都依赖它。
   // 多窗口模式下真实窗口由后端建窗时已经建好，这里是幂等的
   await api.ensureWindowModel("add").catch(() => { });
-  // 关闭被拒绝（查询数据期间后端拒关）：弹提示说明原因
-  track(onCloseBlocked(() => showError(t("add.closeBlocked"))));
-  // 实例重名确认（后端创建流程暂停等待答复）
-  track(
-    onAddNameConflict((e) => {
-      // 单窗口模式下两个页面都能收到这条事件：只处理本页发起的那一条
-      if (e.owner !== "add") return;
-      nameConflict.value = e;
-      // 页面被切走时弹窗要等用户回来才看得见，而后端正停在这一步等答复
-      // （安装看着像卡住了）—— 先在当前页面上提示一句，让人知道要回去确认
-      if (!pageActive.value) showError(t("add.conflictAway"));
-    }),
-  );
   // 整合包安装进度，压缩包 / 网址 / 在线整合包安装共用
   track(
     onAddPackProgress((e) => {
@@ -1144,8 +1111,7 @@ onUnmounted(() => {
   unbindKeys();
   // 直接点标题栏关窗、不走 finishAdding 时也要停止轮询、丢弃在途结果
   leaving = true;
-  // 页面卸载时松手关闭保护并释放模型；**创建任务在途时不释放** —— 取消令牌在模型里，丢了就没法取消
-  void api.setCloseGuard(false).catch(() => { });
+  // 页面卸载时释放模型；**创建任务在途时不释放** —— 取消令牌在模型里，丢了就没法取消
   if (!creating.value && !packProgress.value) {
     void api.dropWindowModel("add").catch(() => { });
   }
@@ -1236,9 +1202,6 @@ onUnmounted(() => {
     <input ref="archiveInput" type="file" accept=".zip,.mrpack" class="hidden-input" @change="onArchivePick" />
     <input ref="folderInput" type="file" webkitdirectory class="hidden-input" @change="onFolderPick" />
 
-    <!-- 实例重名确认：后端创建流程暂停等待答复，关闭视为拒绝 -->
-    <NameConflictModal v-if="nameConflict" :kind="nameConflict.kind" :name="nameConflict.name"
-      @answer="answerConflict" />
 
     <!-- 选完目录的二次确认：读目录 = 读磁盘，先问一句再扫 -->
     <BaseModal v-if="scanAsk" :title="t('add.folderAskTitle')" :closable="false" @close="scanAsk = ''">

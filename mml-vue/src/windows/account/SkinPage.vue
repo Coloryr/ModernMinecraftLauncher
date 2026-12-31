@@ -6,6 +6,7 @@ import BaseButton from "../../components/ui/BaseButton.vue";
 import BaseSwitch from "../../components/ui/BaseSwitch.vue";
 import GlyphIcon from "../../components/ui/GlyphIcon.vue";
 import SegmentedTabs from "../../components/ui/SegmentedTabs.vue";
+import LoaderQueryProgress from "../../components/LoaderQueryProgress.vue";
 import { t, tErr } from "../../lib/i18n";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
@@ -723,7 +724,8 @@ onBeforeUnmount(() => {
               </BaseButton>
             </template>
           </div>
-          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.loadingTextures") }}</p>
+          <LoaderQueryProgress v-if="listLoading" kind="versions" :visible="true" :step="0" :total="0"
+            :label="t('account.loadingTextures')" />
           <p v-else-if="!(textures?.skins ?? []).length" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("winSkin.noSkin") }}</p>
         </div>
 
@@ -748,7 +750,8 @@ onBeforeUnmount(() => {
               </BaseButton>
             </template>
           </div>
-          <p v-if="listLoading" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.loadingTextures") }}</p>
+          <LoaderQueryProgress v-if="listLoading" kind="versions" :visible="true" :step="0" :total="0"
+            :label="t('account.loadingTextures')" />
           <p v-else-if="!(textures?.capes ?? []).length" class="tex-empty px-0.5 py-1 text-body text-dim">{{ t("account.noCape") }}</p>
         </div>
       </div>

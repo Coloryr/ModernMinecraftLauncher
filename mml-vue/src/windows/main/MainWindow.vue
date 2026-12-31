@@ -3971,8 +3971,7 @@ onMounted(async () => {
     <!-- ===== 启动缺 Java：先提示，确认后去下载对应版本 ===== -->
     <BaseModal v-if="javaMissing !== null" :title="t('launch.javaMissingTitle')" :width="440"
       :closable="false" @close="javaMissing = null">
-      <p class="modal-text">{{ t("launch.javaMissingText") }}</p>
-      <p class="modal-detail">{{ javaMissing }}</p>
+      <p class="modal-text">{{ t("launch.javaMissingText", { java: javaMissing }) }}</p>
       <div class="modal-actions">
         <BaseButton @click="javaMissing = null">{{ t("actions.cancel") }}</BaseButton>
         <BaseButton variant="primary" @click="downloadMissingJava">

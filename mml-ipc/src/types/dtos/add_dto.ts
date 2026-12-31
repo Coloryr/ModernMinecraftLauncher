@@ -19,10 +19,11 @@ export type LoaderProgressDto = {
 
 export type NameConflictDto = {
   id: number,
-  kind: string,
   name: string,
   owner: string,
 };
+
+export type NameConflictAnswer = "overwrite" | "rename" | "cancel";
 
 export type DetectedPackDto = {
   packType: string,

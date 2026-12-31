@@ -46,7 +46,7 @@ pub mod window_dto;
 pub use account_dto::{AccountStoreDto, AccountStoreViewDto};
 pub use add_dto::{
     ArchiveProbeDto, DetectedPackDto, DirEntry, FolderInstanceDto, LoaderProgressDto,
-    NameConflictDto, PackProgressDto, ServerPackProbeDto,
+    NameConflictAnswer, NameConflictDto, PackProgressDto, ServerPackProbeDto,
 };
 pub use add_modpack_dto::{ModPackStatusDto, ModPackTaskDto};
 pub use add_resource_dto::{
