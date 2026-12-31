@@ -180,13 +180,13 @@ pub const MOD_EXPORT_SCAN: &str = "err.modExportScan";
 pub const EXPORT_DESTINATION: &str = "err.exportDestination";
 /// 服务器包格式无效或含不允许的文件
 pub const SERVER_PACK_INVALID: &str = "err.serverPackInvalid";
-/// 当前系统不支持把启动器程序加入服务器包
-pub const SERVER_PACK_PLATFORM: &str = "err.serverPackPlatform";
+/// 找不到对应系统的官方启动器安装包
+pub const SERVER_PACK_RELEASE: &str = "err.serverPackRelease";
 /// 创建快捷方式只在 Windows 上支持
 pub const SHORTCUT_PLATFORM: &str = "err.shortcutPlatform";
 /// 游戏启动或任务未结束，暂时不能导入服务器包
 pub const SERVER_PACK_BUSY: &str = "err.serverPackBusy";
-/// 实例内的链接不能打包
+/// 路径中含符号链接，无法继续操作
 pub const EXPORT_LINK: &str = "err.exportLink";
 /// 导出字段无效或重复
 pub const EXPORT_FIELDS: &str = "err.exportFields";
@@ -231,9 +231,6 @@ pub const SERVER_INSTANCE_HASH: &str = "err.serverInstanceHash";
 
 /// 一次更新的动作不认识
 pub const SERVER_INSTANCE_ONCE_ACTION: &str = "err.serverInstanceOnceAction";
-
-/// 填了外链基础压缩包时不能导出服务器包：MMC / HMCL 没有导入它的流程
-pub const SERVER_INSTANCE_PACK_ARCHIVE: &str = "err.serverInstancePackArchive";
 
 // ---------- 主题包 ----------
 

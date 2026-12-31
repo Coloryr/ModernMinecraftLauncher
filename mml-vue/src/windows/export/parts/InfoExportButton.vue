@@ -44,7 +44,7 @@ async function saveInfo() {
 </script>
 
 <template>
-  <BaseButton size="sm" :disabled="disabled || busy"
+  <BaseButton size="sm" :disabled="disabled || busy" :loading="busy"
     :aria-label="busy ? t('winExport.generatingInfo') : t('winExport.generateInfo')" @click="saveInfo">
     <GlyphIcon name="export-list" :size="15" />
     {{ busy ? t("winExport.generatingInfo") : t("winExport.generateInfo") }}

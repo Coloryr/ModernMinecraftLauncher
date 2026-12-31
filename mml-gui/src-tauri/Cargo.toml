@@ -89,6 +89,9 @@ mml-tools = { path = "../../mml-core/mml-tools" }
 window-vibrancy.workspace = true
 # 手柄：读取、映射与转发都在内核 crate 里
 mml-gamepad = { path = "../../mml-core/mml-gamepad" }
+# 服务器包附带启动器：读解官方 Linux 包（pkg 是 tar.zst，rpm 走 gzip/zstd payload）
+zstd = "0.14.6"
+rpm = { version = "0.30.2", default-features = false, features = ["payload", "gzip-compression", "zstd-compression"] }
 
 [dev-dependencies]
 # 测试临时目录统一放 target/temp（AGENTS.md §6）：不要用系统 %TEMP%，也不要自己拼仓库根

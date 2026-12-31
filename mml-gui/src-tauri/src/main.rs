@@ -84,6 +84,18 @@ fn main() {
     // 开始启动互斥锁
     mml_gui_lib::single_instance::keep_port_file(file);
 
+    // 安装包装进来的服务器包：全新运行目录第一次启动时导入，之后再按正常流程启动
+    let bundled_java = match std::env::current_exe() {
+        Ok(exe) => match mml_gui_lib::sys::bundled_pack::import_if_needed(&obj.path, &exe) {
+            Ok(java) => java,
+            Err(error) => {
+                println!("Bundled server pack import failed: {error}");
+                Vec::new()
+            }
+        },
+        Err(_) => Vec::new(),
+    };
+
     // 窗口状态 / GUI 配置与核心共用同一运行路径
     windows_manager::init(&obj.path);
     gui_config::init(&obj.path);
@@ -105,6 +117,13 @@ fn main() {
     let run_path = obj.path.clone();
     if let Err(e) = mml_core::init(obj) {
         err_box::fatal_error(&run_path, e);
+    }
+    // 随安装包带来的 Java 也已经解到运行目录：按正常服务器包导入的口径登记进 Java 列表
+    for name in bundled_java {
+        let dir = run_path.join(names::JAVA_DIR).join(&name);
+        if let Some(exe) = mml_jvms::find_java_from_path(&dir) {
+            mml_jvms::add_item(Some(name), exe.to_string_lossy().to_string());
+        }
     }
 
     install_panic_log();

@@ -280,6 +280,7 @@ pub async fn export_run(
                         &games,
                         &arg.file,
                         config.include_launcher,
+                        &config.launcher_format,
                         &server_options,
                         &arg.gui,
                         &flag,

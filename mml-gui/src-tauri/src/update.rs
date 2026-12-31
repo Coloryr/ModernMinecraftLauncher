@@ -210,6 +210,32 @@ pub async fn check() -> Result<UpdateInfoDto, String> {
     check_releases(&url).await
 }
 
+/// 按指定的平台段与架构段取最新发布里的可用产物，跨系统服务器包打包用
+///
+/// - `os`: windows / macos / linux
+/// - `arch`: x64 / arm64
+///
+/// # 返回值
+///
+/// 首个非草稿发布里匹配该系统与架构的资产，按内置推荐顺序排列
+pub async fn target_assets(os: &str, arch: &str) -> Result<Vec<UpdateAssetDto>, String> {
+    let url = std::env::var("MML_UPDATE_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| RELEASES_URL.to_string());
+    let client = mml_net::get_work_client();
+    let bytes = client
+        .get_bytes(&url)
+        .await
+        .map_err(|err| err.to_string())?;
+    let releases: Vec<Release> = serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
+    let release = releases
+        .into_iter()
+        .find(|item| !item.draft)
+        .ok_or_else(|| String::from("err.updateNoRelease"))?;
+    Ok(select_assets(&release, os, arch))
+}
 /// 从指定发布接口查最新版本，测试用本地服务也能走同一条路径
 ///
 /// - `url`: 返回 GitHub Release 数组的接口地址

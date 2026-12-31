@@ -21,6 +21,7 @@ import FilePicker from "./parts/FilePicker.vue";
 import { isPickedPath } from "./picked";
 import InfoExportButton from "./parts/InfoExportButton.vue";
 import { t, tErr } from "../../lib/i18n";
+import { detectOs } from "../../lib/titlebar";
 import { showToast } from "../../lib/toast";
 import { showError } from "../../lib/errorDialog";
 
@@ -71,6 +72,27 @@ const serverPack = computed(() => currentKind.value === "server_pack");
 
 const pack = ref<PackId>(serverPack.value ? "server" : "mml");
 const includeLauncher = ref(false);
+
+/** 启动器安装包格式；主题包只决定可见选项，不在本机生成 */
+type LauncherFormat = "exe" | "deb" | "rpm" | "pkg" | "dmg";
+const hostOs = detectOs();
+const launcherFormat = ref<LauncherFormat>(hostOs === "windows" ? "exe" : hostOs === "linux" ? "deb" : "dmg");
+const LAUNCHER_FORMAT_KEYS: Record<LauncherFormat, string> = {
+  exe: "winExport.launcherExe",
+  deb: "winExport.launcherDeb",
+  rpm: "winExport.launcherRpm",
+  pkg: "winExport.launcherPkg",
+  dmg: "winExport.launcherDmg",
+};
+
+/** 当前系统能生成的启动器格式：dmg 只能在 macOS 生成，exe 便携包只从 Windows 带当前启动器 */
+const launcherChoices = computed(() => {
+  const list: LauncherFormat[] = [];
+  if (hostOs === "windows") list.push("exe");
+  list.push("deb", "rpm", "pkg");
+  if (hostOs === "macos") list.push("dmg");
+  return list.map((value) => ({ value, label: t(LAUNCHER_FORMAT_KEYS[value]) }));
+});
 
 /** 启动器 java/ 目录内的运行时，服务器包的「内置 Java」从这里多选 */
 const javas = ref<JavaInfoDto[]>([]);
@@ -266,8 +288,17 @@ const packLabel = computed(() =>
     : (packOptions.find((x) => x.value === pack.value)?.label ?? "Modpack"),
 );
 
-/** 导出文件名后缀（按格式） */
-const fileExt = computed(() => (pack.value === "modrinth" ? "mrpack" : "zip"));
+/** 导出文件名后缀（按格式）；附带启动器安装包时跟着启动器格式走 */
+const fileExt = computed(() => {
+  if (pack.value === "modrinth") return "mrpack";
+  if (serverPack.value && includeLauncher.value && info.value?.canBundleLauncher) {
+    if (launcherFormat.value === "deb") return "deb";
+    if (launcherFormat.value === "rpm") return "rpm";
+    if (launcherFormat.value === "pkg") return "pkg.tar.zst";
+    if (launcherFormat.value === "dmg") return "dmg";
+  }
+  return "zip";
+});
 
 /** 只有 Modrinth 的清单带下载地址，其余格式整包打包 */
 const withUrls = computed(() => pack.value === "modrinth");
@@ -798,6 +829,7 @@ async function startExport(confirmed = false) {
     pack: pack.value,
     compress: zipLevel.value,
     includeLauncher: pack.value === "server" && !!info.value.canBundleLauncher && includeLauncher.value,
+    launcherFormat: pack.value === "server" ? launcherFormat.value : "",
     mods: pack.value === "mml" ? [] : picksOf(pickedMods.value), files: filePicks(),
     name: packName.value, author: author.value, version: version.value, summary: summary.value,
     instances: serverPack.value ? [...serverPicked.value] : [],
@@ -1005,7 +1037,7 @@ onBeforeUnmount(() => {
               <h2 class="page-title">{{ serverTabMeta?.label }}</h2>
               <p class="page-sub">{{ serverTabMeta?.desc }}</p>
             </header>
-          <!-- 启动器本体：只有 Windows 能带 -->
+          <!-- 启动器：Windows 带当前 exe，Linux / macOS 下载官方包装进服务器包 -->
           <section v-if="info.canBundleLauncher && serverTab === 'runtime'" class="page-group">
             <h3 class="page-group-title">{{ t("winExport.serverLauncher") }}</h3>
             <p class="page-hint">{{ t("winExport.serverLauncherHint") }}</p>
@@ -1013,6 +1045,14 @@ onBeforeUnmount(() => {
               <input v-model="includeLauncher" type="checkbox" :disabled="busy" />
               {{ t("winExport.includeLauncher") }}
             </label>
+            <div v-if="includeLauncher" class="export-config">
+              <div class="cfg-field">
+                <label class="field-label" for="export-launcher-format">{{ t("winExport.launcherFormat") }}</label>
+                <select id="export-launcher-format" v-model="launcherFormat" class="field-select fmt-select" :disabled="busy">
+                  <option v-for="item in launcherChoices" :key="item.value" :value="item.value">{{ item.label }}</option>
+                </select>
+              </div>
+            </div>
           </section>
 
           <!-- 配置：跟包一起带走的启动器设置，不带就保留玩家原来的 -->

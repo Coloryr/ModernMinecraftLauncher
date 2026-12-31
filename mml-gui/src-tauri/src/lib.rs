@@ -50,6 +50,7 @@ pub mod sys {
     //! 这些模块直接碰操作系统或 webview 运行时，不持有业务数据。
 
     pub mod build_info;
+    pub mod bundled_pack;
     pub mod err_box;
     // 菜单只在 macOS 上真正挂出去：其余平台的构建照样编译它，只是这些条目没有调用点
     #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]

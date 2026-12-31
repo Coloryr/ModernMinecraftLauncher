@@ -2529,26 +2529,29 @@ mod tests {
         crate::test_support::cleanup(&[&base, &out]);
     }
 
-    /// 填了外链基础压缩包时导出服务器包直接拒绝：MMC / HMCL 不会下载那个压缩包
+    /// 填了外链基础压缩包时也能导出服务器包：包里的 agent 首次启动会下载并解压它
     #[test]
-    fn export_pack_rejects_base_archive() {
+    fn export_pack_allows_base_archive() {
         crate::test_support::ensure_boot();
         let instance = crate::test_support::temp_dir("server-instance-export-archive");
         fs::create_dir_all(instance.join(".minecraft")).unwrap();
         let mut game = game();
         game.dir = instance.to_string_lossy().to_string();
+        let publish = crate::test_support::temp_dir("server-instance-export-archive-publish");
+        fs::write(
+            publish.join(names::SERVER_FILE),
+            br#"{"Name":"server","Version":"1.21.1","PackVersion":"1.0.0","Files":[],"BaseArchive":"https://example.invalid/base.zip","BaseArchiveType":"archive"}"#,
+        )
+        .unwrap();
         let mut options = options(&[], &[], &[]);
+        options.folder = publish.to_string_lossy().to_string();
         options.base_archive = "https://example.invalid/base.zip".into();
         options.base_archive_type = "archive".into();
         let out = crate::test_support::temp_dir("server-instance-export-archive-out");
         let quiet: std::sync::Arc<dyn Fn(usize, usize, String) + Send + Sync> =
             std::sync::Arc::new(|_, _, _| {});
-        let err =
-            pack::export_pack(&game, &options, &out.join("pack.zip"), false, quiet).unwrap_err();
-        assert!(
-            err.contains("serverInstancePackArchive"),
-            "应拒绝导出：{err}"
-        );
-        crate::test_support::cleanup(&[&instance, &out]);
+        pack::export_pack(&game, &options, &out.join("pack.zip"), false, quiet).unwrap();
+        assert!(out.join("pack.zip").is_file());
+        crate::test_support::cleanup(&[&instance, &publish, &out]);
     }
 }

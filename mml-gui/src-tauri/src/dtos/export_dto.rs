@@ -36,7 +36,7 @@ pub struct ExportEntryDto {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportInfoDto {
-    /// 当前平台是否允许将启动器程序放入服务器包。
+    /// 服务器包是否可以选择附带启动器；所有桌面平台都可选不同打包形式。
     pub can_bundle_launcher: bool,
     /// 实例名
     pub name: String,
@@ -105,9 +105,12 @@ impl Default for ServerPackOptionsDto {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportConfigDto {
-    /// Windows 服务器包是否附带启动器程序。
+    /// 服务器包是否附带启动器程序
     #[serde(default)]
     pub include_launcher: bool,
+    /// 附带启动器时的输出形式：exe / deb / rpm / pkg / dmg；空按 exe 处理
+    #[serde(default)]
+    pub launcher_format: String,
     /// 导出格式：curseforge / modrinth
     pub pack: String,
     /// 压缩档位：fast / normal / solid，见 `ZipLevel`；缺省按 fast

@@ -13,7 +13,7 @@ use mml_base::archives::BaseArchiveGui;
 
 use crate::{err_keys, log_text::LogText};
 
-/// 递归收集目录下的全部文件，遇到链接直接报错
+/// 递归收集目录下的全部文件，自动跳过符号链接与 Windows 重解析点
 ///
 /// - `root`: 待遍历的目录
 ///
@@ -29,7 +29,10 @@ pub(crate) fn files_under(root: &Path) -> Result<Vec<PathBuf>, String> {
         if mml_base::archives::is_junk_entry(&entry.path()) {
             continue;
         }
-        let meta = reject_link(&entry.path())?;
+        let meta = fs::symlink_metadata(entry.path()).map_err(|e| e.to_string())?;
+        if is_link(&meta) {
+            continue;
+        }
         if meta.is_dir() {
             files.extend(files_under(&entry.path())?);
         } else if meta.is_file() {
@@ -38,6 +41,23 @@ pub(crate) fn files_under(root: &Path) -> Result<Vec<PathBuf>, String> {
     }
     files.sort();
     Ok(files)
+}
+
+/// 是否符号链接或 Windows 重解析点
+///
+/// - `meta`: `symlink_metadata` 读到的元数据
+pub(super) fn is_link(meta: &fs::Metadata) -> bool {
+    if meta.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if meta.file_attributes() & 0x400 != 0 {
+            return true;
+        }
+    }
+    false
 }
 
 /// 读元数据并拒绝符号链接与 Windows 重解析点
@@ -49,15 +69,8 @@ pub(crate) fn files_under(root: &Path) -> Result<Vec<PathBuf>, String> {
 /// 该路径的元数据；路径本身是链接时返回 `err.exportLink`
 pub(super) fn reject_link(path: &Path) -> Result<fs::Metadata, String> {
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
-    if meta.file_type().is_symlink() {
+    if is_link(&meta) {
         return Err(err_keys::EXPORT_LINK.into());
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if meta.file_attributes() & 0x400 != 0 {
-            return Err(err_keys::EXPORT_LINK.into());
-        }
     }
     Ok(meta)
 }
@@ -463,7 +476,7 @@ mod tests {
     }
     #[cfg(windows)]
     #[test]
-    fn refuses_windows_junctions_in_export_tree() {
+    fn tree_walk_skips_windows_junctions_while_selected_path_refuses_them() {
         use std::os::windows::process::CommandExt;
         crate::test_support::ensure_boot();
         let dir = crate::test_support::temp_dir("export-junction");
@@ -479,7 +492,10 @@ mod tests {
             "New-Item -ItemType Junction -Path '{}' -Target '{}' -ErrorAction Stop | Out-Null", quoted(&link), quoted(&outside))])
         .creation_flags(0x08000000).status().unwrap();
         assert!(status.success());
-        assert!(files_under(&source).is_err());
+        assert!(
+            files_under(&source).unwrap().is_empty(),
+            "junction 里的文件不能进导出列表"
+        );
         assert!(files_under(&link).is_err());
         assert!(selected_path(&source, "linked/private.txt").is_err());
         assert!(selected_path(&source, "linked").is_err());
@@ -541,13 +557,13 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn selected_paths_refuse_file_and_directory_symlinks() {
+    fn tree_walk_skips_symlinks_while_selected_path_refuses_them() {
         crate::test_support::ensure_boot();
         let dir = crate::test_support::temp_dir("export-symlink");
         fs::write(dir.join("original"), "private").unwrap();
         std::os::unix::fs::symlink(dir.join("original"), dir.join("linked")).unwrap();
         assert!(selected_path(&dir, "linked").is_err());
-        assert!(files_under(&dir).is_err());
+        assert_eq!(files_under(&dir).unwrap(), vec![dir.join("original")]);
         crate::test_support::cleanup(&[&dir]);
     }
 }

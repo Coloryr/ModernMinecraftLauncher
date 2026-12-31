@@ -136,7 +136,13 @@ pub(super) fn list_entries(
         let Ok(rel) = path.strip_prefix(base) else {
             continue;
         };
-        let is_dir = path.is_dir();
+        let Ok(meta) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if super::archive::is_link(&meta) {
+            continue;
+        }
+        let is_dir = meta.is_dir();
         let info = online.get(&item.file_name().to_string_lossy().to_string());
 
         let wire = rel.to_string_lossy().replace('\\', "/");
@@ -224,7 +230,7 @@ pub async fn export_get_info(uuid: String) -> Result<ExportInfoDto, String> {
         };
 
         Ok(ExportInfoDto {
-            can_bundle_launcher: cfg!(windows),
+            can_bundle_launcher: true,
             name: game.name.clone(),
             custom_loader: game.loader == LoaderType::Custom,
             mods,

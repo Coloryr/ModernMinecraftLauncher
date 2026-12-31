@@ -40,6 +40,7 @@ export type ServerPackOptionsDto = {
 
 export type ExportConfigDto = {
   includeLauncher: boolean,
+  launcherFormat: string,
   pack: string,
   compress: string,
   file: string,

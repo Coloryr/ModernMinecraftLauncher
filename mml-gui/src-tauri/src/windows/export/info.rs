@@ -356,15 +356,15 @@ fn mod_entries(
     let mut files = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(kind) = entry.file_type() else {
+        let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if kind.is_symlink() {
+        if super::archive::is_link(&meta) {
             continue;
         }
-        if kind.is_dir() {
+        if meta.is_dir() {
             collect(base, &path, &mut files);
-        } else if kind.is_file() {
+        } else if meta.is_file() {
             push_relative(base, &path, &mut files);
         }
     }
@@ -484,15 +484,15 @@ fn collect(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        let Ok(kind) = entry.file_type() else {
+        let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if kind.is_symlink() {
+        if super::archive::is_link(&meta) {
             continue;
         }
-        if kind.is_dir() {
+        if meta.is_dir() {
             collect(base, &path, out);
-        } else if kind.is_file() {
+        } else if meta.is_file() {
             push_relative(base, &path, out);
         }
     }
@@ -533,16 +533,17 @@ fn dir_len(dir: &Path) -> u64 {
     };
     let mut total = 0;
     for entry in entries.flatten() {
-        let Ok(kind) = entry.file_type() else {
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if kind.is_symlink() {
+        if super::archive::is_link(&meta) {
             continue;
         }
-        if kind.is_dir() {
-            total += dir_len(&entry.path());
-        } else if kind.is_file() {
-            total += file_len(&entry.path());
+        if meta.is_dir() {
+            total += dir_len(&path);
+        } else if meta.is_file() {
+            total += file_len(&path);
         }
     }
     total

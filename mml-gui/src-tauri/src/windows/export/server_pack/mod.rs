@@ -2,6 +2,7 @@
 
 mod format;
 mod import;
+mod launcher_package;
 
 use super::archive;
 use crate::{dtos::export_dto::ServerPackOptionsDto, err_keys, gui_config};
@@ -80,11 +81,12 @@ fn locked_instances_in_pack(locked: &[String], games: &[uuid::Uuid]) -> Vec<Stri
 
 /// 打一个服务器包：多个实例、可选启动器、可选配置与自定义界面文件
 ///
-/// 实例锁定只留一个：包里不止一个实例、或锁的不是包里的那个时清空锁，否则玩家进不去包里其它实例。界面配置里的开关按实际带走的文件回填。
+/// 界面配置里的开关按实际带走的文件回填。
 ///
 /// - `games`: 要打进去的实例
-/// - `file`: 输出 zip
-/// - `include_launcher`: 是否带上当前启动器可执行文件
+/// - `file`: 输出文件；附带其它系统安装包时由重打包覆盖
+/// - `include_launcher`: 是否附带启动器
+/// - `launcher_format`: 启动器输出形式：exe / deb / rpm / pkg / dmg
 /// - `options`: 生成选项，控制配置与自定义界面文件是否随包
 /// - `gui`: 进度回调
 /// - `cancel`: 取消令牌
@@ -96,15 +98,13 @@ pub(super) fn export_pack(
     games: &[mml_game::launcher::instance_setting_obj::InstanceSettingObj],
     file: &Path,
     include_launcher: bool,
+    launcher_format: &str,
     options: &ServerPackOptionsDto,
     gui: &mml_base::archives::BaseArchiveGui,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
     if games.is_empty() {
         return Err(err_keys::SERVER_PACK_INVALID.into());
-    }
-    if include_launcher && !cfg!(windows) {
-        return Err(err_keys::SERVER_PACK_PLATFORM.into());
     }
     let mut directories = std::collections::HashSet::new();
     let mut instances = Vec::with_capacity(games.len());
@@ -136,7 +136,13 @@ pub(super) fn export_pack(
             serde_json::to_vec_pretty(game).map_err(|e| e.to_string())?,
         ));
     }
-    if include_launcher {
+    let launcher_wrapped = include_launcher && launcher_package::wraps(launcher_format);
+    // Windows 便携 zip 才把 exe 直接放在包根；其它系统由官方安装包重打包带启动器
+    let launcher_in_zip = include_launcher && !launcher_wrapped;
+    if include_launcher && !launcher_wrapped && !cfg!(windows) {
+        return Err(err_keys::SERVER_PACK_INVALID.into());
+    }
+    if launcher_in_zip {
         files.push((
             LAUNCHER.into(),
             std::env::current_exe().map_err(|e| e.to_string())?,
@@ -248,7 +254,7 @@ pub(super) fn export_pack(
         format: "mml-server-pack".into(),
         version: 1,
         instances,
-        launcher: include_launcher,
+        launcher: launcher_in_zip,
     };
     data.push((
         MANIFEST.into(),
@@ -266,7 +272,19 @@ pub(super) fn export_pack(
             serde_json::to_vec_pretty(&ui).map_err(|e| e.to_string())?,
         ));
     }
-    archive::write_zip(file, &files, &data, gui, cancel)
+    if launcher_wrapped {
+        let zip = std::env::temp_dir().join(format!("mml-server-pack-{}.zip", uuid::Uuid::new_v4()));
+        let write = archive::write_zip(&zip, &files, &data, gui, cancel);
+        if let Err(error) = write {
+            let _ = std::fs::remove_file(&zip);
+            return Err(error);
+        }
+        let result = launcher_package::wrap(&zip, file, launcher_format, cancel);
+        let _ = std::fs::remove_file(&zip);
+        result
+    } else {
+        archive::write_zip(file, &files, &data, gui, cancel)
+    }
 }
 
 /// 运行时名称当目录名用前先清洗：替换掉包内条目不允许的字符，去掉结尾的点与空格
@@ -288,6 +306,19 @@ fn java_dir_name(name: &str) -> String {
         })
         .collect();
     cleaned.trim_end_matches(['.', ' ']).to_string()
+}
+
+/// 启动前把随安装包附带的服务器包导入到运行目录
+///
+/// - `file`: 随包服务器包 zip
+/// - `root`: 运行目录
+///
+/// # 返回值
+///
+/// 导入成功返回 `Ok(())`；校验、解包或写盘失败返回错误文案
+pub(crate) fn import_from_bundle(file: &Path, root: &Path) -> Result<Vec<String>, String> {
+    let imported = import_pack(file, root)?;
+    Ok(imported.value.java)
 }
 
 /// 导入服务器包并重新载入启动器

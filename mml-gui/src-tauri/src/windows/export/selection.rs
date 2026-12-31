@@ -62,7 +62,11 @@ pub(super) fn collect_reporting<'a>(
         if pick.exclude {
             continue;
         }
-        let path = archive::selected_path(base, &pick.path)?;
+        let path = match archive::selected_path(base, &pick.path) {
+            Ok(path) => path,
+            Err(e) if e == crate::err_keys::EXPORT_LINK => continue,
+            Err(e) => return Err(e),
+        };
         // 同一个路径既勾又取消时以判定表里最后一条为准；但模组页明确填了编号 / 地址的
         // 条目例外：文件树那边的排除只表示"不按文件打包"，不能让它连清单一起落空
         let explicit_source = !pick.url.trim().is_empty()
@@ -195,7 +199,7 @@ fn decisions_of(base: &Path, picks: &[&ExportPickDto]) -> Result<HashMap<PathBuf
             Ok(path) => {
                 decisions.insert(path, pick.exclude);
             }
-            Err(_) if pick.exclude => {}
+            Err(e) if pick.exclude || e == crate::err_keys::EXPORT_LINK => {}
             Err(e) => return Err(e),
         }
     }
