@@ -44,6 +44,10 @@ pub struct ExportInfoDto {
     pub custom_loader: bool,
     /// `mods` 目录下的模组，有在线来源的带上项目号与下载地址
     pub mods: Vec<ExportEntryDto>,
+    /// `resourcepacks` 目录下的资源包，有在线来源的带上项目号与下载地址
+    pub resource_packs: Vec<ExportEntryDto>,
+    /// `shaderpacks` 目录下的光影包，有在线来源的带上项目号与下载地址
+    pub shader_packs: Vec<ExportEntryDto>,
 }
 
 /// 前端勾选的一个条目，即 `export_run` 入参里的一份

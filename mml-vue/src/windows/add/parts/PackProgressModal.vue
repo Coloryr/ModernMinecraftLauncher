@@ -21,16 +21,18 @@ const props = withDefaults(
 /** 实际显示的标题：调用方没给就退回"安装整合包" */
 const shownTitle = computed(() => props.title || t("add.installing"));
 
+/** 安装已完成：收起子进度，整体进度铺满（即使某些收尾路径把 total 报成 0） */
+const done = computed(() => props.progress.state === "done");
 /** 整体进度百分比，0–100；解压这类长阶段按条目进度折算，不然整段不动 */
-const percent = computed(() => progressPercent(props.progress) ?? 0);
+const percent = computed(() => (done.value ? 100 : (progressPercent(props.progress) ?? 0)));
 /** 当前子任务进度百分比，0–100 */
 const subPercent = computed(() =>
   props.progress.subTotal ? (props.progress.subNow / props.progress.subTotal) * 100 : 0,
 );
-/** 总数还不知道（0 / 0）：进度条走无限滚动 */
-const mainRolling = computed(() => progressPercent(props.progress) === null);
+/** 总数还不知道（0 / 0）且还没完成：进度条走无限滚动 */
+const mainRolling = computed(() => !done.value && progressPercent(props.progress) === null);
 /** 子任务只有文字没有总数：细条也走无限滚动 */
-const subRolling = computed(() => !!props.progress.subText && props.progress.subTotal === 0);
+const subRolling = computed(() => !done.value && !!props.progress.subText && props.progress.subTotal === 0);
 </script>
 
 <template>
@@ -43,7 +45,7 @@ const subRolling = computed(() => !!props.progress.subText && props.progress.sub
         <div class="progress-fill" :class="{ 'is-roll': mainRolling }"
           :style="mainRolling ? undefined : { width: percent + '%' }" />
       </div>
-      <template v-if="progress.subText || progress.subTotal">
+      <template v-if="!done && (progress.subText || progress.subTotal)">
         <div class="install-sub mt-1 truncate text-meta text-dim" v-tip="progress.subText || ''">{{ shortPath(progress.subText || "") }}</div>
         <div class="progress-track sub">
           <div class="progress-fill" :class="{ 'is-roll': subRolling }"

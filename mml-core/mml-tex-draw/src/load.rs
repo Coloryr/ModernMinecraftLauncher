@@ -39,6 +39,8 @@ use crate::{block, item};
 ///
 /// 被 [`cancel`] 取消时返回 [`ErrorType::TaskCancel`]
 pub async fn load_blocks(gui: gui_hook::ProgressGui, force: bool) -> CoreResult<()> {
+    // 后台读回贴图数据期间先等它结束：否则会把读取中的空表当成未渲染，白重渲染一轮
+    wait_data_loaded().await;
     if LOADING.swap(true, Ordering::AcqRel) {
         return Ok(());
     }
@@ -54,6 +56,16 @@ pub async fn load_blocks(gui: gui_hook::ProgressGui, force: bool) -> CoreResult<
         gui.set_progress_text(None);
     }
     result
+}
+
+/// 等后台读回贴图数据结束
+///
+/// 启动时贴图数据在后台线程里读回；这期间方块状态查询与按需渲染都要等它，
+/// 免得把还没读到的空表当成「未渲染」。读完后立即返回
+pub async fn wait_data_loaded() {
+    while DATA_LOADING.load(Ordering::Acquire) {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
 }
 
 /// [`load_blocks`] 的实现：短路判断、补下载客户端 jar 与语言文件、再渲染
@@ -182,6 +194,7 @@ pub fn init<P: AsRef<Path>>(path: P) -> CoreResult<()> {
 ///
 /// 数据文件缺失或解析失败时保持空表，仍返回 `Ok(())`
 pub fn load() -> CoreResult<()> {
+    DATA_LOADING.store(true, Ordering::Release);
     if let Ok(obj) = serialize_tools::json_from_file::<BlocksObj>(BLOCK_FILE.get().unwrap()) {
         *BLOCKS.write().unwrap() = obj;
     }
@@ -190,6 +203,7 @@ pub fn load() -> CoreResult<()> {
     {
         *ITEMS.write().unwrap() = obj;
     }
+    DATA_LOADING.store(false, Ordering::Release);
 
     Ok(())
 }

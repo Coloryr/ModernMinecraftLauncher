@@ -13,6 +13,10 @@ use tokio_util::sync::CancellationToken;
 /// 不挡住的话会各自下发一次客户端 jar 下载任务，同一文件下两遍
 pub(crate) static LOADING: AtomicBool = AtomicBool::new(false);
 
+/// 后台读回贴图数据是否在跑：`load` 在后台线程读 block.json / items.json，
+/// 期间按需渲染（load_blocks）要等它结束，免得把还没读到的空表当成「未渲染」重来一轮
+pub(crate) static DATA_LOADING: AtomicBool = AtomicBool::new(false);
+
 /// 本轮渲染的取消令牌，每轮 load_blocks 开始时换新，取消不会串到下一轮
 ///
 /// 渲染循环按条目查询它与本轮下发的下载任务；取消只影响本轮，不动下载队列里其它任务

@@ -4,7 +4,7 @@
 // 目标实例按优先级取：openWindow 带入的目标参数 → `export-focus` 事件 → 实例下拉；
 // 前两者单窗口走 windowParams、多窗口走 URL uuid。打包在 Rust 侧后台任务执行（export_run）。
 //
-// 勾选分两块：**模组**取 `mods` 目录；**文件**是按格式以实例或游戏目录为根的懒加载树。
+// 勾选分两块：**在线文件**取 mods / resourcepacks / shaderpacks 目录；**文件**是按格式以实例或游戏目录为根的懒加载树。
 // 每一条都能填下载地址：Modrinth 格式下填了地址的写进 index 下载清单，没填的与目录一起打进 overrides。
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -377,8 +377,15 @@ function cfIdInvalid(path: string): boolean {
   return pack.value === "curseforge" && !isOnlineMod(path);
 }
 
-/** 有在线来源的模组：模组页只列这些，标签上的分母也用它 */
-const onlineMods = computed(() => (info.value?.mods ?? []).filter((x) => isOnlineMod(x.path)));
+/** 有在线来源的全部文件：模组、资源包、光影包 */
+const onlineEntries = computed<ExportEntryDto[]>(() => [
+  ...(info.value?.mods ?? []),
+  ...(info.value?.resourcePacks ?? []),
+  ...(info.value?.shaderPacks ?? []),
+]);
+
+/** 有在线来源的文件：在线文件页只列这些，标签上的分母也用它 */
+const onlineMods = computed(() => onlineEntries.value.filter((x) => isOnlineMod(x.path)));
 
 /** 有在线来源的模组数 */
 const onlineModCount = computed(() => onlineMods.value.length);
@@ -389,7 +396,7 @@ const onlineModCount = computed(() => onlineMods.value.length);
  * 编号不成立的也列出来（灰着不能勾），好让人看见并改对；它们的文件照常打进包。
  */
 const mods = computed(() => {
-  const list = (info.value?.mods ?? []).filter(
+  const list = onlineEntries.value.filter(
     (x) => (!!x.modId && !!x.fileId) || isOnlineMod(x.path),
   );
   const keyword = modKeyword.value.trim().toLowerCase();
@@ -469,7 +476,7 @@ async function applyDefaults(data: ExportInfoDto, uuid: string, request: number)
   pickedFiles.value = new Map();
   urls.value = new Map();
 
-  for (const mod of data.mods) {
+  for (const mod of [...data.mods, ...data.resourcePacks, ...data.shaderPacks]) {
     const ids = { modId: mod.modId ?? "", fileId: mod.fileId ?? "" };
     if (mod.url) urls.value.set(mod.path, mod.url);
     modIds.value.set(mod.path, ids);
@@ -492,7 +499,7 @@ async function applyDefaults(data: ExportInfoDto, uuid: string, request: number)
 function seedModPicks(): Map<string, ExportEntryDto> {
   const picked = new Map<string, ExportEntryDto>();
   if (!showModsTab.value) return picked;
-  for (const mod of info.value?.mods ?? []) {
+  for (const mod of onlineEntries.value) {
     const ids = modIds.value.get(mod.path) ?? { modId: mod.modId ?? "", fileId: mod.fileId ?? "" };
     // 只勾编号成立的模组；其余随 mods 目录打进包
     if (isOnlineId(ids.modId, ids.fileId)) picked.set(mod.path, mod);
@@ -752,15 +759,16 @@ const progressTitle = computed(() => {
   return t("winExport.progressTitle");
 });
 
-/** 进度百分比：仅在 running 且 total 有效时有意义 */
+/** 进度百分比：完成时铺满；running 且 total 有效时按 now 算 */
 const percent = computed(() => {
   const p = progress.value;
+  if (p?.state === "done") return 100;
   if (!p || p.total <= 0) return 0;
   return Math.min(100, Math.round((p.now / p.total) * 100));
 });
 
-/** 总数还不知道（0 / 0）：进度条走无限滚动 */
-const rolling = computed(() => (progress.value?.total ?? 0) <= 0);
+/** 总数还不知道（0 / 0）且还在跑：进度条走无限滚动；完成后停住铺满 */
+const rolling = computed(() => running.value && (progress.value?.total ?? 0) <= 0);
 
 /** 勾选表 → 后端要的入参：路径 + 下载地址 */
 function picksOf(picked: Map<string, ExportEntryDto>) {
@@ -1215,7 +1223,7 @@ onBeforeUnmount(() => {
                       :title="cfIdInvalid(mod.path) ? t('winExport.idNotNumeric') : undefined" @change="toggleMod(mod)" />
                     <span class="mod-name-cell">
                       <span class="mod-name" :title="mod.path">
-                        <HighlightText :text="mod.path.split('/').pop() ?? ''" :query="modKeyword" />
+                        <HighlightText :text="mod.path" :query="modKeyword" />
                       </span>
                       <!-- 编号不成立的在 CF 里点不动：就地标出来，别让人以为是漏掉了 -->
                       <span v-if="cfIdInvalid(mod.path)" class="mod-tag" v-tip="t('winExport.idNotNumeric')">

@@ -308,8 +308,16 @@ pub fn run() {
                     Ok(()) => {
                         // 统计要在实例表加载完之后读：read() 会拿当前实例刷新名字快照
                         mml_game::game_count::init(mml_base::get_base_dir());
-                        // 地形背景开着时，在后台先把年度报告要用的几张底图预渲染进本地缓存
-                        windows_manager::terrain::prefetch_if_enabled();
+                        // 贴图数据只是读回上次渲染的缓存，读盘慢：丢后台线程，不挡启动页。
+                        // 读完广播一次方块状态（已开的方块窗口刷新列表），再启动地形背景预渲染
+                        let block_handle = handle.clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            if let Err(err) = mml_tex_draw::load() {
+                                mml_log::error_type(err);
+                            }
+                            windows::block::notify_texture_data_loaded(&block_handle);
+                            windows_manager::terrain::prefetch_if_enabled();
+                        });
                         // Windows：未打包的程序要先把通知身份登记进注册表，系统才认它发的吐司。
                         // 放这里而不是 setup：写盘与日志都要等内核（日志系统）起来，见 notify.rs
                         let identity = handle.clone();

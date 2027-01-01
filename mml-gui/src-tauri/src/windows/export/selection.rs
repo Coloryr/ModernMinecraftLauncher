@@ -98,7 +98,14 @@ pub(super) fn collect_reporting<'a>(
             continue;
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let source = online.get(name.as_ref());
+        let rel_key = path
+            .strip_prefix(base)
+            .ok()
+            .map(|rel| rel.to_string_lossy().replace('\\', "/"));
+        let source = rel_key
+            .as_deref()
+            .and_then(|key| online.get(key))
+            .or_else(|| online.get(name.as_ref()));
         let url = if pick.url.trim().is_empty() {
             source.map(|info| info.url.trim()).unwrap_or_default()
         } else {

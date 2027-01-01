@@ -13,7 +13,7 @@ mml-net = { path = "../mml-net" }
 mml-downloader = { path = "../mml-downloader" }
 mml-config = { path = "../mml-config" }
 mml-log = { path = "../mml-log" }
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
 tokio-util.workspace = true
 tiny-skia.workspace = true
 glam.workspace = true

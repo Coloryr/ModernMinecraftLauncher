@@ -18,6 +18,8 @@ export type ExportInfoDto = {
   name: string,
   customLoader: boolean,
   mods: ExportEntryDto[],
+  resourcePacks: ExportEntryDto[],
+  shaderPacks: ExportEntryDto[],
 };
 
 export type ExportPickDto = {

@@ -86,7 +86,7 @@ async function copy(value: string) {
 /** 复制给 AI 助手的使用提示词：把当前服务地址和访问令牌一起带上 */
 async function copyPrompt() {
   const info = status.value;
-  if (!info) return;
+  if (!info?.enabled) return;
   const prompt = t("winSettings.mcpPrompt", { url: info.url, token: info.token });
   if (await copyText(prompt)) showToast(t("winSettings.mcpCopied"));
 }
@@ -97,7 +97,7 @@ onMounted(load);
 <template>
   <SettingsGroup id="mcp" title-key="winSettings.secMcp" :flash="props.flashGroup === 'mcp'">
     <template #action>
-      <BaseButton size="sm" :disabled="!status" @click="copyPrompt">{{ t("winSettings.mcpCopyPrompt") }}</BaseButton>
+      <BaseButton size="sm" :disabled="!status?.enabled" @click="copyPrompt">{{ t("winSettings.mcpCopyPrompt") }}</BaseButton>
     </template>
     <p class="field-desc">{{ t("winSettings.mcpDesc") }}</p>
     <div class="switch-row">

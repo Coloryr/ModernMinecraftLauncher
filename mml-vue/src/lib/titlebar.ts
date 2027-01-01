@@ -142,9 +142,10 @@ function onTitleBarBlur() {
 function installDragListeners() {
   if (dragListenersInstalled) return;
   dragListenersInstalled = true;
-  window.addEventListener("pointermove", onTitleBarPointerMove, { passive: true });
-  window.addEventListener("pointerup", onTitleBarPointerUp, { passive: true });
-  window.addEventListener("pointercancel", onTitleBarPointerUp, { passive: true });
+  // 捕获阶段监听：指针捕获或中间层拦截冒泡都不影响标题栏的拖动判定
+  window.addEventListener("pointermove", onTitleBarPointerMove, { passive: true, capture: true });
+  window.addEventListener("pointerup", onTitleBarPointerUp, { passive: true, capture: true });
+  window.addEventListener("pointercancel", onTitleBarPointerUp, { passive: true, capture: true });
   window.addEventListener("blur", onTitleBarBlur);
 }
 
@@ -172,6 +173,17 @@ export function onTitleBarPointerDown(e: PointerEvent) {
     return;
   }
 
+  // 非交互区按下：别让浏览器拿去做选择 / 原生拖拽，并把这次指针抓住。
+  // 重载后若有浮层、重排或 pointer-capture 变化，窗口级 pointermove 仍会照常到达。
+  e.preventDefault();
+  const surface = e.currentTarget;
+  if (surface instanceof Element) {
+    try {
+      surface.setPointerCapture(e.pointerId);
+    } catch {
+      // 指针已失效时浏览器会拒绝捕获，按没有捕获继续，阈值判定仍由 window 监听完成
+    }
+  }
   lastDownAt = now;
   lastDownTarget = e.target;
   pendingDrag = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };

@@ -24,6 +24,7 @@ mod query;
 mod state;
 
 pub use self::lang::get_lang;
+pub use self::load::wait_data_loaded;
 pub use self::load::{init, load, load_blocks, save};
 pub use self::query::{
     Entry, EntryKind, block_2d_faces, block_cat, block_name_key, block_special_form, block_version,

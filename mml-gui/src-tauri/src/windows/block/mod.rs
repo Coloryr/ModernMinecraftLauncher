@@ -111,6 +111,13 @@ pub fn emit_block_render(app: &AppHandle, data: BlockStatusDto) {
     let _ = app.emit(listens::BLOCK_RENDER, data);
 }
 
+/// 后台读回贴图数据后广播一次方块状态，已打开的方块窗口据此刷新列表
+///
+/// - `app`: 窗口句柄
+pub(crate) fn notify_texture_data_loaded(app: &AppHandle) {
+    emit_block_render(app, render_status());
+}
+
 /// 渲染是否进行中，供窗口关闭保护用
 ///
 /// 已取消时算「不在渲染」：渲染循环还要几毫秒才退出，若仍拦着，前端「取消 → 关窗」会撞上这段窗口期又弹一次确认
@@ -301,7 +308,8 @@ pub fn block_set_groups(data: BlockGroupsDto) {
 ///
 /// 当前渲染状态快照
 #[gui_macros::command]
-pub fn block_status() -> BlockStatusDto {
+pub async fn block_status() -> BlockStatusDto {
+    mml_tex_draw::wait_data_loaded().await;
     render_status()
 }
 

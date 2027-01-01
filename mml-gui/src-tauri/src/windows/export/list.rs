@@ -63,7 +63,7 @@ pub(super) fn emit_export_progress(app: &AppHandle, event: ExportProgressDto) {
     let _ = app.emit(listens::EXPORT_PROGRESS, event);
 }
 
-/// 读 mod_info.json 里带在线来源的那些，键是文件名
+/// 读 mod_info.json 里带在线来源的那些，键是相对路径（另留文件名键兜底）
 ///
 /// 判据是 modid 与 fileid 都非空：只有一个的话拼不出清单项。
 ///
@@ -71,12 +71,27 @@ pub(super) fn emit_export_progress(app: &AppHandle, event: ExportProgressDto) {
 ///
 /// # 返回值
 ///
-/// 文件名 → 来源信息
+/// 相对路径 / 文件名 → 来源信息
 pub(crate) fn online_of(game: &InstanceSettingObj) -> HashMap<String, OnlineInfoObj> {
     let mut map = HashMap::new();
+    let base = game.get_game_path();
     for info in game.read_online_info().into_values() {
         if !info.modid.is_empty() && !info.fileid.is_empty() {
-            map.insert(info.file.clone(), info);
+            // 按相对路径登记，模组 / 资源包 / 光影包里同名文件才不会串用来源
+            let dir = Path::new(&info.path);
+            let rel_dir = if dir.is_absolute() {
+                dir.strip_prefix(&base).ok()
+            } else {
+                Some(dir)
+            };
+            if let Some(rel_dir) = rel_dir
+                && !rel_dir.as_os_str().is_empty()
+                && !info.file.is_empty()
+            {
+                let rel = rel_dir.join(&info.file).to_string_lossy().replace('\\', "/");
+                map.insert(rel, info.clone());
+            }
+            map.entry(info.file.clone()).or_insert(info);
         }
     }
     map
@@ -143,19 +158,9 @@ pub(super) fn list_entries(
             continue;
         }
         let is_dir = meta.is_dir();
-        let info = online.get(&item.file_name().to_string_lossy().to_string());
-
         let wire = rel.to_string_lossy().replace('\\', "/");
-        let no_ids = info.map_or(true, |x| {
-            x.modid.trim().is_empty() && x.fileid.trim().is_empty()
-        });
-        let (custom_project_id, custom_file_id) = if !is_dir && no_ids {
-            let (pid, fid) = custom_ids(&wire);
-            (Some(pid), Some(fid))
-        } else {
-            (None, None)
-        };
-        let custom_id = custom_project_id.is_some();
+        let name = item.file_name().to_string_lossy().to_string();
+        let mut info = online.get(&wire).or_else(|| online.get(&name));
         let recorded_sha1 = info
             .map(|item| item.sha1.trim().to_string())
             .filter(|item| !item.is_empty());
@@ -167,6 +172,22 @@ pub(super) fn list_entries(
         } else {
             recorded_sha1.unwrap_or_default()
         };
+        // 用户可能改过模组文件名：名字对不上时按内容 SHA1 找回原来的在线来源
+        if info.is_none() && !is_dir && !sha1.is_empty() {
+            info = online
+                .values()
+                .find(|item| !item.sha1.is_empty() && item.sha1.eq_ignore_ascii_case(&sha1));
+        }
+        let no_ids = info.map_or(true, |x| {
+            x.modid.trim().is_empty() && x.fileid.trim().is_empty()
+        });
+        let (custom_project_id, custom_file_id) = if !is_dir && no_ids {
+            let (pid, fid) = custom_ids(&wire);
+            (Some(pid), Some(fid))
+        } else {
+            (None, None)
+        };
+        let custom_id = custom_project_id.is_some();
 
         list.push(ExportEntryDto {
             path: wire,
@@ -228,12 +249,27 @@ pub async fn export_get_info(uuid: String) -> Result<ExportInfoDto, String> {
         } else {
             Vec::new()
         };
+        let base = game.get_game_path();
+        let resource_packs_path = game.get_resourcepacks_path();
+        let resource_packs = if resource_packs_path.exists() {
+            list_entries(&resource_packs_path, &base, &online, true, false)?
+        } else {
+            Vec::new()
+        };
+        let shader_packs_path = game.get_shaderpacks_path();
+        let shader_packs = if shader_packs_path.exists() {
+            list_entries(&shader_packs_path, &base, &online, true, false)?
+        } else {
+            Vec::new()
+        };
 
         Ok(ExportInfoDto {
             can_bundle_launcher: true,
             name: game.name.clone(),
             custom_loader: game.loader == LoaderType::Custom,
             mods,
+            resource_packs,
+            shader_packs,
         })
     })
     .await
@@ -409,6 +445,52 @@ mod tests {
                 .is_some_and(|id| id.starts_with("custom-p-"))
         );
 
+        crate::test_support::cleanup(&[&dir]);
+    }
+
+    /// 改过文件名的模组，按内容 SHA1 仍能找回在线来源
+    #[test]
+    fn renamed_mod_finds_online_source_by_sha1() {
+        let dir = crate::test_support::temp_dir("export-renamed-online");
+        std::fs::create_dir_all(dir.join("mods")).unwrap();
+        let path = dir.join("mods/renamed.jar");
+        std::fs::write(&path, b"jar").unwrap();
+        let sha1 = hash_helper::gen_hash_from_file(hash_helper::HashType::Sha1, &path).unwrap();
+        let online = HashMap::from([(
+            "old-name.jar".to_string(),
+            OnlineInfoObj {
+                file: "old-name.jar".into(),
+                sha1,
+                modid: "143".into(),
+                fileid: "9001".into(),
+                ..Default::default()
+            },
+        )]);
+        let entries = list_entries(&dir.join("mods"), &dir, &online, false, true).unwrap();
+        let entry = &entries[0];
+        assert_eq!(entry.mod_id.as_deref(), Some("143"));
+        assert_eq!(entry.file_id.as_deref(), Some("9001"));
+        assert!(!entry.custom_id);
+        crate::test_support::cleanup(&[&dir]);
+    }
+
+    /// 同名文件按相对路径认来源，不让别的目录的条目串进来
+    #[test]
+    fn online_source_prefers_relative_path_over_filename() {
+        let dir = crate::test_support::temp_dir("export-online-by-path");
+        std::fs::create_dir_all(dir.join("resourcepacks")).unwrap();
+        std::fs::write(dir.join("resourcepacks/same.zip"), b"pack").unwrap();
+        let first = |modid: &str| OnlineInfoObj {
+            modid: modid.into(),
+            fileid: "1".into(),
+            ..Default::default()
+        };
+        let online = HashMap::from([
+            ("resourcepacks/same.zip".to_string(), first("32")),
+            ("same.zip".to_string(), first("99")),
+        ]);
+        let entries = list_entries(&dir.join("resourcepacks"), &dir, &online, false, false).unwrap();
+        assert_eq!(entries[0].mod_id.as_deref(), Some("32"));
         crate::test_support::cleanup(&[&dir]);
     }
 

@@ -104,7 +104,8 @@ impl InstanceSettingObj {
         nbt.data.insert("servers".to_string(), list1.to_nbt());
 
         let file = self.get_servers_file();
-        let nbt_file = NbtFile::new(nbt.to_nbt(), CompressType::GZip);
+        // Minecraft 的 servers.dat 是未压缩 NBT（NbtIo.read 读不了 gzip）；写 gzip 游戏就当坏文件、列表为空
+        let nbt_file = NbtFile::new(nbt.to_nbt(), CompressType::None);
         let stream = &mut path_helper::open_write(file)?;
         nbt_file.write(stream)
     }
@@ -141,5 +142,39 @@ impl InstanceSettingObj {
         list.retain(|item| !(item.name == name && item.ip == ip));
 
         self.save_servers(&list)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 保存出来的 servers.dat 必须是无压缩 NBT：游戏用 NbtIo.read 直接读，gzip 会被当成坏文件
+    #[test]
+    fn saves_uncompressed_servers_dat() {
+        let dir = mml_testutil::temp_dir().join(format!("game-server-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let instance = InstanceSettingObj {
+            game_dir: Some(dir.to_string_lossy().into_owned()),
+            ..Default::default()
+        };
+        let list = vec![ServerInfoObj {
+            name: "server".into(),
+            ip: "example.com:25565".into(),
+            instance: Arc::new(instance.clone()),
+            ..Default::default()
+        }];
+        instance.save_servers(&list).unwrap();
+        let bytes = std::fs::read(instance.get_servers_file()).unwrap();
+        assert_eq!(
+            bytes[0],
+            NbtType::compound().get_num(),
+            "servers.dat 应是未压缩 NBT"
+        );
+        let back = instance.get_server_infos().unwrap();
+        assert_eq!(back.len(), 1);
+        assert_eq!(back[0].name, "server");
+        assert_eq!(back[0].ip, "example.com:25565");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

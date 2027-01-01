@@ -122,7 +122,9 @@ pub fn load() -> CoreResult<()> {
 
 /// 加载配置，并在进入各阶段时报告阶段 id
 ///
-/// - `progress`: 阶段回调，依次收到 net / auth / java / instances / textures
+/// - `progress`: 阶段回调，依次收到 net / auth / java / instances
+///
+/// 贴图数据（上次渲染结果的缓存）读盘慢，不在这里等：由界面层在后台读，启动页不等它
 ///
 /// # 返回值
 ///
@@ -138,8 +140,7 @@ pub fn load_with_progress<F: Fn(&str)>(progress: F) -> CoreResult<()> {
 
     progress("instances");
     mml_game::load()?;
-    progress("textures");
-    mml_tex_draw::load()?;
+    // 贴图数据（block.json / items.json）改由界面层在后台读取，不再挡核心加载
 
     // 退出前把索引与映射记录里攒着的改动写下去
     CORE_STOP_EVENT.add_handler(mml_link::flush_pending);
