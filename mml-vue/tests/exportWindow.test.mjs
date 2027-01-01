@@ -28,6 +28,11 @@ function componentFunctions() {
 
 const js = componentFunctions();
 
+/** 后端 ExportInfoDto 的形状：除模组外还带资源包、光影包两个在线文件清单 */
+function infoOf(name, mods = [], resourcePacks = [], shaderPacks = []) {
+  return { name, mods, resourcePacks, shaderPacks };
+}
+
 function deferred() {
   let resolve;
   let reject;
@@ -43,8 +48,13 @@ function fixture(api) {
     .map(([key, value]) => [key, { value }]));
   // 模组页只在带清单的格式下出现：组件里是 computed，这里照着 pack 现算
   const showModsTab = { get value() { return refs.pack.value === "curseforge" || refs.pack.value === "modrinth"; } };
+  // 在线文件（模组 / 资源包 / 光影包）同理，组件里是 computed，这里按 info 现算
+  const onlineEntries = { get value() {
+    const info = refs.info.value;
+    return info ? [...info.mods, ...info.resourcePacks, ...info.shaderPacks] : [];
+  } };
   const errors = [];
-  const context = { ...refs, showModsTab, filePickCache: new Map(),
+  const context = { ...refs, showModsTab, onlineEntries, filePickCache: new Map(),
     api: { getExportInfo: async () => null, listExportDir: async () => [], listExportInstanceDir: async () => [], ...api },
     DEFAULT_SKIP: new Set(["logs", "crash-reports"]), MMC_SKIP: new Set(["game.json", "icon.png"]), GAME_DIR: ".minecraft",
     showToast: (e) => errors.push(e), showError: (e) => errors.push(e), tErr: String };
@@ -64,10 +74,10 @@ test("旧实例信息迟到不能覆盖当前实例，也不能提前解除加�
   const first = state.loadInfo();
   state.currentUuid.value = "b";
   const second = state.loadInfo();
-  a.resolve({ name: "A", mods: [] });
+  a.resolve(infoOf("A"));
   await first;
   assert.equal(state.loadingInfo.value, true);
-  b.resolve({ name: "B", mods: [{ path: "mods/b.jar", url: "https://example.invalid/b", modId: "11", fileId: "22" }] });
+  b.resolve(infoOf("B", [{ path: "mods/b.jar", url: "https://example.invalid/b", modId: "11", fileId: "22" }]));
   await second;
   assert.equal(state.info.value.name, "B");
   assert.deepEqual([...state.pickedMods.value.keys()], ["mods/b.jar"]);
@@ -75,7 +85,7 @@ test("旧实例信息迟到不能覆盖当前实例，也不能提前解除加�
 
 test("目录加载属于原实例，完成前不能导出，迟到后不能污染新实例", async () => {
   const a = deferred();
-  const state = fixture({ getExportInfo: async (id) => ({ name: id, mods: [] }),
+  const state = fixture({ getExportInfo: async (id) => infoOf(id),
     listExportDir: (id) => id === "a" ? a.promise : Promise.resolve([]) });
   const first = state.loadInfo();
   await Promise.resolve();
@@ -91,7 +101,7 @@ test("目录加载属于原实例，完成前不能导出，迟到后不能污�
 });
 
 test("清空实例后清除旧快照和勾选", async () => {
-  const state = fixture({ getExportInfo: async () => ({ name: "a", mods: [{ path: "mods/a.jar", modId: "11", fileId: "22" }] }) });
+  const state = fixture({ getExportInfo: async () => infoOf("a", [{ path: "mods/a.jar", modId: "11", fileId: "22" }]) });
   await state.loadInfo();
   assert.equal(state.pickedMods.value.size, 1);
   state.currentUuid.value = "";
@@ -104,7 +114,7 @@ test("清空实例后清除旧快照和勾选", async () => {
 
 test("旧请求失败不能清除新实例，当前失败解除加载并显示原因", async () => {
   const a = deferred();
-  const state = fixture({ getExportInfo: (id) => id === "a" ? a.promise : Promise.resolve({ name: "b", mods: [] }) });
+  const state = fixture({ getExportInfo: (id) => id === "a" ? a.promise : Promise.resolve(infoOf("b")) });
   const first = state.loadInfo();
   state.currentUuid.value = "b";
   await state.loadInfo();
@@ -120,14 +130,14 @@ test("旧请求失败不能清除新实例，当前失败解除加载并显示�
 });
 
 test("只有下载地址、没有项目编号的模组不按在线勾选，仍随文件打包", async () => {
-  const state = fixture({ getExportInfo: async () => ({ name: "a", mods: [{ path: "mods/a.jar", url: "https://example.invalid/a" }] }) });
+  const state = fixture({ getExportInfo: async () => infoOf("a", [{ path: "mods/a.jar", url: "https://example.invalid/a" }]) });
   await state.loadInfo();
   assert.equal(state.pickedMods.value.size, 0);
   assert.deepEqual([...state.urls.value.keys()], ["mods/a.jar"]);
 });
 
 test("文件默认勾选跳过运行期目录，模组与文件不重号", async () => {
-  const state = fixture({ getExportInfo: async () => ({ name: "a", mods: [] }),
+  const state = fixture({ getExportInfo: async () => infoOf("a"),
     listExportDir: async () => [{ path: "mods", dir: true }, { path: "config", dir: true }, { path: "logs", dir: true }] });
   await state.loadInfo();
   assert.deepEqual([...state.pickedFiles.value.keys()], ["mods", "config"]);
@@ -141,7 +151,7 @@ test("切回缓存的格式保留手选与模组排除，未读完的格式再�
   const onlineMod = { path: "mods/online.jar", modId: "11", fileId: "22" };
   const reads = [];
   const state = fixture({
-    getExportInfo: async () => ({ name: "a", mods: [onlineMod] }),
+    getExportInfo: async () => infoOf("a", [onlineMod]),
     listExportDir: async () => [config, mods],
     listExportInstanceDir: () => { const read = deferred(); reads.push(read); return read.promise; },
   });
@@ -171,7 +181,7 @@ test("切回缓存的格式保留手选与模组排除，未读完的格式再�
 test("勾选读取失败允许重试，空目录可以导出，切实例后的旧错误不覆盖新状态", async () => {
   const reads = [];
   const state = fixture({
-    getExportInfo: async (id) => ({ name: id, mods: [] }),
+    getExportInfo: async (id) => infoOf(id),
     listExportDir: async (id) => [{ path: `config-${id}`, dir: true }],
     listExportInstanceDir: (id) => {
       if (id === "b") return Promise.resolve([{ path: "game.json" }]);
@@ -235,7 +245,7 @@ test("目录半选沿多级勾选和排除向上传递，目录展开后按实�
 test("整选半选目录会清除后代例外和模组清单，整取消不影响同前缀兄弟", async () => {
   const roots = ["mods", "mods-extra"].map((path) => ({ path, dir: true }));
   const mods = roots.map((root) => ({ path: `${root.path}/deep/online.jar`, modId: "11", fileId: "22" }));
-  const state = fixture({ getExportInfo: async () => ({ name: "a", mods }), listExportDir: async () => roots });
+  const state = fixture({ getExportInfo: async () => infoOf("a", mods), listExportDir: async () => roots });
   await state.loadInfo();
   state.toggleFile({ path: "mods/deep/manual.jar", dir: false }, false);
   state.toggleFile({ path: "mods/deep/local.jar", dir: false }, true);
@@ -250,4 +260,23 @@ test("整选半选目录会清除后代例外和模组清单，整取消不影�
   state.toggleFile(roots[0], false);
   assert.equal(checkState("mods"), "unchecked");
   assert.equal(checkState("mods-extra"), "mixed");
+});
+
+test("资源包与光影包的在线来源也进在线文件清单，文件树里默认排除", async () => {
+  const resourcePack = { path: "resourcepacks/rp.zip", modId: "31", fileId: "41", url: "https://example.invalid/rp" };
+  const shaderPack = { path: "shaderpacks/sp.zip", modId: "32", fileId: "42", url: "https://example.invalid/sp" };
+  const roots = [{ path: "resourcepacks", dir: true }, { path: "shaderpacks", dir: true }];
+  const state = fixture({
+    getExportInfo: async () => infoOf("a", [], [resourcePack], [shaderPack]),
+    listExportDir: async () => roots,
+  });
+  await state.loadInfo();
+  assert.deepEqual([...state.pickedMods.value.keys()], [resourcePack.path, shaderPack.path]);
+  assert.deepEqual([...state.urls.value.keys()], [resourcePack.path, shaderPack.path]);
+  assert.deepEqual([...state.pickedFiles.value.keys()], ["resourcepacks", "shaderpacks"]);
+  const checkState = (path) => fileCheckStates(new Map([["", roots]]), state.pickedFiles.value, state.unpickedFiles.value).get(path);
+  assert.equal(checkState("resourcepacks"), "mixed");
+  assert.equal(checkState("shaderpacks"), "mixed");
+  assert.deepEqual(state.unpickedFiles.value, new Set([resourcePack.path, shaderPack.path]));
+  assert.deepEqual(state.autoExcluded.value, new Set([resourcePack.path, shaderPack.path]));
 });
